@@ -1158,3 +1158,20 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Implementation commit: `67cdc036e1bfe6718bdb892a512b1b995791fe74`; cleanup/prototype commits: `e8f989abe6fd873c80d1aa763000db42b1b82c59`, `009139f1ccd41b4cfb32fb7a6c3864292f7a6fe6`; regression commit: `b03dd4c7c2a7913f94741d8ea59ebd2fe05275f2`.
 - Exact-head workflow lookup returned no runs yet. The change and regression are committed but **not verified**; no local build/test execution was available in this pass.
 - **Known remaining scope:** this first transfer composes one explicit continue edge with one later break edge. It is not yet a general fixed-point closure: multiple continue iterations, ordinary fallthrough back-edges, loop-local re-allocation/repeated-free diagnostics, and nested-loop composition still require dedicated modeling and regressions. SEM-005 remains IN_PROGRESS; OIR remains gated.
+
+
+### SEM-005 — ordinary fallthrough back-edge composition (2026-11-28)
+
+- Extended the one-pass allocation-path composition to use the loop body's post-branch after_body paths as the back-edge set. The branch snapshot merge excludes terminating branches, while the earlier continue merge adds explicit continue paths; together this captures both ordinary fallthrough and continue edges without replaying semantic diagnostics.
+- Composition is attempted when a loop has a captured break and either an explicit continue or a body path that can fall through.
+- Added check_fallthrough_then_break_allocation_effect_composition() for:
+  ```nexus
+  loop {
+      if (cond) { free(a); }
+      els { free(b); break; }
+  }
+  ```
+  Expected function-summary alternatives: {b} for direct break and {a,b} for fallthrough followed by a later break.
+- Implementation commit: b42cd140a37b77da972e300bcbde27fcdd839f83; regression commits: 9e0be33b8f99334daafb7d85b0eb35587caffb07, 4bf0b448be7dfd05f59da181c49c1082e928e6f0.
+- Exact-head workflow lookup has not reported a run; this slice is committed but **not verified**. Local build/test was not run.
+- **Remaining:** multiple back-edge closure, nested-loop sequential composition, loop-local re-allocation identity, repeated-free diagnostics across iterations, and OOM rollback coverage. SEM-005 remains IN_PROGRESS; OIR remains gated.
