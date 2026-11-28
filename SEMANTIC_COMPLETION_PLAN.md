@@ -1186,3 +1186,21 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Implementation commit: `f537407608875c0e42e08f6abb980ba0d2ac388b`; multi-back-edge regression commit: `bfd6155cd90e1c99ca6a9b53b893558fd5367174`; OOM regression commit: `026925eb9ccf649a112dd364bfc7e2918914dc4d`.
 - Exact-head CI is pending and no local build/test was run; this work is **not verified**.
 - **Remaining:** validate nested-loop sequential closure, repeated-free diagnostics across iterations, and loop-local re-allocation identity/generations. The current closure is exact for the existing finite set of allocation identities captured by the one-pass semantic walk; it does not yet model a fresh runtime allocation identity on each loop iteration. SEM-005 remains IN_PROGRESS; OIR remains gated.
+
+### SEM-005 — loop allocation generations and repeated-release audit (2026-11-28)
+
+- Audited the current loop allocation transfer after the multiple-back-edge closure. semantic_register_allocation() reuses an identity while an active path contains the same allocation AST origin; once the identity has been removed from all active paths, a later visit could allocate a new identity, but the current semantic walk visits that AST node only once. The fixed-point transfer therefore has no explicit representation for a fresh runtime allocation generation at a loop-local allocation site.
+- The current AllocationPathState stores only active allocations. semantic_release_allocation() removes an allocation from every feasible path and retains no release event/history. Consequently, a later iteration that executes the same free(handle) site cannot be distinguished from a path where that handle was already released; the allocation-set intersection alone cannot diagnose the repeated release.
+- These are separate semantic cases and must remain separate:
+  1. **Loop-local allocation site:** each execution of area(...)/zone(...) creates a fresh generation. A later iteration may release that new generation without being mistaken for a second release of the previous one.
+  2. **Persistent handle released on a back-edge:** if the same binding/identity is released on one iteration and the same release is reachable again before a new allocation is assigned to that binding, report a repeated/stale release at the later free() source span.
+  3. **Rebinding:** assigning a fresh allocation to a binding after a release establishes a new generation; it must not revive aliases that still refer to the prior generation.
+- Do not solve this by replaying semantic_check() over the loop AST: that would duplicate diagnostics and mutate symbol/borrow state more than once. The allocation-only abstract transfer needs generation-aware allocation events and path-local release provenance (including the release AST origin), carried through snapshot clone/merge/restore and destroyed on every failure path.
+- Required regressions before this slice can be verified:
+  - a loop-local allocation created and released on each iteration is accepted when each iteration has a fresh generation;
+  - the same persistent handle released on a continue/back-edge and released again on a later iteration is rejected at the second release;
+  - a fresh rebind after release is accepted while an alias to the previous generation remains stale;
+  - mutually exclusive release branches remain alternatives rather than being incorrectly composed;
+  - nested loops preserve release history only for the correct loop/control target;
+  - allocation-failure injection covers generation creation, release-history clone/merge, and rollback.
+- **Status:** audit complete; generation-aware transfer and repeated-release diagnostics remain OPEN. The current finite closure is only exact for the one-pass allocation identity universe and must not be described as covering loop-local re-allocation. SEM-005 remains IN_PROGRESS; OIR remains gated.
