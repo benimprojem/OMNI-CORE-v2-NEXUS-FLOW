@@ -3066,10 +3066,88 @@ allocation_failure:
     return 0;
 }
 
+static void semantic_released_allocations_destroy(ReleasedAllocation* releases) {
+    while (releases) {
+        ReleasedAllocation* next = releases->next;
+        free(releases);
+        releases = next;
+    }
+}
+
+static int semantic_released_allocations_clone(
+    SemanticContext* ctx, const ReleasedAllocation* source,
+    ReleasedAllocation** output
+) {
+    ReleasedAllocation* head = NULL;
+    ReleasedAllocation* tail = NULL;
+    if (!output) return 0;
+    *output = NULL;
+    while (source) {
+        ReleasedAllocation* copy = (ReleasedAllocation*)semantic_callocate(
+            ctx, 1u, sizeof(*copy));
+        if (!copy) goto allocation_failure;
+        copy->identity = source->identity;
+        copy->origin = source->origin;
+        copy->function_depth = source->function_depth;
+        copy->allocation_scope_depth = source->allocation_scope_depth;
+        if (tail) tail->next = copy;
+        else head = copy;
+        tail = copy;
+        source = source->next;
+    }
+    *output = head;
+    return 1;
+allocation_failure:
+    semantic_released_allocations_destroy(head);
+    semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+    return 0;
+}
+
+static int semantic_released_allocations_contains(
+    const ReleasedAllocation* list, uint64_t identity,
+    const ASTNode* origin
+) {
+    for (; list; list = list->next)
+        if (list->identity == identity && list->origin == origin) return 1;
+    return 0;
+}
+
+static int semantic_released_allocations_union(
+    SemanticContext* ctx, const ReleasedAllocation* left,
+    const ReleasedAllocation* right, ReleasedAllocation** output
+) {
+    ReleasedAllocation* head = NULL;
+    ReleasedAllocation* tail = NULL;
+    const ReleasedAllocation* source;
+    if (!semantic_released_allocations_clone(ctx, left, &head)) return 0;
+    for (tail = head; tail && tail->next; tail = tail->next) {}
+    for (source = right; source; source = source->next) {
+        ReleasedAllocation* copy;
+        if (semantic_released_allocations_contains(
+                head, source->identity, source->origin)) continue;
+        copy = (ReleasedAllocation*)semantic_callocate(ctx, 1u, sizeof(*copy));
+        if (!copy) {
+            semantic_released_allocations_destroy(head);
+            semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+            return 0;
+        }
+        copy->identity = source->identity;
+        copy->origin = source->origin;
+        copy->function_depth = source->function_depth;
+        copy->allocation_scope_depth = source->allocation_scope_depth;
+        if (tail) tail->next = copy;
+        else head = copy;
+        tail = copy;
+    }
+    *output = head;
+    return 1;
+}
+
 static void semantic_allocation_paths_destroy(AllocationPathState* paths) {
     while (paths) {
         AllocationPathState* next = paths->next;
         semantic_snapshot_allocations_destroy(paths->allocations);
+        semantic_released_allocations_destroy(paths->releases);
         free(paths);
         paths = next;
     }
@@ -3095,7 +3173,11 @@ static int semantic_allocation_paths_clone(
             ctx, 1u, sizeof(*copy));
         if (!copy) goto allocation_failure;
         if (!semantic_snapshot_allocations_clone(
-                ctx, source->allocations, &copy->allocations)) {
+                ctx, source->allocations, &copy->allocations) ||
+            !semantic_released_allocations_clone(
+                ctx, source->releases, &copy->releases)) {
+            semantic_snapshot_allocations_destroy(copy->allocations);
+            semantic_released_allocations_destroy(copy->releases);
             free(copy);
             goto allocation_failure;
         }
@@ -3115,7 +3197,9 @@ static int semantic_allocation_path_equal(
     const AllocationPathState* left, const AllocationPathState* right
 ) {
     const ActiveAllocation* current;
+    const ReleasedAllocation* released;
     size_t left_count = 0u, right_count = 0u;
+    size_t left_release_count = 0u, right_release_count = 0u;
     if (!left || !right) return left == right;
     for (current = left->allocations; current; current = current->next)
         ++left_count;
@@ -3131,6 +3215,15 @@ static int semantic_allocation_path_equal(
                 break;
         if (!candidate) return 0;
     }
+    for (released = left->releases; released; released = released->next)
+        ++left_release_count;
+    for (released = right->releases; released; released = released->next)
+        ++right_release_count;
+    if (left_release_count != right_release_count) return 0;
+    for (released = left->releases; released; released = released->next)
+        if (!semantic_released_allocations_contains(
+                right->releases, released->identity, released->origin))
+            return 0;
     return 1;
 }
 
@@ -3160,7 +3253,11 @@ static int semantic_allocation_paths_merge(
         copy = (AllocationPathState*)semantic_callocate(ctx, 1u, sizeof(*copy));
         if (!copy) goto allocation_failure;
         if (!semantic_snapshot_allocations_clone(
-                ctx, source->allocations, &copy->allocations)) {
+                ctx, source->allocations, &copy->allocations) ||
+            !semantic_released_allocations_clone(
+                ctx, source->releases, &copy->releases)) {
+            semantic_snapshot_allocations_destroy(copy->allocations);
+            semantic_released_allocations_destroy(copy->releases);
             free(copy);
             goto allocation_failure;
         }
