@@ -1219,3 +1219,12 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Additional regression `check_repeated_summarized_free_across_loop_iterations()` covers a function allocation-effect summary invoked repeatedly from a loop; the effect application records the caller's call site as the release origin. Test commit: `78e170b9ed82581ac0b8ae94e0a400c250b95a1a`.
 
 - Follow-up hardening: release-history equality and deduplication now include `function_depth` and the current owner `allocation_scope_depth`, preventing a branch where ownership was relocated to an outer scope from being collapsed with a branch retaining a shorter-lived owner. Commit: `bbf43c335db56f060e44c2f922852c0e96cb3ee7`.
+
+
+### SEM-005 — nested-loop break release propagation regression (2026-11-29)
+
+- Added `check_nested_inner_break_outer_backedge_release()` for a persistent allocation released by an inner infinite loop's `break`, followed by an outer-loop `continue`.
+- The regression requires the inner `break` to remain local to the inner loop while its resulting release history is preserved in the outer loop's back-edge state. The outer loop must therefore diagnose that the same persistent generation can be released again on a later outer iteration.
+- Test commit: `b82afc626d8275af8dac03e29b05c69f3e60ff62`.
+- **Verification:** pending exact-head CI; no local C build/test was run. This regression is committed but not verified.
+- **Next:** run the full five-platform/sanitizer CI for this exact head. If it passes, add the complementary nested-loop alternative test (inner `continue` must not become an outer-loop `continue`; inner `break` must not become an outer-loop `break`) and nested OOM rollback coverage. SEM-005 remains IN_PROGRESS; OIR remains gated.
