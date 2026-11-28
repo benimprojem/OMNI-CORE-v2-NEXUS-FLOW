@@ -7607,7 +7607,11 @@ static void semantic_apply_function_allocation_effects(
             SemanticFunctionAllocationEffect* effect;
             if (!copy) goto apply_allocation_failure;
             if (!semantic_snapshot_allocations_clone(
-                    ctx, caller_path->allocations, &copy->allocations)) {
+                    ctx, caller_path->allocations, &copy->allocations) ||
+                !semantic_released_allocations_clone(
+                    ctx, caller_path->releases, &copy->releases)) {
+                semantic_snapshot_allocations_destroy(copy->allocations);
+                semantic_released_allocations_destroy(copy->releases);
                 free(copy);
                 goto apply_allocation_failure;
             }
@@ -7616,16 +7620,34 @@ static void semantic_apply_function_allocation_effects(
                     ctx, effect->target_slot_identity);
                 uint64_t identity = target ? target->allocation_identity : 0u;
                 ActiveAllocation** link = &copy->allocations;
+                ReleasedAllocation* release_event;
+                ReleasedAllocation** release_tail;
                 while (*link && (*link)->identity != identity)
                     link = &(*link)->next;
                 if (!*link) {
                     semantic_snapshot_allocations_destroy(copy->allocations);
+                    semantic_released_allocations_destroy(copy->releases);
                     free(copy);
                     report_error(ctx, call_node, ERR_SEMANTIC_TYPE_MISMATCH,
                         "A function allocation-effect alternative is inconsistent with the caller's active allocation state.");
                     semantic_allocation_paths_destroy(combined_head);
                     return;
                 }
+                release_event = (ReleasedAllocation*)semantic_callocate(
+                    ctx, 1u, sizeof(*release_event));
+                if (!release_event) {
+                    semantic_snapshot_allocations_destroy(copy->allocations);
+                    semantic_released_allocations_destroy(copy->releases);
+                    free(copy);
+                    goto apply_allocation_failure;
+                }
+                release_event->identity = identity;
+                release_event->origin = call_node;
+                release_event->function_depth = (*link)->function_depth;
+                release_event->allocation_scope_depth = (*link)->scope_depth;
+                release_tail = &copy->releases;
+                while (*release_tail) release_tail = &(*release_tail)->next;
+                *release_tail = release_event;
                 {
                     ActiveAllocation* released = *link;
                     *link = released->next;
