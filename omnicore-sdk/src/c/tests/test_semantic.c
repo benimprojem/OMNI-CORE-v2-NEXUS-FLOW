@@ -2326,6 +2326,56 @@ static int check_fallthrough_then_break_allocation_effect_composition(void) {
     return ok;
 }
 
+static int check_repeated_free_across_loop_iterations(void) {
+    const char* source =
+        "f:cleanup() { v:a = area(64); loop { free(a); continue; } }";
+    ParserContext* parser = parser_init_source(
+        "semantic-repeated-free-loop-iteration.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext semantic;
+    int ok;
+    if (!parser) return 0;
+    if (parser_run(parser) != 0 || !parser->ast_root) {
+        parser_destroy(parser);
+        return 0;
+    }
+    semantic_init(&semantic, "semantic-repeated-free-loop-iteration.nxf", NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    ok = semantic.error_count > 0;
+    if (!ok)
+        fprintf(stderr,
+            "Repeated free() on a persistent allocation across loop iterations was not diagnosed.\\n");
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
+static int check_loop_local_allocation_fresh_generation(void) {
+    const char* source =
+        "f:cleanup(stop!bool) { loop { v:a = area(64); free(a); if (stop) { break; } } }";
+    ParserContext* parser = parser_init_source(
+        "semantic-loop-local-allocation-generation.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext semantic;
+    int ok;
+    if (!parser) return 0;
+    if (parser_run(parser) != 0 || !parser->ast_root) {
+        parser_destroy(parser);
+        return 0;
+    }
+    semantic_init(&semantic,
+        "semantic-loop-local-allocation-generation.nxf", NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    ok = semantic.error_count == 0;
+    if (!ok)
+        fprintf(stderr,
+            "A loop-local allocation released in each iteration was rejected (errors=%d).\\n",
+            semantic.error_count);
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
 static int check_multiple_backedge_allocation_effect_closure(void) {
     const char* source =
         "v:a = area(64); v:b = area(64); v:c = area(64); "
@@ -6537,6 +6587,14 @@ int main(int argc, char** argv) {
     }
     if (!check_fallthrough_then_break_allocation_effect_composition()) {
         fprintf(stderr, "Fallthrough-then-break allocation effect composition checks failed.\\n");
+        return 1;
+    }
+    if (!check_repeated_free_across_loop_iterations()) {
+        fprintf(stderr, "Repeated-free loop-iteration checks failed.\\n");
+        return 1;
+    }
+    if (!check_loop_local_allocation_fresh_generation()) {
+        fprintf(stderr, "Loop-local allocation generation checks failed.\\n");
         return 1;
     }
     if (!check_multiple_backedge_allocation_effect_closure()) {
