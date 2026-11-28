@@ -2178,6 +2178,76 @@ static int check_nested_loop_conditional_allocation_alternatives(void) {
     return ok;
 }
 
+static int check_function_allocation_continue_alternatives(void) {
+    const char* source =
+        "v:global_area = area(64); "
+        "f:cleanup(cond!bool) { "
+        "loop (cond) { free(global_area); continue; } "
+        "}";
+    ParserContext* parser = parser_init_source(
+        "semantic-function-allocation-continue-alternatives.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext semantic;
+    Slot* global_area = NULL;
+    Slot* cleanup = NULL;
+    SemanticFunctionAllocationAlternative* alternative;
+    size_t alternative_count = 0u;
+    int saw_no_release = 0;
+    int saw_release = 0;
+    int ok = 1;
+    if (!parser) return 0;
+    if (parser_run(parser) != 0 || !parser->ast_root) {
+        parser_destroy(parser);
+        return 0;
+    }
+
+    semantic_init(&semantic,
+        "semantic-function-allocation-continue-alternatives.nxf", NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    if (semantic.error_count != 0) ok = 0;
+
+    for (Slot* slot = semantic.head; slot; slot = slot->next) {
+        if (slot->name && strcmp(slot->name, "global_area") == 0)
+            global_area = slot;
+        else if (slot->name && strcmp(slot->name, "cleanup") == 0)
+            cleanup = slot;
+    }
+    if (!global_area || !cleanup ||
+        global_area->semantic_identity == 0u ||
+        !cleanup->allocation_alternatives) {
+        ok = 0;
+    } else {
+        for (alternative = cleanup->allocation_alternatives; alternative;
+             alternative = alternative->next) {
+            SemanticFunctionAllocationEffect* effect;
+            size_t effect_count = 0u;
+            int releases_global = 0;
+            ++alternative_count;
+            for (effect = alternative->effects; effect; effect = effect->next) {
+                ++effect_count;
+                if (effect->target_slot_identity ==
+                    global_area->semantic_identity)
+                    releases_global = 1;
+            }
+            if (effect_count == 0u) saw_no_release = 1;
+            else if (effect_count == 1u && releases_global) saw_release = 1;
+            else ok = 0;
+        }
+    }
+    if (alternative_count != 2u || !saw_no_release || !saw_release)
+        ok = 0;
+    if (!ok) {
+        fprintf(stderr,
+            "Function continue allocation alternatives failed "
+            "(errors=%d, alternatives=%llu, no_release=%d, release=%d).\\n",
+            semantic.error_count, (unsigned long long)alternative_count,
+            saw_no_release, saw_release);
+    }
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
 static int check_allocation_handle_call_escape_rejection_semantics(void) {
     const char* any_parameter_call =
         "f:consume(value!any) {} "
@@ -6163,6 +6233,10 @@ int main(int argc, char** argv) {
     }
     if (!check_nested_loop_conditional_allocation_alternatives()) {
         fprintf(stderr, "Nested-loop conditional allocation alternative checks failed.\\n");
+        return 1;
+    }
+    if (!check_function_allocation_continue_alternatives()) {
+        fprintf(stderr, "Function continue allocation alternative checks failed.\\n");
         return 1;
     }
     if (!check_allocation_handle_call_escape_rejection_semantics()) {
