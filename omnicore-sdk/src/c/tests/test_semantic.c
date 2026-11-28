@@ -6362,7 +6362,7 @@ static int check_nested_inner_break_outer_backedge_release(void) {
 static int check_nested_inner_continue_does_not_escape_outer_loop(void) {
     const char* source =
         "v:a = area(64); "
-        "f:run() { "
+        "f:run(cond!bool) { "
         "loop { "
         "loop { if (cond) { continue; } els { break; } } "
         "free(a); "
