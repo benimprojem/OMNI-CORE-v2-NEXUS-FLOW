@@ -20,6 +20,14 @@ static void semantic_check_scope_allocations_closed(
 static void exit_scope_internal(SemanticContext* ctx, int explicitly_halted);
 static void semantic_allocation_paths_destroy(AllocationPathState* paths);
 static void semantic_snapshot_allocations_destroy(ActiveAllocation* allocations);
+static void semantic_released_allocations_destroy(ReleasedAllocation* releases);
+static int semantic_released_allocations_contains(
+    const ReleasedAllocation* list, uint64_t identity, const ASTNode* origin
+);
+static int semantic_released_allocations_union(
+    SemanticContext* ctx, const ReleasedAllocation* left,
+    const ReleasedAllocation* right, ReleasedAllocation** output
+);
 static int semantic_allocation_path_equal(
     const AllocationPathState* left, const AllocationPathState* right
 );
