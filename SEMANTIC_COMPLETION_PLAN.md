@@ -1217,3 +1217,5 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - **Verification:** no local C build/test was run in this pass. The changes are committed but unverified; exact-head CI status must be checked after the documentation update. SEM-005 remains IN_PROGRESS; OIR remains gated.
 
 - Additional regression `check_repeated_summarized_free_across_loop_iterations()` covers a function allocation-effect summary invoked repeatedly from a loop; the effect application records the caller's call site as the release origin. Test commit: `78e170b9ed82581ac0b8ae94e0a400c250b95a1a`.
+
+- Follow-up hardening: release-history equality and deduplication now include `function_depth` and the current owner `allocation_scope_depth`, preventing a branch where ownership was relocated to an outer scope from being collapsed with a branch retaining a shorter-lived owner. Commit: `bbf43c335db56f060e44c2f922852c0e96cb3ee7`.
