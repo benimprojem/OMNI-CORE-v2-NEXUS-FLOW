@@ -1237,3 +1237,8 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Test commits: `1c824e436b2decbb937a85773d9c90056ce80f65`, `b506cae44d21110977a66fd135444366857d602b`; prior positive propagation test: `b82afc626d8275af8dac03e29b05c69f3e60ff62`.
 - **Verification:** exact-head CI has not reported a run; these regressions are committed but unverified. No local C build/test was run.
 - **Next:** validate exact-head CI, then add nested-loop allocation-path OOM fault injection and a generation/rebind/alias regression. SEM-005 remains IN_PROGRESS; OIR remains gated.
+
+
+- Added `check_nested_loop_release_history_oom()`: fault injection walks every semantic allocation attempt for the nested inner-break/outer-continue release scenario and requires each injected failure to return `SEMANTIC_RESULT_OUT_OF_MEMORY`.
+- Nested-loop OOM test commit: `bd58233e047e8c5b0196d5a4b8eb068d88b90df1`.
+- The nested-loop positive propagation, control-target isolation, and OOM rollback tests are now all present in `test_semantic.c`. Exact-head CI remains pending; no test is marked verified.
