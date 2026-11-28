@@ -2341,10 +2341,12 @@ static int check_repeated_free_across_loop_iterations(void) {
     }
     semantic_init(&semantic, "semantic-repeated-free-loop-iteration.nxf", NULL);
     semantic_check(&semantic, (ASTNode*)parser->ast_root);
-    ok = semantic.error_count > 0;
+    ok = semantic.error_count > 0 &&
+        semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY;
     if (!ok)
         fprintf(stderr,
-            "Repeated free() on a persistent allocation across loop iterations was not diagnosed.\\n");
+            "Repeated free() on a persistent allocation across loop iterations was not diagnosed (errors=%d, status=%d).\\n",
+            semantic.error_count, (int)semantic.result_status);
     semantic_destroy(&semantic);
     parser_destroy(parser);
     return ok;
@@ -2368,10 +2370,12 @@ static int check_repeated_summarized_free_across_loop_iterations(void) {
     semantic_init(&semantic,
         "semantic-repeated-summarized-free-loop-iteration.nxf", NULL);
     semantic_check(&semantic, (ASTNode*)parser->ast_root);
-    ok = semantic.error_count > 0;
+    ok = semantic.error_count > 0 &&
+        semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY;
     if (!ok)
         fprintf(stderr,
-            "A summarized free() repeated through a loop call was not diagnosed.\\n");
+            "A summarized free() repeated through a loop call was not diagnosed (errors=%d, status=%d).\\n",
+            semantic.error_count, (int)semantic.result_status);
     semantic_destroy(&semantic);
     parser_destroy(parser);
     return ok;
@@ -2393,11 +2397,12 @@ static int check_loop_local_allocation_fresh_generation(void) {
     semantic_init(&semantic,
         "semantic-loop-local-allocation-generation.nxf", NULL);
     semantic_check(&semantic, (ASTNode*)parser->ast_root);
-    ok = semantic.error_count == 0;
+    ok = semantic.error_count == 0 &&
+        semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY;
     if (!ok)
         fprintf(stderr,
-            "A loop-local allocation released in each iteration was rejected (errors=%d).\\n",
-            semantic.error_count);
+            "A loop-local allocation released in each iteration was rejected (errors=%d, status=%d).\\n",
+            semantic.error_count, (int)semantic.result_status);
     semantic_destroy(&semantic);
     parser_destroy(parser);
     return ok;
