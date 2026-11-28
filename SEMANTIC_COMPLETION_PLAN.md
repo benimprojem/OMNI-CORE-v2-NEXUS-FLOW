@@ -1115,3 +1115,11 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Test correction record: run [5774](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46071289742) correctly rejected the original test's expectation that freeing the same global again after cleanup would succeed. The test was changed to inspect the function summary rather than expect a legal double free.
 - Exact implementation/test head: 6054c81fc41eb18f19a4b63b9e4a6c5bf036d080. Exact-head CI [5776](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46071570091) passed all five jobs: Ubuntu, Windows, macOS, ASan/UBSan, and Valgrind.
 - **Status:** infinite-loop no-zero-iteration exit handling is VERIFIED for bodies whose paths all exit through break/return/halt. Continue/back-edge fixed-point and mixed break/continue state collection remain part of the broader loop control-flow matrix; SEM-005 remains IN_PROGRESS.
+
+
+### SEM-005 — nested-loop conditional allocation alternatives (2026-11-28)
+
+- Added a structural regression where an inner infinite loop releases allocation `a` and exits with its own `break`; the enclosing loop then releases either `b` or `c` on mutually exclusive conditional paths before its own `break`.
+- The function summary must contain exactly two correlated alternatives: `{a,b}` and `{a,c}`. An inner-loop break must not be recorded as an exit from the outer loop, and the common inner release must remain present in both alternatives.
+- Test commit: `871fc4de5297da5bba6fd1990f934bd58b04f100`.
+- Exact-head CI evidence is pending. Do not mark this regression verified until Linux, Windows, macOS, ASan/UBSan and Valgrind all pass. SEM-005 remains IN_PROGRESS; OIR remains gated.
