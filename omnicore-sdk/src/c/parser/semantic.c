@@ -5531,12 +5531,20 @@ static void semantic_release_function_allocations(
     if (!ctx) return;
     for (path = ctx->allocation_paths; path; path = path->next) {
         ActiveAllocation** link = &path->allocations;
+        ReleasedAllocation** release_link = &path->releases;
         while (*link) {
             ActiveAllocation* current = *link;
             if (current->function_depth == function_depth) {
                 *link = current->next;
                 free(current);
             } else link = &current->next;
+        }
+        while (*release_link) {
+            ReleasedAllocation* current = *release_link;
+            if (current->function_depth == function_depth) {
+                *release_link = current->next;
+                free(current);
+            } else release_link = &current->next;
         }
     }
 }
