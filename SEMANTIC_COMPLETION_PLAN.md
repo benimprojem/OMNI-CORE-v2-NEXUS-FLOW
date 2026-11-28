@@ -1175,3 +1175,14 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Implementation commit: b42cd140a37b77da972e300bcbde27fcdd839f83; regression commits: 9e0be33b8f99334daafb7d85b0eb35587caffb07, 4bf0b448be7dfd05f59da181c49c1082e928e6f0.
 - Exact-head workflow lookup has not reported a run; this slice is committed but **not verified**. Local build/test was not run.
 - **Remaining:** multiple back-edge closure, nested-loop sequential composition, loop-local re-allocation identity, repeated-free diagnostics across iterations, and OOM rollback coverage. SEM-005 remains IN_PROGRESS; OIR remains gated.
+
+
+### SEM-005 — multiple loop back-edge allocation closure (2026-11-28)
+
+- Replaced the single-back-edge composition with a finite worklist closure over allocation-path intersections. The closure starts with every feasible continue/fallthrough state, repeatedly intersects each discovered state with every back-edge state, and stops when no new allocation set is produced. Each transfer is monotone: it can only remove allocation identities, so duplicate elimination reaches a finite fixed point for the current allocation universe.
+- Every non-empty back-edge sequence is intersected with each later break state. Direct-break alternatives remain present independently. This captures sequential paths such as `free(a); continue`, then `free(b); continue`, then `free(c); break` without replaying semantic AST analysis.
+- Added `check_multiple_backedge_allocation_effect_closure()` expecting four function-summary alternatives: `{c}`, `{a,c}`, `{b,c}`, and `{a,b,c}`.
+- Added `check_multiple_backedge_allocation_closure_oom()` with allocation fault injection across the complete semantic allocation sequence; every injected failure must return `SEMANTIC_RESULT_OUT_OF_MEMORY`.
+- Implementation commit: `f537407608875c0e42e08f6abb980ba0d2ac388b`; multi-back-edge regression commit: `bfd6155cd90e1c99ca6a9b53b893558fd5367174`; OOM regression commit: `026925eb9ccf649a112dd364bfc7e2918914dc4d`.
+- Exact-head CI is pending and no local build/test was run; this work is **not verified**.
+- **Remaining:** validate nested-loop sequential closure, repeated-free diagnostics across iterations, and loop-local re-allocation identity/generations. The current closure is exact for the existing finite set of allocation identities captured by the one-pass semantic walk; it does not yet model a fresh runtime allocation identity on each loop iteration. SEM-005 remains IN_PROGRESS; OIR remains gated.
