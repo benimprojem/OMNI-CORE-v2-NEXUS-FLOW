@@ -1123,3 +1123,13 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - The function summary must contain exactly two correlated alternatives: `{a,b}` and `{a,c}`. An inner-loop break must not be recorded as an exit from the outer loop, and the common inner release must remain present in both alternatives.
 - Test commit: `871fc4de5297da5bba6fd1990f934bd58b04f100`.
 - Exact-head CI evidence is pending. Do not mark this regression verified until Linux, Windows, macOS, ASan/UBSan and Valgrind all pass. SEM-005 remains IN_PROGRESS; OIR remains gated.
+
+
+### SEM-005 — function allocation summaries across continue paths (2026-11-28)
+
+- Added `check_function_allocation_continue_alternatives()`.
+- The test checks a conditional loop whose body releases an outer allocation and immediately continues. The function summary must preserve both feasible exits: the loop executes zero times (no release), or executes the releasing iteration before the condition becomes false (release).
+- Test commit: `4bf770a839e951b7b12cf16f3d1dd956aea378f7`.
+- Exact-head CI has not yet reported a run; this test is committed but not marked verified.
+
+**Next control-flow item:** model sequential allocation effects across repeated loop iterations. A `continue` path can release one allocation, then a later iteration can take a `break` path that releases another. Those are sequential effects on one eventual exit, not mutually exclusive alternatives. The loop summary must preserve both the direct-break path and the composed continue-then-break path without confusing nested-loop control targets. This is the next implementation target; do not reopen completed SEM-005 checks.
