@@ -6358,6 +6358,41 @@ static int check_nested_inner_break_outer_backedge_release(void) {
     return ok;
 }
 
+
+static int check_nested_inner_continue_does_not_escape_outer_loop(void) {
+    const char* source =
+        "v:a = area(64); "
+        "f:run() { "
+        "loop { "
+        "loop { if (cond) { continue; } els { break; } } "
+        "free(a); "
+        "break; "
+        "} "
+        "}";
+    ParserContext* parser = parser_init_source(
+        "semantic-nested-inner-continue-is-local.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext semantic;
+    int ok;
+    if (!parser) return 0;
+    if (parser_run(parser) != 0 || !parser->ast_root) {
+        parser_destroy(parser);
+        return 0;
+    }
+    semantic_init(&semantic,
+        "semantic-nested-inner-continue-is-local.nxf", NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    ok = semantic.error_count == 0 &&
+        semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY;
+    if (!ok)
+        fprintf(stderr,
+            "An inner-loop continue escaped its control frame or corrupted the outer-loop release state (errors=%d, status=%d).\\n",
+            semantic.error_count, (int)semantic.result_status);
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
 int main(int argc, char** argv) {
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
@@ -6653,6 +6688,10 @@ int main(int argc, char** argv) {
     }
     if (!check_fallthrough_then_break_allocation_effect_composition()) {
         fprintf(stderr, "Fallthrough-then-break allocation effect composition checks failed.\\n");
+        return 1;
+    }
+    if (!check_nested_inner_continue_does_not_escape_outer_loop()) {
+        fprintf(stderr, "Nested inner-continue control-target isolation checks failed.\\n");
         return 1;
     }
     if (!check_nested_inner_break_outer_backedge_release()) {
