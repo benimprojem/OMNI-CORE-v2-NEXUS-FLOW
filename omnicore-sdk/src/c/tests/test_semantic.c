@@ -2317,7 +2317,7 @@ static int check_fallthrough_then_break_allocation_effect_composition(void) {
     if (!ok) {
         fprintf(stderr,
             "Fallthrough-then-break allocation composition failed "
-            "(errors=%d, alternatives=%llu, b_only=%d, a_and_b=%d).\\n",
+            "(errors=%d, alternatives=%llu, b_only=%d, a_and_b=%d).\n",
             semantic.error_count, (unsigned long long)alternatives,
             saw_b_only, saw_a_and_b);
     }
