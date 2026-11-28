@@ -35,9 +35,18 @@ typedef struct ActiveAllocation {
     struct ActiveAllocation* next;
 } ActiveAllocation;
 
+typedef struct ReleasedAllocation {
+    uint64_t identity;
+    const ASTNode* origin; /* Source span of the free() that released this generation. */
+    uint32_t function_depth;
+    uint32_t allocation_scope_depth;
+    struct ReleasedAllocation* next;
+} ReleasedAllocation;
+
 /* Each node represents one concrete feasible control-flow path. */
 typedef struct AllocationPathState {
     ActiveAllocation* allocations;
+    ReleasedAllocation* releases; /* Path-local release history for loop back-edge validation. */
     struct AllocationPathState* next;
 } AllocationPathState;
 
