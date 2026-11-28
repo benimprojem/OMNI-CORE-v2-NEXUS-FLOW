@@ -1133,3 +1133,12 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Exact-head CI has not yet reported a run; this test is committed but not marked verified.
 
 **Next control-flow item:** model sequential allocation effects across repeated loop iterations. A `continue` path can release one allocation, then a later iteration can take a `break` path that releases another. Those are sequential effects on one eventual exit, not mutually exclusive alternatives. The loop summary must preserve both the direct-break path and the composed continue-then-break path without confusing nested-loop control targets. This is the next implementation target; do not reopen completed SEM-005 checks.
+
+
+### SEM-005 — continue back-edge implementation audit (2026-11-28)
+
+- Inspected the current loop-control implementation in `semantic.c`: `semantic_loop_record_control_path()` captures continue and break snapshots separately, and `AST_LOOP` currently merges `continue_state` into the one-pass `after_body` snapshot. It does not feed the continue snapshot back into a subsequent body iteration.
+- Therefore the existing implementation can preserve a continue-only release alternative, but it cannot yet compose a release on a later break iteration. For example, `free(a); continue;` followed on a later iteration by `free(b); break;` must produce a single feasible exit effect `{a,b}`, alongside the direct-break effect `{b}`.
+- A plain alternative merge is not the required operation. Re-running the ordinary semantic walk over the AST would also risk duplicate diagnostics and repeated mutation of symbol/borrow state.
+- **Implementation constraint:** introduce an allocation-effect/back-edge fixed-point analysis (or an equivalent isolated abstract transfer pass) that composes allocation identities across iterations, preserves zero-iteration exits only for conditional loops, and keeps nested-loop break/continue targets local. Do not mark this item verified until regression coverage includes direct-break, continue-then-break, multiple back-edges, nested loops, repeated-free detection, and OOM rollback.
+- **Status:** implementation audit complete; fixed-point/back-edge transfer is still OPEN. No behavior change is claimed in this checkpoint.
