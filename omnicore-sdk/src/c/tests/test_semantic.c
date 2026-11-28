@@ -6393,6 +6393,58 @@ static int check_nested_inner_continue_does_not_escape_outer_loop(void) {
     return ok;
 }
 
+
+static int check_nested_loop_release_history_oom(void) {
+    const char* source =
+        "v:a = area(64); "
+        "f:run() { "
+        "loop { loop { free(a); break; } continue; } "
+        "}";
+    ParserContext* parser = parser_init_source(
+        "semantic-nested-loop-release-history-oom.nxf",
+        (const uint8_t*)source, strlen(source));
+    uint32_t fail_at;
+    uint32_t allocation_count;
+    int ok = 1;
+    if (!parser) return 0;
+    if (parser_run(parser) != 0 || !parser->ast_root) {
+        parser_destroy(parser);
+        return 0;
+    }
+    {
+        SemanticContext baseline;
+        semantic_init(&baseline,
+            "semantic-nested-loop-release-history-oom.nxf", NULL);
+        semantic_test_fail_allocation_at(&baseline, UINT32_MAX);
+        semantic_check(&baseline, (ASTNode*)parser->ast_root);
+        allocation_count = semantic_test_get_allocation_attempts(&baseline);
+        if (baseline.result_status == SEMANTIC_RESULT_OUT_OF_MEMORY ||
+            allocation_count == 0u) ok = 0;
+        semantic_destroy(&baseline);
+    }
+    for (fail_at = 1u; ok && fail_at <= allocation_count; ++fail_at) {
+        SemanticContext semantic;
+        uint32_t attempts;
+        semantic_init(&semantic,
+            "semantic-nested-loop-release-history-oom.nxf", NULL);
+        semantic_test_fail_allocation_at(&semantic, fail_at);
+        semantic_check(&semantic, (ASTNode*)parser->ast_root);
+        attempts = semantic_test_get_allocation_attempts(&semantic);
+        if (attempts < fail_at ||
+            semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY) {
+            fprintf(stderr,
+                "Nested-loop release-history OOM rollback %u/%u failed closed "
+                "(attempts=%u, status=%d).\\n",
+                fail_at, allocation_count, attempts,
+                (int)semantic.result_status);
+            ok = 0;
+        }
+        semantic_destroy(&semantic);
+    }
+    parser_destroy(parser);
+    return ok;
+}
+
 int main(int argc, char** argv) {
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
@@ -6688,6 +6740,10 @@ int main(int argc, char** argv) {
     }
     if (!check_fallthrough_then_break_allocation_effect_composition()) {
         fprintf(stderr, "Fallthrough-then-break allocation effect composition checks failed.\\n");
+        return 1;
+    }
+    if (!check_nested_loop_release_history_oom()) {
+        fprintf(stderr, "Nested-loop release-history OOM rollback checks failed.\\n");
         return 1;
     }
     if (!check_nested_inner_continue_does_not_escape_outer_loop()) {
