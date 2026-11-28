@@ -1228,3 +1228,12 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Test commit: `b82afc626d8275af8dac03e29b05c69f3e60ff62`.
 - **Verification:** pending exact-head CI; no local C build/test was run. This regression is committed but not verified.
 - **Next:** run the full five-platform/sanitizer CI for this exact head. If it passes, add the complementary nested-loop alternative test (inner `continue` must not become an outer-loop `continue`; inner `break` must not become an outer-loop `break`) and nested OOM rollback coverage. SEM-005 remains IN_PROGRESS; OIR remains gated.
+
+
+### SEM-005 — nested-loop control-target isolation regressions (2026-11-29)
+
+- Added `check_nested_inner_continue_does_not_escape_outer_loop()`: an inner loop has its own conditional `continue` and `break`; after the inner loop exits, the outer loop releases a persistent allocation and breaks. The test requires zero diagnostics, ensuring the inner `continue` does not become an outer-loop back-edge.
+- Together with `check_nested_inner_break_outer_backedge_release()`, coverage now checks both directions: inner-loop break release history must flow into the enclosing outer back-edge, while inner-loop continue control must remain local.
+- Test commits: `1c824e436b2decbb937a85773d9c90056ce80f65`, `b506cae44d21110977a66fd135444366857d602b`; prior positive propagation test: `b82afc626d8275af8dac03e29b05c69f3e60ff62`.
+- **Verification:** exact-head CI has not reported a run; these regressions are committed but unverified. No local C build/test was run.
+- **Next:** validate exact-head CI, then add nested-loop allocation-path OOM fault injection and a generation/rebind/alias regression. SEM-005 remains IN_PROGRESS; OIR remains gated.
