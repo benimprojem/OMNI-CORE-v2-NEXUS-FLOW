@@ -13411,12 +13411,17 @@ static void semantic_check_node(
                    effects as additional exit alternatives. This is deliberately
                    an allocation-path transfer only; ordinary semantic checking
                    and diagnostics are not replayed over the AST. */
-                if (captured && loop_frame.has_continue &&
-                    loop_frame.has_break) {
+                if (captured && after_captured && loop_frame.has_break &&
+                    (loop_frame.has_continue || !body_terminates)) {
                     AllocationPathState* composed_exits = NULL;
+                    /* after_body contains only paths that can reach the
+                       iteration boundary; terminating break/return branches
+                       are excluded by the branch snapshot merge. The explicit
+                       continue snapshot is merged above, so this set covers
+                       both continue and ordinary fallthrough back-edges. */
                     if (!semantic_allocation_paths_compose_backedge_then_exit(
                             ctx, loop_frame.break_state.allocation_paths,
-                            loop_frame.continue_state.allocation_paths,
+                            after_body.allocation_paths,
                             loop_frame.break_state.allocation_paths,
                             &composed_exits)) {
                         after_captured = 0;
