@@ -2094,6 +2094,90 @@ static int check_infinite_loop_break_allocation_effect(void) {
     return ok;
 }
 
+static int check_nested_loop_conditional_allocation_alternatives(void) {
+    const char* source =
+        "v:a = area(64); v:b = area(64); v:c = area(64); "
+        "f:cleanup(cond!bool) { "
+        "loop { "
+        "loop { free(a); break; } "
+        "if (cond) { free(b); } els { free(c); } "
+        "break; "
+        "} "
+        "}";
+    ParserContext* parser = parser_init_source(
+        "semantic-nested-loop-allocation-alternatives.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext semantic;
+    Slot* a = NULL;
+    Slot* b = NULL;
+    Slot* c = NULL;
+    Slot* cleanup = NULL;
+    SemanticFunctionAllocationAlternative* alternative;
+    size_t alternative_count = 0u;
+    int saw_a_b = 0;
+    int saw_a_c = 0;
+    int ok = 1;
+    if (!parser) return 0;
+    if (parser_run(parser) != 0 || !parser->ast_root) {
+        parser_destroy(parser);
+        return 0;
+    }
+
+    semantic_init(&semantic,
+        "semantic-nested-loop-allocation-alternatives.nxf", NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    if (semantic.error_count != 0) ok = 0;
+
+    for (Slot* slot = semantic.head; slot; slot = slot->next) {
+        if (slot->name && strcmp(slot->name, "a") == 0) a = slot;
+        else if (slot->name && strcmp(slot->name, "b") == 0) b = slot;
+        else if (slot->name && strcmp(slot->name, "c") == 0) c = slot;
+        else if (slot->name && strcmp(slot->name, "cleanup") == 0)
+            cleanup = slot;
+    }
+    if (!a || !b || !c || !cleanup ||
+        a->semantic_identity == 0u || b->semantic_identity == 0u ||
+        c->semantic_identity == 0u || !cleanup->allocation_alternatives) {
+        ok = 0;
+    } else {
+        for (alternative = cleanup->allocation_alternatives;
+             alternative; alternative = alternative->next) {
+            SemanticFunctionAllocationEffect* effect;
+            size_t effect_count = 0u;
+            int has_a = 0;
+            int has_b = 0;
+            int has_c = 0;
+            ++alternative_count;
+            for (effect = alternative->effects; effect; effect = effect->next) {
+                ++effect_count;
+                if (effect->target_slot_identity == a->semantic_identity)
+                    has_a = 1;
+                if (effect->target_slot_identity == b->semantic_identity)
+                    has_b = 1;
+                if (effect->target_slot_identity == c->semantic_identity)
+                    has_c = 1;
+            }
+            if (effect_count == 2u && has_a && has_b && !has_c)
+                saw_a_b = 1;
+            else if (effect_count == 2u && has_a && !has_b && has_c)
+                saw_a_c = 1;
+            else
+                ok = 0;
+        }
+    }
+    if (alternative_count != 2u || !saw_a_b || !saw_a_c) ok = 0;
+    if (!ok) {
+        fprintf(stderr,
+            "Nested-loop conditional allocation alternatives failed "
+            "(errors=%d, alternatives=%llu, a_b=%d, a_c=%d).\\n",
+            semantic.error_count, (unsigned long long)alternative_count,
+            saw_a_b, saw_a_c);
+    }
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
 static int check_allocation_handle_call_escape_rejection_semantics(void) {
     const char* any_parameter_call =
         "f:consume(value!any) {} "
@@ -6075,6 +6159,10 @@ int main(int argc, char** argv) {
     }
     if (!check_infinite_loop_break_allocation_effect()) {
         fprintf(stderr, "Infinite-loop break allocation effect checks failed.\\n");
+        return 1;
+    }
+    if (!check_nested_loop_conditional_allocation_alternatives()) {
+        fprintf(stderr, "Nested-loop conditional allocation alternative checks failed.\\n");
         return 1;
     }
     if (!check_allocation_handle_call_escape_rejection_semantics()) {
