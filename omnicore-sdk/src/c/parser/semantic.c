@@ -2782,6 +2782,103 @@ static int semantic_function_statement_terminates(const ASTNode* node) {
     return 0;
 }
 
+static int semantic_allocation_path_has_identity(
+    const AllocationPathState* path, const ActiveAllocation* allocation
+) {
+    const ActiveAllocation* current;
+    if (!path || !allocation) return 0;
+    for (current = path->allocations; current; current = current->next) {
+        if (current->identity == allocation->identity &&
+            current->function_depth == allocation->function_depth &&
+            current->scope_depth == allocation->scope_depth)
+            return 1;
+    }
+    return 0;
+}
+
+/* Compose one completed continue iteration with a later break iteration.
+   An allocation survives the composed path only when it is active at both
+   boundaries: an allocation absent after continue was already released, and
+   one absent after break is released by the later iteration. */
+static int semantic_allocation_paths_compose_backedge_then_exit(
+    SemanticContext* ctx,
+    const AllocationPathState* direct_exits,
+    const AllocationPathState* back_edges,
+    const AllocationPathState* later_exits,
+    AllocationPathState** output
+) {
+    AllocationPathState* head = NULL;
+    AllocationPathState* tail = NULL;
+    const AllocationPathState* back;
+    if (!ctx || !output) return 0;
+    *output = NULL;
+    if (!semantic_allocation_paths_clone(ctx, direct_exits, &head))
+        return 0;
+    for (tail = head; tail && tail->next; tail = tail->next) {}
+    for (back = back_edges; back; back = back->next) {
+        const AllocationPathState* later;
+        for (later = later_exits; later; later = later->next) {
+            AllocationPathState candidate = {0};
+            ActiveAllocation* allocation_tail = NULL;
+            const ActiveAllocation* current;
+            AllocationPathState* existing;
+            int duplicate = 0;
+            for (current = back->allocations; current; current = current->next) {
+                const ActiveAllocation* match;
+                ActiveAllocation* copy;
+                for (match = later->allocations; match; match = match->next) {
+                    if (match->identity == current->identity &&
+                        match->function_depth == current->function_depth &&
+                        match->scope_depth == current->scope_depth)
+                        break;
+                }
+                if (!match) continue;
+                copy = (ActiveAllocation*)semantic_callocate(
+                    ctx, 1u, sizeof(*copy));
+                if (!copy) {
+                    semantic_snapshot_allocations_destroy(candidate.allocations);
+                    goto allocation_failure;
+                }
+                copy->identity = current->identity;
+                copy->origin = current->origin;
+                copy->function_depth = current->function_depth;
+                copy->scope_depth = current->scope_depth;
+                if (allocation_tail) allocation_tail->next = copy;
+                else candidate.allocations = copy;
+                allocation_tail = copy;
+            }
+            for (existing = head; existing; existing = existing->next) {
+                if (semantic_allocation_path_equal(existing, &candidate)) {
+                    duplicate = 1;
+                    break;
+                }
+            }
+            if (duplicate) {
+                semantic_snapshot_allocations_destroy(candidate.allocations);
+                continue;
+            }
+            {
+                AllocationPathState* copy =
+                    (AllocationPathState*)semantic_callocate(ctx, 1u, sizeof(*copy));
+                if (!copy) {
+                    semantic_snapshot_allocations_destroy(candidate.allocations);
+                    goto allocation_failure;
+                }
+                copy->allocations = candidate.allocations;
+                if (tail) tail->next = copy;
+                else head = copy;
+                tail = copy;
+            }
+        }
+    }
+    *output = head;
+    return 1;
+allocation_failure:
+    semantic_allocation_paths_destroy(head);
+    semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+    return 0;
+}
+
 static int semantic_loop_record_control_path(
     SemanticContext* ctx, SemanticLoopControlFrame* frame, int is_break
 ) {
@@ -13318,6 +13415,26 @@ static void semantic_check_node(
                     if (!semantic_reference_init_snapshot_merge(
                             ctx, &after_body, &loop_frame.continue_state))
                         after_captured = 0;
+                }
+                /* A later iteration can take a break after an earlier
+                   iteration continued. Preserve those sequential allocation
+                   effects as additional exit alternatives. This is deliberately
+                   an allocation-path transfer only; ordinary semantic checking
+                   and diagnostics are not replayed over the AST. */
+                if (captured && loop_frame.has_continue &&
+                    loop_frame.has_break) {
+                    AllocationPathState* composed_exits = NULL;
+                    if (!semantic_allocation_paths_compose_backedge_then_exit(
+                            ctx, loop_frame.break_state.allocation_paths,
+                            loop_frame.continue_state.allocation_paths,
+                            loop_frame.break_state.allocation_paths,
+                            &composed_exits)) {
+                        after_captured = 0;
+                    } else {
+                        semantic_allocation_paths_destroy(
+                            loop_frame.break_state.allocation_paths);
+                        loop_frame.break_state.allocation_paths = composed_exits;
+                    }
                 }
                 if (captured && after_captured && body_terminates &&
                     loop->loop_type != 0)
