@@ -2790,6 +2790,51 @@ static int semantic_function_statement_terminates(const ASTNode* node) {
    An allocation survives the composed path only when it is active at both
    boundaries: an allocation absent after continue was already released, and
    one absent after break is released by the later iteration. */
+/* A release recorded on a feasible back-edge can execute again on a later
+   iteration. Ignore allocations created inside the loop body: their next
+   execution is a fresh generation, not a second release of the old one. */
+static void semantic_check_repeated_loop_releases(
+    SemanticContext* ctx, const AllocationPathState* back_edges,
+    uint32_t loop_scope_depth
+) {
+    const AllocationPathState* later_path;
+    for (later_path = back_edges; later_path; later_path = later_path->next) {
+        const ReleasedAllocation* later;
+        for (later = later_path->releases; later; later = later->next) {
+            const AllocationPathState* prior_path;
+            int already_seen = 0;
+            int repeated = 0;
+            if (later->allocation_scope_depth > loop_scope_depth) continue;
+            for (prior_path = back_edges; prior_path != later_path;
+                 prior_path = prior_path->next) {
+                if (semantic_released_allocations_contains(
+                        prior_path->releases, later->identity, later->origin)) {
+                    already_seen = 1;
+                    break;
+                }
+            }
+            if (already_seen) continue;
+            for (prior_path = back_edges; prior_path && !repeated;
+                 prior_path = prior_path->next) {
+                const ReleasedAllocation* prior;
+                for (prior = prior_path->releases; prior; prior = prior->next) {
+                    if (prior->identity == later->identity &&
+                        prior->function_depth == later->function_depth &&
+                        prior->allocation_scope_depth <= loop_scope_depth) {
+                        repeated = 1;
+                        break;
+                    }
+                }
+            }
+            if (repeated) {
+                report_error(ctx, (ASTNode*)later->origin,
+                    ERR_SEMANTIC_TYPE_MISMATCH,
+                    "free() may execute again on a later loop iteration after this allocation generation was already released; guard the release or create a fresh allocation generation.");
+            }
+        }
+    }
+}
+
 /* Compute the finite closure of allocation states reachable by taking
    one or more loop back-edges, then intersect each state with a later exit.
    Each transfer can only remove allocation identities; therefore repeated
@@ -13596,6 +13641,8 @@ static void semantic_check_node(
                 int infinite_body_exits =
                     semantic_branch_exits_loop_or_function(loop->body);
                 int terminal_body_releases_outer = 0;
+                uint32_t loop_scope_depth = (uint32_t)(
+                    ctx->current_depth < 0 ? 0 : ctx->current_depth);
                 loop_frame.parent = previous_loop;
                 ctx->active_loop = &loop_frame;
                 ctx->control_flow_terminated = 0u;
@@ -13610,6 +13657,13 @@ static void semantic_check_node(
                             ctx, &after_body, &loop_frame.continue_state))
                         after_captured = 0;
                 }
+                /* Diagnose a persistent allocation generation released
+                   on a back-edge when a later iteration can execute that release
+                   again. Loop-local generations are excluded by scope depth. */
+                if (captured && after_captured &&
+                    (loop_frame.has_continue || !body_terminates))
+                    semantic_check_repeated_loop_releases(
+                        ctx, after_body.allocation_paths, loop_scope_depth);
                 /* A later iteration can take a break after an earlier
                    iteration continued. Preserve those sequential allocation
                    effects as additional exit alternatives. This is deliberately
