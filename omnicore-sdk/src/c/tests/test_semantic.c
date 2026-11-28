@@ -2350,6 +2350,33 @@ static int check_repeated_free_across_loop_iterations(void) {
     return ok;
 }
 
+static int check_repeated_summarized_free_across_loop_iterations(void) {
+    const char* source =
+        "v:a = area(64); "
+        "f:cleanup() { free(a); } "
+        "f:run() { loop { cleanup(); continue; } }";
+    ParserContext* parser = parser_init_source(
+        "semantic-repeated-summarized-free-loop-iteration.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext semantic;
+    int ok;
+    if (!parser) return 0;
+    if (parser_run(parser) != 0 || !parser->ast_root) {
+        parser_destroy(parser);
+        return 0;
+    }
+    semantic_init(&semantic,
+        "semantic-repeated-summarized-free-loop-iteration.nxf", NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    ok = semantic.error_count > 0;
+    if (!ok)
+        fprintf(stderr,
+            "A summarized free() repeated through a loop call was not diagnosed.\\n");
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
 static int check_loop_local_allocation_fresh_generation(void) {
     const char* source =
         "f:cleanup(stop!bool) { loop { v:a = area(64); free(a); if (stop) { break; } } }";
@@ -6591,6 +6618,10 @@ int main(int argc, char** argv) {
     }
     if (!check_repeated_free_across_loop_iterations()) {
         fprintf(stderr, "Repeated-free loop-iteration checks failed.\\n");
+        return 1;
+    }
+    if (!check_repeated_summarized_free_across_loop_iterations()) {
+        fprintf(stderr, "Repeated summarized-free loop checks failed.\\n");
         return 1;
     }
     if (!check_loop_local_allocation_fresh_generation()) {
