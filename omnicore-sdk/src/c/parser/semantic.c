@@ -2782,20 +2782,6 @@ static int semantic_function_statement_terminates(const ASTNode* node) {
     return 0;
 }
 
-static int semantic_allocation_path_has_identity(
-    const AllocationPathState* path, const ActiveAllocation* allocation
-) {
-    const ActiveAllocation* current;
-    if (!path || !allocation) return 0;
-    for (current = path->allocations; current; current = current->next) {
-        if (current->identity == allocation->identity &&
-            current->function_depth == allocation->function_depth &&
-            current->scope_depth == allocation->scope_depth)
-            return 1;
-    }
-    return 0;
-}
-
 /* Compose one completed continue iteration with a later break iteration.
    An allocation survives the composed path only when it is active at both
    boundaries: an allocation absent after continue was already released, and
