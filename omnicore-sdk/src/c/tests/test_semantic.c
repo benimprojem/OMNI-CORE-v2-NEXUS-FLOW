@@ -2414,6 +2414,62 @@ static int check_multiple_backedge_allocation_effect_closure(void) {
     return ok;
 }
 
+static int check_multiple_backedge_allocation_closure_oom(void) {
+    const char* source =
+        "v:a = area(64); v:b = area(64); v:c = area(64); "
+        "f:cleanup(first!bool,second!bool) { "
+        "loop { "
+        "if (first) { free(a); continue; } "
+        "els { if (second) { free(b); continue; } "
+        "els { free(c); break; } } "
+        "} "
+        "}";
+    ParserContext* parser = parser_init_source(
+        "semantic-multiple-backedge-allocation-oom.nxf",
+        (const uint8_t*)source, strlen(source));
+    uint32_t fail_at;
+    uint32_t allocation_count;
+    int ok = 1;
+    if (!parser) return 0;
+    if (parser_run(parser) != 0 || !parser->ast_root) {
+        parser_destroy(parser);
+        return 0;
+    }
+    {
+        SemanticContext baseline;
+        semantic_init(&baseline,
+            "semantic-multiple-backedge-allocation-oom.nxf", NULL);
+        semantic_test_fail_allocation_at(&baseline, UINT32_MAX);
+        semantic_check(&baseline, (ASTNode*)parser->ast_root);
+        allocation_count =
+            semantic_test_get_allocation_attempts(&baseline);
+        if (baseline.result_status == SEMANTIC_RESULT_OUT_OF_MEMORY ||
+            allocation_count == 0u) ok = 0;
+        semantic_destroy(&baseline);
+    }
+    for (fail_at = 1u; ok && fail_at <= allocation_count; ++fail_at) {
+        SemanticContext semantic;
+        uint32_t attempts;
+        semantic_init(&semantic,
+            "semantic-multiple-backedge-allocation-oom.nxf", NULL);
+        semantic_test_fail_allocation_at(&semantic, fail_at);
+        semantic_check(&semantic, (ASTNode*)parser->ast_root);
+        attempts = semantic_test_get_allocation_attempts(&semantic);
+        if (attempts < fail_at ||
+            semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY) {
+            fprintf(stderr,
+                "Multiple-backedge OOM rollback %u/%u failed closed "
+                "(attempts=%u, status=%d).\\n",
+                fail_at, allocation_count, attempts,
+                (int)semantic.result_status);
+            ok = 0;
+        }
+        semantic_destroy(&semantic);
+    }
+    parser_destroy(parser);
+    return ok;
+}
+
 static int check_function_allocation_continue_alternatives(void) {
     const char* source =
         "v:global_area = area(64); "
@@ -6485,6 +6541,10 @@ int main(int argc, char** argv) {
     }
     if (!check_multiple_backedge_allocation_effect_closure()) {
         fprintf(stderr, "Multiple-backedge allocation effect closure checks failed.\\n");
+        return 1;
+    }
+    if (!check_multiple_backedge_allocation_closure_oom()) {
+        fprintf(stderr, "Multiple-backedge allocation closure OOM checks failed.\\n");
         return 1;
     }
     if (!check_allocation_handle_call_escape_rejection_semantics()) {
