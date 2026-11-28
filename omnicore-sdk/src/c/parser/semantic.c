@@ -2899,6 +2899,12 @@ static int semantic_allocation_paths_compose_backedge_then_exit(
                 else candidate.allocations = copy;
                 allocation_tail = copy;
             }
+            if (!semantic_released_allocations_union(
+                    ctx, current->releases, back->releases,
+                    &candidate.releases)) {
+                semantic_snapshot_allocations_destroy(candidate.allocations);
+                goto allocation_failure;
+            }
             for (existing = closure; existing; existing = existing->next) {
                 if (semantic_allocation_path_equal(existing, &candidate)) {
                     duplicate = 1;
@@ -2907,6 +2913,7 @@ static int semantic_allocation_paths_compose_backedge_then_exit(
             }
             if (duplicate) {
                 semantic_snapshot_allocations_destroy(candidate.allocations);
+                semantic_released_allocations_destroy(candidate.releases);
                 continue;
             }
             {
@@ -2914,9 +2921,11 @@ static int semantic_allocation_paths_compose_backedge_then_exit(
                     (AllocationPathState*)semantic_callocate(ctx, 1u, sizeof(*copy));
                 if (!copy) {
                     semantic_snapshot_allocations_destroy(candidate.allocations);
+                    semantic_released_allocations_destroy(candidate.releases);
                     goto allocation_failure;
                 }
                 copy->allocations = candidate.allocations;
+                copy->releases = candidate.releases;
                 if (closure_tail) closure_tail->next = copy;
                 else closure = copy;
                 closure_tail = copy;
@@ -2960,6 +2969,12 @@ static int semantic_allocation_paths_compose_backedge_then_exit(
                 else candidate.allocations = copy;
                 allocation_tail = copy;
             }
+            if (!semantic_released_allocations_union(
+                    ctx, current->releases, exit_path->releases,
+                    &candidate.releases)) {
+                semantic_snapshot_allocations_destroy(candidate.allocations);
+                goto allocation_failure;
+            }
             for (existing = result; existing; existing = existing->next) {
                 if (semantic_allocation_path_equal(existing, &candidate)) {
                     duplicate = 1;
@@ -2968,6 +2983,7 @@ static int semantic_allocation_paths_compose_backedge_then_exit(
             }
             if (duplicate) {
                 semantic_snapshot_allocations_destroy(candidate.allocations);
+                semantic_released_allocations_destroy(candidate.releases);
                 continue;
             }
             {
@@ -2975,9 +2991,11 @@ static int semantic_allocation_paths_compose_backedge_then_exit(
                     (AllocationPathState*)semantic_callocate(ctx, 1u, sizeof(*copy));
                 if (!copy) {
                     semantic_snapshot_allocations_destroy(candidate.allocations);
+                    semantic_released_allocations_destroy(candidate.releases);
                     goto allocation_failure;
                 }
                 copy->allocations = candidate.allocations;
+                copy->releases = candidate.releases;
                 if (result_tail) result_tail->next = copy;
                 else result = copy;
                 result_tail = copy;
