@@ -22,7 +22,8 @@ static void semantic_allocation_paths_destroy(AllocationPathState* paths);
 static void semantic_snapshot_allocations_destroy(ActiveAllocation* allocations);
 static void semantic_released_allocations_destroy(ReleasedAllocation* releases);
 static int semantic_released_allocations_contains(
-    const ReleasedAllocation* list, uint64_t identity, const ASTNode* origin
+    const ReleasedAllocation* list, uint64_t identity, const ASTNode* origin,
+    uint32_t function_depth, uint32_t allocation_scope_depth
 );
 static int semantic_released_allocations_union(
     SemanticContext* ctx, const ReleasedAllocation* left,
@@ -2816,7 +2817,8 @@ static void semantic_check_repeated_loop_releases(
             for (prior_path = back_edges; prior_path != later_path;
                  prior_path = prior_path->next) {
                 if (semantic_released_allocations_contains(
-                        prior_path->releases, later->identity, later->origin)) {
+                        prior_path->releases, later->identity, later->origin,
+                        later->function_depth, later->allocation_scope_depth)) {
                     already_seen = 1;
                     break;
                 }
@@ -3176,10 +3178,13 @@ allocation_failure:
 
 static int semantic_released_allocations_contains(
     const ReleasedAllocation* list, uint64_t identity,
-    const ASTNode* origin
+    const ASTNode* origin, uint32_t function_depth,
+    uint32_t allocation_scope_depth
 ) {
     for (; list; list = list->next)
-        if (list->identity == identity && list->origin == origin) return 1;
+        if (list->identity == identity && list->origin == origin &&
+            list->function_depth == function_depth &&
+            list->allocation_scope_depth == allocation_scope_depth) return 1;
     return 0;
 }
 
@@ -3195,7 +3200,8 @@ static int semantic_released_allocations_union(
     for (source = right; source; source = source->next) {
         ReleasedAllocation* copy;
         if (semantic_released_allocations_contains(
-                head, source->identity, source->origin)) continue;
+                head, source->identity, source->origin,
+                source->function_depth, source->allocation_scope_depth)) continue;
         copy = (ReleasedAllocation*)semantic_callocate(ctx, 1u, sizeof(*copy));
         if (!copy) {
             semantic_released_allocations_destroy(head);
@@ -3293,7 +3299,8 @@ static int semantic_allocation_path_equal(
     if (left_release_count != right_release_count) return 0;
     for (released = left->releases; released; released = released->next)
         if (!semantic_released_allocations_contains(
-                right->releases, released->identity, released->origin))
+                right->releases, released->identity, released->origin,
+                released->function_depth, released->allocation_scope_depth))
             return 0;
     return 1;
 }
