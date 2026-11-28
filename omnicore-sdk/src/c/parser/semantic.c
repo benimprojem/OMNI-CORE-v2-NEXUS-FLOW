@@ -19,6 +19,10 @@ static void semantic_check_scope_allocations_closed(
 );
 static void exit_scope_internal(SemanticContext* ctx, int explicitly_halted);
 static void semantic_allocation_paths_destroy(AllocationPathState* paths);
+static void semantic_snapshot_allocations_destroy(ActiveAllocation* allocations);
+static int semantic_allocation_path_equal(
+    const AllocationPathState* left, const AllocationPathState* right
+);
 static int semantic_allocation_paths_clone(
     SemanticContext* ctx, const AllocationPathState* source,
     AllocationPathState** output
