@@ -1142,3 +1142,19 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - A plain alternative merge is not the required operation. Re-running the ordinary semantic walk over the AST would also risk duplicate diagnostics and repeated mutation of symbol/borrow state.
 - **Implementation constraint:** introduce an allocation-effect/back-edge fixed-point analysis (or an equivalent isolated abstract transfer pass) that composes allocation identities across iterations, preserves zero-iteration exits only for conditional loops, and keeps nested-loop break/continue targets local. Do not mark this item verified until regression coverage includes direct-break, continue-then-break, multiple back-edges, nested loops, repeated-free detection, and OOM rollback.
 - **Status:** implementation audit complete; fixed-point/back-edge transfer is still OPEN. No behavior change is claimed in this checkpoint.
+
+
+### SEM-005 — continue-to-break allocation-effect composition (2026-11-28)
+
+- Added an allocation-path transfer that composes a captured `continue` back-edge with a later captured `break` exit without replaying the semantic AST walk. A composed path retains only allocation identities active at both boundaries, so releases from the first iteration and the later break iteration accumulate in one function-exit alternative.
+- Added `check_continue_then_break_allocation_effect_composition()` for:
+  ```nexus
+  loop {
+      if (cond) { free(a); continue; }
+      els { free(b); break; }
+  }
+  ```
+  Expected function-summary alternatives: `{b}` for a direct break and `{a,b}` for continue followed by break.
+- Implementation commit: `67cdc036e1bfe6718bdb892a512b1b995791fe74`; cleanup/prototype commits: `e8f989abe6fd873c80d1aa763000db42b1b82c59`, `009139f1ccd41b4cfb32fb7a6c3864292f7a6fe6`; regression commit: `b03dd4c7c2a7913f94741d8ea59ebd2fe05275f2`.
+- Exact-head workflow lookup returned no runs yet. The change and regression are committed but **not verified**; no local build/test execution was available in this pass.
+- **Known remaining scope:** this first transfer composes one explicit continue edge with one later break edge. It is not yet a general fixed-point closure: multiple continue iterations, ordinary fallthrough back-edges, loop-local re-allocation/repeated-free diagnostics, and nested-loop composition still require dedicated modeling and regressions. SEM-005 remains IN_PROGRESS; OIR remains gated.
