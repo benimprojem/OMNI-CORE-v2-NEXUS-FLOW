@@ -5312,19 +5312,44 @@ static uint64_t semantic_register_allocation(
 }
 
 static int semantic_release_allocation(
-    SemanticContext* ctx, uint64_t identity
+    SemanticContext* ctx, uint64_t identity, const ASTNode* release_origin
 ) {
     AllocationPathState* path;
+    ReleasedAllocation* pending = NULL;
+    ReleasedAllocation* pending_tail = NULL;
     if (!ctx || identity == 0u || !ctx->allocation_paths) return 0;
-    /* Validate first: no path is mutated unless every path owns this identity. */
+    /* Validate and stage every release event before mutating any feasible path. */
     for (path = ctx->allocation_paths; path; path = path->next) {
         ActiveAllocation* current;
+        ReleasedAllocation* event;
         for (current = path->allocations; current; current = current->next)
             if (current->identity == identity) break;
-        if (!current) return 0;
+        if (!current) {
+            semantic_released_allocations_destroy(pending);
+            return 0;
+        }
+        event = (ReleasedAllocation*)semantic_callocate(ctx, 1u, sizeof(*event));
+        if (!event) {
+            semantic_released_allocations_destroy(pending);
+            semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+            return 0;
+        }
+        event->identity = identity;
+        event->origin = release_origin;
+        event->function_depth = current->function_depth;
+        event->allocation_scope_depth = current->scope_depth;
+        if (pending_tail) pending_tail->next = event;
+        else pending = event;
+        pending_tail = event;
     }
+    /* Commit the staged release event and remove the active generation on
+       every path. No allocation can fail after this point. */
     for (path = ctx->allocation_paths; path; path = path->next) {
+        ReleasedAllocation* event = pending;
         ActiveAllocation** link = &path->allocations;
+        pending = pending->next;
+        event->next = path->releases;
+        path->releases = event;
         while (*link) {
             ActiveAllocation* current = *link;
             if (current->identity == identity) {
@@ -13902,7 +13927,7 @@ static void semantic_check_node(
                                feasible allocation path or leak into a function
                                summary as though the release had succeeded. */
                             if (release_allowed)
-                                (void)semantic_release_allocation(ctx, identity);
+                                (void)semantic_release_allocation(ctx, identity, node);
                         }
                     } else if (value) {
                         const char* value_type = get_expr_type(ctx, value);
