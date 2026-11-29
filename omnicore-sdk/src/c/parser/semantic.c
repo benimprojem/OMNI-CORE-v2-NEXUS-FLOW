@@ -1134,12 +1134,40 @@ static Slot* semantic_find_borrow_slot_by_identity(
     return NULL;
 }
 
+static int semantic_slot_is_live(
+    const SemanticContext* ctx, const Slot* candidate
+) {
+    const Slot* slot;
+    if (!ctx || !candidate) return 0;
+    for (slot = ctx->head; slot; slot = slot->next)
+        if (slot == candidate) return 1;
+    return 0;
+}
+
+static void semantic_snapshot_borrow_origins_prune_dead_owners(
+    const SemanticContext* ctx, BorrowOrigin** origins
+) {
+    BorrowOrigin** link;
+    if (!origins) return;
+    link = origins;
+    while (*link) {
+        BorrowOrigin* current = *link;
+        if (current->owner && !semantic_slot_is_live(ctx, current->owner)) {
+            *link = current->next;
+            free(current->path);
+            free(current);
+        } else {
+            link = &current->next;
+        }
+    }
+}
+
 static void semantic_release_borrow_binding(
     SemanticContext* ctx, Slot* borrower
 ) {
     Slot* owner;
     BorrowOrigin* origin;
-    if (!borrower) return;
+    if (!semantic_slot_is_live(ctx, borrower)) return;
 
     /* Release descendants first, independent of Slot list/declaration order. */
     if (ctx && borrower->borrow_identity != 0u) {
@@ -1165,7 +1193,9 @@ static void semantic_release_borrow_binding(
         while (origin) {
             BorrowOrigin* next = origin->next;
             owner = origin->owner;
-            if (owner && origin->kind == 1u) {
+            if (owner && !semantic_slot_is_live(ctx, owner))
+                owner = NULL;
+            if (owner && origin->kind == 1u)
                 if (owner->shared_borrow_count > 0u)
                     --owner->shared_borrow_count;
             } else if (owner && origin->kind == 2u) {
@@ -1194,6 +1224,7 @@ static void semantic_release_borrow_binding(
         return;
     }
     owner = borrower->borrowed_from;
+    if (owner && !semantic_slot_is_live(ctx, owner)) owner = NULL;
     if (!owner) {
         free(borrower->borrow_path);
         borrower->borrow_path = NULL;
@@ -2392,24 +2423,27 @@ static void semantic_reference_init_snapshot_restore_take(
        Move it back into the context without requesting another allocation. */
     for (index = 0u; index < snapshot->count; ++index) {
         Slot* slot = snapshot->entries[index].slot;
-        if (slot) semantic_release_borrow_binding(ctx, slot);
+        if (semantic_slot_is_live(ctx, slot))
+            semantic_release_borrow_binding(ctx, slot);
     }
     for (index = 0u; index < snapshot->count; ++index) {
         Slot* slot = snapshot->entries[index].slot;
         BorrowOrigin* restored = snapshot->entries[index].borrow_origins;
         const BorrowOrigin* origin;
         snapshot->entries[index].borrow_origins = NULL;
-        if (!slot) {
+        if (!semantic_slot_is_live(ctx, slot)) {
             semantic_snapshot_borrow_origins_destroy(restored);
             continue;
         }
+        semantic_snapshot_borrow_origins_prune_dead_owners(ctx, &restored);
         slot->borrow_origins = restored;
         if (restored) {
             slot->borrowed_from = restored->owner;
             slot->borrow_kind = restored->kind;
             slot->borrow_path = restored->path;
             for (origin = restored; origin; origin = origin->next) {
-                if (!origin->owner) continue;
+                if (!origin->owner ||
+                    !semantic_slot_is_live(ctx, origin->owner)) continue;
                 if (origin->kind == 1u &&
                     origin->owner->shared_borrow_count < UINT32_MAX)
                     ++origin->owner->shared_borrow_count;
@@ -2417,7 +2451,9 @@ static void semantic_reference_init_snapshot_restore_take(
                     origin->owner->mutable_borrow_active = 1u;
             }
         }
-        slot->borrow_origin = snapshot->entries[index].borrow_origin;
+        slot->borrow_origin =
+            semantic_slot_is_live(ctx, snapshot->entries[index].borrow_origin)
+                ? snapshot->entries[index].borrow_origin : NULL;
         slot->borrow_suspended_by_identity =
             snapshot->entries[index].borrow_suspended_by_identity;
         slot->is_initialized = snapshot->entries[index].is_initialized;
@@ -2486,16 +2522,18 @@ static void semantic_reference_init_snapshot_restore(
        in Slot-list order. */
     for (index = 0u; index < snapshot->count; ++index) {
         Slot* slot = snapshot->entries[index].slot;
-        if (slot) semantic_release_borrow_binding(ctx, slot);
+        if (semantic_slot_is_live(ctx, slot))
+            semantic_release_borrow_binding(ctx, slot);
     }
     for (index = 0u; index < snapshot->count; ++index) {
         Slot* slot = snapshot->entries[index].slot;
         BorrowOrigin* restored = restored_sets[index];
         const BorrowOrigin* origin;
-        if (!slot) {
+        if (!semantic_slot_is_live(ctx, slot)) {
             semantic_snapshot_borrow_origins_destroy(restored);
             continue;
         }
+        semantic_snapshot_borrow_origins_prune_dead_owners(ctx, &restored);
         slot->borrow_origins = restored;
         if (restored) {
             slot->borrowed_from = restored->owner;
