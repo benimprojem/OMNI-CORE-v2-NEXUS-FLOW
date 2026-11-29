@@ -1486,9 +1486,40 @@ Fonksiyon içindeki yerel isimler fonksiyonun ve iç blokların kapsam kurallar�
 
 ## 18.6 Varsayılan parametreler
 
-Varsayılan parametre değerlerinin tam yazım biçimi ve değerlendirme kuralları bu sürümde kesinleştirilmemiştir.
+Bir parametreye `:` ardından ifade yazılarak varsayılan değer atanabilir. Parametre adı ve tür ayıracı kullanımı, fonksiyon bildirimindeki diğer parametrelerle aynıdır:
 
-**Durum:** Kısmen tanımlı. Kesinleşmemiş bir default-parametre biçimi geçerli Nexus Flow sözdizimi olarak kullanılmamalıdır.
+~~~nxf
+f:sum(a!i32, b:10)!i32 {
+    ret a + b;
+}
+
+sum(5);       # b varsayılan olarak 10 olur
+sum(5, 20);   # b açıkça 20 verildiği için varsayılan kullanılmaz
+sum(a:5);     # İsimli argümanla da varsayılan kullanılabilir
+~~~
+
+Kurallar:
+
+- Varsayılan değeri olmayan parametreler zorunludur.
+- Varsayılan değerli parametreler, parametre listesinin sonunda kesintisiz bir bölüm oluşturmalıdır.
+- Varsayılan değerli bir parametreden sonra zorunlu parametre yazılamaz.
+- Çağrıda varsayılan değerli parametreler atlanabilir; zorunlu parametrelerin tamamı sağlanmalıdır.
+- Açıkça verilen konumsal veya isimli argüman, varsayılan değerin yerine geçer ve normal tür kontrolünden geçer.
+- Varsayılan ifade, çağrı için argümanlar bağlandıktan sonra çağrı noktasında değerlendirilir. Önceki parametrelere yapılan referanslar, o çağrıda bağlanan önceki argüman değerlerini ifade eder.
+- Varsayılan ifadeler her çağrıda ihtiyaç duyulduklarında değerlendirilir; derleme zamanında sabitlenmiş tek bir değer olarak kabul edilmez.
+
+~~~nxf
+f:configure(width!i32, height:width)!i32 {
+    ret width * height;
+}
+
+configure(8);          # height, bu çağrıda width değerinden türetilir
+configure(8, 4);        # height için varsayılan ifade çalıştırılmaz
+~~~
+
+**Modül sınırı:** Aynı modülde tanımlanmış fonksiyonlar için Parser ve Semantic varsayılan parametre sözleşmesini doğrular. Varsayılan ifadelerin modül arayüzü üzerinden başka modüle taşınması, OIR/Module Interface şemasında ifade taşıma biçimi tanımlandığında etkinleşecektir; bu aşamada modüller arası varsayılan değer aktarımı tamamlanmış sayılmaz.
+
+**Durum:** Sözdizimi ve Semantic kuralları tanımlı; çağrı noktasında ifade genişletme ve modüller arası taşıma OIR aşamasına bağlıdır.
 
 ## 18.7 Fonksiyon tipi ve callback
 
