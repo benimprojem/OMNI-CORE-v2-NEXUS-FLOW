@@ -510,7 +510,35 @@ struct: Point {
 }
 ~~~
 
-Struct, birden fazla isimlendirilmiş alanı tek bir tip altında toplar. Alanlar v: ile bildirilir.
+Struct, birden fazla isimlendirilmiş alanı tek bir tip altında toplar. Alanlar v: ile bildirilir. Alan sırası Semantic metadata içinde korunur.
+
+Packed Struct şu biçimde bildirilir:
+
+~~~nxf
+!struct PacketHeader {
+    v:kind!u8,
+    v:length!u32
+}
+~~~
+
+`!struct` Struct tipine packed niteliği verir. Semantic aşaması bu niteliği ve alan sırasını saklar; kesin byte offset/alignment hesabı target layout aşamasına aittir.
+
+By-value recursive aggregate layout geçersizdir:
+
+~~~nxf
+struct:Node {
+    v:next!Node
+}
+~~~
+
+Raw pointer veya dinamik array indirection'ı layout döngüsünü kırar. Sabit boyutlu array ise by-value depolama olduğundan recursive cycle'ı kırmaz:
+
+~~~nxf
+struct:Node {
+    v:next!*Node,
+    v:children[]!Node
+}
+~~~
 
 Hatalı örnek:
 
