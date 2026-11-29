@@ -3853,6 +3853,12 @@ static int check_array_type_semantics(void) {
     const char* array_assignment_shape_mismatch =
         "f:main() { v:source[2][2]!i32; "
         "v:target[2][3]!i32 = source; }";
+    const char* array_assignment_matching_shape =
+        "f:main() { v:source[2][2]!i32; "
+        "v:target[2][2]!i32 = source; }";
+    const char* array_reassignment_shape_mismatch =
+        "f:main() { v:source[2][2]!i32; v:target[2][3]!i32; "
+        "target = source; }";
     const char* call_element_mismatch =
         "f:take(values:i32[4]) {} f:main() { v:wrong[4]!f32; take(wrong); }";
     const char* call_extent_mismatch =
@@ -3894,6 +3900,8 @@ static int check_array_type_semantics(void) {
         check_source(missing_matrix_dimension,2) &&
         check_source(extra_matrix_dimension,2) &&
         check_source(array_assignment_shape_mismatch,1) &&
+        check_source(array_assignment_matching_shape,0) &&
+        check_source(array_reassignment_shape_mismatch,1) &&
         check_source(call_element_mismatch,1) &&
         check_source(call_extent_mismatch,1) &&
         check_source(call_rank_mismatch,1) &&
