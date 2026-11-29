@@ -172,8 +172,20 @@ OccModuleInterfaceStatus occ_module_interface_build(
         if (relation->related_symbol_id > semantic_result->symbol_count)
             goto invalid_semantic_result;
         if (relation->related_symbol_id != 0u &&
-            !selected_symbols[relation->related_symbol_id]) continue;
-        status = append_relation(relation, out_interface);
+            !selected_symbols[relation->related_symbol_id] &&
+            relation->kind != SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER)
+            continue;
+        if (relation->kind == SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER &&
+            relation->related_symbol_id != 0u &&
+            !selected_symbols[relation->related_symbol_id]) {
+            /* Parameter symbols are local implementation details. Publish the
+               ordered name/type/node contract, but not a dangling private ID. */
+            SemanticResultRelation published = *relation;
+            published.related_symbol_id = 0u;
+            status = append_relation(&published, out_interface);
+        } else {
+            status = append_relation(relation, out_interface);
+        }
         if (status != OCC_MODULE_INTERFACE_OK) goto fail;
         status = select_type_closure(semantic_result, out_interface,
             selected_types, relation->type_id);
