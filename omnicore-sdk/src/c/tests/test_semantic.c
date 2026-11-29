@@ -965,7 +965,7 @@ static int check_packed_struct_metadata_semantics(void) {
     const char* source =
         "!struct Packed { v:first!u8, v:second!u32 } "
         "struct Normal { v:first!u8, v:second!u32 } "
-        "union Overlay { v:word!u32, v:half!u16 }";
+        "union: Overlay { v:word!u32, v:half!u16 }";
     ParserContext* parser = parser_init_source(
         "semantic-packed-struct-metadata.nxf",
         (const uint8_t*)source, strlen(source));
