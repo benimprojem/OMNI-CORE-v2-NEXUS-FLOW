@@ -1434,3 +1434,10 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Test commit: `c6d98c9b25062b2acfe66a1da39e2701c67ac0ec`.
 - This complements the direct OIR Semantic AST cross-table test and the imported-call adapter regressions. The new round-trip test is committed but has not been executed; exact-head build/CTest/ASan/UBSan/Valgrind evidence is still required.
 - Group receiver audit: existing regressions cover inferred/explicit `self`, wrong receiver type, `self` not first, static/instance call-form mismatch, hidden receiver naming, positional/named mapping and defaulted method arguments. The local receiver path is sufficiently covered at source level; no duplicate validator or receiver rewrite is warranted.
+### SEM-007 — Extern call-binding regression coverage (2026-11-29)
+
+- Existing extern tests covered declaration ordering, value/raw-pointer signatures and safe-reference/ABI boundary rejection, but did not directly exercise the shared call validator with an extern declaration.
+- Added direct extern-call regressions for an omitted trailing default parameter, a missing required parameter supplied only by name, a valid variadic tail, and a variadic call missing its fixed parameter.
+- Test commit: `611a1dc51ea6b4c6e49bba3fd374a9e4d6eeb8c3`.
+- The implementation path already routes extern function slots through `semantic_validate_call_arguments()` and retains their AST declaration for parameter-name/default lookup. No separate extern validator was introduced.
+- Tests are committed but unexecuted. Exact-head CI, build, CTest, ASan/UBSan and Valgrind remain pending.
