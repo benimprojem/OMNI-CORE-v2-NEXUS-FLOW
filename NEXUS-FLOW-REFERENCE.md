@@ -632,7 +632,7 @@ v:point = Point {
 
 Struct değeri oluşturulurken alanlar alan_adı = ifade biçiminde başlatılır. Struct tanımındaki alan bildirimiyle literal alan başlatımı birbirinden farklıdır.
 
-**Durum:** Struct, Union, Enum, temel NewType ve Struct literal biçimleri tanımlı; bazı aggregate NewType varyantları kısmen tanımlı.
+**Durum:** Struct/Union/Enum bildirimleri, payload constructor'ları, discriminant progression, Struct literal ve packed Struct biçimleri tanımlıdır. By-value recursive layout yasaktır; pointer/dinamik array indirection'ı döngüyü kırar. Kesin alan offset/alignment bilgisi target ABI/layout aşamasına aittir. Aggregate tabanlı NewType varyantlarının tümü bu sürümde tanımlı değildir.
 
 ---
 
