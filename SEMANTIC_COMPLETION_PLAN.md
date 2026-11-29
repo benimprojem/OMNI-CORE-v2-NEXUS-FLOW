@@ -1391,3 +1391,11 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 
 
 - Added a direct cross-table OIR verifier regression: a FUNCTION_PARAMETER relation whose AST node is AST_VARIADIC_PARAM (104), with zero type ID, must pass `oir_semantic_ast_validate_references()`. Test commit: `6d06997cccb629bf6e0642e85bcccfb27c62759d`. This test is committed but not yet executed; exact-head CI remains the acceptance gate.
+
+
+### SEM-007 — Call diagnostic source-location coverage (2026-11-29)
+
+- Added exact line/column assertions for unknown named-argument and named-argument type-mismatch diagnostics. Both must point to the named argument label, not the entire call expression or its value expression.
+- Test commits: `d13c503475934fe919dd9545468b3cae67a587e3`, followed by fixture-string correction `885528b3c88e7922e8a61e5c127c257f84d50fea`.
+- Parser source audit confirms `AST_NAMED_ARG` is stamped from the label token, and Semantic reports these failures at that argument node. The exact-column regression now guards this contract.
+- Not yet executed; keep SEM-007 IN_PROGRESS until build, CTest, sanitizer and Valgrind results are available.
