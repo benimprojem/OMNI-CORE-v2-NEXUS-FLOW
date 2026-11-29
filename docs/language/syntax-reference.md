@@ -1377,7 +1377,10 @@ Parser pointer/reference yazımlarını type-name string alanlarında korur. Bu,
 ```nexus
 v:carp = f:(a, b) > a * b;
 v:kare = f:(a) > a * a;
+v:topla = f:(a!i32, b:10) > a + b;
 ```
+
+Lambda parametreleri de isimli fonksiyon parametreleriyle aynı varsayılan değer biçimini kullanır. `b:10` varsayılan initializer'ıdır; default parametreler listenin sonunda kesintisiz bir suffix oluşturur ve zorunlu parametre daha sonra gelemez. Varsayılan ifade yalnızca çağrıda ilgili argüman verilmediğinde değerlendirilir. Lambda parametreleri için Parser AST ve Semantic sıralama kontrolü uygulanır; lambda değerlerinin callback tipine bağlanması ve çağrılabilir değer olarak çalıştırılması ayrı callback/closure sözleşmesine tabidir.
 
 Bu biçim AST içinde `AST_LAMBDA` olarak tutulur; `body_is_expression` işaretlenir ve `body` doğrudan ifade düğümüdür. Parser bu ifade için sentetik `AST_RETURN` üretmez. Blok gövdeli anonim fonksiyon (`f:(a,b) { ... }`) ise `AST_LAMBDA` olarak kalır ve dönüş gerektiğinde blok içinde açık `ret` kullanılır. İfade gövdesinin dönüş tipi Semantic aşamasında çıkarılır/doğrulanır; Parser veya AST varlığı tek başına bu tip kontrolünün tamamlandığı anlamına gelmez.
 
