@@ -2535,12 +2535,15 @@ static void semantic_reference_init_snapshot_restore(
         }
         semantic_snapshot_borrow_origins_prune_dead_owners(ctx, &restored);
         slot->borrow_origins = restored;
+        semantic_snapshot_borrow_origins_prune_dead_owners(ctx, &restored);
+        slot->borrow_origins = restored;
         if (restored) {
             slot->borrowed_from = restored->owner;
             slot->borrow_kind = restored->kind;
             slot->borrow_path = restored->path;
             for (origin = restored; origin; origin = origin->next) {
-                if (!origin->owner) continue;
+                if (!origin->owner ||
+                    !semantic_slot_is_live(ctx, origin->owner)) continue;
                 if (origin->kind == 1u &&
                     origin->owner->shared_borrow_count < UINT32_MAX)
                     ++origin->owner->shared_borrow_count;
@@ -2548,7 +2551,9 @@ static void semantic_reference_init_snapshot_restore(
                     origin->owner->mutable_borrow_active = 1u;
             }
         }
-        slot->borrow_origin = snapshot->entries[index].borrow_origin;
+        slot->borrow_origin =
+            semantic_slot_is_live(ctx, snapshot->entries[index].borrow_origin)
+                ? snapshot->entries[index].borrow_origin : NULL;
         slot->borrow_suspended_by_identity =
             snapshot->entries[index].borrow_suspended_by_identity;
         slot->is_initialized = snapshot->entries[index].is_initialized;
