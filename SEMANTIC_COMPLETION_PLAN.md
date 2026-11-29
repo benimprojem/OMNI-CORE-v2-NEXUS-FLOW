@@ -34,7 +34,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 5 | SEM-005 | Pointer, reference, borrow, lifetime and initialization | VERIFIED | SEM-001–004 |
 | 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | VERIFIED | SEM-003–005 |
 | 7 | SEM-007 | Function, Group, method and call binding | VERIFIED | SEM-001–006 |
-| 8 | SEM-008 | Lambda, callback and function-value semantics | AUDIT_REQUIRED | SEM-005, SEM-007 |
+| 8 | SEM-008 | Lambda, callback and function-value semantics | IN_PROGRESS | SEM-005, SEM-007 |
 | 9 | SEM-009 | Ownership, move/copy, Handler and relocation | AUDIT_REQUIRED | SEM-005–008 |
 | 10 | SEM-010 | Control-flow and path-sensitive validation | AUDIT_REQUIRED | SEM-005–009 |
 | 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | AUDIT_REQUIRED | SEM-001–010 |
@@ -204,6 +204,15 @@ The order below is a dependency order. Audit results may mark an item already im
 - Positive tests: valid capture, non-capturing callback, supported callback invocation and known return-origin propagation.
 - Negative tests: illegal capture, mismatched signature, unknown return provenance where safety requires rejection, invalid callback escape.
 - Accept when: every supported callback form has a type and lifetime contract; unsupported closure semantics are explicitly deferred rather than guessed.
+
+### SEM-008 — Lambda capture contract (2026-11-30)
+
+- Normative syntax: `f:[value, &borrowed](params) > expression` and block-bodied equivalent.
+- Capture is explicit only. An omitted capture list is empty; implicit outer-scope capture is rejected.
+- `[name]` copies a copyable value into the closure. `[&name]` borrows the outer binding and is valid only while the closure cannot outlive that binding.
+- Duplicate captures are invalid. Lambda parameters shadow same-named outer bindings without capturing them.
+- Allocation/ownership handles and already-borrowed safe references are not eligible for ordinary value capture. Ownership transfer into a closure is deferred until deterministic closure destruction/drop semantics are specified; do not overload the existing `_>` relocation operator.
+- The syntax reference examples are normative. Parser/AST/Semantic implementation, negative diagnostics, OOM handling, and CI remain open. SEM-008 stays `IN_PROGRESS`; this documentation checkpoint is not a verification claim.
 
 ### SEM-009 — Ownership, move/copy, Handler and relocation
 - Inspect: single-owner rules, explicit `copy(...)`, moved-from invalidation, Handler table lifetime, `<-`, `->`, `_>`, forward target binding and cleanup.
