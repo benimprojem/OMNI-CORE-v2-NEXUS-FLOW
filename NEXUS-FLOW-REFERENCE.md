@@ -531,7 +531,7 @@ union: Register32 {
 }
 ~~~
 
-Union, aynı bellek alanını paylaşan alternatif alanları tanımlar. Alanlar v: ile bildirilir. Bellek yerleşimi ve alan erişim kuralları ilgili tip kurallarına bağlıdır.
+Union, aynı bellek alanını paylaşan alternatif alanları tanımlar. Alanlar v: ile bildirilir. Semantic analiz her üye erişiminde bildirilen alan tipini denetler; C-like düşük seviyeli kullanım gereği aktif üye takibi yapmaz ve bir üyeye yazdıktan sonra başka bir üyeden okuma kullanımını kabul eder. Bu davranış tagged union değildir. Aktif varyantın güvenli biçimde izlenmesi gerekiyorsa payload'lı Enum tercih edilmelidir. Alan boyutu, hizalama ve kesin bellek yerleşimi target ABI/OIR sözleşmesinin konusudur; bu dil seviyesi tanım belirli bir byte layout garantisi vermez.
 
 ## 9.3 Enum
 
