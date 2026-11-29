@@ -1637,12 +1637,22 @@ static int check_named_function_callback_value_semantics(void) {
         "f:first(id!u32)!bool { ret true; } "
         "f:second(id!u32)!bool { ret false; } "
         "f:main(id!u32) { v:callback!Callback = first; callback = second; callback(id); }";
+    /* Lambda closure signatures/capture lifetime are not yet a normative
+       callback contract. Keep them from entering typed callback slots or
+       being invoked through an inferred any binding. */
+    const char* typed_callback_rejects_lambda =
+        "nt:Callback = f:(id!u32)!bool; "
+        "f:main() { v:callback!Callback = f:(id!u32) > true; }";
+    const char* inferred_lambda_value_is_not_callable =
+        "f:main() { v:callback = f:(id!u32) > true; callback(1); }";
     return check_source(exact_named_function_value, 0) &&
         check_source(exact_direct_callback_value, 0) &&
         check_source(mismatched_parameter_type, 1) &&
         check_source(mismatched_return_type, 1) &&
         check_source(mismatched_parameter_name, 1) &&
-        check_source(callback_reassignment_from_function, 0);
+        check_source(callback_reassignment_from_function, 0) &&
+        check_source(typed_callback_rejects_lambda, 1) &&
+        check_source(inferred_lambda_value_is_not_callable, 1);
 }
 
 static int check_variadic_argument_safety_semantics(void) {
