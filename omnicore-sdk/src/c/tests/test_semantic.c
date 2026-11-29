@@ -964,15 +964,18 @@ static int check_postfix_semantics(void) {
 static int check_packed_struct_metadata_semantics(void) {
     const char* source =
         "!struct Packed { v:first!u8, v:second!u32 } "
-        "struct Normal { v:first!u8, v:second!u32 }";
+        "struct Normal { v:first!u8, v:second!u32 } "
+        "union Overlay { v:word!u32, v:half!u16 }";
     ParserContext* parser = parser_init_source(
         "semantic-packed-struct-metadata.nxf",
         (const uint8_t*)source, strlen(source));
     SemanticContext semantic;
     Slot* packed = NULL;
     Slot* normal = NULL;
+    Slot* overlay = NULL;
     FieldInfo* field;
     int field_count = 0;
+    int union_field_count = 0;
     int ok = 1;
     if (!parser) return 0;
     if (parser_run(parser) != 0 || !parser->ast_root) {
@@ -986,10 +989,13 @@ static int check_packed_struct_metadata_semantics(void) {
             packed = slot;
         else if (slot->name && strcmp(slot->name, "Normal") == 0)
             normal = slot;
+        else if (slot->name && strcmp(slot->name, "Overlay") == 0)
+            overlay = slot;
     }
     if (semantic.error_count != 0 || !packed || !normal ||
         packed->kind != SLOT_STRUCT || normal->kind != SLOT_STRUCT ||
-        packed->is_packed != 1 || normal->is_packed != 0)
+        packed->is_packed != 1 || normal->is_packed != 0 ||
+        !overlay || overlay->kind != SLOT_UNION || overlay->is_packed != 0)
         ok = 0;
     if (packed) {
         for (field = packed->fields; field; field = field->next) {
@@ -1005,11 +1011,26 @@ static int check_packed_struct_metadata_semantics(void) {
         }
         if (field_count != 2) ok = 0;
     }
+    if (overlay) {
+        for (field = overlay->fields; field; field = field->next) {
+            if (union_field_count == 0 &&
+                (!field->name || strcmp(field->name, "word") != 0 ||
+                 !field->type_name || strcmp(field->type_name, "u32") != 0))
+                ok = 0;
+            else if (union_field_count == 1 &&
+                (!field->name || strcmp(field->name, "half") != 0 ||
+                 !field->type_name || strcmp(field->type_name, "u16") != 0))
+                ok = 0;
+            ++union_field_count;
+        }
+        if (union_field_count != 2) ok = 0;
+    }
     if (!ok) {
         fprintf(stderr,
-            "Packed Struct metadata failed (errors=%d, packed=%d, normal=%d, fields=%d).\\n",
+            "Aggregate metadata failed (errors=%d, packed=%d, normal=%d, struct-fields=%d, union-kind=%d, union-fields=%d).\\n",
             semantic.error_count, packed ? packed->is_packed : -1,
-            normal ? normal->is_packed : -1, field_count);
+            normal ? normal->is_packed : -1, field_count,
+            overlay ? (int)overlay->kind : -1, union_field_count);
     }
     semantic_destroy(&semantic);
     parser_destroy(parser);
