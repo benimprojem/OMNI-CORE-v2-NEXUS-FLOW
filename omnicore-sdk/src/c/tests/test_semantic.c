@@ -2300,7 +2300,7 @@ static int check_fallthrough_then_break_allocation_effect_composition(void) {
         "semantic-fallthrough-then-break-allocation-effects.nxf", NULL);
     semantic_check(&semantic, (ASTNode*)parser->ast_root);
     if (semantic.error_count != 1 ||
-        !semantic_test_has_repeated_loop_release_diagnostic(&semantic))
+        semantic_test_count_repeated_loop_release_diagnostics(&semantic) != 1u)
         ok = 0;
     for (Slot* slot = semantic.head; slot; slot = slot->next) {
         if (slot->name && strcmp(slot->name, "a") == 0) a = slot;
