@@ -599,7 +599,17 @@ enum: StatusCode {
 }
 ~~~
 
-Enum seçeneklerine açık değer atanabilir. Atanan değerin sabit ve uygun tipte olması gerekir.
+Enum seçeneklerine açık değer atanabilir. Atanan değer derleme zamanı sabiti ve tamsayı olmalıdır. İlk değeri belirtilmeyen seçenek `0` ile başlar; sonraki belirtilmeyen seçenek bir önceki değerin bir fazlasını alır. Açık değer otomatik diziyi yeniden başlatır. Tekrarlanan discriminant ve artış/aritmetik taşması reddedilir.
+
+~~~nxf
+enum:ProcessState {
+    Idle,          # 0
+    Running = 4,   # 4
+    Finished       # 5
+}
+~~~
+
+Payload taşıyan seçenekler constructor çağrısıyla oluşturulur; payload argüman sayısı ve tipi bildirimle eşleşmelidir.
 
 ## 9.5 NewType
 
