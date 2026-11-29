@@ -176,7 +176,7 @@ static int check_relocation_unused_warning(void) {
 static int check_imported_function_call_semantics(void) {
     OccModuleInterfaceSymbol symbol;
     OccModuleInterfaceType types[2];
-    OccModuleInterfaceRelation relations[2];
+    OccModuleInterfaceRelation relations[3];
     OccModuleInterface module_interface;
     OccSemanticImportEnvironmentBinding binding;
     OccSemanticImportEnvironmentBinding duplicate_binding;
@@ -313,6 +313,87 @@ static int check_imported_function_call_semantics(void) {
         semantic_destroy(&semantic);
         parser_destroy(parser);
         if (!ok) return 0;
+    }
+
+    /* Imported interfaces encode a final AST_VARIADIC_PARAM relation as
+       name="..." and type_id=0. The caller must retain that contract. */
+    {
+        const char* variadic_sources[] = {
+            "use math as m; f:main() { m.log(1, 2, 3); }",
+            "use math as m; f:main() { m.log(); }"
+        };
+        const int variadic_expected_errors[] = {0, 1};
+        size_t variadic_index;
+        symbol.name = "log";
+        symbol.type_id = 1u;
+        symbol.flags = SEMANTIC_RESULT_SYMBOL_FLAG_EXPORTED;
+        memset(relations, 0, sizeof(relations));
+        relations[0].owner_source_symbol_id = 4u;
+        relations[0].type_id = 1u;
+        relations[0].ordinal = 0u;
+        relations[0].kind = SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER;
+        relations[0].name = "first";
+        relations[1].owner_source_symbol_id = 4u;
+        relations[1].type_id = 0u;
+        relations[1].ordinal = 1u;
+        relations[1].kind = SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER;
+        relations[1].name = "...";
+        module_interface.relation_count = 2u;
+        for (variadic_index = 0u;
+             variadic_index < sizeof(variadic_sources) /
+                 sizeof(variadic_sources[0]); ++variadic_index) {
+            ParserContext* parser = parser_init_source(
+                "semantic-import-variadic.nxf",
+                (const uint8_t*)variadic_sources[variadic_index],
+                strlen(variadic_sources[variadic_index]));
+            SemanticContext semantic;
+            int ok;
+            if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
+                if (parser) parser_destroy(parser);
+                return 0;
+            }
+            semantic_init(&semantic, "semantic-import-variadic.nxf", NULL);
+            semantic_attach_import_environment(&semantic, &environment);
+            semantic_check(&semantic, (ASTNode*)parser->ast_root);
+            ok = semantic.error_count ==
+                variadic_expected_errors[variadic_index];
+            if (!ok) {
+                Error* error;
+                fprintf(stderr,
+                    "Imported variadic-call mismatch: expected=%d actual=%d source=%s\\n",
+                    variadic_expected_errors[variadic_index],
+                    semantic.error_count, variadic_sources[variadic_index]);
+                for (error = semantic.error_head; error; error = error->next)
+                    fprintf(stderr, "  semantic error %d at %d:%d: %s\\n",
+                        error->code, error->line, error->col,
+                        error->message ? error->message : "(null)");
+            }
+            semantic_destroy(&semantic);
+            parser_destroy(parser);
+            if (!ok) return 0;
+        }
+        /* A variadic marker carrying a type is malformed metadata. */
+        relations[1].type_id = 1u;
+        {
+            const char* malformed =
+                "use math as m; f:main() { m.log(1, 2); }";
+            ParserContext* parser = parser_init_source(
+                "semantic-import-variadic-malformed.nxf",
+                (const uint8_t*)malformed, strlen(malformed));
+            SemanticContext semantic;
+            int ok;
+            if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
+                if (parser) parser_destroy(parser);
+                return 0;
+            }
+            semantic_init(&semantic, "semantic-import-variadic-malformed.nxf", NULL);
+            semantic_attach_import_environment(&semantic, &environment);
+            semantic_check(&semantic, (ASTNode*)parser->ast_root);
+            ok = semantic.error_count == 1;
+            semantic_destroy(&semantic);
+            parser_destroy(parser);
+            if (!ok) return 0;
+        }
     }
     return 1;
 }
