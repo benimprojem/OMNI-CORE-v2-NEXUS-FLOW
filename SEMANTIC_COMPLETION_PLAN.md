@@ -1322,3 +1322,13 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 **Next SEM-006 work:** finish packed/fixed-vs-dynamic recursion CI, then close remaining Struct literal diagnostic locations, Enum payload/constructor pattern edge cases, and array assignment/shape compatibility. Keep the overall SEM-006 status IN_PROGRESS until every sub-area has positive/negative coverage and exact-head five-job CI evidence.
 
 - Follow-up verification: packed Struct metadata/field-order tests passed all five CI jobs in [46215038920](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46215038920); fixed-vs-dynamic recursive array field tests passed all five jobs in [46214993447](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46214993447). Both sub-areas are now VERIFIED.
+
+
+### SEM-006 — Array assignment compatibility fix and Struct diagnostics (2026-11-29)
+
+- The multidimensional assignment regression exposed a real gap: typed array variable declarations checked that the initializer was an array, but did not compare its full `array|element[rank/extents]` signature. Direct reassignment already used `are_types_compatible()`; declaration initialization now applies the same signature check for non-literal array expressions.
+- Added positive/negative coverage for equal shape, different fixed extent, different element type, wildcard expected extents (`[][]`), direct reassignment shape mismatch, ragged literals, missing/extra dimensions and function-parameter rank/extent mismatch.
+- Fix commit: `64ca724afd69071e6ede0b35feb06c3d623d7c53`; test expansion: `d818533a4f3ef280f24f99380f21acd6ba70173c`, `f77b5d2d29c7faeb1412118b3ef2dc0b1d56a006`.
+- Exact-head run [46215390647](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46215390647) passed all five jobs with declaration and direct assignment shape checks. The additional wildcard/element-type matrix is running in [46215459771](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46215459771).
+- Added a Struct literal diagnostic matrix that checks exact count, code, message and source column for unknown field, duplicate field, incompatible field type and missing required field. It passed as part of the exact-head five-job run [46215390647](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46215390647).
+- **Status:** Array shape/assignment and Struct literal diagnostic sub-areas are VERIFIED for the exact tested source head. SEM-006 remains IN_PROGRESS pending the final wildcard/element-type run, aggregate metadata rerun and remaining Enum/Array diagnostics review.
