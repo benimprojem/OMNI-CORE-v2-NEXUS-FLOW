@@ -1447,3 +1447,17 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - The current Semantic implementation and regression suite nevertheless accept forms such as `b:2`, enforce a trailing-default suffix, infer/check the default expression type, and permit omission in local/Group/extern calls. This is an implementation-vs-normative-reference mismatch, not a reason to invent more behavior at the module boundary.
 - Keep the existing implementation and tests intact for now; do not extend imported-call default support, serialize defaults, or claim the feature is normative until the language reference is deliberately reconciled. Any eventual contract must define expression grammar, evaluation timing/context, earlier-parameter references, side effects, and cross-module representation together.
 - This specification boundary supersedes any assumption that the current local default-parameter implementation alone authorizes a portable module-interface default contract. SEM-007 remains IN_PROGRESS.
+
+### SEM-007 — Private parameter symbols in published function signatures (2026-11-30)
+
+- The publication-path audit found a concrete signature-loss defect in both module-interface builders:
+  - SemanticResult parameters are represented by FUNCTION_PARAMETER relations whose `related_symbol_id` points to a local parameter symbol.
+  - Parameter symbols are not PUBLIC/EXPORTED, so both `occ_module_interface_build()` and `occ_module_interface_build_from_oir_view()` previously discarded the relation along with the private symbol.
+  - This silently removed ordinary named parameter metadata from the imported function signature. The earlier variadic round-trip fixture did not expose it because its marker correctly has no related symbol ID.
+- Fix: retain FUNCTION_PARAMETER relations regardless of whether their local parameter symbol is published, while zeroing the private `related_source_symbol_id` in the module-interface projection. Preserve the relation's ordinal, name, type ID and AST node ID. Other relation kinds retain their existing visibility filtering. No private parameter symbol itself is exported.
+- Implementation commits:
+  - `e7e3c6b0f65bf9fffca7a872a2b3bd0145061d40` — SemanticResult → Module Interface projection.
+  - `6004f1b9d06884d9ccc1af7cced3b225cb44a42f` — OIR Semantic AST → Module Interface projection.
+- Regression commit: `c7a5d1ef36ae512bce64d025925be288a9837e1a`. It adds two ordinary private parameter symbols plus a final variadic marker and asserts all three ordered parameter relations survive both the snapshot and OIR Module Interface round-trip, without exposing private parameter symbol IDs.
+- GitHub Actions push runs were found for all three commits. The exact-head run for `c7a5d1ef36ae512bce64d025925be288a9837e1a` was still IN_PROGRESS at the time of this note. Do not mark this regression verified until the exact-head workflow completes successfully and its test job is inspected.
+- This fix does not define imported default-parameter semantics, does not export local parameter symbols, and does not change Module Interface schema 1.0.
