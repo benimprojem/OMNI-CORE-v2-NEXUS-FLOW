@@ -1,6 +1,7 @@
 #include "module_interface.h"
 #include "oir_module_interface_artifact.h"
 #include "oir_semantic_ast_artifact.h"
+#include "../core/diagnostics.h"
 
 #include <stdio.h>
 #include <stdlib.h>
