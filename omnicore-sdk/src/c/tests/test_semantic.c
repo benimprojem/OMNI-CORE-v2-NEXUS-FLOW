@@ -2556,7 +2556,11 @@ static int check_function_allocation_continue_alternatives(void) {
     const char* source =
         "v:global_area = area(64); "
         "f:cleanup(cond!bool) { "
-        "loop (cond) { free(global_area); continue; } "
+        "v:first!bool = cond; "
+        "loop { "
+        "if (first) { free(global_area); first = false; continue; } "
+        "els { break; } "
+        "} "
         "}";
     ParserContext* parser = parser_init_source(
         "semantic-function-allocation-continue-alternatives.nxf",
