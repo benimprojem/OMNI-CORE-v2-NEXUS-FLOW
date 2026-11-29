@@ -4956,9 +4956,17 @@ static ASTNode* parse_lambda_parameter_list(Parser* p) {
                 ast_destroy(head);
                 return NULL;
             }
+        } else if (has_colon && !has_bang) {
+            /* Match named function parameter defaults: name:expression. */
+            parameter->initializer = parse_expression(p);
+            if (!parameter->initializer) {
+                ast_destroy((ASTNode*)parameter);
+                ast_destroy(head);
+                return NULL;
+            }
         } else if (has_colon || has_bang) {
             error_at(p, &p->current, ERR_PARSER_EXPECTED_EXPRESSION,
-                "Lambda parameters require a type after ':' or '!'; default values are not supported here.");
+                msg_get(MSG_EXPECT_TYPE_BANG));
             ast_destroy((ASTNode*)parameter);
             ast_destroy(head);
             return NULL;
