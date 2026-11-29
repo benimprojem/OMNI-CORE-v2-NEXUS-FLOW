@@ -446,12 +446,56 @@ v:record = (1, "ready", true);
 
 Tuple, parantez içinde virgülle ayrılmış öğelerden oluşur. Tek öğeli tuple ve tuple tip bildiriminin ayrıntıları kısmen tanımlıdır.
 
+## 8.5 Map
+
+~~~nxf
+v:lookup!map;
+lookup["name"] = "Nexus";
+lookup[42] = "answer";
+v:title = lookup["name"];
+~~~
+
+`map` (büyük harfle `Map` yazımı da kabul edilir) dinamik anahtar/değer erişimi sağlar. Bu sürümde Map generic değildir; indeks okumasının semantik tipi `any` olur ve farklı değer tipleri aynı Map içinde tutulabilir.
+
+Map anahtarı şu tiplerden olabilir:
+
+- Sayısal ilkel tipler.
+- `str`, `char` ve `bool`.
+- Enum tipleri.
+- Alttaki tipi bu gruptan olan NewType.
+
+Struct/Union gibi aggregate değerler, safe reference değerleri, array/tuple değerleri ve `null` Map anahtarı olarak kabul edilmez. Map literal, generic key/value tip parametresi ve iterasyon sözleşmesi bu sürümde tanımlı değildir.
+
+## 8.6 Vec2, Vec3 ve Vec4
+
+~~~nxf
+v:a!Vec3 = [1, 2, 3];
+v:b!Vec3 = [4, 5, 6];
+v:sum!Vec3 = a + b;
+v:product!Vec3 = a * b;
+v:negative!Vec3 = -a;
+a += b;
+v:x!f64 = a[0];
+~~~
+
+`Vec2`, `Vec3` ve `Vec4` sırasıyla 2, 3 ve 4 bileşenli sabit boyutlu vektör tipleridir. Bileşen tipi `f64` olarak değerlendirilir. Başlangıç literal'i tam olarak beklenen sayıda sayısal bileşen içermelidir.
+
+Aynı boyuttaki vektörler arasında `+`, `-`, `*`, `/`, `%` ve `^^` işlemleri bileşen bazında uygulanır. Tekli eksi ve aynı boyutlu vektörlerde `+=`, `-=`, `*=`, `/=` compound atamaları desteklenir. Farklı boyutlardaki vektörler ve vektör-scalar karışık aritmetiği reddedilir.
+
+İndeksler sıfır tabanlıdır. Sabit indeksler derleme sırasında boyuta göre kontrol edilir; dinamik indeks tamsayı olmalıdır ve çalışma zamanı sınır denetimi gerektirir. Bu tipler dil seviyesinde vektör değerleridir; belirli bir SIMD instruction veya donanım hızlandırması garantisi vermez.
+
+~~~nxf
+v:bad!Vec3 = [1, 2];       # Bileşen sayısı eksik.
+v:bad = a + 1;             # Vektör-scalar aritmetiği desteklenmez.
+v:bad = Vec2_value + a;    # Boyutlar eşleşmelidir.
+~~~
+
 ~~~nxf
 v:bad = [1, 2;  # ] eksik.
 v:bad = (1, 2;  # ) eksik.
 ~~~
 
-**Durum:** Array literal, array bildirimi, indeks erişimi ve temel tuple kullanımı tanımlı.
+**Durum:** Array, tuple, Map indeksleme ve Vec2/Vec3/Vec4 temel aritmetik semantiği tanımlı; Map generic/literal ve runtime iterasyon davranışı tanımlı değildir.
 
 ---
 
