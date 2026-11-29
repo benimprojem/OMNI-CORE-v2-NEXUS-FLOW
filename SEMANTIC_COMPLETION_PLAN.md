@@ -190,6 +190,16 @@ The order below is a dependency order. Audit results may mark an item already im
 - Accept when: declaration and call-site rules are symmetric and all error paths retain exact source locations.
 
 ### SEM-008 — Lambda, callback and function values
+
+#### Lambda parameter parity and defaults (2026-11-30, IN_PROGRESS)
+
+- Lambda parameter parsing now follows the named-function parameter grammar for names and type annotations, and additionally accepts the existing default-initializer form `name: expression` (for example `f:(a!i32, b:10) > a + b`). This keeps the established Nexus Flow spelling; no new default syntax was introduced.
+- Semantic validates the same trailing-default suffix rule for lambdas as for named functions: once a default initializer appears, every following non-variadic parameter must also have a default. Required-after-default is rejected.
+- Parser AST and Semantic positive/negative regressions were added. The first CI compile exposed a test-only C mistake (attempting to read `next` directly from `ASTVarDecl` rather than `ASTVarDecl.base.next`); the fixture was corrected in `5da8e5ef1253712f2c4d9fd19f2cbb24e277bb4d`. The exact-head CI result is pending.
+- The normative root reference now defines `name:expression`, trailing suffix ordering, omission/override behavior and call-site evaluation. Lambda syntax documentation now records the same rule.
+- **OIR boundary:** local Parser/Semantic support does not complete call-site default-expression expansion. Imported functions also need the default expression to cross the Module Interface boundary. This requires an explicit OIR representation for default expressions (or a well-defined lowered thunk); it must be addressed in the OIR phase and must not be falsely marked complete in SEM-008. Current module interface schema still does not carry default-expression payloads.
+- Callback invocation and closure environment semantics remain separate SEM-008 items; parsing a lambda or validating its parameter defaults does not make arbitrary lambda values callable.
+
 - Inspect: callback signatures, capture rules, function values, closure environment, parameter/return provenance and invocation validation.
 - Positive tests: valid capture, non-capturing callback, supported callback invocation and known return-origin propagation.
 - Negative tests: illegal capture, mismatched signature, unknown return provenance where safety requires rejection, invalid callback escape.
