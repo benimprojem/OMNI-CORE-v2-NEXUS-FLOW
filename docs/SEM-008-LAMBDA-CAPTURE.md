@@ -1,0 +1,91 @@
+# SEM-008 — Lambda Capture Contract
+
+**Status:** Contract defined; C implementation and CI verification in progress  
+**Branch:** `refactor/c-core-roadmap`
+
+## Goals
+
+Provide predictable closure behavior without implicit lifetime extension, hidden copies, garbage collection, or ambiguity with Nexus Flow's existing `_>` relocation operator.
+
+## Syntax
+
+```nxf
+f:[value, &borrowed](parameters) > expression
+f:[value, &borrowed](parameters) {
+    statements
+}
+```
+
+The capture list is optional. No list means no outer bindings are captured.
+
+## Capture modes
+
+| Form | Meaning | Lifetime |
+|---|---|---|
+| `[name]` | Copy a copyable value at closure creation | Independent of the original binding |
+| `[&name]` | Borrow the original binding | Closure must not outlive the borrowed binding |
+
+Only explicitly listed outer bindings are visible to the lambda. Lambda parameters shadow same-named outer bindings. Duplicate entries are invalid.
+
+## Exclusions in this phase
+
+- No implicit capture.
+- No ordinary copy/reference capture of allocation handles, ownership-bearing values, or already borrowed safe-reference bindings.
+- No ownership/move capture yet. Closure destruction and deterministic resource release must be specified before adding that third mode.
+- No automatic heap allocation or garbage collection is introduced by this contract.
+
+## Examples
+
+```nxf
+f:main() {
+    v:base!i32 = 10;
+    v:delta!i32 = 3;
+
+    v:by_value = f:[base](n!i32) > base + n;
+    v:by_reference = f:[&delta](n!i32) > delta + n;
+
+    v:first = by_value(2);
+    v:second = by_reference(4);
+}
+```
+
+Block body:
+
+```nxf
+v:limit = 100;
+v:clamp = f:[limit](value!i32) {
+    if (value > limit) { ret limit; }
+    ret value;
+};
+```
+
+Invalid cases:
+
+```nxf
+v:missing = f:() > outer;           # no implicit capture
+v:duplicate = f:[x, x]() > x;       # duplicate capture
+v:resource = f:[area_handle]() > 1; # ownership handle cannot be copied
+```
+
+A reference-capturing closure is rejected if it is returned, stored into a longer-lived location, or otherwise escapes the lifetime of the referenced binding. Calls proven to remain within the binding's lifetime are eligible.
+
+## Implementation order
+
+1. Extend AST with an ordered capture-entry node (name + value/reference mode).
+2. Parse an optional capture list between `f:` and `(parameters)`; preserve existing empty-capture syntax.
+3. In Semantic, resolve each capture against the enclosing scope before entering the lambda-local scope; reject missing/duplicate/non-capturable bindings.
+4. Materialize captured bindings in the lambda scope: independent copied slot for value capture; borrow/provenance-linked slot for reference capture.
+5. Reject unlisted outer-scope identifier use. Keep lambda parameters local and shadowing.
+6. Track reference-capture origin through assignment, return, callback passing, and branch merges; reject closure escape where lifetime cannot be proven.
+7. Add parser, AST ownership/destruction, Semantic positive/negative, OOM, and CI regressions.
+
+## Acceptance tests
+
+- Value capture sees the creation-time value even if the outer binding later changes.
+- Reference capture observes the original binding and is rejected after its lifetime ends.
+- Empty list rejects any outer variable reference.
+- Duplicate and unresolved capture entries fail with source-located diagnostics.
+- Lambda parameter shadowing does not require a capture.
+- Allocation handles and safe-reference bindings cannot use ordinary capture modes.
+- Nested lambdas require their own explicit captures; no implicit transitive capture.
+- AST destruction and Semantic OOM injection remain leak/double-free safe.
