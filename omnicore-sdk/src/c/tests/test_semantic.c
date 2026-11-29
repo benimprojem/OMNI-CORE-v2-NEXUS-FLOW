@@ -84,7 +84,7 @@ static int check_source_warning_expectation(
         occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR) == 0u;
     if (!ok) {
         fprintf(stderr,
-            "Unexpected semantic warning state (errors=%d, warnings=%d, expected=%d) source=%s\\n",
+            "Unexpected semantic warning state (errors=%d, warnings=%d, expected=%d) source=%s\n",
             semantic.error_count, warning_found, expect_warning, source);
     }
     semantic_destroy(&semantic);
@@ -118,7 +118,7 @@ static int check_source(const char* source, int expected_errors) {
     ok = expected_errors < 0
         ? semantic.error_count > 0
         : semantic.error_count == expected_errors;
-    if (!ok) { Error* e; fprintf(stderr, "Semantic test mismatch: expected=%d actual=%d source=%s\\n", expected_errors, semantic.error_count, source); for(e=semantic.error_head;e;e=e->next) fprintf(stderr,"  semantic error %d at %d:%d: %s\\n",e->code,e->line,e->col,e->message?e->message:"(null)"); }
+    if (!ok) { Error* e; fprintf(stderr, "Semantic test mismatch: expected=%d actual=%d source=%s\\n", expected_errors, semantic.error_count, source); for(e=semantic.error_head;e;e=e->next) fprintf(stderr,"  semantic error %d at %d:%d: %s\n",e->code,e->line,e->col,e->message?e->message:"(null)"); }
     semantic_destroy(&semantic);
     parser_destroy(parser);
     return ok;
