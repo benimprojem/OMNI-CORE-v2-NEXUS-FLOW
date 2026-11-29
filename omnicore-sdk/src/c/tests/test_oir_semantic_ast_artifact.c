@@ -272,6 +272,102 @@ int main(void) {
         }
     }
 
+    /* FUNCTION_PARAMETER relations may reference the append-only
+       AST_VARIADIC_PARAM node and carry no type ID. */
+    {
+        static const uint8_t variadic_name[] = { '.', '.', '.' };
+        uint8_t variadic_ast_bytes[OIR_AST_PAYLOAD_HEADER_SIZE +
+            3u * OIR_AST_NODE_RECORD_SIZE];
+        uint8_t variadic_scopes_bytes[OIR_SEMANTIC_SCOPES_HEADER_SIZE +
+            OIR_SEMANTIC_SCOPE_RECORD_SIZE];
+        uint8_t variadic_types_bytes[OIR_SEMANTIC_TYPES_HEADER_SIZE];
+        uint8_t variadic_symbols_bytes[OIR_SEMANTIC_SYMBOLS_HEADER_SIZE +
+            OIR_SEMANTIC_SYMBOL_RECORD_SIZE + 3u];
+        uint8_t variadic_annotations_bytes[OIR_SEMANTIC_ANNOTATIONS_HEADER_SIZE];
+        uint8_t variadic_relations_bytes[OIR_SEMANTIC_RELATIONS_HEADER_SIZE +
+            OIR_SEMANTIC_RELATION_RECORD_SIZE + 3u];
+        OirAstNodeRecord variadic_nodes[3];
+        OirSemanticScope variadic_scope = { 1u, 0u, 0u, 0u, 1u };
+        OirSemanticSymbol variadic_symbol;
+        OirSemanticRelation variadic_relation;
+        OirAstNodeTableView variadic_ast_view;
+        OirSemanticScopesView variadic_scope_view;
+        OirSemanticTypesView variadic_type_view;
+        OirSemanticSymbolsView variadic_symbol_view;
+        OirSemanticAnnotationsView variadic_annotation_view;
+        OirSemanticRelationsView variadic_relation_view;
+        uint32_t variadic_owner_scope[4];
+        size_t variadic_ast_written = 0u, variadic_scope_written = 0u;
+        size_t variadic_type_written = 0u, variadic_symbol_written = 0u;
+        size_t variadic_annotation_written = 0u, variadic_relation_written = 0u;
+
+        memset(variadic_nodes, 0, sizeof(variadic_nodes));
+        variadic_nodes[0].node_id = 1u;
+        variadic_nodes[0].node_kind_id = 1u; /* AST_PROGRAM */
+        variadic_nodes[1].node_id = 2u;
+        variadic_nodes[1].node_kind_id = 4u; /* AST_FUNC_DECL */
+        variadic_nodes[2].node_id = 3u;
+        variadic_nodes[2].node_kind_id = 104u; /* AST_VARIADIC_PARAM */
+        CHECK(oir_ast_node_table_write(variadic_ast_bytes,
+            sizeof(variadic_ast_bytes), variadic_nodes, 3u, 1u,
+            NULL, 0u, NULL, 0u, &variadic_ast_written) == OIR_STATUS_OK);
+        CHECK(oir_ast_node_table_open(variadic_ast_bytes,
+            variadic_ast_written, &variadic_ast_view) == OIR_STATUS_OK);
+
+        CHECK(oir_semantic_scopes_write(variadic_scopes_bytes,
+            sizeof(variadic_scopes_bytes), &variadic_scope, 1u,
+            &variadic_scope_written) == OIR_STATUS_OK);
+        CHECK(oir_semantic_scopes_open(variadic_scopes_bytes,
+            variadic_scope_written, &variadic_scope_view) == OIR_STATUS_OK);
+        CHECK(oir_semantic_types_write(variadic_types_bytes,
+            sizeof(variadic_types_bytes), NULL, 0u, NULL, 0u,
+            &variadic_type_written) == OIR_STATUS_OK);
+        CHECK(oir_semantic_types_open(variadic_types_bytes,
+            variadic_type_written, &variadic_type_view) == OIR_STATUS_OK);
+
+        memset(&variadic_symbol, 0, sizeof(variadic_symbol));
+        variadic_symbol.symbol_id = 1u;
+        variadic_symbol.scope_id = 1u;
+        variadic_symbol.declaration_node_id = 2u;
+        variadic_symbol.kind = OIR_SEMANTIC_SYMBOL_FUNCTION;
+        variadic_symbol.name_length = 3u;
+        variadic_symbol.first_relation = 1u;
+        variadic_symbol.relation_count = 1u;
+        CHECK(oir_semantic_symbols_write(variadic_symbols_bytes,
+            sizeof(variadic_symbols_bytes), &variadic_symbol, 1u,
+            (const uint8_t*)"log", 3u, &variadic_symbol_written) == OIR_STATUS_OK);
+        CHECK(oir_semantic_symbols_open(variadic_symbols_bytes,
+            variadic_symbol_written, &variadic_symbol_view) == OIR_STATUS_OK);
+
+        CHECK(oir_semantic_annotations_write(variadic_annotations_bytes,
+            sizeof(variadic_annotations_bytes), NULL, 0u,
+            &variadic_annotation_written) == OIR_STATUS_OK);
+        CHECK(oir_semantic_annotations_open(variadic_annotations_bytes,
+            variadic_annotation_written,
+            &variadic_annotation_view) == OIR_STATUS_OK);
+
+        memset(&variadic_relation, 0, sizeof(variadic_relation));
+        variadic_relation.owner_symbol_id = 1u;
+        variadic_relation.kind = OIR_SEMANTIC_RELATION_FUNCTION_PARAMETER;
+        variadic_relation.ordinal = 0u;
+        variadic_relation.related_node_id = 3u;
+        variadic_relation.name_length = 3u;
+        variadic_relation.type_id = 0u;
+        CHECK(oir_semantic_relations_write(variadic_relations_bytes,
+            sizeof(variadic_relations_bytes), &variadic_relation, 1u,
+            variadic_name, (uint32_t)sizeof(variadic_name),
+            &variadic_relation_written) == OIR_STATUS_OK);
+        CHECK(oir_semantic_relations_open(variadic_relations_bytes,
+            variadic_relation_written, &variadic_relation_view) == OIR_STATUS_OK);
+
+        CHECK(oir_semantic_ast_validate_references(
+            &variadic_ast_view, &variadic_scope_view, &variadic_type_view,
+            &variadic_symbol_view, &variadic_annotation_view,
+            &variadic_relation_view, NULL, variadic_owner_scope,
+            sizeof(variadic_owner_scope) / sizeof(variadic_owner_scope[0])) ==
+            OIR_STATUS_OK);
+    }
+
     puts("OIR SEMANTIC_AST complete artifact validation tests passed.");
     return 0;
 }
