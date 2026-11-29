@@ -426,7 +426,15 @@ v:dynamic_items[]!str;
 v:grid[3][3]!f32;
 ~~~
 
-Boyut suffix'leri değişken adından sonra gelir. Birden fazla suffix çok boyutlu bildirim oluşturur.
+Boyut suffix'leri değişken adından sonra gelir. Birden fazla suffix çok boyutlu bildirim oluşturur. Sabit boyutlar, eleman tipi ve boyut sayısı array tip imzasının parçasıdır. Array initializer her boyutta bildirilen uzunluğu ve iç içe yapıyı karşılamalıdır; düzensiz (ragged) matris kabul edilmez.
+
+~~~nxf
+v:source[2][3]!i32;
+v:copy[2][3]!i32 = source;  # Aynı eleman tipi, rank ve boyutlar.
+v:view[][]!i32 = source;    # Beklenen [] boyutları gerçek extent'i serbest bırakır.
+~~~
+
+Farklı eleman tipi, rank veya sabit extent içeren array'ler doğrudan initializer/assignment ile uyumlu değildir. Beklenen boyutun `[]` olması o eksende herhangi bir gerçek uzunluğu kabul eder; gerçek boyutun `[]` olması sabit boyut beklentisini karşılamaz.
 
 ## 8.3 İndeks erişimi
 
