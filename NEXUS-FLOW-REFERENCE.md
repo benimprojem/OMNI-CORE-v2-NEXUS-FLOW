@@ -495,7 +495,8 @@ Aynı boyuttaki vektörler arasında `+`, `-`, `*`, `/`, `%` ve `^^` işlemleri 
 ~~~nxf
 v:bad!Vec3 = [1, 2];       # Bileşen sayısı eksik.
 v:bad = a + 1;             # Vektör-scalar aritmetiği desteklenmez.
-v:bad = Vec2_value + a;    # Boyutlar eşleşmelidir.
+v:small!Vec2 = [1, 2];
+v:bad = small + a;         # Boyutlar eşleşmelidir.
 ~~~
 
 ~~~nxf
