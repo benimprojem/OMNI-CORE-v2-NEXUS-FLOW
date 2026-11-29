@@ -4879,13 +4879,107 @@ static ASTNode* parse_unroll(Parser* p) {
     return (ASTNode*)node;
 }
 
+static ASTNode* parse_lambda_parameter_list(Parser* p) {
+    ASTNode* head = NULL;
+    ASTNode* tail = NULL;
+    if (!p || check(p, TOKEN_RPAREN)) return NULL;
+    do {
+        Token parameter_token;
+        ASTVarDecl* parameter;
+        int has_colon;
+        int has_bang = 0;
+        if (!match(p, TOKEN_IDENTIFIER)) {
+            error_at(p, &p->current, ERR_PARSER_EXPECTED_EXPRESSION,
+                msg_get(MSG_EXPECT_PARAM_NAME));
+            ast_destroy(head);
+            return NULL;
+        }
+        parameter_token = p->previous;
+        parameter = (ASTVarDecl*)parser_ast_create(p, AST_VAR_DECL);
+        if (!parameter) {
+            ast_destroy(head);
+            return NULL;
+        }
+        parameter->base.line = parameter_token.line;
+        parameter->base.col = parameter_token.col;
+        parser_stamp_node_token(p, (ASTNode*)parameter, &parameter_token);
+        parameter->name = (char*)parser_malloc(
+            p, (size_t)parameter_token.length + 1u);
+        if (!parameter->name) {
+            ast_destroy((ASTNode*)parameter);
+            ast_destroy(head);
+            return NULL;
+        }
+        memcpy(parameter->name, parameter_token.start,
+            (size_t)parameter_token.length);
+        parameter->name[parameter_token.length] = '\0';
+
+        has_colon = match(p, TOKEN_COLON);
+        if (match(p, TOKEN_NOT)) has_bang = 1;
+        if (parser_is_type_start(p)) {
+            Token type_start = has_bang ? p->previous : p->current;
+            if (!has_colon && !has_bang) {
+                error_at(p, &p->current, ERR_PARSER_EXPECTED_EXPRESSION,
+                    "Expected a type marker before the lambda parameter type.");
+                ast_destroy((ASTNode*)parameter);
+                ast_destroy(head);
+                return NULL;
+            }
+            if (!parser_parse_type_name(
+                    p, &parameter->type_name, 1, has_bang)) {
+                ast_destroy((ASTNode*)parameter);
+                ast_destroy(head);
+                return NULL;
+            }
+            if (parameter->type_name &&
+                (strncmp(parameter->type_name, "f:(", 3u) != 0 ||
+                 !strchr(parameter->type_name, '['))) {
+                parameter->type_expr = parser_build_type_expr(
+                    p, parameter->type_name, &type_start, &p->previous,
+                    has_bang);
+                if (!parameter->type_expr) {
+                    ast_destroy((ASTNode*)parameter);
+                    ast_destroy(head);
+                    return NULL;
+                }
+            }
+            parameter->is_hard_typed = has_bang;
+            if (!parse_array_type_suffix(p, parameter)) {
+                ast_destroy((ASTNode*)parameter);
+                ast_destroy(head);
+                return NULL;
+            }
+            if (parameter->inline_type && parameter->type_expr &&
+                !parser_attach_array_type_expr(
+                    p, &parameter->type_expr, parameter->inline_type)) {
+                ast_destroy((ASTNode*)parameter);
+                ast_destroy(head);
+                return NULL;
+            }
+        } else if (has_colon || has_bang) {
+            error_at(p, &p->current, ERR_PARSER_EXPECTED_EXPRESSION,
+                "Lambda parameters require a type after ':' or '!'; default values are not supported here.");
+            ast_destroy((ASTNode*)parameter);
+            ast_destroy(head);
+            return NULL;
+        }
+
+        parser_stamp_node_tokens(
+            p, (ASTNode*)parameter, &parameter_token, &p->previous);
+        if (!head) head = (ASTNode*)parameter;
+        else tail->next = (ASTNode*)parameter;
+        tail = (ASTNode*)parameter;
+    } while (match(p, TOKEN_COMMA));
+    return head;
+}
+
 static ASTNode* parse_lambda(Parser* p) {
     Token keyword=p->previous; ASTLambda* node;
     if(!check(p,TOKEN_LPAREN)){error_at(p,&p->current,ERR_PARSER_EXPECTED_PAREN,msg_get(MSG_EXPECT_LPAREN_FUNC));return NULL;}
     advance(p);
     node=(ASTLambda*)parser_ast_create(p,AST_LAMBDA);if(!node)return NULL;
     node->base.line=keyword.line;node->base.col=keyword.col;
-    node->params=parse_simple_parameter_list(p);
+    node->params=parse_lambda_parameter_list(p);
     if(!check(p,TOKEN_RPAREN)){error_at(p,&p->current,ERR_PARSER_EXPECTED_PAREN,msg_get(MSG_EXPECT_RPAREN_PARAMS));ast_destroy((ASTNode*)node);return NULL;}
     advance(p);
     if(match(p,TOKEN_GT)){node->body=parse_expression(p);node->body_is_expression=1;}
