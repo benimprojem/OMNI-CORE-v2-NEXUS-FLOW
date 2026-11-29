@@ -33,7 +33,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 4 | SEM-004 | Type inference, conversion, promotion and forced types | VERIFIED | SEM-003 |
 | 5 | SEM-005 | Pointer, reference, borrow, lifetime and initialization | VERIFIED | SEM-001–004 |
 | 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | VERIFIED | SEM-003–005 |
-| 7 | SEM-007 | Function, Group, method and call binding | IN_PROGRESS | SEM-001–006 |
+| 7 | SEM-007 | Function, Group, method and call binding | VERIFIED | SEM-001–006 |
 | 8 | SEM-008 | Lambda, callback and function-value semantics | AUDIT_REQUIRED | SEM-005, SEM-007 |
 | 9 | SEM-009 | Ownership, move/copy, Handler and relocation | AUDIT_REQUIRED | SEM-005–008 |
 | 10 | SEM-010 | Control-flow and path-sensitive validation | AUDIT_REQUIRED | SEM-005–009 |
@@ -1470,3 +1470,23 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - The same CI run exposed a malformed OIR test fixture: its root scope had `owner_node_id == 1`, but the OIR scope contract requires the root scope to have no owner node. Corrected the fixture to `owner_node_id == 0`. Commit: `02d658172d493404c48257f997f0e94bab18f788`.
 - After those corrections, the imported-call cases and OIR artifact validation passed in the Ubuntu/ASan test output, but the broader Semantic test still failed because `check_extended_ast_semantics()` expected duplicate named labels and positional-after-named calls to reach Semantic. The parser already explicitly rejects both forms, and `test_parser.c` has dedicated negative regressions for them. Removed the stale duplicate expectations from the Semantic source-level fixture list; no parser behavior was changed. Commits: `908550a5662a47d1a08efc066563aa1c6ecfc66b` and `324c43d3c77af1cb5129c8fcb7f6d5ff1996f8df`.
 - Latest exact-head Actions run for `324c43d3c77af1cb5129c8fcb7f6d5ff1996f8df` is pending/queued at the time of this note. SEM-007 remains IN_PROGRESS until all platform, sanitizer and Valgrind jobs pass.
+
+
+### SEM-007 — Private parameter publication, imported-call validation and final CI closure (2026-11-30)
+
+- Closed the two confirmed publication/validation defects:
+  1. Both SemanticResult and OIR Semantic AST module-interface projections retain FUNCTION_PARAMETER relations even when their related parameter symbols are private. The projection clears only the private related-symbol ID and preserves the ordered parameter name, type, ordinal and AST node reference.
+  2. Imported function calls now invoke the existing `semantic_validate_call_arguments()` shared validator while the temporary imported signature metadata is alive. Argument count, named binding and argument type checks are therefore enforced at the import boundary too.
+- Added regression coverage for private ordinary parameter symbols plus a variadic marker in SemanticResult → Module Interface → OIR Module Interface round-trip.
+- Added a direct OIR Semantic AST view projection test to ensure the OIR publication path also retains a private parameter's public signature relation without exporting its private symbol.
+- Corrected the OIR variadic fixture's root scope owner to match the root-scope contract (`owner_node_id == 0`). Removed two stale Semantic source-level fixtures for duplicate named labels and positional-after-named forms because the Parser already rejects those forms and has dedicated negative parser tests. No parser behavior was changed.
+- Relevant implementation/test commits:
+  - `e7e3c6b0f65bf9fffca7a872a2b3bd0145061d40` — SemanticResult module-interface projection.
+  - `6004f1b9d06884d9ccc1af7cced3b225cb44a42f` — OIR module-interface projection.
+  - `c7a5d1ef36ae512bce64d025925be288a9837e1a` — private parameter publication regression.
+  - `dcfaae6f02c0c92a78b7d4b50f206f9a765758d6` — shared imported-call validation.
+  - `02d658172d493404c48257f997f0e94bab18f788` — valid root-scope test fixture.
+  - `324c43d3c77af1cb5129c8fcb7f6d5ff1996f8df` — parser/Semantic test boundary correction; full five-job CI green.
+  - `933b6faf6537c476760ba67a1c0bf246a12f16e2` and `8b429aa6d40a3342207b0fc1de534635ff716662` — direct OIR projection regression and required stage-ID include.
+- Exact-head GitHub Actions run [46312622479](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46312622479) passed all five jobs: Windows C build/tests, Ubuntu C build/tests, macOS C build/tests, ASan/UBSan and Valgrind. The exact head was `8b429aa6d40a3342207b0fc1de534635ff716662`.
+- **Closure boundary:** SEM-007 is VERIFIED for the function, local Group/method, extern, callback-call and imported-function binding forms that are defined by the current language contract. The reference still says default-parameter syntax/evaluation is not finalized; existing local implementation/tests are preserved, but no cross-module default payload or optional imported parameter behavior is claimed. Imported Group method dispatch is also not claimed because the module member/visibility contract does not currently define it. These are specification boundaries, not silently implemented features. OIR remains gated on SEM-008 through SEM-014.
