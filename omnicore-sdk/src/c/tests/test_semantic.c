@@ -1151,6 +1151,90 @@ static int check_struct_literal_semantics(void) {
         check_source(nested_group_cannot_use_outer_struct, 2);
 }
 
+static int check_struct_literal_diagnostic_matrix(void) {
+    static const struct {
+        const char* source;
+        const char* expected_message;
+        const char* location_token;
+        unsigned int location_occurrence;
+        int expected_code;
+    } cases[] = {
+        {
+            "struct:Point { v:x!i32 } "
+            "f:main() { v:p!Point = Point { x = 1, missing = 2 }; }",
+            "Struct 'Point' has no field named 'missing'.",
+            "missing", 0u, ERR_SEMANTIC_TYPE_MISMATCH
+        },
+        {
+            "struct:Point { v:x!i32 } "
+            "f:main() { v:p!Point = Point { x = 1, x = 2 }; }",
+            "Struct literal initializes field 'x' more than once.",
+            "x =", 1u, ERR_SEMANTIC_REDEFINED
+        },
+        {
+            "struct:Point { v:x!i32 } "
+            "f:main() { v:p!Point = Point { x = \"bad\" }; }",
+            "Initializer for field 'x' has type 'str'; expected 'i32'.",
+            "x =", 0u, ERR_SEMANTIC_TYPE_MISMATCH
+        },
+        {
+            "struct:Point { v:x!i32, v:y!i32 } "
+            "f:main() { v:p!Point = Point { x = 1 }; }",
+            "Struct literal is missing required field 'y'.",
+            "Point {", 1u, ERR_SEMANTIC_TYPE_MISMATCH
+        }
+    };
+    size_t index;
+    for (index = 0u; index < sizeof(cases) / sizeof(cases[0]); ++index) {
+        const char* source = cases[index].source;
+        const char* location = strstr(source, cases[index].location_token);
+        ParserContext* parser;
+        SemanticContext semantic;
+        Error* error;
+        unsigned int occurrence;
+        int expected_column;
+        for (occurrence = 0u;
+             location && occurrence < cases[index].location_occurrence;
+             ++occurrence) {
+            location = strstr(location + strlen(cases[index].location_token),
+                cases[index].location_token);
+        }
+        if (!location) return 0;
+        expected_column = (int)(location - source) + 1;
+        parser = parser_init_source(
+            "semantic-struct-literal-diagnostics.nxf",
+            (const uint8_t*)source, strlen(source));
+        if (!parser) return 0;
+        if (parser_run(parser) != 0 || !parser->ast_root) {
+            parser_destroy(parser);
+            return 0;
+        }
+        semantic_init(&semantic,
+            "semantic-struct-literal-diagnostics.nxf", NULL);
+        semantic_check(&semantic, (ASTNode*)parser->ast_root);
+        error = semantic.error_head;
+        if (semantic.error_count != 1 || !error || error->next ||
+            error->code != cases[index].expected_code ||
+            error->line != 1 || error->col != expected_column ||
+            !error->message ||
+            !strstr(error->message, cases[index].expected_message)) {
+            fprintf(stderr,
+                "Struct literal diagnostic case %llu failed "
+                "(errors=%d expected=%d:%d actual=%d:%d message=%s).\\n",
+                (unsigned long long)index, semantic.error_count,
+                1, expected_column, error ? error->line : 0,
+                error ? error->col : 0,
+                error && error->message ? error->message : "<none>");
+            semantic_destroy(&semantic);
+            parser_destroy(parser);
+            return 0;
+        }
+        semantic_destroy(&semantic);
+        parser_destroy(parser);
+    }
+    return 1;
+}
+
 static int check_array_literal_semantics(void) {
     const char* valid =
         "f:main() { v:values = [1, 2, 3]; v:matrix = [[1, 2], [3, 4]]; v:empty = []; }";
@@ -7019,6 +7103,10 @@ if (!check_call_temporary_borrow_semantics()) {
     }
     if (!check_struct_literal_semantics()) {
         fprintf(stderr, "Struct literal semantic checks failed.\\n");
+        return 1;
+    }
+    if (!check_struct_literal_diagnostic_matrix()) {
+        fprintf(stderr, "Struct literal diagnostic matrix checks failed.\\n");
         return 1;
     }
     if (!check_array_literal_semantics()) {
