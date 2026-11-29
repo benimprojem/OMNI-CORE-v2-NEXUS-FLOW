@@ -1379,3 +1379,12 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Regression coverage: valid variadic tail, missing required fixed argument, and malformed typed marker. Test commits: `81673f9dd47b4575d1533be308f64a09745510d5`, `05882d672d7f81d0745678aa775d26f0b14d70c6`.
 - **Verification:** exact-head status and workflow lookup for `05882d672d7f81d0745678aa775d26f0b14d70c6` returned no checks/runs. Source and test changes are committed; compilation and runtime tests remain **NOT VERIFIED**.
 - Next: inspect module-interface serialization/verification of the variadic marker, then audit whether default/optional parameter metadata survives module export/import. Do not silently infer defaults that are absent from the interface contract. Continue static/instance receiver and diagnostic-location audit afterward.
+
+
+### SEM-007 — OIR Semantic relation contract for variadic markers (2026-11-29)
+
+- Follow-up audit found the independent OIR Semantic AST cross-table verifier also rejected the producer's valid variadic relation: `semantic_relation_node_kind_matches()` accepted only AST_VAR_DECL (node kind 3) for FUNCTION_PARAMETER, while the append-only AST_VARIADIC_PARAM node kind is 104.
+- Updated the verifier contract to accept AST_VAR_DECL or AST_VARIADIC_PARAM for FUNCTION_PARAMETER relations only. Aggregate and Enum payload field relations remain restricted to AST_VAR_DECL.
+- Implementation commit: `d961a331996821181845005232a34cec44597cbd`.
+- This closes the producer → OIR Semantic AST verifier → module interface → imported-call adapter contract at source level. Exact-head CI and executable verifier regression remain pending; do not mark this verified until tested.
+- Additional interface gap identified: the current SemanticResult relation has no published optional/default-parameter flag/value contract. Imported signatures currently reconstruct every fixed parameter as required. Do not silently treat these as optional; design and test an explicit interface representation before changing this behavior.
