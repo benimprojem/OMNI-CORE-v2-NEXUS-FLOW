@@ -327,6 +327,8 @@ static int check_imported_function_call_semantics(void) {
         symbol.name = "log";
         symbol.type_id = 1u;
         symbol.flags = SEMANTIC_RESULT_SYMBOL_FLAG_EXPORTED;
+        bindings[0] = binding;
+        environment.binding_count = 1u;
         memset(relations, 0, sizeof(relations));
         relations[0].owner_source_symbol_id = 4u;
         relations[0].type_id = 1u;
