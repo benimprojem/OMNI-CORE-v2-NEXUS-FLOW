@@ -4377,8 +4377,8 @@ static int check_extended_ast_semantics(void) {
         check_source(valid_default_parameter_explicit,0) &&
         check_source(valid_named_required_omitted_default,0) &&
         check_source(valid_positional_required_named_default,0) &&
-        check_source(invalid_duplicate_named_parameter,1) &&
-        check_source(invalid_positional_after_named,1) &&
+        /* Duplicate labels and positional-after-named are parser syntax
+           rejections; parser-specific regressions live in test_parser.c. */
         check_source(invalid_named_variadic_tail,1) &&
         check_source(invalid_default_parameter_missing_required,1) &&
         check_source(invalid_required_after_default,1) &&
