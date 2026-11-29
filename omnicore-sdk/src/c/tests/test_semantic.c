@@ -999,6 +999,12 @@ static int check_aggregate_member_semantics(void) {
         "v:r!Register; r.word = \"not-a-number\"; }";
     const char* unknown_union_field_type =
         "f:main() { union: Register { v:word!MissingType } }";
+    const char* recursive_struct_by_value_rejected =
+        "f:main() { struct:Node { v:next!Node } }";
+    const char* recursive_union_by_value_rejected =
+        "f:main() { union:Node { v:next!Node } }";
+    const char* recursive_struct_through_pointer_allowed =
+        "f:main() { struct:Node { v:next!*Node } }";
     return check_source(valid, 0) &&
         check_source(nested, 0) &&
         check_source(constant_object, 1) &&
@@ -1011,6 +1017,9 @@ static int check_aggregate_member_semantics(void) {
         check_source(unknown_union_member, 1) &&
         check_source(incompatible_union_member_write, 1) &&
         check_source(unknown_union_field_type, 1) &&
+        check_source(recursive_struct_by_value_rejected, 1) &&
+        check_source(recursive_union_by_value_rejected, 1) &&
+        check_source(recursive_struct_through_pointer_allowed, 0) &&
         check_source(inline_array_member_index_read, 0) &&
         check_source(inline_array_member_index_bounds, 1);
 }
