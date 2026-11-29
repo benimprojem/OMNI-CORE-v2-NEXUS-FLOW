@@ -1790,12 +1790,20 @@ static int check_map_key_type_semantics(void) {
         "f:main(owner!i32) { v:values!map; values[&owner]; }";
     const char* map_null_key_rejected =
         "f:main() { v:values!map; values[null]; }";
+    const char* map_dynamic_value_read_write =
+        "f:main() { v:values!map; values[1] = 42; "
+        "values[\"name\"] = \"Nexus\"; "
+        "v:number = values[1]; v:text = values[\"name\"]; }";
+    const char* map_array_key_rejected =
+        "f:main() { v:values!map; values[[1,2]]; }";
     return check_source(map_scalar_keys, 0) &&
         check_source(map_enum_key, 0) &&
         check_source(map_newtype_scalar_key, 0) &&
+        check_source(map_dynamic_value_read_write, 0) &&
         check_source(map_aggregate_key_rejected, 1) &&
         check_source(map_safe_reference_key_rejected, 1) &&
-        check_source(map_null_key_rejected, 1);
+        check_source(map_null_key_rejected, 1) &&
+        check_source(map_array_key_rejected, 1);
 }
 
 static int check_nested_pointer_and_reference_type_variable_semantics(void) {
