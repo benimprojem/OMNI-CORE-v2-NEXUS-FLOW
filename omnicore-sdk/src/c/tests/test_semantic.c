@@ -4028,6 +4028,21 @@ static int check_extended_ast_semantics(void) {
     const char* valid_default_parameter_explicit =
         "f:sum(a!i32,b:2)!i32 { ret a+b; } "
         "f:main() !i32 { ret sum(1,3); }";
+    const char* valid_named_required_omitted_default =
+        "f:sum(a!i32,b:2)!i32 { ret a+b; } "
+        "f:main() !i32 { ret sum(a:1); }";
+    const char* valid_positional_required_named_default =
+        "f:sum(a!i32,b:2)!i32 { ret a+b; } "
+        "f:main() !i32 { ret sum(1,b:3); }";
+    const char* invalid_duplicate_named_parameter =
+        "f:sum(a!i32,b!i32)!i32 { ret a+b; } "
+        "f:main() { v:result!i32 = sum(a:1,a:2); }";
+    const char* invalid_positional_after_named =
+        "f:sum(a!i32,b!i32)!i32 { ret a+b; } "
+        "f:main() { v:result!i32 = sum(a:1,2); }";
+    const char* invalid_named_variadic_tail =
+        "f:log(first!i32,...)!void { ret; } "
+        "f:main() { log(first:1,extra:2); }";
     const char* invalid_default_parameter_missing_required =
         "f:sum(a!i32,b:2)!i32 { ret a+b; } "
         "f:main() { v:result = sum(); }";
@@ -4208,6 +4223,11 @@ static int check_extended_ast_semantics(void) {
         check_source(valid_named_arguments,0) &&
         check_source(valid_default_parameter_omitted,0) &&
         check_source(valid_default_parameter_explicit,0) &&
+        check_source(valid_named_required_omitted_default,0) &&
+        check_source(valid_positional_required_named_default,0) &&
+        check_source(invalid_duplicate_named_parameter,1) &&
+        check_source(invalid_positional_after_named,1) &&
+        check_source(invalid_named_variadic_tail,1) &&
         check_source(invalid_default_parameter_missing_required,1) &&
         check_source(invalid_required_after_default,1) &&
         check_source(invalid_named_argument,1) &&
