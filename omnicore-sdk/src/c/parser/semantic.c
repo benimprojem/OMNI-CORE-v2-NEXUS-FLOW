@@ -11067,6 +11067,7 @@ static void semantic_check_node(
                                     "Keep area/zone handles in direct bindings; do not place them inside any, arrays, tuples, Maps, Vecs, or aggregate values.",
                                     0, 0);
                             }
+                        }
                     }
                     if (ctx->error_count == right_error_baseline &&
                         assign->left->type == AST_IDENTIFIER) {
