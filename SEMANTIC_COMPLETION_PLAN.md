@@ -32,7 +32,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 3 | SEM-003 | Primitive, named and composite type system | VERIFIED | SEM-001, SEM-002 |
 | 4 | SEM-004 | Type inference, conversion, promotion and forced types | VERIFIED | SEM-003 |
 | 5 | SEM-005 | Pointer, reference, borrow, lifetime and initialization | VERIFIED | SEM-001–004 |
-| 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | IN_PROGRESS | SEM-003–005 |
+| 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | VERIFIED | SEM-003–005 |
 | 7 | SEM-007 | Function, Group, method and call binding | AUDIT_REQUIRED | SEM-001–006 |
 | 8 | SEM-008 | Lambda, callback and function-value semantics | AUDIT_REQUIRED | SEM-005, SEM-007 |
 | 9 | SEM-009 | Ownership, move/copy, Handler and relocation | AUDIT_REQUIRED | SEM-005–008 |
@@ -1332,3 +1332,16 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Exact-head run [46215390647](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46215390647) passed all five jobs with declaration and direct assignment shape checks. The additional wildcard/element-type matrix is running in [46215459771](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46215459771).
 - Added a Struct literal diagnostic matrix that checks exact count, code, message and source column for unknown field, duplicate field, incompatible field type and missing required field. It passed as part of the exact-head five-job run [46215390647](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46215390647).
 - **Status:** Array shape/assignment and Struct literal diagnostic sub-areas are VERIFIED for the exact tested source head. SEM-006 remains IN_PROGRESS pending the final wildcard/element-type run, aggregate metadata rerun and remaining Enum/Array diagnostics review.
+
+
+### SEM-006 — CLOSED / VERIFIED (2026-11-29)
+
+- **Struct:** duplicate/unknown/missing/incompatible field checks; reordered and empty literals; exact literal diagnostic count/code/message/source column; packed `!struct` metadata; field declaration order and type metadata; by-value recursion rejection; pointer/dynamic-array indirection accepted while fixed-array recursion is rejected.
+- **Union:** nominal `SLOT_UNION` and ordered field metadata verified; member type checks and C-like cross-member reads are covered. Active-member tracking is intentionally not part of the current Union contract; use payload Enum when active variant tracking is required. Byte offsets/alignment are target ABI/layout responsibilities, not Semantic constants.
+- **Enum:** duplicate variant/payload names, malformed payload AST, missing/unknown payload types, constructor arity/named argument/type validation, signed-64 compile-time discriminants, implicit increment, duplicate tags, overflow, and scan constructor/binding/duplicate-pattern cases are covered.
+- **Array:** fixed/dynamic and multidimensional declarations; initializer rank, rectangular shape, element type and fixed extents; negative/non-integer/out-of-range indexing; call compatibility; same-shape assignment; mismatch in rank/extent/element type; wildcard expected dimensions. Declaration initialization now validates full array signatures, matching direct assignment and function-call checks.
+- **Map:** numeric/string/char/bool/enum/NewType keys accepted; aggregate/reference/array/null keys rejected; dynamic value read/write tested with `any` result. Safe references and allocation-derived handles are rejected as stored values because Map does not carry per-entry provenance. Map literal, generic key/value types and iteration are explicitly outside the current language contract.
+- **Vec2/Vec3/Vec4:** exact component count and numeric initializer; f64 components and indexed access; component-wise `+`, `-`, `*`, `/`, `%`, `^^`; unary minus; compound `+=`, `-=`, `*=`, `/=`; scalar mixing and dimension mismatch rejected. These are language-level vectors, not a hardware SIMD guarantee.
+- Normative language reference now defines the Map, Vec, C-like Union, packed Struct, recursive layout, Enum discriminant and array shape contracts. Unsupported/target-dependent behavior is stated rather than silently accepted.
+- Exact tested source head: `04f10491852ed9b8ce42ec146f5ca67b72e8f2db`. Exact-head workflow [46215573910](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46215573910) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. All CTest suites passed.
+- **Decision:** SEM-006 is VERIFIED. Proceed to SEM-007 (Function, Group, method and call binding). OIR remains gated until SEM-007–SEM-014 and the complete Semantic release gate are verified.
