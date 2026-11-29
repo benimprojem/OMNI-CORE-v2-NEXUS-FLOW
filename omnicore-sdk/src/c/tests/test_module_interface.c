@@ -46,17 +46,26 @@ static int test_public_export_snapshot_and_oir_roundtrip(void) {
     CHECK(semantic_result_add_relation(&semantic, group_id,
         SEMANTIC_RESULT_RELATION_GROUP_MEMBER, 0u,
         function_id, 3u, "sum", type_id) == SEMANTIC_RESULT_OK);
-    semantic_status = semantic_result_finalize(&semantic, 4u);
+    /* Preserve a final untyped AST_VARIADIC_PARAM marker through publication. */
+    CHECK(semantic_result_add_relation(&semantic, function_id,
+        SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER, 0u,
+        0u, 5u, "...", 0u) == SEMANTIC_RESULT_OK);
+    semantic_status = semantic_result_finalize(&semantic, 5u);
     CHECK(semantic_status == SEMANTIC_RESULT_OK);
 
     interface_status = occ_module_interface_build(
         "file:///sdk/dsplibs/math.nxf", &semantic, &interface);
     CHECK(interface_status == OCC_MODULE_INTERFACE_OK);
     CHECK(interface.symbol_count == 2u && interface.type_count == 1u);
-    CHECK(interface.relation_count == 1u);
+    CHECK(interface.relation_count == 2u);
     CHECK(interface.symbols[0].source_symbol_id == group_id);
     CHECK(interface.symbols[1].source_symbol_id == function_id);
     CHECK(interface.symbols[0].source_symbol_id != private_id);
+    CHECK(interface.relations[1].kind ==
+        SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER);
+    CHECK(interface.relations[1].related_node_id == 5u);
+    CHECK(interface.relations[1].type_id == 0u);
+    CHECK(strcmp(interface.relations[1].name, "...") == 0);
 
     bytes = (uint8_t*)malloc(capacity);
     CHECK(bytes != NULL);
@@ -71,7 +80,7 @@ static int test_public_export_snapshot_and_oir_roundtrip(void) {
         "file:///sdk/dsplibs/math.nxf") == 0);
     CHECK(decoded.module_interface.symbol_count == 2u);
     CHECK(decoded.module_interface.type_count == 1u);
-    CHECK(decoded.module_interface.relation_count == 1u);
+    CHECK(decoded.module_interface.relation_count == 2u);
     CHECK(decoded.module_interface.symbols[0].source_symbol_id == group_id);
     CHECK(strcmp(decoded.module_interface.symbols[0].name, "Math") == 0);
     CHECK((decoded.module_interface.symbols[0].flags &
@@ -82,6 +91,11 @@ static int test_public_export_snapshot_and_oir_roundtrip(void) {
     CHECK(strcmp(decoded.module_interface.types[0].name, "u32") == 0);
     CHECK(decoded.module_interface.relations[0].related_source_symbol_id ==
         function_id);
+    CHECK(decoded.module_interface.relations[1].kind ==
+        SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER);
+    CHECK(decoded.module_interface.relations[1].related_node_id == 5u);
+    CHECK(decoded.module_interface.relations[1].type_id == 0u);
+    CHECK(strcmp(decoded.module_interface.relations[1].name, "...") == 0);
 
     oir_module_interface_artifact_destroy(&decoded);
     bytes[OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE] ^= 0x01u;
