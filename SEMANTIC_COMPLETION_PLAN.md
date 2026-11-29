@@ -1441,3 +1441,9 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Test commit: `611a1dc51ea6b4c6e49bba3fd374a9e4d6eeb8c3`.
 - The implementation path already routes extern function slots through `semantic_validate_call_arguments()` and retains their AST declaration for parameter-name/default lookup. No separate extern validator was introduced.
 - Tests are committed but unexecuted. Exact-head CI, build, CTest, ASan/UBSan and Valgrind remain pending.
+### SEM-007 — Normative default-parameter specification conflict (2026-11-29)
+
+- Cross-checked the current function implementation/tests against the root `NEXUS-FLOW-REFERENCE.md`, section 18.6. The reference explicitly says the default-parameter spelling and evaluation rules are not finalized and that the partially defined form must not be treated as valid Nexus Flow syntax.
+- The current Semantic implementation and regression suite nevertheless accept forms such as `b:2`, enforce a trailing-default suffix, infer/check the default expression type, and permit omission in local/Group/extern calls. This is an implementation-vs-normative-reference mismatch, not a reason to invent more behavior at the module boundary.
+- Keep the existing implementation and tests intact for now; do not extend imported-call default support, serialize defaults, or claim the feature is normative until the language reference is deliberately reconciled. Any eventual contract must define expression grammar, evaluation timing/context, earlier-parameter references, side effects, and cross-module representation together.
+- This specification boundary supersedes any assumption that the current local default-parameter implementation alone authorizes a portable module-interface default contract. SEM-007 remains IN_PROGRESS.
