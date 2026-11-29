@@ -1402,3 +1402,24 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 
 
 - CI observability note: `.github/workflows/c-build.yml` triggers on both push to `refactor/c-core-roadmap` and pull requests. The connected workflow-run lookup is limited to pull-request-triggered runs; an empty result must not be interpreted as proof that a push-triggered run does not exist. The current connector exposes no general workflow-run listing/dispatch action. Exact-head Actions UI evidence is still required for closure.
+
+### SEM-007 — Optional/default parameter interface audit (2026-11-29)
+
+- Traced the complete publication/import path: SemanticResult → OccModuleInterface → OIR Module Interface artifact → OccSemanticImportEnvironment → semantic_resolve_imported_call().
+- The current contract does **not** preserve default-parameter semantics:
+  - SemanticResultRelation contains flags, but semantic_result_finalize() currently requires relation->flags == 0; semantic_result_add_relation() has no flags argument.
+  - The OIR Semantic relation writer and reader also require flags == 0. The Module Interface copies relation flags but defines no parameter-specific optional/default flag or payload.
+  - related_node_id identifies the parameter declaration AST node, but OccModuleInterface contains only symbols, types and relations; the import environment exposes the relation metadata, not the source AST/default initializer expression.
+  - The imported-call adapter therefore reconstructs every fixed parameter as required (required_param_count == fixed_parameter_count). This is conservative and must remain so until the interface carries a verifiable default contract.
+- A flag alone would be insufficient: the importer must know not only that a parameter may be omitted, but also the exact default expression/value and its evaluation context. Default initializers may be AST expressions; the current interface has no portable representation for them. Do not mark imported parameters optional or synthesize a value from the type.
+- **Design gate:** before changing the schema, establish whether defaults are restricted to context-independent constants or may reference earlier parameters/module symbols and have runtime effects. Then choose an explicit portable representation (including evaluation order and symbol binding) and version the SemanticResult/OIR Module Interface contract together. Keep schema 1.0 behavior unchanged until that decision is made.
+- Source audit only; no code/schema change and no test execution in this step.
+
+### SEM-007 — Receiver and callback signature consistency audit (2026-11-29)
+
+- Group method calls resolve receiver mode before argument validation. Instance methods require an instance and pass parameter_offset = 1 for implicit self; static methods require the Group/type selector and pass offset zero. The shared validator applies the same offset to positional indices, named-parameter lookup and required-parameter checks.
+- Existing tests cover instance-to-static and type-to-instance misuse, named arguments with implicit self, attempts to name the hidden receiver, wrong argument type/count, defaulted method parameters, and variadic instance methods. No second method-specific argument validator is needed.
+- Callback function-value calls reconstruct a temporary Slot/ASTFuncDecl view from the declared function type and reuse the same validator. Existing tests cover named callback arguments, unknown callback names, exact callback assignment signatures, variadic callback forms and reference-return provenance.
+- **Remaining callback audit point:** semantic_prepare_callback_signature() counts parameters with initializers as optional, but its current pass does not independently enforce the function declaration rule that required parameters cannot follow a defaulted parameter. Confirm whether the function-type grammar can produce such a parameter sequence; if it can, add a focused positive/negative regression and reject the malformed callback type before call validation. No behavior change is made without confirming parser acceptance.
+- **Remaining receiver/interface audit point:** exported Group method relation reconstruction is not performed by the current imported-call adapter, which resolves only exported function symbols for module.member(...). Confirm from the language/module contract whether imported Group instance/static method calls are supported; do not silently route them through ordinary module-function calls.
+- Exact source audit only; these findings are not test-verified. SEM-007 remains IN_PROGRESS and OIR remains gated.
