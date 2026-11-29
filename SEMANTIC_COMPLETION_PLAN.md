@@ -1388,3 +1388,6 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Implementation commit: `d961a331996821181845005232a34cec44597cbd`.
 - This closes the producer → OIR Semantic AST verifier → module interface → imported-call adapter contract at source level. Exact-head CI and executable verifier regression remain pending; do not mark this verified until tested.
 - Additional interface gap identified: the current SemanticResult relation has no published optional/default-parameter flag/value contract. Imported signatures currently reconstruct every fixed parameter as required. Do not silently treat these as optional; design and test an explicit interface representation before changing this behavior.
+
+
+- Added a direct cross-table OIR verifier regression: a FUNCTION_PARAMETER relation whose AST node is AST_VARIADIC_PARAM (104), with zero type ID, must pass `oir_semantic_ast_validate_references()`. Test commit: `6d06997cccb629bf6e0642e85bcccfb27c62759d`. This test is committed but not yet executed; exact-head CI remains the acceptance gate.
