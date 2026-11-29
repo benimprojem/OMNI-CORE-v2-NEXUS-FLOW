@@ -408,16 +408,16 @@ static int check_call_argument_diagnostic_locations(void) {
         int expected_column;
     } cases[] = {
         {
-            "f:sum(a!i32,b!i32)!i32 { ret a+b; }\\n"
-            "f:main() {\\n"
-            "    sum(missing:2,a:1);\\n"
+            "f:sum(a!i32,b!i32)!i32 { ret a+b; }\n"
+            "f:main() {\n"
+            "    sum(missing:2,a:1);\n"
             "}",
             ERR_SEMANTIC_ARG_TYPE, 3, 9
         },
         {
-            "f:sum(a!i32,b!i32)!i32 { ret a+b; }\\n"
-            "f:main() {\\n"
-            "    sum(a:\\"bad\\",b:2);\\n"
+            "f:sum(a!i32,b!i32)!i32 { ret a+b; }\n"
+            "f:main() {\n"
+            "    sum(a:\"bad\",b:2);\n"
             "}",
             ERR_SEMANTIC_ARG_TYPE, 3, 9
         }
@@ -443,7 +443,7 @@ static int check_call_argument_diagnostic_locations(void) {
             error->col == cases[i].expected_column;
         if (!ok) {
             fprintf(stderr,
-                "Call diagnostic location mismatch: case=%zu errors=%d expected=%d:%d actual=%d:%d\\n",
+                "Call diagnostic location mismatch: case=%zu errors=%d expected=%d:%d actual=%d:%d\n",
                 i, semantic.error_count, cases[i].expected_line,
                 cases[i].expected_column, error ? error->line : 0,
                 error ? error->col : 0);
@@ -6876,7 +6876,7 @@ int main(int argc, char** argv) {
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
     if (!check_call_argument_diagnostic_locations()) {
-        fprintf(stderr, "Call argument diagnostic location tests failed.\\n");
+        fprintf(stderr, "Call argument diagnostic location tests failed.\n");
         return 1;
     }
     if (!check_imported_function_call_semantics()) {
