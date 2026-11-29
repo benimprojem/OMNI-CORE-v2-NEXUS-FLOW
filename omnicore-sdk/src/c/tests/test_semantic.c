@@ -4131,6 +4131,10 @@ static int check_lambda_capture_lifetime_semantics(void) {
     const char* typed_expression_and_block_lambdas =
         "f:main() { v:expression = f:(value!i32) > value; "
         "v:block = f:(item:i32) { ret item; }; }";
+    const char* lambda_default_parameters =
+        "f:main() { v:callback = f:(a:10, b:20) > a + b; }";
+    const char* lambda_required_parameter_after_default =
+        "f:main() { v:callback = f:(a:10, b) > a + b; }";
     const char* lambda_return_does_not_release_outer_allocation =
         "f:main() { v:a = area(64); v:callback = f:() { ret; }; "
         "echo(a); free(a); }";
@@ -4142,6 +4146,8 @@ static int check_lambda_capture_lifetime_semantics(void) {
         check_source(scalar_capture_is_allowed, 0) &&
         check_source(lambda_parameter_shadows_outer_handle, 0) &&
         check_source(typed_expression_and_block_lambdas, 0) &&
+        check_source(lambda_default_parameters, 0) &&
+        check_source(lambda_required_parameter_after_default, 1) &&
         check_source(lambda_return_does_not_release_outer_allocation, 0) &&
         check_source(lambda_halt_does_not_poison_next_lambda, 1);
 }
