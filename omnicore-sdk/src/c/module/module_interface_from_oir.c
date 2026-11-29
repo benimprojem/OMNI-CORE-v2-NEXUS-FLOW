@@ -168,10 +168,22 @@ OccModuleInterfaceStatus occ_module_interface_build_from_oir_view(
            relation.owner_symbol_id>artifact->symbols.record_count) goto done;
         if(!selected_symbols[relation.owner_symbol_id]) continue;
         if(relation.related_symbol_id &&
-           (relation.related_symbol_id>artifact->symbols.record_count ||
-            !selected_symbols[relation.related_symbol_id])) continue;
-        result=append_oir_relation(&artifact->relations,i,out);
-        if(result!=OCC_MODULE_INTERFACE_OK) goto done;
+           relation.related_symbol_id>artifact->symbols.record_count) goto done;
+        if(relation.related_symbol_id &&
+           !selected_symbols[relation.related_symbol_id] &&
+           relation.kind!=SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER) continue;
+        if(relation.kind==SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER &&
+           relation.related_symbol_id &&
+           !selected_symbols[relation.related_symbol_id]) {
+            /* Keep the public signature without exporting its private
+               parameter-symbol identity. */
+            result=append_oir_relation(&artifact->relations,i,out);
+            if(result!=OCC_MODULE_INTERFACE_OK) goto done;
+            out->relations[out->relation_count-1u].related_source_symbol_id=0u;
+        } else {
+            result=append_oir_relation(&artifact->relations,i,out);
+            if(result!=OCC_MODULE_INTERFACE_OK) goto done;
+        }
         result=append_oir_type(&artifact->types,out,selected_types,relation.type_id);
         if(result!=OCC_MODULE_INTERFACE_OK) goto done;
     }
