@@ -1367,7 +1367,7 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
   - positional argument after a named argument;
   - attempting to name a variadic tail item (variadic tail has no declared parameter name).
 - Test commit: `9827b15bb4b44d7ad6b1aff44ffa23a9ef23dfed`.
-- Exact-head CI/status lookup returned no workflow runs or status checks for this commit. These tests are committed but **NOT VERIFIED** until a fresh build and all required CI jobs run.
+- No commit statuses were returned. The available workflow-run lookup exposes only pull-request-triggered runs and returned none; because the workflow also runs on push, this does not prove that no push run exists. These tests are committed but **NOT VERIFIED** until the exact-head Actions run and all required jobs are confirmed.
 - Next: verify this exact test commit; then continue the SEM-007 audit for diagnostic source locations, static/instance receiver mismatch, imported/extern signature consistency, and variadic tail contract. Only implement gaps demonstrated by tests. OIR remains gated.
 
 
@@ -1377,7 +1377,7 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - **Fix:** `semantic_resolve_imported_call()` now recognizes exactly one final `...` marker with zero type ID, reconstructs `AST_VARIADIC_PARAM`, excludes the marker from the fixed parameter count/type array, and sets `Slot.is_variadic`. Malformed typed/non-final variadic markers are rejected.
 - Implementation commit: `3ee7f900f5644651f1a0d3cb27fa703d7e42cd62`.
 - Regression coverage: valid variadic tail, missing required fixed argument, and malformed typed marker. Test commits: `81673f9dd47b4575d1533be308f64a09745510d5`, `05882d672d7f81d0745678aa775d26f0b14d70c6`.
-- **Verification:** exact-head status and workflow lookup for `05882d672d7f81d0745678aa775d26f0b14d70c6` returned no checks/runs. Source and test changes are committed; compilation and runtime tests remain **NOT VERIFIED**.
+- **Verification:** no commit statuses were returned for `05882d672d7f81d0745678aa775d26f0b14d70c6`; the available workflow-run lookup covers pull-request-triggered runs only, not push-run inventory. Source and test changes are committed; compilation and runtime tests remain **NOT VERIFIED**.
 - Next: inspect module-interface serialization/verification of the variadic marker, then audit whether default/optional parameter metadata survives module export/import. Do not silently infer defaults that are absent from the interface contract. Continue static/instance receiver and diagnostic-location audit afterward.
 
 
@@ -1399,3 +1399,6 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Test commits: `d13c503475934fe919dd9545468b3cae67a587e3`, followed by fixture-string correction `885528b3c88e7922e8a61e5c127c257f84d50fea`.
 - Parser source audit confirms `AST_NAMED_ARG` is stamped from the label token, and Semantic reports these failures at that argument node. The exact-column regression now guards this contract.
 - Not yet executed; keep SEM-007 IN_PROGRESS until build, CTest, sanitizer and Valgrind results are available.
+
+
+- CI observability note: `.github/workflows/c-build.yml` triggers on both push to `refactor/c-core-roadmap` and pull requests. The connected workflow-run lookup is limited to pull-request-triggered runs; an empty result must not be interpreted as proof that a push-triggered run does not exist. The current connector exposes no general workflow-run listing/dispatch action. Exact-head Actions UI evidence is still required for closure.
