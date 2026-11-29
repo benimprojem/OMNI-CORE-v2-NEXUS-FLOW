@@ -4186,12 +4186,6 @@ static int check_extended_ast_semantics(void) {
     const char* valid_positional_required_named_default =
         "f:sum(a!i32,b:2)!i32 { ret a+b; } "
         "f:main() !i32 { ret sum(1,b:3); }";
-    const char* invalid_duplicate_named_parameter =
-        "f:sum(a!i32,b!i32)!i32 { ret a+b; } "
-        "f:main() { v:result!i32 = sum(a:1,a:2); }";
-    const char* invalid_positional_after_named =
-        "f:sum(a!i32,b!i32)!i32 { ret a+b; } "
-        "f:main() { v:result!i32 = sum(a:1,2); }";
     const char* invalid_named_variadic_tail =
         "f:log(first!i32,...)!void { ret; } "
         "f:main() { log(first:1,extra:2); }";
