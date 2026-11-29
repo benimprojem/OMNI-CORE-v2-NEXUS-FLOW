@@ -1275,6 +1275,7 @@ static int test_lambda_default_parameter_ast(void) {
     ASTLambda* lambda;
     ASTVarDecl* first;
     ASTVarDecl* second;
+    ASTNode* second_node;
     int valid = 0;
     if (!parser) return 0;
     if (parser_run(parser) == PARSER_STATUS_OK &&
@@ -1289,15 +1290,15 @@ static int test_lambda_default_parameter_ast(void) {
         first = lambda && lambda->params &&
             lambda->params->type == AST_VAR_DECL
                 ? (ASTVarDecl*)lambda->params : NULL;
-        second = first && first->next &&
-            first->next->type == AST_VAR_DECL
-                ? (ASTVarDecl*)first->next : NULL;
+        second_node = first ? first->base.next : NULL;
+        second = second_node && second_node->type == AST_VAR_DECL
+                ? (ASTVarDecl*)second_node : NULL;
         valid = lambda && lambda->body_is_expression &&
             first && first->name && strcmp(first->name, "a") == 0 &&
             first->initializer && first->initializer->type == AST_LITERAL &&
             second && second->name && strcmp(second->name, "b") == 0 &&
             second->initializer && second->initializer->type == AST_LITERAL &&
-            !second->next && ast_validate(parser->ast_root, NULL);
+            !second->base.next && ast_validate(parser->ast_root, NULL);
     }
     parser_destroy(parser);
     if (!valid)
