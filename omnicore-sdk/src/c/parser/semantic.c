@@ -8424,6 +8424,12 @@ static const char* semantic_resolve_imported_call(
         imported_slot.param_types = param_type_names;
     }
 
+    /* The imported signature is now reconstructed from verified interface
+       metadata. Run the same validator used by local, extern and Group calls
+       while the temporary declaration and parameter arrays are still alive. */
+    semantic_validate_call_arguments(
+        ctx, call_node, &imported_slot, call->args, 0u);
+
 cleanup:
     free(relations);
     free(parameter_types);
