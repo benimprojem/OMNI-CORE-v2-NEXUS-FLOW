@@ -11798,6 +11798,25 @@ static void semantic_check_node(
             ctx->active_function_exit=NULL;
             ++ctx->function_depth;
             enter_scope(ctx,node);
+            {
+                ASTNode* parameter = lambda->params;
+                int saw_default_parameter = 0;
+                for (; parameter; parameter = parameter->next) {
+                    if (parameter->type != AST_VAR_DECL) {
+                        report_error(ctx, parameter,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "Lambda parameter list contains an unsupported parameter node.");
+                        continue;
+                    }
+                    if (((ASTVarDecl*)parameter)->initializer) {
+                        saw_default_parameter = 1;
+                    } else if (saw_default_parameter) {
+                        report_error(ctx, parameter,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "Required lambda parameters cannot follow parameters with default values.");
+                    }
+                }
+            }
             semantic_check(ctx,lambda->params);
             semantic_check(ctx,lambda->body);
             exit_scope(ctx);
