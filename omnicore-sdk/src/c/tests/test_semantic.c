@@ -1005,6 +1005,10 @@ static int check_aggregate_member_semantics(void) {
         "f:main() { union:Node { v:next!Node } }";
     const char* recursive_struct_through_pointer_allowed =
         "f:main() { struct:Node { v:next!*Node } }";
+    const char* recursive_struct_through_fixed_array_rejected =
+        "f:main() { struct:Node { v:children[2]!Node } }";
+    const char* recursive_struct_through_dynamic_array_allowed =
+        "f:main() { struct:Node { v:children[]!Node } }";
     return check_source(valid, 0) &&
         check_source(nested, 0) &&
         check_source(constant_object, 1) &&
@@ -1020,6 +1024,8 @@ static int check_aggregate_member_semantics(void) {
         check_source(recursive_struct_by_value_rejected, 1) &&
         check_source(recursive_union_by_value_rejected, 1) &&
         check_source(recursive_struct_through_pointer_allowed, 0) &&
+        check_source(recursive_struct_through_fixed_array_rejected, 1) &&
+        check_source(recursive_struct_through_dynamic_array_allowed, 0) &&
         check_source(inline_array_member_index_read, 0) &&
         check_source(inline_array_member_index_bounds, 1);
 }
