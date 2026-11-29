@@ -1369,3 +1369,13 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Test commit: `9827b15bb4b44d7ad6b1aff44ffa23a9ef23dfed`.
 - Exact-head CI/status lookup returned no workflow runs or status checks for this commit. These tests are committed but **NOT VERIFIED** until a fresh build and all required CI jobs run.
 - Next: verify this exact test commit; then continue the SEM-007 audit for diagnostic source locations, static/instance receiver mismatch, imported/extern signature consistency, and variadic tail contract. Only implement gaps demonstrated by tests. OIR remains gated.
+
+
+### SEM-007 — Imported variadic signature preservation (2026-11-29)
+
+- **Bug found:** the SemanticResult producer already serializes a final `AST_VARIADIC_PARAM` as a `FUNCTION_PARAMETER` relation named `...` with `type_id == 0`. The imported-call adapter previously rejected every zero-type relation and treated every relation as a required fixed parameter. Therefore a valid imported variadic function could not be called.
+- **Fix:** `semantic_resolve_imported_call()` now recognizes exactly one final `...` marker with zero type ID, reconstructs `AST_VARIADIC_PARAM`, excludes the marker from the fixed parameter count/type array, and sets `Slot.is_variadic`. Malformed typed/non-final variadic markers are rejected.
+- Implementation commit: `3ee7f900f5644651f1a0d3cb27fa703d7e42cd62`.
+- Regression coverage: valid variadic tail, missing required fixed argument, and malformed typed marker. Test commits: `81673f9dd47b4575d1533be308f64a09745510d5`, `05882d672d7f81d0745678aa775d26f0b14d70c6`.
+- **Verification:** exact-head status and workflow lookup for `05882d672d7f81d0745678aa775d26f0b14d70c6` returned no checks/runs. Source and test changes are committed; compilation and runtime tests remain **NOT VERIFIED**.
+- Next: inspect module-interface serialization/verification of the variadic marker, then audit whether default/optional parameter metadata survives module export/import. Do not silently infer defaults that are absent from the interface contract. Continue static/instance receiver and diagnostic-location audit afterward.
