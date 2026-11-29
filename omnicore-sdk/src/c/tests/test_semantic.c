@@ -2556,11 +2556,7 @@ static int check_function_allocation_continue_alternatives(void) {
     const char* source =
         "v:global_area = area(64); "
         "f:cleanup(cond!bool) { "
-        "v:first!bool = cond; "
-        "loop { "
-        "if (first) { free(global_area); first = false; continue; } "
-        "els { break; } "
-        "} "
+        "loop (cond) { free(global_area); continue; } "
         "}";
     ParserContext* parser = parser_init_source(
         "semantic-function-allocation-continue-alternatives.nxf",
@@ -2569,9 +2565,11 @@ static int check_function_allocation_continue_alternatives(void) {
     Slot* global_area = NULL;
     Slot* cleanup = NULL;
     SemanticFunctionAllocationAlternative* alternative;
+    Error* diagnostic;
     size_t alternative_count = 0u;
     int saw_no_release = 0;
     int saw_release = 0;
+    int saw_repeated_release_diagnostic = 0;
     int ok = 1;
     if (!parser) return 0;
     if (parser_run(parser) != 0 || !parser->ast_root) {
@@ -2582,7 +2580,15 @@ static int check_function_allocation_continue_alternatives(void) {
     semantic_init(&semantic,
         "semantic-function-allocation-continue-alternatives.nxf", NULL);
     semantic_check(&semantic, (ASTNode*)parser->ast_root);
-    if (semantic.error_count != 0) ok = 0;
+    for (diagnostic = semantic.error_head; diagnostic;
+         diagnostic = diagnostic->next) {
+        if (diagnostic->message &&
+            strstr(diagnostic->message,
+                "free() may execute again on a later loop iteration") != NULL)
+            saw_repeated_release_diagnostic = 1;
+    }
+    if (semantic.error_count == 0 || !saw_repeated_release_diagnostic)
+        ok = 0;
 
     for (Slot* slot = semantic.head; slot; slot = slot->next) {
         if (slot->name && strcmp(slot->name, "global_area") == 0)
@@ -2617,9 +2623,9 @@ static int check_function_allocation_continue_alternatives(void) {
     if (!ok) {
         fprintf(stderr,
             "Function continue allocation alternatives failed "
-            "(errors=%d, alternatives=%llu, no_release=%d, release=%d).\\n",
-            semantic.error_count, (unsigned long long)alternative_count,
-            saw_no_release, saw_release);
+            "(errors=%d, repeated-release=%d, alternatives=%llu, no_release=%d, release=%d).\\n",
+            semantic.error_count, saw_repeated_release_diagnostic,
+            (unsigned long long)alternative_count, saw_no_release, saw_release);
     }
     semantic_destroy(&semantic);
     parser_destroy(parser);
