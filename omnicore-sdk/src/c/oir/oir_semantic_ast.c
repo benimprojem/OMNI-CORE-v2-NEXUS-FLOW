@@ -1450,6 +1450,10 @@ static int semantic_relation_node_kind_matches(
 ) {
     switch (relation_kind) {
         case OIR_SEMANTIC_RELATION_FUNCTION_PARAMETER:
+            /* Function parameter relations cover both ordinary declarations
+               and the append-only AST_VARIADIC_PARAM marker (AST node ID 104).
+               The marker intentionally has no type_id in SemanticResult. */
+            return node_kind == 3u || node_kind == 104u;
         case OIR_SEMANTIC_RELATION_AGGREGATE_FIELD:
         case OIR_SEMANTIC_RELATION_ENUM_PAYLOAD_FIELD:
             return node_kind == 3u; /* AST_VAR_DECL */
