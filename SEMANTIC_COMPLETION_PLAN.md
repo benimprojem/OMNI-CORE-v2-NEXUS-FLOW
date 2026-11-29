@@ -1242,3 +1242,12 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Added `check_nested_loop_release_history_oom()`: fault injection walks every semantic allocation attempt for the nested inner-break/outer-continue release scenario and requires each injected failure to return `SEMANTIC_RESULT_OUT_OF_MEMORY`.
 - Nested-loop OOM test commit: `bd58233e047e8c5b0196d5a4b8eb068d88b90df1`.
 - The nested-loop positive propagation, control-target isolation, and OOM rollback tests are now all present in `test_semantic.c`. Exact-head CI remains pending; no test is marked verified.
+
+
+### CI failure triage — duplicate allocation-storage diagnostic (2026-11-29)
+
+- The exact-head workflow for `6e4acf475223d99165bdb271976e485f74c504c7` completed with failures on Ubuntu, Windows, macOS, Valgrind, and ASan/UBSan. The C build succeeded on all five jobs; each failed in the same CTest case, `semantic_checks_valid_and_undefined_symbols`.
+- The failing assertion was allocation-release diagnostic matrix case 5 (aggregate member assignment of `cast(addr(a), RawI32)`). The test received two diagnostics for the same unsupported storage operation: an earlier standalone allocation-handle guard and a later consolidated assignment-validation guard. The later guard produced the expected assignment-site location; the earlier guard produced a second diagnostic at the right-hand expression.
+- Removed the redundant earlier guard. The consolidated assignment-validation path remains the single owner of this diagnostic, preserving the expected assignment-site source location and avoiding duplicate user-facing errors.
+- Fix commit: `b26763ad900bd40822cca765bceb45be1b51f963`.
+- **Verification:** fix is committed; the new exact-head CI run is pending. SEM-005 remains IN_PROGRESS and OIR remains gated until the full workflow is green.
