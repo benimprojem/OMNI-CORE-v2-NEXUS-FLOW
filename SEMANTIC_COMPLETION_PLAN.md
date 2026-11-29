@@ -33,7 +33,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 4 | SEM-004 | Type inference, conversion, promotion and forced types | VERIFIED | SEM-003 |
 | 5 | SEM-005 | Pointer, reference, borrow, lifetime and initialization | VERIFIED | SEM-001–004 |
 | 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | VERIFIED | SEM-003–005 |
-| 7 | SEM-007 | Function, Group, method and call binding | AUDIT_REQUIRED | SEM-001–006 |
+| 7 | SEM-007 | Function, Group, method and call binding | IN_PROGRESS | SEM-001–006 |
 | 8 | SEM-008 | Lambda, callback and function-value semantics | AUDIT_REQUIRED | SEM-005, SEM-007 |
 | 9 | SEM-009 | Ownership, move/copy, Handler and relocation | AUDIT_REQUIRED | SEM-005–008 |
 | 10 | SEM-010 | Control-flow and path-sensitive validation | AUDIT_REQUIRED | SEM-005–009 |
@@ -1345,3 +1345,12 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Normative language reference now defines the Map, Vec, C-like Union, packed Struct, recursive layout, Enum discriminant and array shape contracts. Unsupported/target-dependent behavior is stated rather than silently accepted.
 - Exact tested source head: `04f10491852ed9b8ce42ec146f5ca67b72e8f2db`. Exact-head workflow [46215573910](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46215573910) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. All CTest suites passed.
 - **Decision:** SEM-006 is VERIFIED. Proceed to SEM-007 (Function, Group, method and call binding). OIR remains gated until SEM-007–SEM-014 and the complete Semantic release gate are verified.
+
+
+### SEM-007 — Initial call-binding audit (2026-11-29)
+
+- Existing implementation centralizes call argument validation in `semantic_validate_call_arguments()`. It computes visible/required parameter counts with receiver offsets; validates positional/named order, duplicate and unknown named arguments, missing required parameters, count, type, variadic rules, array argument signatures, generic type-variable inference and temporary borrow conflicts.
+- Group method dispatch has separate receiver-mode resolution and uses a parameter offset for implicit `self`; instance methods require an instance receiver, static methods do not. Group default dispatch, Group-owned type scope and method alias/member collision checks already have dedicated tests.
+- Imported function calls build a temporary signature from Semantic import relations and reuse the same argument validator. Extern declarations also flow through function signature validation.
+- Existing regression entry points: `check_imported_function_call_semantics()`, `check_variadic_argument_safety_semantics()`, `check_group_self_receiver_semantics()`, `check_group_method_dispatch_semantics()`, `check_group_type_scope_semantics()`, and `check_malformed_group_method_ast()`.
+- **Next SEM-007 task:** audit exact edge-case coverage for optional/default argument suffixes, required named arguments omitted while optional named arguments are supplied, positional-plus-named duplicates, variadic tail typing, static/instance receiver mismatch, imported/extern signature disagreement and diagnostic source locations. Extend only gaps confirmed by the tests; do not duplicate the shared validator.
