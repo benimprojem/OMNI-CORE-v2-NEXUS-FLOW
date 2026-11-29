@@ -472,7 +472,7 @@ Map anahtarı şu tiplerden olabilir:
 - Enum tipleri.
 - Alttaki tipi bu gruptan olan NewType.
 
-Struct/Union gibi aggregate değerler, safe reference değerleri, array/tuple değerleri ve `null` Map anahtarı olarak kabul edilmez. Map literal, generic key/value tip parametresi ve iterasyon sözleşmesi bu sürümde tanımlı değildir.
+Struct/Union gibi aggregate değerler, safe reference değerleri, array/tuple değerleri ve `null` Map anahtarı olarak kabul edilmez. Map literal, generic key/value tip parametresi ve iterasyon sözleşmesi bu sürümde tanımlı değildir. `any` değer alanı ordinary value türleri içindir; safe reference veya allocation kimliği/yaşam süresi izlenen handle değerleri Map içinde saklanamaz. Bu provenance kaybı semantik aşamada reddedilir.
 
 ## 8.6 Vec2, Vec3 ve Vec4
 
