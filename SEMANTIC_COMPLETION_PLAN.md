@@ -1251,3 +1251,6 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Removed the redundant earlier guard. The consolidated assignment-validation path remains the single owner of this diagnostic, preserving the expected assignment-site source location and avoiding duplicate user-facing errors.
 - Fix commit: `b26763ad900bd40822cca765bceb45be1b51f963`.
 - **Verification:** fix is committed; the new exact-head CI run is pending. SEM-005 remains IN_PROGRESS and OIR remains gated until the full workflow is green.
+
+
+- **Correction after the first fix attempt:** the follow-up CI showed that the diagnostic matrix intentionally expects the earlier RHS-expression diagnostic at the cast expression's source column. Removing that guard left the later consolidated branch as the only report, which used the assignment node's different column and still failed the source-location assertion. The correct deduplication is therefore the inverse: retain the RHS guard (it owns the established diagnostic text/location) and remove only the later duplicate member/index/pointer branch. The direct-binding/container check remains in the later block. Corrected implementation commit: `216c9f8b1e5b2112d14848fe11e9cc45fa1e341a`. The CI run for the intermediate attempt is not a validation of this corrected change; a fresh exact-head run is required.
