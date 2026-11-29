@@ -3760,6 +3760,15 @@ static int check_array_type_semantics(void) {
     const char* negative_extent = "f:main() { v:invalid[-1]!i32; }";
     const char* wrong_shape = "f:main() { v:fixed[3]!i32 = [1,2]; }";
     const char* wrong_element = "f:main() { v:fixed[2]!i32 = [1.5,2.5]; }";
+    const char* ragged_matrix =
+        "f:main() { v:matrix[2][2]!i32 = [[1,2],[3]]; }";
+    const char* missing_matrix_dimension =
+        "f:main() { v:matrix[2][2]!i32 = [1,2]; }";
+    const char* extra_matrix_dimension =
+        "f:main() { v:matrix[2]!i32 = [[1,2],[3,4]]; }";
+    const char* array_assignment_shape_mismatch =
+        "f:main() { v:source[2][2]!i32; "
+        "v:target[2][3]!i32 = source; }";
     const char* call_element_mismatch =
         "f:take(values:i32[4]) {} f:main() { v:wrong[4]!f32; take(wrong); }";
     const char* call_extent_mismatch =
@@ -3797,6 +3806,10 @@ static int check_array_type_semantics(void) {
         check_source(negative_extent,1) &&
         check_source(wrong_shape,1) &&
         check_source(wrong_element,2) &&
+        check_source(ragged_matrix,1) &&
+        check_source(missing_matrix_dimension,2) &&
+        check_source(extra_matrix_dimension,2) &&
+        check_source(array_assignment_shape_mismatch,1) &&
         check_source(call_element_mismatch,1) &&
         check_source(call_extent_mismatch,1) &&
         check_source(call_rank_mismatch,1) &&
