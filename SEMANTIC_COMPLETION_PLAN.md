@@ -32,7 +32,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 3 | SEM-003 | Primitive, named and composite type system | VERIFIED | SEM-001, SEM-002 |
 | 4 | SEM-004 | Type inference, conversion, promotion and forced types | VERIFIED | SEM-003 |
 | 5 | SEM-005 | Pointer, reference, borrow, lifetime and initialization | VERIFIED | SEM-001–004 |
-| 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | AUDIT_REQUIRED | SEM-003–005 |
+| 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | IN_PROGRESS | SEM-003–005 |
 | 7 | SEM-007 | Function, Group, method and call binding | AUDIT_REQUIRED | SEM-001–006 |
 | 8 | SEM-008 | Lambda, callback and function-value semantics | AUDIT_REQUIRED | SEM-005, SEM-007 |
 | 9 | SEM-009 | Ownership, move/copy, Handler and relocation | AUDIT_REQUIRED | SEM-005–008 |
@@ -1290,3 +1290,18 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Snapshot lifetime bug found by ASan/Valgrind was fixed: snapshots now skip expired scope-local Slot pointers and prune expired borrow owners; OOM fallback restore follows the same rule.
 - Exact source head: `0e765338cb4b1bd5c68a249e4a2324ce908f40c0`. Exact-head workflow [46214549161](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46214549161) passed all five jobs: Ubuntu, Windows, macOS, ASan/UBSan and Valgrind. All platform CTest runs passed; sanitizer and Valgrind gates are green.
 - **Decision:** SEM-005 is VERIFIED. Proceed directly to SEM-006 (Struct/Union/Enum/Array/Map/Vec semantics). OIR remains gated until the full Semantic sequence is complete.
+
+
+### SEM-006 — Initial source/test audit (2026-11-29)
+
+| Area | Existing evidence | Audit result / next action |
+|---|---|---|
+| Struct declarations and fields | Duplicate field rejection, unknown field/type, nested member access, inline array fields and nominal scope tests | Existing baseline is broad; add recursive by-value cycle and malformed field metadata coverage; verify semantic field records preserve declaration order/type/visibility metadata |
+| Struct literals | Reordered fields, unknown/duplicate/missing fields, incompatible values, empty struct and Group type-scope tests | Existing validation baseline retained; add exact diagnostic count/location assertions for malformed literals |
+| Union | Duplicate fields, unknown field/type, incompatible write and cross-member read tests | Current behavior intentionally follows C-like shared-storage semantics; confirm that cross-member read is the specified type-punning boundary and that all members share one aggregate storage identity. Do not invent active-member tracking unless the language contract requires it |
+| Enum | Declaration/payload AST checks, constructor validation, duplicate variants, discriminants, overflow and scan-pattern tests | Strong existing baseline; audit constructor payload type/arity and exhaustiveness edge cases, including payload-bearing variants and nested patterns |
+| Arrays | Literal homogeneity, fixed/dynamic/multidimensional type parsing, indexing, constant bounds and inline aggregate-array fields | Add nested dimension/shape mismatch and array assignment compatibility tests; ensure dynamic dimensions remain conservative |
+| Map | Scalar, enum and NewType key acceptance; aggregate/reference/null key rejection | Key gate exists; value inference, index read/write result types, map literal/empty initialization and key/value consistency need a full audit. Keep untyped `map` semantics explicit; do not invent generic syntax |
+| Vec2/Vec3/Vec4 | Built-in type recognition, exact component count/numeric initializer validation, f64 component indexing and bounds checks; implementation admits component-wise arithmetic operators | Added missing regression coverage for `+`, `-`, `*`, `/`, `%`, `^^`, unary minus and compound `+=`, `-=`, `*=`, `/=`; negative cases cover scalar mixing and dimension mismatch. Test commit: `5a284f7693652137dddda043b89aae3c30c0f20a`; CI pending |
+
+**First SEM-006 task:** finish the Vec arithmetic contract with green CI, then audit Map value/index semantics and array shape/assignment rules. Struct/Union/Enum existing behavior is not considered closed until its remaining negative and source-location cases are verified. OIR remains gated.
