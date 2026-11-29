@@ -2178,19 +2178,20 @@ static int check_nested_loop_conditional_allocation_alternatives(void) {
     return ok;
 }
 
-static int semantic_test_has_repeated_loop_release_diagnostic(
+static size_t semantic_test_count_repeated_loop_release_diagnostics(
     const SemanticContext* semantic
 ) {
     const Error* diagnostic;
-    if (!semantic) return 0;
+    size_t count = 0u;
+    if (!semantic) return 0u;
     for (diagnostic = semantic->error_head; diagnostic;
          diagnostic = diagnostic->next) {
         if (diagnostic->message &&
             strstr(diagnostic->message,
                 "free() may execute again on a later loop iteration") != NULL)
-            return 1;
+            ++count;
     }
-    return 0;
+    return count;
 }
 
 static int check_continue_then_break_allocation_effect_composition(void) {
@@ -2223,7 +2224,7 @@ static int check_continue_then_break_allocation_effect_composition(void) {
         "semantic-continue-then-break-allocation-effects.nxf", NULL);
     semantic_check(&semantic, (ASTNode*)parser->ast_root);
     if (semantic.error_count != 1 ||
-        !semantic_test_has_repeated_loop_release_diagnostic(&semantic))
+        semantic_test_count_repeated_loop_release_diagnostics(&semantic) != 1u)
         ok = 0;
     for (Slot* slot = semantic.head; slot; slot = slot->next) {
         if (slot->name && strcmp(slot->name, "a") == 0) a = slot;
@@ -2462,7 +2463,9 @@ static int check_multiple_backedge_allocation_effect_closure(void) {
     semantic_init(&semantic,
         "semantic-multiple-backedge-allocation-effects.nxf", NULL);
     semantic_check(&semantic, (ASTNode*)parser->ast_root);
-    if (semantic.error_count != 0) ok = 0;
+    if (semantic.error_count != 2 ||
+        semantic_test_count_repeated_loop_release_diagnostics(&semantic) != 2u)
+        ok = 0;
     for (Slot* slot = semantic.head; slot; slot = slot->next) {
         if (slot->name && strcmp(slot->name, "a") == 0) a = slot;
         else if (slot->name && strcmp(slot->name, "b") == 0) b = slot;
