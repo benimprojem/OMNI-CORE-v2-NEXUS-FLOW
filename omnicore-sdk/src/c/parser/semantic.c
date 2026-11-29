@@ -8345,64 +8345,83 @@ static const char* semantic_resolve_imported_call(
     }
     memset(&imported_slot, 0, sizeof(imported_slot));
     memset(&imported_declaration, 0, sizeof(imported_declaration));
-    for (i = 0u; i < relation_count; ++i) {
-        if (occ_semantic_import_environment_get_relation_at(
-                ctx->import_environment, binding_index,
-                symbol.source_symbol_id,
-                SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER,
-                i, &relations[i]) != OCC_SEMANTIC_IMPORT_ENV_OK)
+    {
+        size_t fixed_parameter_count = 0u;
+        int imported_is_variadic = 0;
+        for (i = 0u; i < relation_count; ++i) {
+            if (occ_semantic_import_environment_get_relation_at(
+                    ctx->import_environment, binding_index,
+                    symbol.source_symbol_id,
+                    SEMANTIC_RESULT_RELATION_FUNCTION_PARAMETER,
+                    i, &relations[i]) != OCC_SEMANTIC_IMPORT_ENV_OK)
+                IMPORT_CALL_ERROR(
+                    "The imported function parameter metadata could not be read.",
+                    "Rebuild the module interface and verify its relation table.");
+            if (relations[i].ordinal >= relation_count ||
+                ordinal_seen[relations[i].ordinal] ||
+                !relations[i].name || !relations[i].name[0])
+                IMPORT_CALL_ERROR(
+                    "The imported function has duplicate, missing, or invalid parameter metadata.",
+                    "Rebuild the module interface with a complete ordered function signature.");
+            ordinal_seen[relations[i].ordinal] = 1u;
+
+            /* The SemanticResult relation for AST_VARIADIC_PARAM deliberately
+               has the stable name "..." and no type. Preserve it as a marker
+               rather than treating it as a malformed ordinary parameter. */
+            if (strcmp(relations[i].name, "...") == 0) {
+                if (relations[i].type_id != 0u ||
+                    relations[i].ordinal + 1u != relation_count ||
+                    imported_is_variadic)
+                    IMPORT_CALL_ERROR(
+                        "The imported function has an invalid variadic parameter marker.",
+                        "Rebuild the module interface with one final untyped variadic marker.");
+                imported_is_variadic = 1;
+                parameters[relations[i].ordinal].base.type =
+                    AST_VARIADIC_PARAM;
+                continue;
+            }
+            if (relations[i].type_id == 0u ||
+                occ_semantic_import_environment_find_type(
+                    ctx->import_environment, binding_index,
+                    relations[i].type_id, &parameter_types[i]) !=
+                    OCC_SEMANTIC_IMPORT_ENV_OK ||
+                !parameter_types[i].name || !parameter_types[i].name[0])
+                IMPORT_CALL_ERROR(
+                    "The imported function has duplicate, missing, or invalid parameter metadata.",
+                    "Rebuild the module interface with a complete ordered function signature.");
+            parameters[relations[i].ordinal].base.type = AST_VAR_DECL;
+            parameters[relations[i].ordinal].name = (char*)relations[i].name;
+            parameters[relations[i].ordinal].type_name =
+                (char*)parameter_types[i].name;
+            param_type_names[relations[i].ordinal] =
+                (char*)parameter_types[i].name;
+            ++fixed_parameter_count;
+        }
+        for (i = 0u; i < relation_count; ++i) {
+            if (!ordinal_seen[i])
+                IMPORT_CALL_ERROR(
+                    "The imported function parameter ordinals are not contiguous.",
+                    "Rebuild the module interface with zero-based contiguous parameter ordinals.");
+            if (i + 1u < relation_count)
+                parameters[i].base.next = (ASTNode*)&parameters[i + 1u];
+        }
+        if (fixed_parameter_count > (size_t)INT_MAX)
             IMPORT_CALL_ERROR(
-                "The imported function parameter metadata could not be read.",
-                "Rebuild the module interface and verify its relation table.");
-        if (relations[i].ordinal >= relation_count ||
-            ordinal_seen[relations[i].ordinal] ||
-            !relations[i].name || !relations[i].name[0] ||
-            relations[i].type_id == 0u ||
-            occ_semantic_import_environment_find_type(
-                ctx->import_environment, binding_index,
-                relations[i].type_id, &parameter_types[i]) !=
-                OCC_SEMANTIC_IMPORT_ENV_OK ||
-            !parameter_types[i].name || !parameter_types[i].name[0])
-            IMPORT_CALL_ERROR(
-                "The imported function has duplicate, missing, or invalid parameter metadata.",
-                "Rebuild the module interface with a complete ordered function signature.");
-        ordinal_seen[relations[i].ordinal] = 1u;
-        parameters[relations[i].ordinal].base.type = AST_VAR_DECL;
-        parameters[relations[i].ordinal].name = (char*)relations[i].name;
-        parameters[relations[i].ordinal].type_name =
-            (char*)parameter_types[i].name;
-        param_type_names[relations[i].ordinal] =
-            (char*)parameter_types[i].name;
-    }
-    for (i = 0u; i < relation_count; ++i) {
-        if (!ordinal_seen[i])
-            IMPORT_CALL_ERROR(
-                "The imported function parameter ordinals are not contiguous.",
-                "Rebuild the module interface with zero-based contiguous parameter ordinals.");
-        if (i + 1u < relation_count)
-            parameters[i].base.next = (ASTNode*)&parameters[i + 1u];
-    }
-    imported_declaration.base.type = AST_FUNC_DECL;
-    imported_declaration.name = (char*)symbol.name;
-    imported_declaration.params = relation_count
-        ? (ASTNode*)&parameters[0] : NULL;
-    imported_declaration.return_type = (char*)result_type;
-    imported_slot.name = (char*)symbol.name;
-    imported_slot.kind = SLOT_FUNC;
-    imported_slot.type_name = (char*)result_type;
-    imported_slot.declaration_node = (ASTNode*)&imported_declaration;
-    imported_slot.param_count = (int)relation_count;
-    imported_slot.required_param_count = (int)relation_count;
-    imported_slot.param_types = param_type_names;
-    if (validate_arguments) {
-        semantic_validate_call_arguments(
-            ctx, call_node, &imported_slot, call->args, 0u);
-        semantic_record_annotation(
-            ctx, call->callee, NULL, result_type,
-            SEMANTIC_RESULT_VALUE_FUNCTION_DESIGNATOR);
-        semantic_record_annotation(
-            ctx, call_node, NULL, result_type,
-            SEMANTIC_RESULT_VALUE_RVALUE);
+                "The imported function has too many fixed parameters.",
+                "Reduce the exported parameter count or rebuild the module interface.");
+        imported_declaration.base.type = AST_FUNC_DECL;
+        imported_declaration.name = (char*)symbol.name;
+        imported_declaration.params = relation_count
+            ? (ASTNode*)&parameters[0] : NULL;
+        imported_declaration.return_type = (char*)result_type;
+        imported_slot.name = (char*)symbol.name;
+        imported_slot.kind = SLOT_FUNC;
+        imported_slot.type_name = (char*)result_type;
+        imported_slot.declaration_node = (ASTNode*)&imported_declaration;
+        imported_slot.param_count = (int)fixed_parameter_count;
+        imported_slot.required_param_count = (int)fixed_parameter_count;
+        imported_slot.is_variadic = imported_is_variadic;
+        imported_slot.param_types = param_type_names;
     }
 
 cleanup:
