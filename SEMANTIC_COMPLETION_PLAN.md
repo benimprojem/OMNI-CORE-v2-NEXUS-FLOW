@@ -1305,3 +1305,18 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 | Vec2/Vec3/Vec4 | Built-in type recognition, exact component count/numeric initializer validation, f64 component indexing and bounds checks; implementation admits component-wise arithmetic operators | Added missing regression coverage for `+`, `-`, `*`, `/`, `%`, `^^`, unary minus and compound `+=`, `-=`, `*=`, `/=`; negative cases cover scalar mixing and dimension mismatch. Test commit: `5a284f7693652137dddda043b89aae3c30c0f20a`; CI pending |
 
 **First SEM-006 task:** finish the Vec arithmetic contract with green CI, then audit Map value/index semantics and array shape/assignment rules. Struct/Union/Enum existing behavior is not considered closed until its remaining negative and source-location cases are verified. OIR remains gated.
+
+
+### SEM-006 — Verified subcontracts and current gates (2026-11-29)
+
+| Sub-area | Status | Evidence |
+|---|---|---|
+| Vec2/Vec3/Vec4 arithmetic | VERIFIED | Binary `+`, `-`, `*`, `/`, `%`, `^^`; unary minus; compound `+=`, `-=`, `*=`, `/=`; dimension mismatch and vector/scalar rejection. Exact-head run [46214784531](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46214784531) passed all five jobs |
+| Map key/value indexing | VERIFIED | Numeric/string/char/bool/enum/NewType key acceptance; aggregate/reference/null/array key rejection; dynamic value read/write with `any` result. Exact-head run [46214872029](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46214872029) passed all five jobs |
+| By-value aggregate cycle detection | VERIFIED | Self-recursive Struct and Union rejected; raw-pointer recursion accepted. Exact-head run [46214897777](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46214897777) passed all five jobs |
+| Fixed/dynamic recursive array fields | IN_PROGRESS | Fixed array self-recursion rejected; dynamic array self-recursion accepted. Test commit `09f25b8a51db419a9e4883f4266c08e90bc07a13`; Windows/macOS/Linux/ASan green, Valgrind pending in run [46214993447](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46214993447) |
+| Packed Struct metadata and field order | IN_PROGRESS | `!struct` parser form, `Slot.is_packed`, and ordered field names/types asserted. Test commit `a11c55abc0ce0a6b7d970540d7df3c94eb59016c`; Linux/macOS/ASan green, Windows and Valgrind pending in run [46215038920](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46215038920) |
+
+Normative language reference updated: Map and Vec contracts, C-like Union cross-member access, packed Struct syntax, and by-value recursion/indirection rules are now described in `NEXUS-FLOW-REFERENCE.md` (commits `b757fb2`, `4ea9dfb`, `64d2b6b`).
+
+**Next SEM-006 work:** finish packed/fixed-vs-dynamic recursion CI, then close remaining Struct literal diagnostic locations, Enum payload/constructor pattern edge cases, and array assignment/shape compatibility. Keep the overall SEM-006 status IN_PROGRESS until every sub-area has positive/negative coverage and exact-head five-job CI evidence.
