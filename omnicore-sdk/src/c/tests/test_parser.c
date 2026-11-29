@@ -6709,6 +6709,59 @@ generic_type_done:
     }
 
 
+    /* Typed lambda parameters share the ordinary parameter type contract. */
+    {
+        static const char source[] =
+            "f:main() {"
+            " v:typed = f:(value!i32) > value;"
+            " v:typed_block = f:(item:i32) { ret item; };"
+            "}";
+        ParserContext* parser = parser_init_source("typed-lambda-parameters.nxf",
+            (const uint8_t*)source, sizeof(source) - 1u);
+        ASTFuncDecl* function = NULL;
+        ASTVarDecl* expression_binding = NULL;
+        ASTVarDecl* block_binding = NULL;
+        ASTLambda* expression_lambda = NULL;
+        ASTLambda* block_lambda = NULL;
+        ASTVarDecl* expression_parameter = NULL;
+        ASTVarDecl* block_parameter = NULL;
+        int valid = 0;
+        if (parser && parser_run(parser) == PARSER_STATUS_OK &&
+            parser->error_count == 0 && parser->ast_root &&
+            ast_validate(parser->ast_root, NULL)) {
+            function = (ASTFuncDecl*)((ASTProgram*)parser->ast_root)->declarations;
+            expression_binding = function && function->body
+                ? (ASTVarDecl*)((ASTBlock*)function->body)->statements : NULL;
+            block_binding = expression_binding
+                ? (ASTVarDecl*)expression_binding->base.next : NULL;
+            expression_lambda = expression_binding &&
+                expression_binding->initializer &&
+                expression_binding->initializer->type == AST_LAMBDA
+                    ? (ASTLambda*)expression_binding->initializer : NULL;
+            block_lambda = block_binding && block_binding->initializer &&
+                block_binding->initializer->type == AST_LAMBDA
+                    ? (ASTLambda*)block_binding->initializer : NULL;
+            expression_parameter = expression_lambda
+                ? (ASTVarDecl*)expression_lambda->params : NULL;
+            block_parameter = block_lambda
+                ? (ASTVarDecl*)block_lambda->params : NULL;
+            valid = expression_parameter && block_parameter &&
+                expression_parameter->type_name &&
+                strcmp(expression_parameter->type_name, "!i32") == 0 &&
+                expression_parameter->type_expr &&
+                block_parameter->type_name &&
+                strcmp(block_parameter->type_name, "i32") == 0 &&
+                block_parameter->type_expr &&
+                expression_lambda->body_is_expression == 1u &&
+                block_lambda->body_is_expression == 0u;
+        }
+        if (parser) parser_destroy(parser);
+        if (!valid) {
+            fprintf(stderr, "Typed lambda parameter AST test failed.\\n");
+            FAIL_PARSER_TEST();
+        }
+    }
+
     /* Return/break/continue are distinct control-flow AST productions. */
     {
         static const char source[] =
