@@ -1354,3 +1354,18 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Imported function calls build a temporary signature from Semantic import relations and reuse the same argument validator. Extern declarations also flow through function signature validation.
 - Existing regression entry points: `check_imported_function_call_semantics()`, `check_variadic_argument_safety_semantics()`, `check_group_self_receiver_semantics()`, `check_group_method_dispatch_semantics()`, `check_group_type_scope_semantics()`, and `check_malformed_group_method_ast()`.
 - **Next SEM-007 task:** audit exact edge-case coverage for optional/default argument suffixes, required named arguments omitted while optional named arguments are supplied, positional-plus-named duplicates, variadic tail typing, static/instance receiver mismatch, imported/extern signature disagreement and diagnostic source locations. Extend only gaps confirmed by the tests; do not duplicate the shared validator.
+
+
+### SEM-007 — Call-binding edge-case regression expansion (2026-11-29)
+
+- Source audit confirmed that local, extern and imported calls converge on `semantic_validate_call_arguments()`; Group method calls reuse it with an implicit receiver parameter offset. No duplicate validator is introduced.
+- Existing coverage already included required/default arity, unknown named arguments, positional/named collision, callback named arguments, variadic fixed-argument requirements, safe-reference variadic rejection and Group receiver dispatch.
+- Added focused regressions for:
+  - supplying the required parameter by name while omitting a trailing default;
+  - supplying the required parameter positionally and a defaulted parameter by name;
+  - duplicate named assignment to one parameter;
+  - positional argument after a named argument;
+  - attempting to name a variadic tail item (variadic tail has no declared parameter name).
+- Test commit: `9827b15bb4b44d7ad6b1aff44ffa23a9ef23dfed`.
+- Exact-head CI/status lookup returned no workflow runs or status checks for this commit. These tests are committed but **NOT VERIFIED** until a fresh build and all required CI jobs run.
+- Next: verify this exact test commit; then continue the SEM-007 audit for diagnostic source locations, static/instance receiver mismatch, imported/extern signature consistency, and variadic tail contract. Only implement gaps demonstrated by tests. OIR remains gated.
