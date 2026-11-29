@@ -1651,11 +1651,63 @@ v:triple_value = f:(value!i32) > value * 3;
 
 İlk biçim isimli fonksiyon tanımlar; ikinci biçim lambda ifadesidir. Lambda bir değişkene bağlanabilir ve callable bağlamında kullanılabilir.
 
-## 20.5 Capture
+## 20.5 Açık capture listesi
 
-Lambda'nın dış kapsamdan değer/reference capture sözdizimi ve yaşam süresi kuralları tamamlanmamıştır. Capture listesi veya örtük capture biçimi uydurulmamalıdır.
+Lambda dış kapsamdan değişken kullanacaksa bunları capture listesinde açıkça bildirmelidir. Capture listesi, `f:` ile parametre listesinin arasına yazılır:
 
-**Durum:** İfade ve blok gövdeli lambda yazımı eski referansla uyumlu. Callable tip uyumu ve capture ayrıntıları kısmen tanımlı.
+~~~nxf
+f:[value, &state](parametreler) > ifade
+f:[value, &state](parametreler) { ... }
+~~~
+
+İki capture türü vardır:
+
+- `[name]` — **değer yakalama**. Değişkenin değeri lambda oluşturulurken kopyalanır. Yakalanan değer lambda içinde bağımsız yerel değer olarak kullanılır. Yalnızca kopyalanabilir değerler yakalanabilir.
+- `[&name]` — **referans yakalama**. Lambda, dış kapsamdaki değişkene ödünç referansla erişir. Referansın geçerli olduğu kapsamı aşan bir closure oluşturulamaz veya dışarı döndürülemez.
+
+Birden fazla capture virgülle ayrılır. Capture listesinde aynı isim birden fazla kez bulunamaz. Lambda parametresi, aynı isimli dış değişkeni gölgeler; gölgelenen dış değişken için ayrıca capture gerekmez.
+
+Capture listesi yazılmadığında liste boştur. **Örtük capture yapılmaz.** Lambda gövdesinde capture listesinde veya parametrelerinde bulunmayan bir dış değişkene erişmek hata verir.
+
+~~~nxf
+f:main() {
+    v:base!i32 = 10;
+    v:offset!i32 = 5;
+
+    # base değeri kopyalanır; lambda dışındaki base değişse de kopya değişmez.
+    v:add_base = f:[base](value!i32) > base + value;
+
+    # offset ödünç alınır; lambda yalnızca offset'in yaşam süresi içinde kullanılabilir.
+    v:add_offset = f:[&offset](value!i32) > offset + value;
+
+    v:a = add_base(2);
+    v:b = add_offset(3);
+}
+~~~
+
+Blok gövdeli lambda da aynı capture biçimini kullanır:
+
+~~~nxf
+v:handler = f:[limit](value!i32) {
+    if (value > limit) {
+        ret limit;
+    }
+    ret value;
+};
+~~~
+
+Aşağıdaki kullanımlar geçersizdir:
+
+~~~nxf
+v:bad = f:() > outer_value;       # Dış değişken capture edilmedi.
+v:bad = f:[&local]() > local;    # Closure local değişkenin yaşam süresini aşar.
+v:bad = f:[buffer]() > addr(buffer); # Allocation handle sıradan kopya ile yakalanamaz.
+v:bad = f:[x, x]() > x;          # Yinelenen capture.
+~~~
+
+Allocation/ownership handle'ları bu sürümde değer veya referans capture ile taşınamaz. Lambda'ya sahiplik devri ve closure yok edilirken kaynak temizliği, ayrı ve deterministik bir ownership/closure-drop sözleşmesi gerektirir; bu özellik bu aşamada desteklenmez. Güvenli referans yakalamada da referansın kaynağı ve yaşam süresi statik olarak doğrulanır.
+
+**Durum:** Açık capture sözleşmesi tanımlandı. Parser/AST/Semantic uygulaması ve regresyon testleri SEM-008 kapsamında doğrulanana kadar özellik tamamlanmış sayılmaz.
 
 ---
 
