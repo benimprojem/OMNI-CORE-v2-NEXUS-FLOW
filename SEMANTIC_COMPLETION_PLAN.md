@@ -1266,3 +1266,12 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - **Multiple-back-edge regression expectation:** CI then reached `check_multiple_backedge_allocation_effect_closure()` and found two valid repeated-release diagnostics: the `a` continue path and the `b` continue path can each be taken on successive iterations before the final `c` break path. The four correlated effect alternatives were still present. Updated the test to require exactly two repeated-release diagnostics and retain the four-alternative assertions; generalized the test helper to count these diagnostics. Test commit: `d678504601eefff95974a13880f406f41b8f0523`. Fresh CI required.
 
 - **Test-helper compile correction:** the helper was generalized from a boolean predicate to a diagnostic counter, but one earlier continue-alternative assertion still referenced the old name. ASan/UBSan caught the stale call at compile time. Updated it to assert one repeated-release diagnostic through the counter. Test commit: `008b243e28181a07d37e5da76581f8955c560191`. Fresh exact-head CI required.
+
+
+### SEM-005 memory-safety gate — expired block-local slots in loop snapshots (2026-11-29)
+
+- Exact-head CI on `43deacf8b1ba0f61b56bb265dcc296eed1730c25` passed the normal Ubuntu, macOS, and Windows build/test jobs, but ASan/UBSan and Valgrind both found a heap-use-after-free in `semantic_release_borrow_binding()` during `check_loop_local_allocation_fresh_generation()`.
+- Root cause: a loop `break` snapshot can capture block-local `Slot*` entries while still inside the body. The block then exits and destroys those slots; restoring the break snapshot later dereferenced the expired pointers. Snapshot entries therefore cannot assume that every captured slot is still live at restore time.
+- Added a context-membership check that compares candidate pointers against the live Slot list without dereferencing the candidate. Snapshot restore now skips expired slot entries, prunes borrow origins whose owner slots have expired, and avoids releasing borrow state through stale slot pointers. The same guards are applied to the allocation-free OOM fallback restore path.
+- Fix commits: `01548519c104ff2c8090c6ab32aef7e6e16d3ddb`, `fc7a779680c4cb1bb74d4ce3227209349e50cf73`, `55507a24631242a8fb3c6ba7c39ebfa47a3e885e`.
+- **Verification:** pending fresh full CI, including ASan/UBSan and Valgrind. SEM-005 remains IN_PROGRESS; OIR remains gated.
