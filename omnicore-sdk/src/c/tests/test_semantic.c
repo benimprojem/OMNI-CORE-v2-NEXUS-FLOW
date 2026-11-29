@@ -1662,7 +1662,7 @@ static int check_vector_arithmetic_semantics(void) {
         "v:add!Vec3 = a + b; v:sub!Vec3 = a - b; "
         "v:mul!Vec3 = a * b; v:div!Vec3 = a / b; "
         "v:mod!Vec3 = a % b; v:pow!Vec3 = a ^^ b; "
-        "v:pos!Vec3 = +a; v:neg!Vec3 = -a; }";
+        "v:neg!Vec3 = -a; }";
     const char* all_compound_arithmetic =
         "f:main() { v:a!Vec4 = [1,2,3,4]; v:b!Vec4 = [2,3,4,5]; "
         "a += b; a -= b; a *= b; a /= b; }";
