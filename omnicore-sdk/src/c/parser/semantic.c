@@ -2437,6 +2437,11 @@ static void semantic_reference_init_snapshot_restore_take(
         }
         semantic_snapshot_borrow_origins_prune_dead_owners(ctx, &restored);
         slot->borrow_origins = restored;
+        slot->borrowed_from = NULL;
+        slot->borrow_origin = NULL;
+        slot->borrow_path = NULL;
+        slot->borrow_kind = 0u;
+        slot->borrow_suspended_by_identity = 0u;
         if (restored) {
             slot->borrowed_from = restored->owner;
             slot->borrow_kind = restored->kind;
@@ -2535,8 +2540,11 @@ static void semantic_reference_init_snapshot_restore(
         }
         semantic_snapshot_borrow_origins_prune_dead_owners(ctx, &restored);
         slot->borrow_origins = restored;
-        semantic_snapshot_borrow_origins_prune_dead_owners(ctx, &restored);
-        slot->borrow_origins = restored;
+        slot->borrowed_from = NULL;
+        slot->borrow_origin = NULL;
+        slot->borrow_path = NULL;
+        slot->borrow_kind = 0u;
+        slot->borrow_suspended_by_identity = 0u;
         if (restored) {
             slot->borrowed_from = restored->owner;
             slot->borrow_kind = restored->kind;
