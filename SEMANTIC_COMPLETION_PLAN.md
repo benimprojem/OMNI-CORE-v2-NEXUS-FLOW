@@ -31,7 +31,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 2 | SEM-002 | Declarations and binding rules | VERIFIED | SEM-001 |
 | 3 | SEM-003 | Primitive, named and composite type system | VERIFIED | SEM-001, SEM-002 |
 | 4 | SEM-004 | Type inference, conversion, promotion and forced types | VERIFIED | SEM-003 |
-| 5 | SEM-005 | Pointer, reference, borrow, lifetime and initialization | IN_PROGRESS | SEM-001–004 |
+| 5 | SEM-005 | Pointer, reference, borrow, lifetime and initialization | VERIFIED | SEM-001–004 |
 | 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | AUDIT_REQUIRED | SEM-003–005 |
 | 7 | SEM-007 | Function, Group, method and call binding | AUDIT_REQUIRED | SEM-001–006 |
 | 8 | SEM-008 | Lambda, callback and function-value semantics | AUDIT_REQUIRED | SEM-005, SEM-007 |
@@ -1280,3 +1280,13 @@ Added a monotonic context-local identity to reference-binding Slots and recorded
 - Added a context-membership check that compares candidate pointers against the live Slot list without dereferencing the candidate. Snapshot restore now skips expired slot entries, prunes borrow origins whose owner slots have expired, and avoids releasing borrow state through stale slot pointers. The same guards are applied to the allocation-free OOM fallback restore path.
 - Fix commits: `01548519c104ff2c8090c6ab32aef7e6e16d3ddb`, `fc7a779680c4cb1bb74d4ce3227209349e50cf73`, `55507a24631242a8fb3c6ba7c39ebfa47a3e885e`.
 - **Verification:** pending fresh full CI, including ASan/UBSan and Valgrind. SEM-005 remains IN_PROGRESS; OIR remains gated.
+
+
+### SEM-005 — CLOSED / VERIFIED (2026-11-29)
+
+- Closure scope: pointer/reference/borrow semantics, initialization and nullability, projection overlap, mutable reborrow suspension/resumption, lifetime and escape rejection, allocation identity/generation, pointer offset provenance, base-only release, aliases and stale-use detection, function allocation-effect alternatives, loop back-edge composition, nested-loop break/continue isolation, return/Halt cleanup, diagnostics, snapshot restoration and OOM rollback.
+- Unsupported provenance boundaries are explicit and tested: raw pointers cannot be promoted to safe references; allocation-derived handles/raw pointers cannot escape through unsupported typed/extern/any parameters or caller-visible return/container/aggregate storage; cross-allocation pointer arithmetic and integer-minus-pointer are rejected. These remain conservative language-safety rules, not silently accepted behavior. Future typed provenance/effect ABI and aggregate per-field allocation identity are outside SEM-005 and require a separate design task.
+- The stale mutable-parent reborrow note in the earlier checkpoint is superseded: mutable child reborrows are supported and tested, including nested parent suspension and reverse-order resume.
+- Snapshot lifetime bug found by ASan/Valgrind was fixed: snapshots now skip expired scope-local Slot pointers and prune expired borrow owners; OOM fallback restore follows the same rule.
+- Exact source head: `0e765338cb4b1bd5c68a249e4a2324ce908f40c0`. Exact-head workflow [46214549161](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46214549161) passed all five jobs: Ubuntu, Windows, macOS, ASan/UBSan and Valgrind. All platform CTest runs passed; sanitizer and Valgrind gates are green.
+- **Decision:** SEM-005 is VERIFIED. Proceed directly to SEM-006 (Struct/Union/Enum/Array/Map/Vec semantics). OIR remains gated until the full Semantic sequence is complete.
