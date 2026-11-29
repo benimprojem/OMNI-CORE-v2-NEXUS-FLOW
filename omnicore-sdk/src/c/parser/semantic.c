@@ -10098,6 +10098,17 @@ static void semantic_check_node(
                     if (init_type && !semantic_is_array_type_name(init_type)) {
                         report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
                             "Array declarators require an array initializer.");
+                    } else if (init_type &&
+                        decl->initializer->type != AST_ARRAY_LITERAL &&
+                        declared_slot && declared_slot->type_name &&
+                        !are_types_compatible(
+                            ctx, declared_slot->type_name, init_type)) {
+                        char message[384];
+                        (void)snprintf(message, sizeof(message),
+                            "Array initializer type '%s' does not match declared array type '%s'.",
+                            init_type, declared_slot->type_name);
+                        report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
+                            message);
                     }
                 } else if (decl->type_name) {
                     int named_function_initializer = 0;
