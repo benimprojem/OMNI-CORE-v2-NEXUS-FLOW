@@ -1263,6 +1263,48 @@ done:
     return 1;
 }
 
+
+static int test_lambda_default_parameter_ast(void) {
+    static const char source[] =
+        "f:main() { v:callback = f:(a:10, b:20) > a + b; }";
+    ParserContext* parser = parser_init_source(
+        "lambda-default-parameters.nxf",
+        (const uint8_t*)source, sizeof(source) - 1u);
+    ASTFuncDecl* function;
+    ASTVarDecl* variable;
+    ASTLambda* lambda;
+    ASTVarDecl* first;
+    ASTVarDecl* second;
+    int valid = 0;
+    if (!parser) return 0;
+    if (parser_run(parser) == PARSER_STATUS_OK &&
+        parser->error_count == 0 && parser->ast_root) {
+        function = (ASTFuncDecl*)((ASTProgram*)parser->ast_root)->declarations;
+        variable = function && function->body &&
+            function->body->type == AST_BLOCK
+                ? (ASTVarDecl*)((ASTBlock*)function->body)->statements : NULL;
+        lambda = variable && variable->initializer &&
+            variable->initializer->type == AST_LAMBDA
+                ? (ASTLambda*)variable->initializer : NULL;
+        first = lambda && lambda->params &&
+            lambda->params->type == AST_VAR_DECL
+                ? (ASTVarDecl*)lambda->params : NULL;
+        second = first && first->next &&
+            first->next->type == AST_VAR_DECL
+                ? (ASTVarDecl*)first->next : NULL;
+        valid = lambda && lambda->body_is_expression &&
+            first && first->name && strcmp(first->name, "a") == 0 &&
+            first->initializer && first->initializer->type == AST_LITERAL &&
+            second && second->name && strcmp(second->name, "b") == 0 &&
+            second->initializer && second->initializer->type == AST_LITERAL &&
+            !second->next && ast_validate(parser->ast_root, NULL);
+    }
+    parser_destroy(parser);
+    if (!valid)
+        fprintf(stderr, "Lambda default parameter AST test failed.\\n");
+    return valid;
+}
+
 static int test_rules_lambda_relocate_unroll_ast(void) {
     static const char source[] =
         "f:main() {"
@@ -5001,6 +5043,10 @@ int main(int argc, char** argv) {
     if (!test_array_literal_ast()) { fprintf(stderr, "Array literal parser/codec test failed.\n"); FAIL_PARSER_TEST(); }
     if (!test_retry_metadata_rejects_overflow()) {
         fprintf(stderr, "Rolling retry count overflow was not rejected.\n");
+        FAIL_PARSER_TEST();
+    }
+    if (!test_lambda_default_parameter_ast()) {
+        fprintf(stderr, "Lambda default parameter parser test failed.\\n");
         FAIL_PARSER_TEST();
     }
     if (!test_rules_lambda_relocate_unroll_ast()) {
