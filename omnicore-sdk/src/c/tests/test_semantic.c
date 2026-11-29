@@ -1620,6 +1620,12 @@ static int check_named_function_callback_value_semantics(void) {
     const char* exact_direct_callback_value =
         "f:check(id!u32)!bool { ret true; } "
         "f:main(id!u32) { v:callback!f:(id!u32)!bool = check; callback(id); }";
+    const char* exact_extern_callback_value =
+        "nt:Callback = f:(id!u32)!bool; exf:check(id!u32)!bool; "
+        "f:main(id!u32) { v:callback!Callback = check; callback(id); }";
+    const char* mismatched_extern_callback_parameter =
+        "nt:Callback = f:(id!u32)!bool; exf:check(value!u32)!bool; "
+        "f:main() { v:callback!Callback = check; }";
     const char* mismatched_parameter_type =
         "nt:Callback = f:(id!u32)!bool; "
         "f:check(id!i32)!bool { ret true; } "
@@ -1647,6 +1653,8 @@ static int check_named_function_callback_value_semantics(void) {
         "f:main() { v:callback = f:(id!u32) > true; callback(1); }";
     return check_source(exact_named_function_value, 0) &&
         check_source(exact_direct_callback_value, 0) &&
+        check_source(exact_extern_callback_value, 0) &&
+        check_source(mismatched_extern_callback_parameter, 1) &&
         check_source(mismatched_parameter_type, 1) &&
         check_source(mismatched_return_type, 1) &&
         check_source(mismatched_parameter_name, 1) &&
