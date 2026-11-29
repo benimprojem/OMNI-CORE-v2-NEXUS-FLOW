@@ -287,7 +287,8 @@ int main(void) {
         uint8_t variadic_relations_bytes[OIR_SEMANTIC_RELATIONS_HEADER_SIZE +
             OIR_SEMANTIC_RELATION_RECORD_SIZE + 3u];
         OirAstNodeRecord variadic_nodes[3];
-        OirSemanticScope variadic_scope = { 1u, 0u, 0u, 0u, 1u };
+        /* Root scope has no parent, no owner node, and depth zero. */
+        OirSemanticScope variadic_scope = { 1u, 0u, 0u, 0u, 0u };
         OirSemanticSymbol variadic_symbol;
         OirSemanticRelation variadic_relation;
         OirAstNodeTableView variadic_ast_view;
