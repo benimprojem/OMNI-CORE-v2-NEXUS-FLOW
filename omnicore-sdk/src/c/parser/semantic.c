@@ -1195,7 +1195,7 @@ static void semantic_release_borrow_binding(
             owner = origin->owner;
             if (owner && !semantic_slot_is_live(ctx, owner))
                 owner = NULL;
-            if (owner && origin->kind == 1u)
+            if (owner && origin->kind == 1u) {
                 if (owner->shared_borrow_count > 0u)
                     --owner->shared_borrow_count;
             } else if (owner && origin->kind == 2u) {
