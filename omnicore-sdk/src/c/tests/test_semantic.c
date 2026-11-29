@@ -400,6 +400,61 @@ static int check_imported_function_call_semantics(void) {
     return 1;
 }
 
+static int check_call_argument_diagnostic_locations(void) {
+    static const struct {
+        const char* source;
+        int expected_code;
+        int expected_line;
+        int expected_column;
+    } cases[] = {
+        {
+            "f:sum(a!i32,b!i32)!i32 { ret a+b; }\\n"
+            "f:main() {\\n"
+            "    sum(missing:2,a:1);\\n"
+            "}",
+            ERR_SEMANTIC_ARG_TYPE, 3, 9
+        },
+        {
+            "f:sum(a!i32,b!i32)!i32 { ret a+b; }\\n"
+            "f:main() {\\n"
+            "    sum(a:\\"bad\\",b:2);\\n"
+            "}",
+            ERR_SEMANTIC_ARG_TYPE, 3, 9
+        }
+    };
+    size_t i;
+    for (i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        ParserContext* parser = parser_init_source(
+            "semantic-call-diagnostic-location.nxf",
+            (const uint8_t*)cases[i].source, strlen(cases[i].source));
+        SemanticContext semantic;
+        Error* error;
+        int ok;
+        if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
+            if (parser) parser_destroy(parser);
+            return 0;
+        }
+        semantic_init(&semantic, "semantic-call-diagnostic-location.nxf", NULL);
+        semantic_check(&semantic, (ASTNode*)parser->ast_root);
+        error = semantic.error_head;
+        ok = semantic.error_count == 1 && error &&
+            error->code == cases[i].expected_code &&
+            error->line == cases[i].expected_line &&
+            error->col == cases[i].expected_column;
+        if (!ok) {
+            fprintf(stderr,
+                "Call diagnostic location mismatch: case=%zu errors=%d expected=%d:%d actual=%d:%d\\n",
+                i, semantic.error_count, cases[i].expected_line,
+                cases[i].expected_column, error ? error->line : 0,
+                error ? error->col : 0);
+        }
+        semantic_destroy(&semantic);
+        parser_destroy(parser);
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
 static int check_control_flow_semantics(void) {
     const char* valid_if =
         "f:main() { if (true) { v:x!i32 = 1; } elsif (1 == 1) "
@@ -6820,6 +6875,10 @@ int main(int argc, char** argv) {
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
+    if (!check_call_argument_diagnostic_locations()) {
+        fprintf(stderr, "Call argument diagnostic location tests failed.\\n");
+        return 1;
+    }
     if (!check_imported_function_call_semantics()) {
         fprintf(stderr, "Qualified imported function call checks failed.\\n");
         return 1;
