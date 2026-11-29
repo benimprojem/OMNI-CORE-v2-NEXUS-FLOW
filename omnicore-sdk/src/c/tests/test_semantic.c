@@ -1899,6 +1899,16 @@ static int check_extern_reference_boundary_semantics(void) {
         "exf:invoke(box!CallbackBox); f:main() {}";
     const char* extern_any_safe_reference_argument_rejected =
         "exf:store(value!any); f:main(owner!i32) { store(&owner); }";
+    const char* extern_default_parameter_omitted =
+        "exf:sum(a!i32,b:2)!i32; "
+        "f:main() { v:result!i32 = sum(1); }";
+    const char* extern_required_named_parameter_missing =
+        "exf:sum(a!i32,b!i32)!i32; "
+        "f:main() { v:result!i32 = sum(b:2); }";
+    const char* extern_variadic_tail =
+        "exf:log(first!i32,...); f:main() { log(1,2,3); }";
+    const char* extern_variadic_missing_fixed =
+        "exf:log(first!i32,...); f:main() { log(); }";
     return check_source(extern_use_before_declaration, 1) &&
         check_source(extern_value_signature, 0) &&
         check_source(extern_raw_pointer_signature, 0) &&
@@ -1906,7 +1916,11 @@ static int check_extern_reference_boundary_semantics(void) {
         check_source(extern_safe_reference_return_rejected, 1) &&
         check_source(extern_callback_with_safe_reference_rejected, 1) &&
         check_source(extern_aggregate_with_callback_reference_rejected, 1) &&
-        check_source(extern_any_safe_reference_argument_rejected, 1);
+        check_source(extern_any_safe_reference_argument_rejected, 1) &&
+        check_source(extern_default_parameter_omitted, 0) &&
+        check_source(extern_required_named_parameter_missing, 1) &&
+        check_source(extern_variadic_tail, 0) &&
+        check_source(extern_variadic_missing_fixed, 1);
 }
 
 static int check_extended_numeric_primitive_semantics(void) {
