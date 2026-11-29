@@ -1481,6 +1481,30 @@ static int check_nested_type_variable_semantics(void) {
         check_source(unbound_generic_return_type_is_rejected, 1);
 }
 
+static int check_vector_arithmetic_semantics(void) {
+    const char* all_binary_arithmetic =
+        "f:main() { v:a!Vec3 = [1,2,3]; v:b!Vec3 = [2,3,4]; "
+        "v:add!Vec3 = a + b; v:sub!Vec3 = a - b; "
+        "v:mul!Vec3 = a * b; v:div!Vec3 = a / b; "
+        "v:mod!Vec3 = a % b; v:pow!Vec3 = a ^^ b; "
+        "v:neg!Vec3 = -a; }";
+    const char* all_compound_arithmetic =
+        "f:main() { v:a!Vec4 = [1,2,3,4]; v:b!Vec4 = [2,3,4,5]; "
+        "a += b; a -= b; a *= b; a /= b; }";
+    const char* mixed_vector_scalar_rejected =
+        "f:main() { v:a!Vec3 = [1,2,3]; v:bad = a + 2; }";
+    const char* mismatched_vector_dimensions_rejected =
+        "f:main() { v:a!Vec2 = [1,2]; v:b!Vec3 = [1,2,3]; "
+        "v:bad = a * b; }";
+    const char* mismatched_compound_dimensions_rejected =
+        "f:main() { v:a!Vec2 = [1,2]; v:b!Vec4 = [1,2,3,4]; a += b; }";
+    return check_source(all_binary_arithmetic, 0) &&
+        check_source(all_compound_arithmetic, 0) &&
+        check_source(mixed_vector_scalar_rejected, 1) &&
+        check_source(mismatched_vector_dimensions_rejected, 1) &&
+        check_source(mismatched_compound_dimensions_rejected, 1);
+}
+
 static int check_vector_index_semantics(void) {
     const char* vector_constant_indexes =
         "f:main() { v:value!Vec3 = [1,2,3]; "
@@ -6696,6 +6720,10 @@ int main(int argc, char** argv) {
     }
     if (!check_nested_type_variable_semantics()) {
         fprintf(stderr, "Nested type-variable checks failed.\\n");
+        return 1;
+    }
+    if (!check_vector_arithmetic_semantics()) {
+        fprintf(stderr, "Vector arithmetic checks failed.\\n");
         return 1;
     }
     if (!check_vector_index_semantics()) {
