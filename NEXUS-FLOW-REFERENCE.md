@@ -1677,7 +1677,7 @@ f:main() {
     # base değeri kopyalanır; lambda dışındaki base değişse de kopya değişmez.
     v:add_base = f:[base](value!i32) > base + value;
 
-    # offset ödünç alınır; lambda yalnızca offset'in yaşam süresi içinde kullanılabilir.
+    # Hedef sözdizimi örneği; mevcut Semantic aşaması tüm [ &name ] capture biçimlerini şimdilik reddeder.
     v:add_offset = f:[&offset](value!i32) > offset + value;
 
     v:a = add_base(2);
@@ -1705,9 +1705,9 @@ v:bad = f:[buffer]() > addr(buffer); # Allocation handle sıradan kopya ile yaka
 v:bad = f:[x, x]() > x;          # Yinelenen capture.
 ~~~
 
-Allocation/ownership handle'ları bu sürümde değer veya referans capture ile taşınamaz. Lambda'ya sahiplik devri ve closure yok edilirken kaynak temizliği, ayrı ve deterministik bir ownership/closure-drop sözleşmesi gerektirir; bu özellik bu aşamada desteklenmez. Güvenli referans yakalamada da referansın kaynağı ve yaşam süresi statik olarak doğrulanır.
+Allocation/ownership handle'ları bu sürümde değer veya referans capture ile taşınamaz. Lambda'ya sahiplik devri ve closure yok edilirken kaynak temizliği, ayrı ve deterministik bir ownership/closure-drop sözleşmesi gerektirir; bu özellik bu aşamada desteklenmez. Referans yakalamanın hedef kuralı kaynak yaşam süresini statik olarak kanıtlamaktır; bu analiz henüz uygulanmadığından mevcut Semantic aşaması tüm `[&name]` kullanımlarını reddeder.
 
-**Uygulama durumu:** Parser ve AST açık capture listesini destekler; Semantic değer yakalamayı uygular. Referans yakalama (`[&name]`) sözdizimsel olarak tanınır ancak closure escape/yaşam süresi analizi tamamlanana kadar Semantic tarafından reddedilir. Allocation/ownership handle yakalama da reddedilir. CI ve tüm regresyon testleri tamamlanmadan özellik tamamlanmış sayılmaz.
+**Uygulama durumu:** Parser ve AST açık capture listesini destekler; Semantic sıradan değer yakalamayı, callback imza metadata'sının korunmasını ve örtük capture reddini uygular. Referans yakalama (`[&name]`) sözdizimsel olarak tanınır ancak closure escape/yaşam süresi analizi tamamlanana kadar Semantic tarafından reddedilir. Allocation/ownership handle yakalama da reddedilir. Bu alt kümenin Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind CI testleri yeşildir. Closure reference capture, ownership capture ve runtime/codegen closure materialization tamamlanmadığından SEM-008 hâlâ açıktır.
 
 ---
 
