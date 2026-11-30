@@ -1324,8 +1324,9 @@ static int test_lambda_explicit_capture_ast(void) {
     ASTLambdaCapture* second;
     int valid=0;
     if(!parser)return 0;
-    if(parser_run(parser)==PARSER_STATUS_OK &&
-       parser->error_count==0 && parser->ast_root) {
+    {
+        ParserStatus status=parser_run(parser);
+        if(status==PARSER_STATUS_OK && parser->error_count==0 && parser->ast_root) {
         function=(ASTFuncDecl*)((ASTProgram*)parser->ast_root)->declarations;
         statement=function && function->body && function->body->type==AST_BLOCK
             ? ((ASTBlock*)function->body)->statements : NULL;
@@ -1344,6 +1345,14 @@ static int test_lambda_explicit_capture_ast(void) {
             strcmp(first->name,"value")==0 && !first->by_reference &&
             strcmp(second->name,"state")==0 && second->by_reference &&
             !second->base.next && ast_validate(parser->ast_root,NULL);
+        } else {
+            Error* error;
+            fprintf(stderr,"Lambda capture parser status=%d errors=%d\\n",
+                (int)status,parser->error_count);
+            for(error=parser->error_head;error;error=error->next)
+                fprintf(stderr,"  %d:%d %s\\n",error->line,error->col,
+                    error->message?error->message:"<no message>");
+        }
     }
     parser_destroy(parser);
     if(!valid) {
