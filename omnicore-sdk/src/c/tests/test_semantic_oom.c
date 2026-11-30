@@ -55,6 +55,53 @@ static int check_allocation_failures(const char* path) {
     return 1;
 }
 
+static int check_stored_closure_capture_oom(void) {
+    static const char* source =
+        "f:main() { v:first!i32 = 1; v:second!i32 = 2; "
+        "v:callback = f:[&first, &second]() > first + second; }";
+    ParserContext* parser = parser_init_source(
+        "stored-closure-capture-oom.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext baseline;
+    uint32_t allocation_count, fail_at;
+
+    if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
+        fprintf(stderr, "Could not parse stored closure capture OOM fixture.\n");
+        if (parser) parser_destroy(parser);
+        return 0;
+    }
+    semantic_init(&baseline, "stored-closure-capture-oom.nxf", NULL);
+    semantic_test_fail_allocation_at(&baseline, UINT32_MAX);
+    semantic_check(&baseline, (ASTNode*)parser->ast_root);
+    allocation_count = semantic_test_get_allocation_attempts(&baseline);
+    semantic_destroy(&baseline);
+
+    if (allocation_count == 0u) {
+        fprintf(stderr, "Stored closure capture fixture made no semantic allocations.\n");
+        parser_destroy(parser);
+        return 0;
+    }
+    for (fail_at = 1u; fail_at <= allocation_count; ++fail_at) {
+        SemanticContext semantic;
+        semantic_init(&semantic, "stored-closure-capture-oom.nxf", NULL);
+        semantic_test_fail_allocation_at(&semantic, fail_at);
+        semantic_check(&semantic, (ASTNode*)parser->ast_root);
+        if (semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY) {
+            fprintf(stderr,
+                "Stored closure capture OOM injection %u/%u was not propagated (status=%d).\n",
+                fail_at, allocation_count, (int)semantic.result_status);
+            semantic_destroy(&semantic);
+            parser_destroy(parser);
+            return 0;
+        }
+        semantic_destroy(&semantic);
+    }
+    printf("Stored closure capture OOM injection passed (%u allocation sites).\n",
+        allocation_count);
+    parser_destroy(parser);
+    return 1;
+}
+
 static Slot* find_test_slot(SemanticContext* semantic, const char* name) {
     Slot* slot;
     for (slot = semantic ? semantic->head : NULL; slot; slot = slot->next) {
@@ -258,6 +305,7 @@ int main(int argc, char** argv) {
     for (i = 1; i < argc; ++i) {
         if (!check_allocation_failures(argv[i])) return 1;
     }
+    if (!check_stored_closure_capture_oom()) return 1;
     if (!check_mutable_reborrow_rebind_failure_is_atomic()) return 1;
     if (!check_mutable_snapshot_oom_graph_integrity()) return 1;
     return 0;
