@@ -1582,3 +1582,5 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - Ordinary local values and `<-` captures are both valid sources; this preserves the normative `(value) -> consume(value)` form. No special Handler-only type restriction was added.
 - Tests cover successful transfer, use-after-flow rejection, captured Handler transfer, failed-target non-consumption and `_>` relocation followed by `->` processing.
 - **Not verified yet:** exact-head CI is pending. Tuple/multi-source transfer, forward target binding across lexical scopes, `<<`/`>>` effects, Halt cleanup integration and interprocedural ownership contracts remain open.
+
+- Branch-join regressions: a source moved in one branch remains readable in the alternative branch, but post-join use is rejected conservatively.
