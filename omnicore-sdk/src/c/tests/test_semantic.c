@@ -4138,6 +4138,14 @@ static int check_lambda_capture_lifetime_semantics(void) {
     const char* nested_lambda_does_not_capture_implicitly =
         "f:main() { v:value!i32 = 1; "
         "v:outer = f:[value]() > f:() > value; }";
+    const char* direct_lambda_call_validates_argument_type =
+        "f:main() { v:result = (f:(value!i32) > value)(1); }";
+    const char* direct_lambda_call_rejects_argument_type =
+        "f:main() { v:result = (f:(value!i32) > value)(\\"wrong\\"); }";
+    const char* direct_lambda_call_rejects_missing_argument =
+        "f:main() { v:result = (f:(value!i32) > value)(); }";
+    const char* direct_lambda_call_rejects_extra_argument =
+        "f:main() { v:result = (f:(value!i32) > value)(1,2); }";
     const char* stored_reference_capture_is_rejected =
         "f:main() { v:value!i32 = 1; v:callback = f:[&value]() > value; }";
     const char* immediate_reference_capture_is_allowed =
@@ -4173,6 +4181,10 @@ static int check_lambda_capture_lifetime_semantics(void) {
         check_source(callback_value_capture_preserves_signature, 0) &&
         check_source(nested_lambda_requires_its_own_capture, 0) &&
         check_source(nested_lambda_does_not_capture_implicitly, 1) &&
+        check_source(direct_lambda_call_validates_argument_type, 0) &&
+        check_source(direct_lambda_call_rejects_argument_type, 1) &&
+        check_source(direct_lambda_call_rejects_missing_argument, 1) &&
+        check_source(direct_lambda_call_rejects_extra_argument, 1) &&
         check_source(stored_reference_capture_is_rejected, 1) &&
         check_source(immediate_reference_capture_is_allowed, 0) &&
         check_source(immediate_reference_capture_is_immutable, 1) &&
