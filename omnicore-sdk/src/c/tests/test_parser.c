@@ -1345,6 +1345,13 @@ static int test_lambda_explicit_capture_ast(void) {
             strcmp(first->name,"value")==0 && !first->by_reference &&
             strcmp(second->name,"state")==0 && second->by_reference &&
             !second->base.next && ast_validate(parser->ast_root,NULL);
+        if(!valid) {
+            fprintf(stderr,"capture AST debug lambda=%p captures=%p first=%s/%d second=%s/%d ast_valid=%d\\n",
+                (void*)lambda,(void*)(lambda?lambda->captures:NULL),
+                first&&first->name?first->name:"<null>",first?first->by_reference:-1,
+                second&&second->name?second->name:"<null>",second?second->by_reference:-1,
+                parser->ast_root?ast_validate(parser->ast_root,NULL):0);
+        }
         } else {
             Error* error;
             fprintf(stderr,"Lambda capture parser status=%d errors=%d\\n",
