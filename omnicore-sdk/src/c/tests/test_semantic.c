@@ -4133,7 +4133,7 @@ static int check_lambda_capture_lifetime_semantics(void) {
     const char* duplicate_capture_is_rejected =
         "f:main() { v:value!i32 = 1; v:callback = f:[value, value]() > value; }";
     const char* unresolved_capture_is_rejected =
-        "f:main() { v:callback = f:[missing]() > missing; }";
+        "f:main() { v:callback = f:[missing]() > 1; }";
     const char* lambda_parameter_shadows_outer_handle =
         "f:main() { v:a = area(64); v:callback = f:(a) > a; free(a); }";
     const char* typed_expression_and_block_lambdas =
