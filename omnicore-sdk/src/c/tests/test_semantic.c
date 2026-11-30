@@ -4141,7 +4141,7 @@ static int check_lambda_capture_lifetime_semantics(void) {
     const char* direct_lambda_call_validates_argument_type =
         "f:main() { v:result = (f:(value!i32) > value)(1); }";
     const char* direct_lambda_call_rejects_argument_type =
-        "f:main() { v:result = (f:(value!i32) > value)(\\"wrong\\"); }";
+        "f:main() { v:result = (f:(value!i32) > value)(\"wrong\"); }";
     const char* direct_lambda_call_rejects_missing_argument =
         "f:main() { v:result = (f:(value!i32) > value)(); }";
     const char* direct_lambda_call_rejects_extra_argument =
