@@ -79,6 +79,21 @@ Target rule: a reference-capturing closure must not outlive the referenced bindi
 6. Keep `[&name]` restricted to immediate invocation with a scoped shared borrow. Extend to stored closures only after closure-origin tracking through assignment, return, callback passing, and branch merges.
 7. Parser, AST ownership/destruction, Semantic positive/negative, OOM, and cross-platform CI regressions for the current subset are green; broader closure lifetime and ownership rules remain open.
 
+## Next Semantic increment — closure-origin lifetime analysis
+
+The current immediate-call restriction remains the safety boundary until this increment is implemented and tested. The extension should use a small, conservative origin model rather than a general-purpose escape-analysis framework:
+
+1. Each closure expression records the lexical scope identity/depth of every reference capture. The record is metadata only; it does not own the captured binding or extend its lifetime.
+2. When a closure is assigned to a local binding, its capture-origin set is attached to that binding. Reassignment replaces the set; control-flow joins conservatively union the possible origins.
+3. A closure may be stored only where every referenced binding is guaranteed to outlive the destination. Returning a closure, storing it into longer-lived/indirect storage, or passing it to a call with unknown retention behavior is an escape sink and is rejected when it contains a reference capture.
+4. Passing a reference-capturing closure may be allowed only when the callee's Semantic contract explicitly proves non-retention for that parameter. Until such a contract exists, unknown callback parameters are treated as escaping.
+5. Scope exit invalidates origins from that scope. Any surviving closure binding that still contains such an origin is a diagnostic, not an implicit lifetime extension.
+6. Value captures do not contribute borrowed origins. Ownership/move capture remains a separate future feature and must define destruction/cleanup before implementation.
+
+The origin set must be copied, merged, and destroyed with the same rigor as existing borrow metadata. OOM injection must cover every allocation point, and branch-merge tests must prove that a reference captured on only one path is still treated as potentially borrowed.
+
+**Planned tests:** local closure within the borrower's scope; closure used after borrower scope exit; returned closure; closure passed to an unknown callback parameter; safe non-escaping callback contract; reassignment from borrowed to non-borrowed closure; branch merge with borrowed/non-borrowed alternatives; nested closure propagation; OOM at each origin-set allocation. Do not enable stored reference captures until these tests and cross-platform CI pass.
+
 ## Verified implementation subset
 
 - Explicit capture parsing and AST serialization roundtrip are covered, including AST destruction and deserialization of the new capture node.
