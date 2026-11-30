@@ -34,7 +34,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 5 | SEM-005 | Pointer, reference, borrow, lifetime and initialization | VERIFIED | SEM-001–004 |
 | 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | VERIFIED | SEM-003–005 |
 | 7 | SEM-007 | Function, Group, method and call binding | VERIFIED | SEM-001–006 |
-| 8 | SEM-008 | Lambda, callback and function-value semantics | IN_PROGRESS | SEM-005, SEM-007 |
+| 8 | SEM-008 | Lambda, callback and function-value semantics | VERIFIED | SEM-005, SEM-007 |
 | 9 | SEM-009 | Ownership, move/copy, Handler and relocation | IN_PROGRESS | SEM-005–008 |
 | 10 | SEM-010 | Control-flow and path-sensitive validation | AUDIT_REQUIRED | SEM-005–009 |
 | 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | AUDIT_REQUIRED | SEM-001–010 |
@@ -223,6 +223,15 @@ The order below is a dependency order. Audit results may mark an item already im
 - **SEM-008-F03 — OOM status propagation (Major):** Lambda capture fault injection found allocation failure 21/38 returned SEMANTIC_RESULT_OK; the failed borrow-path allocation did not propagate OOM. Fixed by explicitly propagating OOM from capture-slot, borrow-path and callback-signature allocation failures in commit e0a27eff31d14e6137da33f370fd4df9909296fd. All 38 injected failure sites pass in CI run [46362708033](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46362708033).
 - **SEM-008-F04 — AST stream version fixture (Minor):** AST format was raised to v8 for capture metadata; a test still asserted v7 and the AST factory boundary still stopped at the previous final node. Updated the compatibility assertion and append-only node boundary; all five jobs pass in [46362809915](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46362809915).
 - **SEM-008-F05 — Direct-call fixture escaping (Minor):** A test string used incorrect C quote escaping for a string argument. Corrected the fixture; direct lambda argument validation passes all five CI jobs in [46362317717](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46362317717).
+
+#### SEM-008 closure decision — supported Semantic subset (2026-11-30)
+
+- **VERIFIED scope:** explicit lambda captures; copy-capture of copyable ordinary values; direct invocation with positional/named arguments, defaults and type/count validation; immediate shared-reference capture with borrow release at the call boundary; stored reference-capturing local closures only when the destination is proven not to outlive every captured binding; rejection of implicit/duplicate/unresolved/shadowed captures and capture of allocation handles or safe-reference values.
+- Named functions and `exf` declarations remain the supported function values for typed callback slots. Their signatures are checked on assignment/reassignment and callback invocation retains parameter/return provenance checks.
+- A lambda is not yet a first-class callable callback value: assignment of a lambda to a typed callback slot and invocation through an inferred `any` binding are intentionally rejected by regression tests. A stored lambda may be retained as a local opaque closure value under the lifetime rules, but it is not promised to be invocable through that binding. This is an explicit current language boundary, not an implicit callback conversion.
+- Ownership/move capture remains deferred until deterministic closure destruction/drop semantics exist. Runtime closure environment layout, closure invocation lowering and Codegen support are outside Semantic and remain deferred to the appropriate later stage. No runtime behavior is claimed by this closure.
+- **Verification evidence:** parser/AST capture roundtrip, callback-signature capture, direct-lambda argument validation, 38-site lambda-capture OOM injection and AST deserializer capture coverage passed all five CI jobs in runs `46361182224`, `46361257817`, `46362317717`, `46362708033` and `46362809915` respectively. The last source/test checkpoint is `46362809915`; this documentation-only closure record does not claim a new CI run.
+- **Closure gate:** all currently supported Semantic lambda/callback behavior has positive/negative regression coverage and the unsupported callable-closure / ownership-capture / runtime-lowering cases are explicitly deferred. Do not reopen SEM-008 for those deferred items; revisit them only when the closure runtime/OIR contract is scheduled.
 
 ### SEM-009 — Ownership, move/copy, Handler and relocation
 - Inspect: single-owner rules, explicit `copy(...)`, moved-from invalidation, Handler table lifetime, `<-`, `->`, `_>`, forward target binding and cleanup.
