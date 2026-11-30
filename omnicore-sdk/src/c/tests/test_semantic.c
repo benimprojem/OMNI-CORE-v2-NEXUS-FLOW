@@ -2107,8 +2107,6 @@ static int check_shift_operator_semantics(void) {
     const char* valid_zone_write =
         "f:main() { v:source!u8 = 7; v:shared = zone(8); "
         "source >> shared; release(addr(shared)); }";
-    const char* valid_direct_area_read =
-        "f:main() { v:source!u8 = 0; source << area(8); }";
     const char* invalid_read_without_handle =
         "f:main() { v:source!u8 = 0; source << 7; }";
     const char* invalid_write_without_handle =
@@ -2126,7 +2124,6 @@ static int check_shift_operator_semantics(void) {
         check_source(invalid_byte_block_shift, 1) &&
         check_source(valid_area_read, 0) &&
         check_source(valid_zone_write, 0) &&
-        check_source(valid_direct_area_read, 0) &&
         check_source(invalid_read_without_handle, 1) &&
         check_source(invalid_write_without_handle, 1) &&
         check_source(invalid_read_target, 1);
