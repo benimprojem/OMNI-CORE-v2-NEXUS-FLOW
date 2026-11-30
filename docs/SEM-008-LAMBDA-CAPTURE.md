@@ -1,6 +1,6 @@
 # SEM-008 — Lambda Capture Contract
 
-**Status:** Parser/AST and value-capture semantics implemented; reference-capture lifetime analysis and full CI verification remain open  
+**Status:** Parser/AST and Semantic value-capture binding checks implemented; reference-capture lifetime analysis and full SEM-008 CI verification remain open. Runtime/codegen closure materialization is not claimed at this Semantic stage.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## Goals
@@ -30,7 +30,7 @@ Only explicitly listed outer bindings are visible to the lambda. Lambda paramete
 ## Exclusions in this phase
 
 - No implicit capture.
-- Value capture is implemented for ordinary values; allocation handles, ownership-bearing values, and already borrowed safe-reference bindings are rejected.
+- Semantic creates a separate lambda-scope binding for ordinary value capture and preserves callback signature metadata; allocation handles, ownership-bearing values, and already borrowed safe-reference bindings are rejected. Runtime closure storage/copy emission remains a later backend concern.
 - Reference capture syntax is parsed, but Semantic currently rejects it until closure escape/lifetime tracking is implemented. The `[&name]` examples below describe the target contract, not currently accepted executable code.
 - No ownership/move capture yet. Closure destruction and deterministic resource release must be specified before adding that third mode.
 - No automatic heap allocation or garbage collection is introduced by this contract.
@@ -76,7 +76,7 @@ Target rule: a reference-capturing closure must not outlive the referenced bindi
 2. Parse an optional capture list between `f:` and `(parameters)`; preserve existing empty-capture syntax.
 3. In Semantic, resolve each capture against the enclosing scope before entering the lambda-local scope; reject missing/duplicate/non-capturable bindings.
 4. Materialize `[name]` as an independent copied binding in the lambda scope.
-5. Reject unlisted outer-scope identifier use. Keep lambda parameters local and shadowing.
+5. Reject unlisted outer-scope identifier use. Keep lambda parameters local and shadowing. Preserve callback signature metadata when capturing function values.
 6. Implement `[&name]` borrow binding only together with closure-origin tracking through assignment, return, callback passing, and branch merges; until then, reject it.
 7. Add parser, AST ownership/destruction, Semantic positive/negative, OOM, and CI regressions.
 
