@@ -209,7 +209,7 @@ The order below is a dependency order. Audit results may mark an item already im
 
 - Normative syntax: `f:[value, &borrowed](params) > expression` and block-bodied equivalent.
 - Capture is explicit only. An omitted capture list is empty; implicit outer-scope capture is rejected.
-- `[name]` copies a copyable value into the closure. `[&name]` borrows the outer binding and is valid only while the closure cannot outlive that binding.
+- `[name]` copies a copyable value into the closure. `[&name]` borrows the outer binding; the first supported form is an immediately invoked lambda whose borrow ends with that call.
 - Duplicate captures are invalid. Lambda parameters shadow same-named outer bindings without capturing them.
 - Allocation/ownership handles and already-borrowed safe references are not eligible for ordinary value capture. Ownership transfer into a closure is deferred until deterministic closure destruction/drop semantics are specified; do not overload the existing `_>` relocation operator.
 - Parser/AST implementation: `AST_LAMBDA_CAPTURE` is append-only; `f:[name, &borrowed](...)` and empty `f:[](...)` lists parse. AST printing, validation, destruction, serialization and deserialization include capture entries. AST stream format is now v8; older streams remain readable because pre-v8 lambda records omit the appended capture-list payload. Parser tests cover expression/block/empty capture forms, malformed entries, factory bounds and AST serialize/deserialize roundtrip.
