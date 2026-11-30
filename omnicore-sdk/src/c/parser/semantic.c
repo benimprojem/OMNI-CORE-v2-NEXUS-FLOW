@@ -11586,21 +11586,82 @@ static void semantic_check_node(
             }
             {
                 int errors_before_flow = ctx->error_count;
-                Slot* source_slot = pipe->left->type == AST_IDENTIFIER
-                    ? find_slot(ctx, ((ASTIdentifier*)pipe->left)->name)
-                    : NULL;
+                ASTNode* source_node;
                 semantic_check(ctx, pipe->left);
                 semantic_check(ctx, pipe->right);
                 if (pipe->catch_block)
                     semantic_check(ctx, pipe->catch_block);
-                /* TOKEN_PIPE is the success-flow spelling '->'. The source
-                   remains readable while its processing target is checked;
-                   ownership transfers only when the whole flow is valid. */
-                if (pipe->op == TOKEN_PIPE && source_slot &&
-                    source_slot->kind == SLOT_VAR &&
-                    !source_slot->is_moved &&
+
+                /* TOKEN_PIPE is the success-flow spelling '->'. Validate the
+                   complete source set and the target before mutating any
+                   ownership state. Tuple sources are committed in a second
+                   pass, so a malformed/duplicate member cannot partially move
+                   earlier members. */
+                if (pipe->op == TOKEN_PIPE &&
                     ctx->error_count == errors_before_flow) {
-                    source_slot->is_moved = 1;
+                    int sources_valid = 1;
+                    if (pipe->left->type == AST_IDENTIFIER) {
+                        Slot* source_slot = find_slot(
+                            ctx, ((ASTIdentifier*)pipe->left)->name);
+                        if (!source_slot || source_slot->kind != SLOT_VAR ||
+                            source_slot->is_moved) {
+                            report_error(ctx, pipe->left,
+                                ERR_SEMANTIC_TYPE_MISMATCH,
+                                "Nexus success-flow source is not an available owned variable.");
+                            sources_valid = 0;
+                        } else {
+                            source_slot->is_moved = 1;
+                        }
+                    } else if (pipe->left->type == AST_TUPLE) {
+                        ASTNode* current;
+                        for (current = ((ASTTuple*)pipe->left)->elements;
+                             current; current = current->next) {
+                            ASTNode* previous;
+                            Slot* source_slot;
+                            if (current->type != AST_IDENTIFIER) {
+                                report_error(ctx, current,
+                                    ERR_SEMANTIC_TYPE_MISMATCH,
+                                    "Every multi-source success-flow item must be an identifier.");
+                                sources_valid = 0;
+                                break;
+                            }
+                            source_slot = find_slot(
+                                ctx, ((ASTIdentifier*)current)->name);
+                            if (!source_slot || source_slot->kind != SLOT_VAR ||
+                                source_slot->is_moved) {
+                                report_error(ctx, current,
+                                    ERR_SEMANTIC_TYPE_MISMATCH,
+                                    "Every multi-source success-flow item must be an available owned variable.");
+                                sources_valid = 0;
+                                break;
+                            }
+                            for (previous = ((ASTTuple*)pipe->left)->elements;
+                                 previous != current; previous = previous->next) {
+                                if (previous->type == AST_IDENTIFIER &&
+                                    strcmp(((ASTIdentifier*)previous)->name,
+                                           ((ASTIdentifier*)current)->name) == 0) {
+                                    report_error(ctx, current,
+                                        ERR_SEMANTIC_REDEFINED,
+                                        "A success-flow source cannot appear more than once in the same transfer.");
+                                    sources_valid = 0;
+                                    break;
+                                }
+                            }
+                            if (!sources_valid) break;
+                        }
+                        if (sources_valid) {
+                            for (current = ((ASTTuple*)pipe->left)->elements;
+                                 current; current = current->next) {
+                                Slot* source_slot = find_slot(
+                                    ctx, ((ASTIdentifier*)current)->name);
+                                source_slot->is_moved = 1;
+                            }
+                        }
+                    } else {
+                        report_error(ctx, pipe->left,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "Nexus success-flow requires an identifier or a tuple of identifiers as its source.");
+                    }
                 }
             }
             break;
