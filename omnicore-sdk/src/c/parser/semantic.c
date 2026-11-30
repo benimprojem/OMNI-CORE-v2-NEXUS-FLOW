@@ -72,6 +72,7 @@ void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_
     ctx->lambda_depth = 0u;
     ctx->lambda_capture_base_depth = 0u;
     ctx->active_lambda = NULL;
+    ctx->direct_lambda_call_target = NULL;
     ctx->next_borrow_identity = 0u;
     ctx->next_slot_identity = 0u;
     ctx->allocation_paths = NULL;
@@ -13087,7 +13088,16 @@ static void semantic_check_node(
                      strcmp(callee_name, "done") == 0);
                 if (!is_spawn_api && !is_thread_copy_call &&
                     !is_thread_module_api) {
-                    semantic_check(ctx, call->callee);
+                    if (call->callee->type == AST_LAMBDA) {
+                        const ASTLambda* previous_direct_lambda =
+                            ctx->direct_lambda_call_target;
+                        ctx->direct_lambda_call_target =
+                            (const ASTLambda*)call->callee;
+                        semantic_check(ctx, call->callee);
+                        ctx->direct_lambda_call_target=previous_direct_lambda;
+                    } else {
+                        semantic_check(ctx, call->callee);
+                    }
                     if (call->callee->type == AST_IDENTIFIER) {
                         ASTIdentifier* id = (ASTIdentifier*)call->callee;
                         Slot* function_slot = find_slot(ctx, id->name);
@@ -14604,9 +14614,10 @@ static void semantic_prepare_lambda_captures(
                 "A moved binding cannot be captured by a lambda.");
             continue;
         }
-        if (capture->by_reference) {
+        if (capture->by_reference &&
+            ctx->direct_lambda_call_target!=lambda) {
             report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
-                "Reference capture syntax is recognized, but closure escape/lifetime tracking is not complete; reference captures are rejected for now.");
+                "Reference captures are currently allowed only on an immediately invoked lambda; stored or escaping closures cannot borrow outer bindings yet.");
             continue;
         }
         if (source->allocation_identity!=0u ||
@@ -14627,6 +14638,16 @@ static void semantic_prepare_lambda_captures(
         binding->is_initialized=source->is_initialized;
         binding->is_nullable=source->is_nullable;
         binding->callable_declaration=source->callable_declaration;
+        if (capture->by_reference) {
+            char* borrow_path=semantic_duplicate(ctx,"");
+            if (!borrow_path || !semantic_install_borrow_origin(
+                    ctx,binding,source,1u,borrow_path)) {
+                free(borrow_path);
+                report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                    "Unable to establish the immediate lambda reference-capture borrow.");
+                continue;
+            }
+        }
         binding->param_count=source->param_count;
         binding->required_param_count=source->required_param_count;
         binding->is_variadic=source->is_variadic;
