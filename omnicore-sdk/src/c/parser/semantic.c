@@ -1312,6 +1312,8 @@ static void semantic_transfer_slot_borrow_state(
     target->is_initialized = source->is_initialized;
     target->is_nullable = source->is_nullable;
     target->callable_declaration = source->callable_declaration;
+    target->has_borrowed_closure_capture =
+        source->has_borrowed_closure_capture;
 
     source->borrow_identity = 0u;
     source->borrow_origins = NULL;
@@ -1325,6 +1327,7 @@ static void semantic_transfer_slot_borrow_state(
     source->is_initialized = 0u;
     source->is_nullable = 0u;
     source->callable_declaration = NULL;
+    source->has_borrowed_closure_capture = 0u;
 
     for (borrower = ctx->head; borrower; borrower = borrower->next) {
         BorrowOrigin* origin;
@@ -2186,6 +2189,7 @@ typedef struct SemanticReferenceInitEntry {
     uint64_t borrow_suspended_by_identity;
     uint64_t allocation_identity;
     BorrowOrigin* borrow_origins;
+    uint8_t has_borrowed_closure_capture;
 } SemanticReferenceInitEntry;
 
 typedef struct SemanticReferenceInitSnapshot {
@@ -2381,6 +2385,8 @@ static int semantic_reference_init_snapshot_capture(
             snapshot->entries[index].allocation_is_base = slot->allocation_is_base;
             snapshot->entries[index].callable_declaration =
                 slot->callable_declaration;
+            snapshot->entries[index].has_borrowed_closure_capture =
+                slot->has_borrowed_closure_capture;
             snapshot->entries[index].borrow_origin = slot->borrow_origin;
             snapshot->entries[index].borrow_suspended_by_identity =
                 slot->borrow_suspended_by_identity;
@@ -2511,6 +2517,8 @@ static void semantic_reference_init_snapshot_restore_take(
             snapshot->entries[index].allocation_identity;
         slot->callable_declaration =
             snapshot->entries[index].callable_declaration;
+        slot->has_borrowed_closure_capture =
+            snapshot->entries[index].has_borrowed_closure_capture;
     }
     semantic_release_all_allocations(ctx);
     ctx->allocation_paths = snapshot->allocation_paths;
@@ -2614,6 +2622,8 @@ static void semantic_reference_init_snapshot_restore(
             snapshot->entries[index].allocation_identity;
         slot->callable_declaration =
             snapshot->entries[index].callable_declaration;
+        slot->has_borrowed_closure_capture =
+            snapshot->entries[index].has_borrowed_closure_capture;
     }
     free(restored_sets);
     semantic_release_all_allocations(ctx);
@@ -2753,6 +2763,9 @@ static int semantic_reference_init_snapshot_merge(
             if (merged.entries[index].callable_declaration !=
                 right->entries[index].callable_declaration)
                 merged.entries[index].callable_declaration = NULL;
+            merged.entries[index].has_borrowed_closure_capture = (uint8_t)(
+                merged.entries[index].has_borrowed_closure_capture ||
+                right->entries[index].has_borrowed_closure_capture);
         }
     }
 
