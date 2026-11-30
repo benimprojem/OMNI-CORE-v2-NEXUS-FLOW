@@ -1572,7 +1572,7 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Confirmed source syntax and direction:
   - `source << zone_or_area`: read from the right-hand Zone/Area into the writable left-hand source target.
   - `source >> zone_or_area`: write the left-hand source value into the right-hand Zone/Area.
-- Semantic validates the right operand as an `area` or `zone` handle for both operators. The read form (`<<`) additionally requires an assignable left expression (identifier, member, or index access).
+- Semantic validates the right operand as an `area` or `zone` handle for both operators. The read form (`<<`) additionally requires an assignable left expression (identifier, member, or index access), rejects immutable targets, and applies the existing overlapping-borrow write guard.
 - Neither operator transfers or releases the handle's ownership. The handle remains live and follows the existing explicit-release / Halt cleanup rules.
 - Validation is performed only after both operands have been checked; no ownership state is mutated by these operators. This gives an all-or-nothing Semantic validation boundary.
 - Runtime copy atomicity is **not claimed**. Data type compatibility, transfer length/capacity, concurrent access/locking, and failure rollback need a defined runtime/backend contract before runtime atomicity can be promised.
@@ -1582,3 +1582,6 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
   - `73f51321e5779299526e0b08cd8a724dd43c5315` — initial read/write tests.
   - `b16ee29ef1534c00f33612fe71d1a1460710e54d` — test fixture cleanup.
   - `d82cef2ab5c1459d65e5bd5e7e4fda96b22dbb0f` — syntax reference contract.
+
+- Follow-up hardening: immutable read targets and targets with overlapping active borrows are rejected using the existing Semantic lvalue/borrow checks. Regression coverage includes immutable targets.
+- Additional implementation/test commits: `d33d664563926daab5c000eca4dc0e182bbb019e` and `f576d547b47af49797e0da2d13eb4f999df4129b`.
