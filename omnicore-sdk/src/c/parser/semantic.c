@@ -11687,6 +11687,25 @@ static void semantic_check_node(
                         report_error(ctx, pipe->left,
                             ERR_SEMANTIC_TYPE_MISMATCH,
                             "Zone/Area read requires a writable source target on the left-hand side.");
+                    } else if (pipe->op == TOKEN_LSHIFT &&
+                        semantic_lvalue_is_const(ctx, pipe->left)) {
+                        report_error(ctx, pipe->left,
+                            ERR_SEMANTIC_CONST_ASSIGN,
+                            "Cannot read Zone/Area data into a constant or immutable target.");
+                    } else if (pipe->op == TOKEN_LSHIFT) {
+                        Slot* owner_slot =
+                            semantic_lvalue_root_slot(ctx, pipe->left);
+                        char* target_path =
+                            semantic_lvalue_path(ctx, pipe->left);
+                        int borrow_conflict = owner_slot &&
+                            (!target_path || semantic_borrow_conflicts(
+                                ctx, owner_slot, target_path, 1, NULL));
+                        free(target_path);
+                        if (borrow_conflict) {
+                            report_error(ctx, pipe->left,
+                                ERR_SEMANTIC_CONST_ASSIGN,
+                                "Cannot read Zone/Area data into storage while an overlapping borrow is active.");
+                        }
                     }
                     /* << reads from the handle into the left lvalue; >>
                        writes the left value into the handle. Neither operation
