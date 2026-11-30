@@ -1663,7 +1663,7 @@ f:[value, &state](parametreler) { ... }
 İki capture türü vardır:
 
 - `[name]` — **değer yakalama**. Değişkenin değeri lambda oluşturulurken kopyalanır. Yakalanan değer lambda içinde bağımsız yerel değer olarak kullanılır. Yalnızca kopyalanabilir değerler yakalanabilir.
-- `[&name]` — **referans yakalama**. Lambda, dış kapsamdaki değişkene ödünç referansla erişir. Referansın geçerli olduğu kapsamı aşan bir closure oluşturulamaz veya dışarı döndürülemez.
+- `[&name]` — **referans yakalama**. Lambda, dış kapsamdaki değişkene ödünç referansla erişir. İlk uygulama yalnızca lambda'nın aynı ifade içinde anında çağrıldığı biçimi kabul eder; böylece ödünç alma çağrı süresince yaşar. Saklanan, döndürülen veya başka şekilde kaçabilen closure'larda referans yakalama reddedilir.
 
 Birden fazla capture virgülle ayrılır. Capture listesinde aynı isim birden fazla kez bulunamaz. Lambda parametresi, aynı isimli dış değişkeni gölgeler; gölgelenen dış değişken için ayrıca capture gerekmez.
 
@@ -1677,8 +1677,8 @@ f:main() {
     # base değeri kopyalanır; lambda dışındaki base değişse de kopya değişmez.
     v:add_base = f:[base](value!i32) > base + value;
 
-    # Hedef sözdizimi örneği; mevcut Semantic aşaması tüm [&name] capture biçimlerini şimdilik reddeder.
-    v:add_offset = f:[&offset](value!i32) > offset + value;
+    # Referans yalnızca anında çağrılan lambda süresince ödünç alınır.
+    v:add_offset = (f:[&offset](value!i32) > offset + value)(3);
 
     v:a = add_base(2);
     v:b = add_offset(3);
@@ -1700,14 +1700,14 @@ Aşağıdaki kullanımlar geçersizdir:
 
 ~~~nxf
 v:bad = f:() > outer_value;       # Dış değişken capture edilmedi.
-v:bad = f:[&local]() > local;    # Closure local değişkenin yaşam süresini aşar.
+v:bad = f:[&local]() > local;    # Saklanan closure referans yakalayamaz.
 v:bad = f:[buffer]() > addr(buffer); # Allocation handle sıradan kopya ile yakalanamaz.
 v:bad = f:[x, x]() > x;          # Yinelenen capture.
 ~~~
 
-Allocation/ownership handle'ları bu sürümde değer veya referans capture ile taşınamaz. Lambda'ya sahiplik devri ve closure yok edilirken kaynak temizliği, ayrı ve deterministik bir ownership/closure-drop sözleşmesi gerektirir; bu özellik bu aşamada desteklenmez. Referans yakalamanın hedef kuralı kaynak yaşam süresini statik olarak kanıtlamaktır; bu analiz henüz uygulanmadığından mevcut Semantic aşaması tüm `[&name]` kullanımlarını reddeder.
+Allocation/ownership handle'ları bu sürümde değer veya referans capture ile taşınamaz. Lambda'ya sahiplik devri ve closure yok edilirken kaynak temizliği, ayrı ve deterministik bir ownership/closure-drop sözleşmesi gerektirir; bu özellik bu aşamada desteklenmez. Referans yakalamanın hedef kuralı kaynak yaşam süresini statik olarak kanıtlamaktır. İlk güvenli alt küme yalnızca anında çağrılan lambda'ları kabul eder; saklanan veya kaçabilen closure'larda `[&name]` reddedilir.
 
-**Uygulama durumu:** Parser ve AST açık capture listesini destekler; Semantic sıradan değer yakalamayı, callback imza metadata'sının korunmasını ve örtük capture reddini uygular. Referans yakalama (`[&name]`) sözdizimsel olarak tanınır ancak closure escape/yaşam süresi analizi tamamlanana kadar Semantic tarafından reddedilir. Allocation/ownership handle yakalama da reddedilir. Bu alt kümenin Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind CI testleri yeşildir. Closure reference capture, ownership capture ve runtime/codegen closure materialization tamamlanmadığından SEM-008 hâlâ açıktır.
+**Uygulama durumu:** Parser ve AST açık capture listesini destekler; Semantic sıradan değer yakalamayı, callback imza metadata'sının korunmasını ve örtük capture reddini uygular. Referans yakalama (`[&name]`) yalnızca anında çağrılan lambda'larda kabul edilir; saklanan/kaçabilen closure'larda Semantic tarafından reddedilir. Allocation/ownership handle yakalama da reddedilir. Bu alt kümenin Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind CI testleri yeşildir. Closure reference capture, ownership capture ve runtime/codegen closure materialization tamamlanmadığından SEM-008 hâlâ açıktır.
 
 ---
 
