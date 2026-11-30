@@ -5751,6 +5751,46 @@ static void semantic_release_function_allocations(
     }
 }
 
+static void semantic_release_execution_allocations(SemanticContext* ctx) {
+    AllocationPathState* path;
+    if (!ctx) return;
+    /* A named thread block is a separate payload context even though its
+       semantic walk shares the enclosing function depth. Halt must clean all
+       payload-local scopes without releasing the caller's allocations. */
+    if (ctx->thread_block_depth != 0u && ctx->active_thread_block &&
+        ctx->lambda_depth == 0u) {
+        const uint32_t base_depth =
+            ctx->active_thread_block->capture_base_depth;
+        for (path = ctx->allocation_paths; path; path = path->next) {
+            ActiveAllocation** allocation_link = &path->allocations;
+            ReleasedAllocation** release_link = &path->releases;
+            while (*allocation_link) {
+                ActiveAllocation* current = *allocation_link;
+                if (current->function_depth == (uint32_t)ctx->function_depth &&
+                    current->scope_depth > base_depth) {
+                    *allocation_link = current->next;
+                    free(current);
+                } else {
+                    allocation_link = &current->next;
+                }
+            }
+            while (*release_link) {
+                ReleasedAllocation* current = *release_link;
+                if (current->function_depth == (uint32_t)ctx->function_depth &&
+                    current->allocation_scope_depth > base_depth) {
+                    *release_link = current->next;
+                    free(current);
+                } else {
+                    release_link = &current->next;
+                }
+            }
+        }
+        return;
+    }
+    semantic_release_function_allocations(
+        ctx, (uint32_t)ctx->function_depth);
+}
+
 static int semantic_expression_is_pointer_like(
     SemanticContext* ctx, ASTNode* expression
 ) {
@@ -12792,8 +12832,7 @@ static void semantic_check_node(
         case AST_BLOCK_HALT:
             /* A block-end Halt terminates the current execution context, not
                merely the lexical block containing the marker. */
-            semantic_release_function_allocations(
-                ctx, (uint32_t)ctx->function_depth);
+            semantic_release_execution_allocations(ctx);
             semantic_record_annotation(
                 ctx, node, NULL, "void", SEMANTIC_RESULT_VALUE_RVALUE);
             ctx->halted_function_depth = (uint32_t)ctx->function_depth;
@@ -14164,8 +14203,7 @@ static void semantic_check_node(
             /* ?; terminates the current execution context and releases
                every allocation owned by this function frame, including
                resources captured by enclosing lexical scopes. */
-            semantic_release_function_allocations(
-                ctx, (uint32_t)ctx->function_depth);
+            semantic_release_execution_allocations(ctx);
             if (ctx->active_function_exit &&
                 !semantic_function_exit_record(ctx, ctx->active_function_exit))
                 semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
@@ -14720,14 +14758,38 @@ static void semantic_check_node(
                 ThreadBlockEntry* active_block =
                     semantic_find_thread_block(ctx, tb->name);
                 ThreadBlockEntry* previous_block = ctx->active_thread_block;
+                const uint8_t previous_terminated = ctx->control_flow_terminated;
+                const uint32_t previous_halted_depth = ctx->halted_function_depth;
+                SemanticFunctionExitFrame* previous_exit = ctx->active_function_exit;
+                Slot* previous_function_slot = ctx->current_function_slot;
+                const char* previous_return_type = ctx->current_func_return_type;
+                SemanticLoopControlFrame* previous_loop = ctx->active_loop;
+                const unsigned int previous_loop_depth = ctx->loop_depth;
                 if (active_block) {
                     active_block->capture_base_depth =
                         (uint32_t)ctx->current_depth;
                     ctx->active_thread_block = active_block;
                 }
+                /* The named payload is analyzed as its own execution context.
+                   Its Halt/loop state must not terminate the declaring function
+                   or mutate that function's exit summary. */
+                ctx->control_flow_terminated = 0u;
+                ctx->halted_function_depth = UINT32_MAX;
+                ctx->active_function_exit = NULL;
+                ctx->current_function_slot = NULL;
+                ctx->current_func_return_type = NULL;
+                ctx->active_loop = NULL;
+                ctx->loop_depth = 0u;
                 ++ctx->thread_block_depth;
                 semantic_check(ctx, tb->body);
                 --ctx->thread_block_depth;
+                ctx->control_flow_terminated = previous_terminated;
+                ctx->halted_function_depth = previous_halted_depth;
+                ctx->active_function_exit = previous_exit;
+                ctx->current_function_slot = previous_function_slot;
+                ctx->current_func_return_type = previous_return_type;
+                ctx->active_loop = previous_loop;
+                ctx->loop_depth = previous_loop_depth;
                 ctx->active_thread_block = previous_block;
             }
             break;
