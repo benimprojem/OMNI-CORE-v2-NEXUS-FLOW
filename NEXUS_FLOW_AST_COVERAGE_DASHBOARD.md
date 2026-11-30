@@ -158,7 +158,7 @@ Parser source spans are stored on AST nodes, validated and serialized. Parser st
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|---|
 | Fonksiyon `f:name(...)` | `AST_FUNC_DECL` | ✓ | ✓ | ✓ | ✓ | ~ | ~ | Function parameters, inferred default parameter types, variadic tail, exact call signatures, return type checks and all-path return analysis are Semantic-complete. All-path termination covers blocks, if/else, select/default, scan/else and proven infinite loops. Calling-convention, target ABI and OIR lowering remain open. |
 | Extern `exf:` | `AST_EXTERN_DECL` | ✓ | ✓ | ✓ | ✓ | ? | ? | External signature, symbol/linkname ve calling convention |
-| Lambda / anonymous function | `AST_LAMBDA` (94) | ✓ | ✓ | ✓ | ~ | ~ | ? | Capture, closure conversion, return inference ve ABI |
+| Lambda / anonymous function | `AST_LAMBDA` (94) | ✓ | ✓ | ✓ | ✓ | ~ | ? | Direct invocation, explicit value/reference capture, capture lifetime/escape checks and argument/default validation are Semantic-complete. First-class callable closure values, ownership capture and runtime closure conversion are explicitly deferred; OIR/Codegen closure ABI remains open. |
 | Callback/function type `f:(...)!R` | `AST_TYPE_EXPR` (108) ve recursive type payload | ✓ | ✓ | ✓ | ✓ | ? | ? | Direct callback parameter and NewType alias arity/named/type/variadic/return validation; nullability and flow refinement; exact named-function assignment/reassignment signature matching; recursive nested callback type-variable unification; named-function reference-return origin propagation across copies and conservative if/loop/select/scan merges. Unknown/rebound callback targets and lambda/closure assignment are fail-closed; target function-pointer ABI/OIR remains open. |
 | Variadic parameter `...` | `AST_VARIADIC_PARAM` (101) | ✓ | ✓ | ✓ | ✓ | D | — | Final-position/arity and call validation complete. Safe references and values containing them are rejected in untyped variadic tails; explicitly managed raw pointers remain permitted. Positive/negative direct-function and Group-method regressions pass. Default promotions/calling convention/ABI lowering belong to OIR/Codegen. |
 | Named argument | `AST_NAMED_ARG` (102) | ✓ | ✓ | ✓ | ✓ | D | — | Parameter-name binding, required-parameter presence, positional/named collisions, callback and Group method dispatch, type validation covered. Duplicate named labels and positional-after-named are rejected by Parser. Default/variadic interaction tested. OIR argument materialization remains open. |
@@ -1577,12 +1577,12 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 
 ## SEM-009 — Success-flow ownership transfer checkpoint (2026-11-30)
 
-- `AST_NEXUS_PIPE` with `TOKEN_PIPE` (`->`) previously validated operands but did not invalidate the source binding.
-- Semantic now evaluates the source, target call and attached processing block first. It marks a single identifier source as moved only if the complete flow adds no Semantic error. A mismatched target leaves source ownership intact.
+- `AST_NEXUS_PIPE` with `TOKEN_PIPE` (`->`) validates the complete source expression, target call and attached processing block before changing ownership.
+- A single identifier source transfers only after the whole flow is valid. Flat tuple sources such as `(left, right) -> consume(left, right)` are validated as a complete set: every item must be a distinct, available identifier-backed variable. A second pass marks all sources moved together.
+- Empty tuples, duplicate names, non-identifier members, already-moved/unavailable sources and target/signature failures reject the flow without partially consuming earlier tuple members.
+- Regression cases cover valid two-source transfer, use-after-transfer, duplicate and non-identifier sources, and a failed target followed by reads of both original sources.
 - Ordinary local values and `<-` captures are both valid sources; this preserves the normative `(value) -> consume(value)` form. No special Handler-only type restriction was added.
-- Tests cover successful transfer, use-after-flow rejection, captured Handler transfer, failed-target non-consumption and `_>` relocation followed by `->` processing.
-- **Not verified yet:** exact-head CI is pending. Tuple/multi-source transfer, forward target binding across lexical scopes, `<<`/`>>` effects, Halt cleanup integration and interprocedural ownership contracts remain open.
-
 - Branch-join regressions: a source moved in one branch remains readable in the alternative branch, but post-join use is rejected conservatively.
+- **Not verified yet:** exact-head CI/build is pending for the atomic tuple increment. Nested tuples/computed sources, forward target binding across lexical scopes, `<<`/`>>` effects, Halt cleanup integration and interprocedural ownership contracts remain open.
 
 - SEM-009 Halt cleanup checkpoint: `?;` and `}?;` now release allocations across the complete current function frame; named thread payload cleanup is isolated from the declaring function. Regression tests cover nested scopes and caller-resource preservation. Exact-head cross-platform CI is pending.
