@@ -1376,7 +1376,7 @@ f:main() {
 
 Kurallar:
 - `[name]` yalnızca kopyalanabilir normal değerler içindir; lambda kendi yerel binding'ini kullanır ve dış değişkenin sonraki değişikliklerinden etkilenmez.
-- `[&name]` salt-okunur ödünç alır. Doğrudan/anında çağrıda kullanılabilir. Ayrıca `v:callback = f:[&name]() > ...;` biçiminde, yakalanan değişkenle aynı veya daha kısa ömürlü yerel bir bildirimin initializer'ında saklanabilir. Bu durumda borrow, `callback` değişkeninin kapsamı bitene kadar sürer. Closure döndürülemez, başka değişkene kopyalanamaz/atanamaz ve fonksiyona argüman olarak geçirilemez. Daha uzun ömürlü veya dolaylı depolama reddedilir.
+- `[&name]` salt-okunur ödünç alır. Doğrudan/anında çağrıda kullanılabilir. Ayrıca `v:callback = f:[&name]() > ...;` biçiminde, yakalanan değişkenle aynı veya daha kısa ömürlü yerel bir bildirimin initializer'ında saklanabilir. Bu durumda borrow, `callback` değişkeninin kapsamı bitene kadar sürer. Closure döndürülemez, başka değişkene kopyalanamaz/atanamaz ve fonksiyona argüman olarak geçirilemez. Daha uzun ömürlü veya dolaylı depolama reddedilir. Closure yaşadığı sürece yakalanan değişken değiştirilemez; closure kapsamı bittiğinde borrow serbest bırakılır.
 - Aynı isim capture listesinde birden fazla yazılamaz. Lambda parametresi dış isimle çakışıyorsa parametre yerel gölgeleme yapar; ayrıca capture listesine eklenmemelidir.
 - Allocation handle, sahiplik taşıyan değer ve safe-reference değeri normal value/reference capture ile kopyalanamaz. Sahiplik/move capture ve closure temizliği bu aşamanın kapsamı dışındadır.
 - İç içe lambda dış lambda'nın capture'ını otomatik devralmaz; her lambda kendi kullandığı dış isimleri açıkça capture etmelidir.
@@ -1387,6 +1387,7 @@ Geçersiz örnekler:
 v:implicit = f:() > outer;              # örtük capture
 v:copy = stored;                       # referans capture içeren closure kopyalanamaz
 ret stored;                             # referans capture içeren closure döndürülemez
+v:pair = (stored, 1);                   # tuple/aggregate içine gizlenemez
 v:duplicate = f:[x, x]() > x;           # yinelenen capture
 v:resource = f:[buffer_handle]() > 1;   # sahiplik handle'ını kopyalama
 ```
