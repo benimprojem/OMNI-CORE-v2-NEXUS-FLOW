@@ -1,0 +1,57 @@
+# SEM-009 — Ownership, Move/Copy, Handler and Relocation
+
+**Status:** IN_PROGRESS — first success-flow ownership transfer increment implemented; exact-head CI pending.
+**Branch:** `refactor/c-core-roadmap`
+
+## Existing verified foundations
+
+- Allocation handles use stable allocation identities, not numeric addresses. Releasing an identity invalidates aliases carrying that identity; a later allocation receives a new identity.
+- Shared/exclusive borrow origins and lexical owner lifetime are tracked in Semantic Slots.
+- `AST_NEXUS_CAPTURE` (`<-`) creates a lexical binding and carries allocation identity and safe-borrow provenance. Duplicate bindings and unsupported aggregate provenance are rejected.
+- `AST_RELOCATE` (`_>`) transfers Slot borrow state and allocation identity after validating type compatibility, source/destination identity, active allocation, base-handle status, longer-lived aliases, active borrows, destination ownership, and execution-frame boundaries.
+- Relocation invalidates the old source binding, preserves borrow relationships at the destination, and tracks whether the new owner consumes the value. Unused or replaced-before-use relocations produce diagnostics.
+- Moved state is already part of Semantic reference-init snapshots and is merged conservatively across control-flow alternatives.
+
+## Increment 1 — `->` consumes its source on successful flow
+
+The Semantic implementation previously checked the left/right expressions of `AST_NEXUS_PIPE` but did not invalidate the source binding. This contradicted the language ownership contract.
+
+Current behavior for a single identifier source:
+
+1. Resolve and check the source binding.
+2. Check the target expression/call and any attached processing block.
+3. If the complete flow adds no Semantic errors, mark the source Slot as moved.
+4. If target validation fails, leave the source binding owned by the caller.
+
+Both ordinary local values and values captured with `<-` may be sources. `->` is not a Handler-only operation.
+
+Example:
+
+```nxf
+f:consume(value!i32) {}
+f:main() {
+    v:item!i32 = 7;
+    (item) -> consume(item);
+    # echo(item); // Semantic error: item was moved by the successful flow.
+}
+```
+
+## Regression coverage
+
+- Valid ordinary value flow.
+- Use-after-flow rejected for an ordinary local binding.
+- Use-after-flow rejected for a `<-` capture.
+- Invalid target signature does not consume the source.
+- A Handler moved with `_>` is accepted at its new binding and can then flow to a processing call.
+
+## Remaining SEM-009 work
+
+- Tuple/multi-source flow transfer (for example `(in, out) -> { ... }`) with atomic validation and no partial moves.
+- Forward target binding and relocation across lexical scopes; the target's declared scope/lifetime must be represented rather than guessed from the source position.
+- Ownership effects for `<<` and `>>` stream operations.
+- Handler table lifetime, replacement/consumption rules and interaction with `?;` / `}?;` cleanup.
+- Interprocedural ownership contracts for function parameters and return paths.
+- General explicit `copy(value)` semantics outside the existing thread-payload capture form, only if the normative language contract requires it.
+- Positive/negative/OOM regressions and exact-head Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI for each increment.
+
+No runtime resource destruction, OIR lowering or Codegen behavior is claimed by this Semantic checkpoint.
