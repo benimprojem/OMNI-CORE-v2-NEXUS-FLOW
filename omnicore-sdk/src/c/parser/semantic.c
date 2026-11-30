@@ -69,6 +69,7 @@ void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_
     ctx->thread_capture_copy_depth = 0u;
     ctx->lambda_depth = 0u;
     ctx->lambda_capture_base_depth = 0u;
+    ctx->active_lambda = NULL;
     ctx->next_borrow_identity = 0u;
     ctx->next_slot_identity = 0u;
     ctx->allocation_paths = NULL;
@@ -10526,6 +10527,15 @@ static void semantic_check_node(
                     0, 0);
             } else if (resolved && ctx->lambda_depth != 0u &&
                 (uint32_t)resolved->depth <= ctx->lambda_capture_base_depth &&
+                resolved->kind != SLOT_FUNC &&
+                !semantic_lambda_has_capture(ctx->active_lambda,id->name)) {
+                char capture_message[320];
+                (void)snprintf(capture_message,sizeof(capture_message),
+                    "Lambda uses outer variable '%s' without explicitly capturing it.",
+                    id->name ? id->name : "<unnamed>");
+                report_error(ctx,node,ERR_SEMANTIC_TYPE_MISMATCH,capture_message);
+            } else if (resolved && ctx->lambda_depth != 0u &&
+                (uint32_t)resolved->depth <= ctx->lambda_capture_base_depth &&
                 (resolved->allocation_identity != 0u ||
                  semantic_type_contains_safe_reference(
                      ctx, resolved->type_name, 0u))) {
@@ -11781,6 +11791,7 @@ static void semantic_check_node(
 
         case AST_LAMBDA: {
             ASTLambda* lambda=(ASTLambda*)node;
+            const ASTLambda* enclosing_lambda=ctx->active_lambda;
             const char* enclosing_return_type=ctx->current_func_return_type;
             uint32_t enclosing_lambda_depth=ctx->lambda_depth;
             uint32_t enclosing_capture_base_depth=
@@ -11792,12 +11803,12 @@ static void semantic_check_node(
             ctx->current_func_return_type=NULL;
             ctx->lambda_capture_base_depth=(uint32_t)ctx->current_depth;
             ctx->lambda_depth=enclosing_lambda_depth+1u;
-            /* A lambda is an independent execution frame. Its ret must not
-               terminate or contribute an exit to the enclosing function. */
+            ctx->active_lambda=lambda;
             ctx->control_flow_terminated=0u;
             ctx->active_function_exit=NULL;
             ++ctx->function_depth;
             enter_scope(ctx,node);
+            semantic_prepare_lambda_captures(ctx,lambda);
             {
                 ASTNode* parameter = lambda->params;
                 int saw_default_parameter = 0;
@@ -11825,6 +11836,7 @@ static void semantic_check_node(
             if (ctx->halted_function_depth == (uint32_t)ctx->function_depth)
                 ctx->halted_function_depth = UINT32_MAX;
             --ctx->function_depth;
+            ctx->active_lambda=enclosing_lambda;
             ctx->lambda_depth=enclosing_lambda_depth;
             ctx->lambda_capture_base_depth=enclosing_capture_base_depth;
             ctx->current_func_return_type=enclosing_return_type;
@@ -14518,6 +14530,108 @@ static void semantic_check_node(
     }
 
     if (follow_siblings && node->next) semantic_check(ctx, node->next);
+}
+
+static int semantic_lambda_has_capture(
+    const ASTLambda* lambda, const char* name
+) {
+    const ASTNode* current;
+    if (!lambda || !name) return 0;
+    for (current = lambda->captures; current; current = current->next) {
+        const ASTLambdaCapture* capture;
+        if (current->type != AST_LAMBDA_CAPTURE) continue;
+        capture = (const ASTLambdaCapture*)current;
+        if (capture->name && strcmp(capture->name, name) == 0) return 1;
+    }
+    return 0;
+}
+
+static int semantic_lambda_parameter_shadows_capture(
+    const ASTLambda* lambda, const char* name
+) {
+    const ASTNode* current;
+    if (!lambda || !name) return 0;
+    for (current = lambda->params; current; current = current->next) {
+        const ASTVarDecl* parameter;
+        if (current->type != AST_VAR_DECL) continue;
+        parameter = (const ASTVarDecl*)current;
+        if (parameter->name && name && strcmp(parameter->name, name) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+static void semantic_prepare_lambda_captures(
+    SemanticContext* ctx, ASTLambda* lambda
+) {
+    ASTNode* current;
+    if (!ctx || !lambda) return;
+    for (current = lambda->captures; current; current = current->next) {
+        ASTLambdaCapture* capture;
+        ASTNode* previous;
+        Slot* source;
+        Slot* binding;
+        if (current->type != AST_LAMBDA_CAPTURE) {
+            report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                "Lambda capture list contains an unsupported AST node.");
+            continue;
+        }
+        capture=(ASTLambdaCapture*)current;
+        for (previous=lambda->captures; previous!=current; previous=previous->next) {
+            const ASTLambdaCapture* prior;
+            if (!previous || previous->type!=AST_LAMBDA_CAPTURE) continue;
+            prior=(const ASTLambdaCapture*)previous;
+            if (prior->name && capture->name &&
+                strcmp(prior->name,capture->name)==0) {
+                report_error(ctx,current,ERR_SEMANTIC_REDEFINED,
+                    "Lambda capture list contains the same binding more than once.");
+                break;
+            }
+        }
+        if (semantic_lambda_parameter_shadows_capture(lambda,capture->name)) {
+            report_error(ctx,current,ERR_SEMANTIC_REDEFINED,
+                "A lambda parameter shadows this outer binding; remove it from the capture list.");
+            continue;
+        }
+        source=find_slot(ctx,capture->name);
+        if (!source || source->kind!=SLOT_VAR ||
+            (uint32_t)source->depth>ctx->lambda_capture_base_depth) {
+            report_error(ctx,current,ERR_SEMANTIC_UNDEFINED,
+                "Lambda capture must name a variable in an enclosing lexical scope.");
+            continue;
+        }
+        if (source->is_moved) {
+            report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                "A moved binding cannot be captured by a lambda.");
+            continue;
+        }
+        if (source->allocation_identity!=0u ||
+            semantic_type_contains_allocation_handle(ctx,source->type_name,0u) ||
+            semantic_type_contains_safe_reference(ctx,source->type_name,0u)) {
+            report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                "Allocation handles and safe-reference values cannot use ordinary lambda capture; ownership capture is not supported yet.");
+            continue;
+        }
+        binding=add_slot(ctx,capture->name,SLOT_VAR,
+            capture->by_reference ? 1 : source->is_const,
+            source->type_name,current,1,0,0,0u);
+        if (!binding) {
+            report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                "Unable to allocate lambda capture binding.");
+            continue;
+        }
+        binding->is_initialized=source->is_initialized;
+        binding->is_nullable=source->is_nullable;
+        binding->callable_declaration=source->callable_declaration;
+        if (capture->by_reference) {
+            char* path=semantic_duplicate(ctx,"");
+            if (!path || !semantic_install_borrow_origin(ctx,binding,source,1u,path)) {
+                free(path);
+                report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                    "Unable to establish the reference-capture borrow.");
+            }
+        }
+    }
 }
 
 void semantic_check(SemanticContext* ctx, ASTNode* node) {
