@@ -131,7 +131,9 @@ typedef enum {
     /* Append-only: Struct aggregate expression and named field initializer. */
     AST_STRUCT_LITERAL,
     AST_STRUCT_FIELD_INIT,
-    AST_TYPE_EXPR
+    AST_TYPE_EXPR,
+    /* Append-only: explicit lambda capture entry. */
+    AST_LAMBDA_CAPTURE
 } ASTNodeType;
 
 // Temel Düğüm
@@ -223,7 +225,8 @@ typedef struct { ASTNode base; ASTNode* action; } ASTRuleAlways;
 typedef struct { ASTNode base; ASTNode* action; } ASTRuleDefault;
 typedef struct { ASTNode base; char* ruleset_name; ASTNode* args; } ASTApplyRules;
 typedef struct { ASTNode base; char* ruleset_name; char* event_name; ASTNode* body; } ASTOnBlock;
-typedef struct { ASTNode base; ASTNode* params; ASTNode* body; int body_is_expression; } ASTLambda;
+typedef struct { ASTNode base; char* name; int by_reference; } ASTLambdaCapture;
+typedef struct { ASTNode base; ASTNode* params; ASTNode* body; int body_is_expression; ASTNode* captures; } ASTLambda;
 typedef struct { ASTNode base; ASTNode* source; ASTNode* target; } ASTRelocate;
 typedef struct { ASTNode base; ASTNode* count; ASTNode* loop; } ASTUnroll;
 typedef struct { ASTNode base; ASTNode* elements; } ASTArrayLiteral;
