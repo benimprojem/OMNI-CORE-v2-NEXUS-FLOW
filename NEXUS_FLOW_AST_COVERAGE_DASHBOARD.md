@@ -1584,3 +1584,5 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - **Not verified yet:** exact-head CI is pending. Tuple/multi-source transfer, forward target binding across lexical scopes, `<<`/`>>` effects, Halt cleanup integration and interprocedural ownership contracts remain open.
 
 - Branch-join regressions: a source moved in one branch remains readable in the alternative branch, but post-join use is rejected conservatively.
+
+- SEM-009 Halt cleanup checkpoint: `?;` and `}?;` now release allocations across the complete current function frame; named thread payload cleanup is isolated from the declaring function. Regression tests cover nested scopes and caller-resource preservation. Exact-head cross-platform CI is pending.
