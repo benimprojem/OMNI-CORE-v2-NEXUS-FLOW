@@ -6538,6 +6538,10 @@ static int check_intrinsic_semantics(void) {
         "f:main() { { v:a = area(64); ?; } }";
     const char* allocation_block_halt_releases_closed_scope =
         "f:main() { { v:a = area(64); }?; }";
+    const char* statement_halt_releases_outer_and_inner_function_scopes =
+        "f:main() { v:outer = area(64); { v:inner = area(32); ?; } }";
+    const char* block_halt_releases_outer_and_inner_function_scopes =
+        "f:main() { v:outer = area(64); { v:inner = area(32); }?; }";
     const char* allocation_release_base_address =
         "f:main() { v:a = area(64); release(addr(a)); }";
     const char* allocation_release_invalid_interior_address =
@@ -6792,6 +6796,8 @@ static int check_intrinsic_semantics(void) {
         check_source(allocation_nested_scope_exit_without_release_rejected, 1) &&
         check_source(allocation_scope_halt_releases_current_scope, 0) &&
         check_source(allocation_block_halt_releases_closed_scope, 0) &&
+        check_source(statement_halt_releases_outer_and_inner_function_scopes, 0) &&
+        check_source(block_halt_releases_outer_and_inner_function_scopes, 0) &&
         check_source(allocation_release_base_address, 0) &&
         check_source(allocation_release_invalid_interior_address, 1) &&
         check_source(allocation_release_invalid_untracked_address, 1) &&
