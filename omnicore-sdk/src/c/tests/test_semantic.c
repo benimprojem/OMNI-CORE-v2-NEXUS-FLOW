@@ -4150,8 +4150,17 @@ static int check_lambda_capture_lifetime_semantics(void) {
         "f:main() { v:result = (f:(value!i32) > value)(); }";
     const char* direct_lambda_call_rejects_extra_argument =
         "f:main() { v:result = (f:(value!i32) > value)(1,2); }";
-    const char* stored_reference_capture_is_rejected =
+    const char* stored_reference_capture_within_owner_scope_is_allowed =
         "f:main() { v:value!i32 = 1; v:callback = f:[&value]() > value; }";
+    const char* stored_reference_capture_cannot_escape_by_return =
+        "f:make() { v:value!i32 = 1; v:callback = f:[&value]() > value; ret callback; }";
+    const char* stored_reference_capture_cannot_be_passed_to_unknown_call =
+        "f:consume(callback) { ret; } "
+        "f:main() { v:value!i32 = 1; "
+        "v:callback = f:[&value]() > value; consume(callback); }";
+    const char* stored_reference_capture_cannot_be_copied =
+        "f:main() { v:value!i32 = 1; "
+        "v:callback = f:[&value]() > value; v:other = callback; }";
     const char* immediate_reference_capture_is_allowed =
         "f:main() { v:value!i32 = 1; v:result = (f:[&value]() > value)(); }";
     const char* immediate_reference_capture_is_immutable =
@@ -4191,7 +4200,10 @@ static int check_lambda_capture_lifetime_semantics(void) {
         check_source(direct_lambda_call_rejects_argument_type, 1) &&
         check_source(direct_lambda_call_rejects_missing_argument, 1) &&
         check_source(direct_lambda_call_rejects_extra_argument, 1) &&
-        check_source(stored_reference_capture_is_rejected, 1) &&
+        check_source(stored_reference_capture_within_owner_scope_is_allowed, 0) &&
+        check_source(stored_reference_capture_cannot_escape_by_return, 1) &&
+        check_source(stored_reference_capture_cannot_be_passed_to_unknown_call, 1) &&
+        check_source(stored_reference_capture_cannot_be_copied, 1) &&
         check_source(immediate_reference_capture_is_allowed, 0) &&
         check_source(immediate_reference_capture_is_immutable, 1) &&
         check_source(immediate_reference_capture_rejects_allocation_handle, 1) &&
