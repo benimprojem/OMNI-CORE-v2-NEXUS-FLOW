@@ -773,7 +773,7 @@ v:hand!i32 = 7;
 
 ```
 
-`->` sol taraftaki yerel binding'in sahipliğini hedef çağrı/işlem bloğuna aktarır. Semantic hedefi doğrulamadan binding'i moved yapmaz. Bu aşamada tekil identifier kaynak aktarımı doğrulanır; `(in, out)` gibi tuple/çoklu kaynak aktarımının sahiplik doğrulaması henüz tamamlanmamıştır.
+`->` sol taraftaki yerel binding'in sahipliğini hedef çağrı/işlem bloğuna aktarır. Semantic hedefi doğrulamadan binding'i moved yapmaz. Kontrol akışı birleşiminde herhangi bir devam edebilir yol kaynağı taşıdıysa kaynak birleşim sonrasında moved kabul edilir; diğer alternatif dal kendi giriş durumunda kaynağı kullanabilir. Bu aşamada tekil identifier kaynak aktarımı doğrulanır; `(in, out)` gibi tuple/çoklu kaynak aktarımının sahiplik doğrulaması henüz tamamlanmamıştır.
 
 **ÖRNEK AKIŞ (SAMPLE FLOW)**
 
