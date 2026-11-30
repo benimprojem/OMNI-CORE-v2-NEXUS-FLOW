@@ -10,7 +10,7 @@
 - `AST_NEXUS_CAPTURE` (`<-`) creates a lexical binding and carries allocation identity and safe-borrow provenance. Duplicate bindings and unsupported aggregate provenance are rejected.
 - `AST_RELOCATE` (`_>`) transfers Slot borrow state and allocation identity after validating type compatibility, source/destination identity, active allocation, base-handle status, longer-lived aliases, active borrows, destination ownership, and execution-frame boundaries.
 - Relocation invalidates the old source binding, preserves borrow relationships at the destination, and tracks whether the new owner consumes the value. Unused or replaced-before-use relocations produce diagnostics.
-- Moved state is already part of Semantic reference-init snapshots and is merged conservatively across control-flow alternatives.
+- Moved state is already part of Semantic reference-init snapshots and is merged conservatively across control-flow alternatives. A source moved on one reachable branch is treated as moved after the join, while the unmodified alternative branch is analyzed from its own entry snapshot.
 
 ## Increment 1 — `->` consumes its source on successful flow
 
@@ -43,6 +43,7 @@ f:main() {
 - Use-after-flow rejected for a `<-` capture.
 - Invalid target signature does not consume the source.
 - A Handler moved with `_>` is accepted at its new binding and can then flow to a processing call.
+- A flow move on one branch does not invalidate the source inside the alternative branch, but it does invalidate post-join use.
 
 ## Remaining SEM-009 work
 
