@@ -1389,6 +1389,41 @@ static int semantic_install_borrow_origin(
     return 1;
 }
 
+/* Add another shared origin without replacing the closure's existing origins. */
+static int semantic_append_borrow_origin(
+    SemanticContext* ctx, Slot* borrower, Slot* owner, char* owned_path
+) {
+    BorrowOrigin* origin;
+    BorrowOrigin** tail;
+    if (!ctx || !borrower || !owner || !owned_path) return 0;
+    if (!semantic_ensure_borrow_identity(ctx, borrower)) {
+        semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+        return 0;
+    }
+    origin = (BorrowOrigin*)semantic_allocate(ctx, sizeof(*origin));
+    if (!origin) {
+        semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+        return 0;
+    }
+    origin->owner = owner;
+    origin->borrower_identity = borrower->borrow_identity;
+    origin->parent_identity = 0u;
+    origin->path = owned_path;
+    origin->kind = 1u;
+    origin->next = NULL;
+    tail = &borrower->borrow_origins;
+    while (*tail) tail = &(*tail)->next;
+    *tail = origin;
+    if (!borrower->borrowed_from) {
+        borrower->borrowed_from = owner;
+        borrower->borrow_kind = 1u;
+        borrower->borrow_path = owned_path;
+    }
+    if (owner->shared_borrow_count < UINT32_MAX)
+        ++owner->shared_borrow_count;
+    return 1;
+}
+
 static void destroy_slot(Slot* slot) {
     if (!slot) return;
 
@@ -10058,6 +10093,16 @@ static void semantic_check_node(
                 ctx->initializing_slot = declared_slot;
                 initializing_slot_active = 1;
                 semantic_check(ctx, decl->initializer);
+                if (decl->initializer->type == AST_IDENTIFIER) {
+                    Slot* copied_closure = find_slot(ctx,
+                        ((ASTIdentifier*)decl->initializer)->name);
+                    if (copied_closure &&
+                        copied_closure->has_borrowed_closure_capture) {
+                        report_error(ctx, decl->initializer,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "A closure with reference captures cannot be copied into another binding; its borrow lifetime is tied to its original local storage.");
+                    }
+                }
                 if (decl->is_const &&
                     ctx->error_count == initializer_error_baseline &&
                     !semantic_is_compile_time_constant_expression(
@@ -10836,6 +10881,28 @@ static void semantic_check_node(
             }
 
             int assignment_error_baseline = ctx->error_count;
+            if (assign->op == TOKEN_ASSIGN || assign->op == TOKEN_FORCE_ASSIGN) {
+                if (assign->right->type == AST_IDENTIFIER) {
+                    Slot* source_closure = find_slot(ctx,
+                        ((ASTIdentifier*)assign->right)->name);
+                    if (source_closure &&
+                        source_closure->has_borrowed_closure_capture) {
+                        report_error(ctx, assign->right,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "A closure with reference captures cannot be copied or reassigned; its borrow lifetime is tied to its original local storage.");
+                    }
+                }
+                if (assign->left->type == AST_IDENTIFIER) {
+                    Slot* target_closure = find_slot(ctx,
+                        ((ASTIdentifier*)assign->left)->name);
+                    if (target_closure &&
+                        target_closure->has_borrowed_closure_capture) {
+                        report_error(ctx, assign->left,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "A stored reference-capturing closure cannot be rebound while its capture borrows are active.");
+                    }
+                }
+            }
             if (assign->op != TOKEN_ASSIGN && assign->op != TOKEN_FORCE_ASSIGN &&
                 semantic_lvalue_is_const(ctx, assign->left)) {
                 report_error(ctx, node, ERR_SEMANTIC_CONST_ASSIGN,
@@ -12615,6 +12682,16 @@ static void semantic_check_node(
             }
             if (ret->operand) semantic_check(ctx, ret->operand);
 
+            if (ret->operand && ret->operand->type == AST_IDENTIFIER) {
+                Slot* returned_slot = find_slot(ctx,
+                    ((ASTIdentifier*)ret->operand)->name);
+                if (returned_slot &&
+                    returned_slot->has_borrowed_closure_capture) {
+                    report_error(ctx, ret->operand,
+                        ERR_SEMANTIC_RETURN_MISMATCH,
+                        "A closure holding references to local bindings cannot escape its owning lexical scope by return.");
+                }
+            }
             if (ret->operand) {
                 uint64_t returned_allocation_identity =
                     semantic_expression_allocation_identity(ctx, ret->operand);
@@ -13182,6 +13259,21 @@ static void semantic_check_node(
                 /* The payload registry validator owns spawn argument shape;
                    don't also resolve the payload key as a normal variable. */
                 if (!is_spawn_api) semantic_check(ctx, call->args);
+                if (!is_spawn_api) {
+                    ASTNode* argument;
+                    for (argument = call->args; argument; argument = argument->next) {
+                        if (argument->type == AST_IDENTIFIER) {
+                            Slot* callback_argument = find_slot(ctx,
+                                ((ASTIdentifier*)argument)->name);
+                            if (callback_argument &&
+                                callback_argument->has_borrowed_closure_capture) {
+                                report_error(ctx, argument,
+                                    ERR_SEMANTIC_TYPE_MISMATCH,
+                                    "A reference-capturing closure cannot be passed to a call without an explicit non-retention contract.");
+                            }
+                        }
+                    }
+                }
             }
             break;
         }
@@ -14623,9 +14715,17 @@ static void semantic_prepare_lambda_captures(
         }
         if (capture->by_reference &&
             ctx->direct_lambda_call_target!=lambda) {
-            report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
-                "Reference captures are currently allowed only on an immediately invoked lambda; stored or escaping closures cannot borrow outer bindings yet.");
-            continue;
+            Slot* closure_storage=ctx->initializing_slot;
+            int owner_outlives_closure = closure_storage &&
+                closure_storage->kind==SLOT_VAR &&
+                (source->function_depth < closure_storage->function_depth ||
+                 (source->function_depth == closure_storage->function_depth &&
+                  source->depth <= closure_storage->depth));
+            if (!owner_outlives_closure) {
+                report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                    "A reference-capturing closure may only be stored in a local initializer whose destination does not outlive the captured binding.");
+                continue;
+            }
         }
         if (source->allocation_identity!=0u ||
             semantic_type_contains_allocation_handle(ctx,source->type_name,0u) ||
@@ -14654,8 +14754,22 @@ static void semantic_prepare_lambda_captures(
                     semantic_set_result_error(ctx,SEMANTIC_RESULT_OUT_OF_MEMORY);
                 free(borrow_path);
                 report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
-                    "Unable to establish the immediate lambda reference-capture borrow.");
+                    "Unable to establish the lambda reference-capture borrow.");
                 continue;
+            }
+            if (ctx->direct_lambda_call_target!=lambda) {
+                Slot* closure_storage=ctx->initializing_slot;
+                char* stored_path=semantic_duplicate(ctx,"");
+                if (!stored_path || !semantic_append_borrow_origin(
+                        ctx,closure_storage,source,stored_path)) {
+                    if (!stored_path)
+                        semantic_set_result_error(ctx,SEMANTIC_RESULT_OUT_OF_MEMORY);
+                    free(stored_path);
+                    report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                        "Unable to preserve the stored closure's capture-origin metadata.");
+                    continue;
+                }
+                closure_storage->has_borrowed_closure_capture=1u;
             }
         }
         binding->param_count=source->param_count;
