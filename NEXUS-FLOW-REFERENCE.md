@@ -849,7 +849,7 @@ release(addr(shared));
 - `source << zone_or_area` alan/zone içeriğini sol taraftaki yazılabilir hedefe **okur**.
 - `source >> zone_or_area` sol taraftaki değeri alan/zone içine **yazar**.
 - Sağ operand her iki işlemde de `area` veya `zone` handle'ı olmalıdır.
-- `<<` sol tarafında yazılabilir bir hedef gerekir; `>>` sol tarafı okunacak değerdir.
+- `<<` sol tarafında değiştirilebilir bir hedef gerekir; immutable/constant hedefler ve çakışan aktif borrow durumları reddedilir. `>>` sol tarafı okunacak değerdir.
 - Bu işlemler handle sahipliğini taşımaz veya serbest bırakmaz. Handle, işlemden sonra da geçerlidir ve normal cleanup kuralına göre `release(addr(handle))` ile kapatılır.
 - Semantic aşaması operandları doğrulamadan akış etkisi uygulamaz. Bu, Semantic tarafında kısmi sahiplik değişikliğini önler. Veri kopyasının çalışma zamanında tamamen atomik olması; boyut, eşzamanlı erişim ve hata/rollback davranışını tanımlayan runtime/backend sözleşmesi tamamlanana kadar garanti edilmez.
 - Mevcut Semantic kapsamı sağdaki handle türünü ve `<<` solundaki yazılabilir hedef biçimini doğrular. Kaynak/hedef veri tipi, aktarım uzunluğu, kapasite ve eşzamanlı erişim kuralları henüz tamamlanmamıştır.
