@@ -503,6 +503,95 @@ static Slot* find_slot(SemanticContext* ctx, const char* name) {
     return NULL;
 }
 
+/* Detect a closure that already owns reference-capture borrows when it is
+   nested inside an expression/container. Unknown/deep shapes fail closed. */
+static int semantic_expression_contains_borrowed_closure(
+    SemanticContext* ctx, const ASTNode* expression, uint32_t depth
+) {
+    const ASTNode* current;
+    if (!expression) return 0;
+    if (depth > 64u) return 1;
+    for (current = expression; current; current = current->next) {
+        switch (current->type) {
+            case AST_IDENTIFIER: {
+                Slot* slot = find_slot(ctx,
+                    ((const ASTIdentifier*)current)->name);
+                if (slot && slot->has_borrowed_closure_capture) return 1;
+                break;
+            }
+            case AST_BINARY_EXPR:
+            case AST_ASSIGNMENT: {
+                const ASTBinaryExpr* binary = (const ASTBinaryExpr*)current;
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, binary->left, depth + 1u) ||
+                    semantic_expression_contains_borrowed_closure(
+                        ctx, binary->right, depth + 1u)) return 1;
+                break;
+            }
+            case AST_UNARY_EXPR:
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, ((const ASTUnaryExpr*)current)->operand,
+                        depth + 1u)) return 1;
+                break;
+            case AST_CAST:
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, ((const ASTCast*)current)->value,
+                        depth + 1u)) return 1;
+                break;
+            case AST_FUNC_CALL: {
+                const ASTCall* call = (const ASTCall*)current;
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, call->callee, depth + 1u) ||
+                    semantic_expression_contains_borrowed_closure(
+                        ctx, call->args, depth + 1u)) return 1;
+                break;
+            }
+            case AST_MEMBER_ACCESS:
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, ((const ASTMemberAccess*)current)->object,
+                        depth + 1u)) return 1;
+                break;
+            case AST_INDEX_ACCESS: {
+                const ASTIndexAccess* access = (const ASTIndexAccess*)current;
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, access->target, depth + 1u) ||
+                    semantic_expression_contains_borrowed_closure(
+                        ctx, access->index, depth + 1u)) return 1;
+                break;
+            }
+            case AST_TUPLE:
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, ((const ASTTuple*)current)->elements,
+                        depth + 1u)) return 1;
+                break;
+            case AST_ARRAY_LITERAL:
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, ((const ASTArrayLiteral*)current)->elements,
+                        depth + 1u)) return 1;
+                break;
+            case AST_STRUCT_LITERAL: {
+                const ASTNode* field;
+                for (field = ((const ASTStructLiteral*)current)->fields;
+                     field; field = field->next) {
+                    if (field->type == AST_STRUCT_FIELD_INIT &&
+                        semantic_expression_contains_borrowed_closure(
+                            ctx, ((const ASTStructFieldInit*)field)->value,
+                            depth + 1u)) return 1;
+                }
+                break;
+            }
+            case AST_NAMED_ARG:
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, ((const ASTNamedArg*)current)->value,
+                        depth + 1u)) return 1;
+                break;
+            default:
+                break;
+        }
+    }
+    return 0;
+}
+
 static int is_primitive_type_for_result(const char* name) {
     static const char* const names[] = {
         "i32", "u8", "str", "bool", "f64", "i64", "u64", "u32",
@@ -10106,15 +10195,12 @@ static void semantic_check_node(
                 ctx->initializing_slot = declared_slot;
                 initializing_slot_active = 1;
                 semantic_check(ctx, decl->initializer);
-                if (decl->initializer->type == AST_IDENTIFIER) {
-                    Slot* copied_closure = find_slot(ctx,
-                        ((ASTIdentifier*)decl->initializer)->name);
-                    if (copied_closure &&
-                        copied_closure->has_borrowed_closure_capture) {
-                        report_error(ctx, decl->initializer,
-                            ERR_SEMANTIC_TYPE_MISMATCH,
-                            "A closure with reference captures cannot be copied into another binding; its borrow lifetime is tied to its original local storage.");
-                    }
+                if (decl->initializer->type != AST_LAMBDA &&
+                    semantic_expression_contains_borrowed_closure(
+                        ctx, decl->initializer, 0u)) {
+                    report_error(ctx, decl->initializer,
+                        ERR_SEMANTIC_TYPE_MISMATCH,
+                        "A closure with reference captures cannot be copied into another binding or stored inside an aggregate/container.");
                 }
                 if (decl->is_const &&
                     ctx->error_count == initializer_error_baseline &&
@@ -10895,15 +10981,11 @@ static void semantic_check_node(
 
             int assignment_error_baseline = ctx->error_count;
             if (assign->op == TOKEN_ASSIGN || assign->op == TOKEN_FORCE_ASSIGN) {
-                if (assign->right->type == AST_IDENTIFIER) {
-                    Slot* source_closure = find_slot(ctx,
-                        ((ASTIdentifier*)assign->right)->name);
-                    if (source_closure &&
-                        source_closure->has_borrowed_closure_capture) {
-                        report_error(ctx, assign->right,
-                            ERR_SEMANTIC_TYPE_MISMATCH,
-                            "A closure with reference captures cannot be copied or reassigned; its borrow lifetime is tied to its original local storage.");
-                    }
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, assign->right, 0u)) {
+                    report_error(ctx, assign->right,
+                        ERR_SEMANTIC_TYPE_MISMATCH,
+                        "A closure with reference captures cannot be copied, rebound, or stored through an indirect/aggregate target.");
                 }
                 if (assign->left->type == AST_IDENTIFIER) {
                     Slot* target_closure = find_slot(ctx,
@@ -12695,15 +12777,12 @@ static void semantic_check_node(
             }
             if (ret->operand) semantic_check(ctx, ret->operand);
 
-            if (ret->operand && ret->operand->type == AST_IDENTIFIER) {
-                Slot* returned_slot = find_slot(ctx,
-                    ((ASTIdentifier*)ret->operand)->name);
-                if (returned_slot &&
-                    returned_slot->has_borrowed_closure_capture) {
-                    report_error(ctx, ret->operand,
-                        ERR_SEMANTIC_RETURN_MISMATCH,
-                        "A closure holding references to local bindings cannot escape its owning lexical scope by return.");
-                }
+            if (ret->operand &&
+                semantic_expression_contains_borrowed_closure(
+                    ctx, ret->operand, 0u)) {
+                report_error(ctx, ret->operand,
+                    ERR_SEMANTIC_RETURN_MISMATCH,
+                    "A closure holding references to local bindings cannot escape its owning lexical scope by return or aggregate return.");
             }
             if (ret->operand) {
                 uint64_t returned_allocation_identity =
@@ -13272,20 +13351,12 @@ static void semantic_check_node(
                 /* The payload registry validator owns spawn argument shape;
                    don't also resolve the payload key as a normal variable. */
                 if (!is_spawn_api) semantic_check(ctx, call->args);
-                if (!is_spawn_api) {
-                    ASTNode* argument;
-                    for (argument = call->args; argument; argument = argument->next) {
-                        if (argument->type == AST_IDENTIFIER) {
-                            Slot* callback_argument = find_slot(ctx,
-                                ((ASTIdentifier*)argument)->name);
-                            if (callback_argument &&
-                                callback_argument->has_borrowed_closure_capture) {
-                                report_error(ctx, argument,
-                                    ERR_SEMANTIC_TYPE_MISMATCH,
-                                    "A reference-capturing closure cannot be passed to a call without an explicit non-retention contract.");
-                            }
-                        }
-                    }
+                if (!is_spawn_api &&
+                    semantic_expression_contains_borrowed_closure(
+                        ctx, call->args, 0u)) {
+                    report_error(ctx, call->args,
+                        ERR_SEMANTIC_TYPE_MISMATCH,
+                        "A reference-capturing closure cannot be passed to a call without an explicit non-retention contract.");
                 }
             }
             break;
@@ -14726,11 +14797,21 @@ static void semantic_prepare_lambda_captures(
                 "A moved binding cannot be captured by a lambda.");
             continue;
         }
+        if (source->has_borrowed_closure_capture) {
+            report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                "A closure that already carries reference-capture borrows cannot be nested or copied into another closure.");
+            continue;
+        }
         if (capture->by_reference &&
             ctx->direct_lambda_call_target!=lambda) {
             Slot* closure_storage=ctx->initializing_slot;
+            const ASTVarDecl* storage_declaration =
+                closure_storage && closure_storage->declaration_node &&
+                closure_storage->declaration_node->type == AST_VAR_DECL
+                    ? (const ASTVarDecl*)closure_storage->declaration_node : NULL;
             int owner_outlives_closure = closure_storage &&
-                closure_storage->kind==SLOT_VAR &&
+                closure_storage->kind==SLOT_VAR && storage_declaration &&
+                storage_declaration->initializer == (ASTNode*)lambda &&
                 (source->function_depth < closure_storage->function_depth ||
                  (source->function_depth == closure_storage->function_depth &&
                   source->depth <= closure_storage->depth));
