@@ -2101,6 +2101,21 @@ static int check_shift_operator_semantics(void) {
         "f:main(value!byte) { v:shifted!byte = value <<< 1; }";
     const char* invalid_byte_block_shift =
         "f:main(value!2byte) { v:shifted!2byte = value <<< 1; }";
+    const char* valid_area_read =
+        "f:main() { v:source!u8 = 0; v:memory = area(8); "
+        "source << memory; release(addr(memory)); }";
+    const char* valid_zone_write =
+        "f:main() { v:source!u8 = 7; v:shared = zone(8); "
+        "source >> shared; release(addr(shared)); }";
+    const char* valid_direct_area_read =
+        "f:main() { v:source!u8 = 0; source << area(8); }";
+    const char* invalid_read_without_handle =
+        "f:main() { v:source!u8 = 0; source << 7; }";
+    const char* invalid_write_without_handle =
+        "f:main() { v:source!u8 = 7; source >> 8; }";
+    const char* invalid_read_target =
+        "f:main() { v:memory = zone(8); 7 << memory; "
+        "release(addr(memory)); }";
     return check_source(valid_u8_shift_at_width, 0) &&
         check_source(valid_wide_shift_count, 0) &&
         check_source(invalid_fixed_bit_vector_shift, 1) &&
@@ -2108,7 +2123,13 @@ static int check_shift_operator_semantics(void) {
         check_source(invalid_float_shift_count, 1) &&
         check_source(invalid_scalar_bit_shift, 1) &&
         check_source(invalid_raw_byte_shift, 1) &&
-        check_source(invalid_byte_block_shift, 1);
+        check_source(invalid_byte_block_shift, 1) &&
+        check_source(valid_area_read, 0) &&
+        check_source(valid_zone_write, 0) &&
+        check_source(valid_direct_area_read, 0) &&
+        check_source(invalid_read_without_handle, 1) &&
+        check_source(invalid_write_without_handle, 1) &&
+        check_source(invalid_read_target, 1);
 }
 
 static uint32_t semantic_test_pointer_node_id(
