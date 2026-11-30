@@ -70,6 +70,7 @@ static size_t get_node_size(ASTNodeType type) {
         case AST_APPLY_RULES: return sizeof(ASTApplyRules);
         case AST_ON_BLOCK: return sizeof(ASTOnBlock);
         case AST_LAMBDA: return sizeof(ASTLambda);
+        case AST_LAMBDA_CAPTURE: return sizeof(ASTLambdaCapture);
         case AST_RELOCATE: return sizeof(ASTRelocate);
         case AST_UNROLL: return sizeof(ASTUnroll);
         case AST_ARRAY_LITERAL: return sizeof(ASTArrayLiteral);
@@ -446,7 +447,8 @@ static void ast_print_recursive(ASTNode* node, int level) {
             case AST_RULE_DEFAULT: printf("RULE_DEFAULT\n"); ast_print_recursive(((ASTRuleDefault*)node)->action,level+1); break;
             case AST_APPLY_RULES: { ASTApplyRules* n=(ASTApplyRules*)node; printf("APPLY_RULES: %s\n",n->ruleset_name); ast_print_recursive(n->args,level+1); break; }
             case AST_ON_BLOCK: { ASTOnBlock* n=(ASTOnBlock*)node; printf("ON_BLOCK: %s.%s\n",n->ruleset_name,n->event_name); ast_print_recursive(n->body,level+1); break; }
-            case AST_LAMBDA: { ASTLambda* n=(ASTLambda*)node; printf("LAMBDA%s\n",n->body_is_expression?" EXPR":" BLOCK"); ast_print_recursive(n->params,level+1); ast_print_recursive(n->body,level+1); break; }
+            case AST_LAMBDA: { ASTLambda* n=(ASTLambda*)node; printf("LAMBDA%s\n",n->body_is_expression?" EXPR":" BLOCK"); ast_print_recursive(n->captures,level+1); ast_print_recursive(n->params,level+1); ast_print_recursive(n->body,level+1); break; }
+            case AST_LAMBDA_CAPTURE: { ASTLambdaCapture* c=(ASTLambdaCapture*)node; printf("LAMBDA_CAPTURE %s%s\n",c->by_reference?"&":"",c->name?c->name:"<invalid>"); break; }
             case AST_RELOCATE: { ASTRelocate* n=(ASTRelocate*)node; printf("RELOCATE\n"); ast_print_recursive(n->source,level+1); ast_print_recursive(n->target,level+1); break; }
             case AST_UNROLL: { ASTUnroll* n=(ASTUnroll*)node; printf("UNROLL\n"); ast_print_recursive(n->count,level+1); ast_print_recursive(n->loop,level+1); break; }
             case AST_NEXUS_CAPTURE:
@@ -905,7 +907,8 @@ static void ast_destroy_recursive(ASTNode* node) {
         case AST_RULE_DEFAULT: if(((ASTRuleDefault*)node)->action)ast_destroy_recursive(((ASTRuleDefault*)node)->action); break;
         case AST_APPLY_RULES: { ASTApplyRules* n=(ASTApplyRules*)node; free(n->ruleset_name); if(n->args)ast_destroy_recursive(n->args); break; }
         case AST_ON_BLOCK: { ASTOnBlock* n=(ASTOnBlock*)node; free(n->ruleset_name); free(n->event_name); if(n->body)ast_destroy_recursive(n->body); break; }
-        case AST_LAMBDA: { ASTLambda* n=(ASTLambda*)node; if(n->params)ast_destroy_recursive(n->params); if(n->body)ast_destroy_recursive(n->body); break; }
+        case AST_LAMBDA: { ASTLambda* n=(ASTLambda*)node; if(n->captures)ast_destroy_recursive(n->captures); if(n->params)ast_destroy_recursive(n->params); if(n->body)ast_destroy_recursive(n->body); break; }
+        case AST_LAMBDA_CAPTURE: free(((ASTLambdaCapture*)node)->name); break;
         case AST_RELOCATE: { ASTRelocate* n=(ASTRelocate*)node; if(n->source)ast_destroy_recursive(n->source); if(n->target)ast_destroy_recursive(n->target); break; }
         case AST_UNROLL: { ASTUnroll* n=(ASTUnroll*)node; if(n->count)ast_destroy_recursive(n->count); if(n->loop)ast_destroy_recursive(n->loop); break; }
         case AST_ARRAY_LITERAL: if(((ASTArrayLiteral*)node)->elements)ast_destroy_recursive(((ASTArrayLiteral*)node)->elements); break;
@@ -1371,7 +1374,8 @@ static void ast_serialize_recursive(ASTNode* node, ASTWriter* writer) {
         case AST_RULE_DEFAULT: ast_serialize_recursive(((ASTRuleDefault*)node)->action,writer); break;
         case AST_APPLY_RULES: { ASTApplyRules* n=(ASTApplyRules*)node; write_string(writer,n->ruleset_name); ast_serialize_recursive(n->args,writer); break; }
         case AST_ON_BLOCK: { ASTOnBlock* n=(ASTOnBlock*)node; write_string(writer,n->ruleset_name); write_string(writer,n->event_name); ast_serialize_recursive(n->body,writer); break; }
-        case AST_LAMBDA: { ASTLambda* n=(ASTLambda*)node; ast_serialize_recursive(n->params,writer); ast_serialize_recursive(n->body,writer); ast_write_exact(writer,&n->body_is_expression,sizeof(int)); break; }
+        case AST_LAMBDA: { ASTLambda* n=(ASTLambda*)node; ast_serialize_recursive(n->params,writer); ast_serialize_recursive(n->body,writer); ast_write_exact(writer,&n->body_is_expression,sizeof(int)); ast_serialize_recursive(n->captures,writer); break; }
+        case AST_LAMBDA_CAPTURE: { ASTLambdaCapture* c=(ASTLambdaCapture*)node; write_string(writer,c->name); ast_write_exact(writer,&c->by_reference,sizeof(int)); break; }
         case AST_RELOCATE: { ASTRelocate* n=(ASTRelocate*)node; ast_serialize_recursive(n->source,writer); ast_serialize_recursive(n->target,writer); break; }
         case AST_UNROLL: { ASTUnroll* n=(ASTUnroll*)node; ast_serialize_recursive(n->count,writer); ast_serialize_recursive(n->loop,writer); break; }
         case AST_ARRAY_LITERAL: ast_serialize_recursive(((ASTArrayLiteral*)node)->elements,writer); break;
@@ -1784,7 +1788,8 @@ static ASTNode* ast_deserialize_one(ASTReader* reader, int type_val) {
         case AST_RULE_DEFAULT: ((ASTRuleDefault*)node)->action=ast_deserialize_recursive(reader); break;
         case AST_APPLY_RULES: { ASTApplyRules* n=(ASTApplyRules*)node; n->ruleset_name=read_string(reader); n->args=ast_deserialize_recursive(reader); break; }
         case AST_ON_BLOCK: { ASTOnBlock* n=(ASTOnBlock*)node; n->ruleset_name=read_string(reader); n->event_name=read_string(reader); n->body=ast_deserialize_recursive(reader); break; }
-        case AST_LAMBDA: { ASTLambda* n=(ASTLambda*)node; n->params=ast_deserialize_recursive(reader); if(reader->failed)goto fail; n->body=ast_deserialize_recursive(reader); if(reader->failed)goto fail; if(!ast_read_exact(reader,&n->body_is_expression,sizeof(int)))goto fail; break; }
+        case AST_LAMBDA: { ASTLambda* n=(ASTLambda*)node; n->params=ast_deserialize_recursive(reader); if(reader->failed)goto fail; n->body=ast_deserialize_recursive(reader); if(reader->failed)goto fail; if(!ast_read_exact(reader,&n->body_is_expression,sizeof(int)))goto fail; n->captures=ast_deserialize_recursive(reader); if(reader->failed)goto fail; break; }
+        case AST_LAMBDA_CAPTURE: { ASTLambdaCapture* c=(ASTLambdaCapture*)node; c->name=read_string(reader); if(reader->failed || !ast_read_exact(reader,&c->by_reference,sizeof(int)))goto fail; break; }
         case AST_RELOCATE: { ASTRelocate* n=(ASTRelocate*)node; n->source=ast_deserialize_recursive(reader); if(reader->failed)goto fail; n->target=ast_deserialize_recursive(reader); break; }
         case AST_UNROLL: { ASTUnroll* n=(ASTUnroll*)node; n->count=ast_deserialize_recursive(reader); if(reader->failed)goto fail; n->loop=ast_deserialize_recursive(reader); break; }
         case AST_ARRAY_LITERAL: ((ASTArrayLiteral*)node)->elements=ast_deserialize_recursive(reader); break;
@@ -2329,7 +2334,8 @@ static int ast_validation_chain(ASTValidationState*s,const ASTNode*n,const char*
             if(!ast_validation_required_text(s,n,((ASTOnBlock*)n)->ruleset_name,"ruleset_name") ||
                !ast_validation_required_text(s,n,((ASTOnBlock*)n)->event_name,"event_name")) return 0;
             R(((ASTOnBlock*)n)->body,"body"); break;
-        case AST_LAMBDA: V(((ASTLambda*)n)->params,"params"); R(((ASTLambda*)n)->body,"body"); break;
+        case AST_LAMBDA: V(((ASTLambda*)n)->captures,"captures"); V(((ASTLambda*)n)->params,"params"); R(((ASTLambda*)n)->body,"body"); break;
+        case AST_LAMBDA_CAPTURE: if(!ast_validation_required_text(s,n,((ASTLambdaCapture*)n)->name,"name") || (((ASTLambdaCapture*)n)->by_reference!=0 && ((ASTLambdaCapture*)n)->by_reference!=1)) return ast_validation_fail(s,AST_VALIDATE_INVALID_KIND,n,"lambda_capture_shape"); break;
         case AST_RELOCATE: R(((ASTRelocate*)n)->source,"source"); R(((ASTRelocate*)n)->target,"target"); break;
         case AST_UNROLL: R(((ASTUnroll*)n)->count,"count"); R(((ASTUnroll*)n)->loop,"loop"); break;
         case AST_ARRAY_LITERAL: V(((ASTArrayLiteral*)n)->elements,"elements"); break;
