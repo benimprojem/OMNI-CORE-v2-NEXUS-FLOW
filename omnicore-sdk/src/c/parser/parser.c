@@ -955,11 +955,11 @@ static ASTNode* parse_primary(Parser* p) {
         return (ASTNode*)id_node;
     }
 
-    if (check(p, TOKEN_PRE_FUNC) && peek_token(p).type == TOKEN_LPAREN) {
+    if (check(p, TOKEN_PRE_FUNC) && (peek_token(p).type == TOKEN_LPAREN || peek_token(p).type == TOKEN_LBRACKET)) {
         advance(p); /* f: followed by a parameter list is a lambda expression. */
         return parse_lambda(p);
     }
-    if (check(p, TOKEN_KW_FN) && peek_token(p).type == TOKEN_LPAREN) {
+    if (check(p, TOKEN_KW_FN) && (peek_token(p).type == TOKEN_LPAREN || peek_token(p).type == TOKEN_LBRACKET)) {
         advance(p);
         return parse_lambda(p);
     }
@@ -4982,19 +4982,69 @@ static ASTNode* parse_lambda_parameter_list(Parser* p) {
 }
 
 static ASTNode* parse_lambda(Parser* p) {
-    Token keyword=p->previous; ASTLambda* node;
-    if(!check(p,TOKEN_LPAREN)){error_at(p,&p->current,ERR_PARSER_EXPECTED_PAREN,msg_get(MSG_EXPECT_LPAREN_FUNC));return NULL;}
-    advance(p);
-    node=(ASTLambda*)parser_ast_create(p,AST_LAMBDA);if(!node)return NULL;
+    Token keyword=p->previous;
+    ASTLambda* node=(ASTLambda*)parser_ast_create(p,AST_LAMBDA);
+    ASTNode* capture_tail=NULL;
+    if(!node)return NULL;
     node->base.line=keyword.line;node->base.col=keyword.col;
+
+    if(match(p,TOKEN_LBRACKET)) {
+        if(!check(p,TOKEN_RBRACKET)) {
+            do {
+                Token capture_token;
+                ASTLambdaCapture* capture;
+                int by_reference=match(p,TOKEN_BIT_AND);
+                if(!check(p,TOKEN_IDENTIFIER)) {
+                    error_at(p,&p->current,ERR_PARSER_UNEXPECTED_TOKEN,
+                        "Expected an identifier in lambda capture list.");
+                    ast_destroy((ASTNode*)node);return NULL;
+                }
+                advance(p);capture_token=p->previous;
+                capture=(ASTLambdaCapture*)parser_ast_create(p,AST_LAMBDA_CAPTURE);
+                if(!capture){ast_destroy((ASTNode*)node);return NULL;}
+                capture->base.line=capture_token.line;
+                capture->base.col=capture_token.col;
+                capture->by_reference=by_reference;
+                capture->name=(char*)parser_malloc(p,(size_t)capture_token.length+1u);
+                if(!capture->name){ast_destroy((ASTNode*)capture);ast_destroy((ASTNode*)node);return NULL;}
+                memcpy(capture->name,capture_token.start,(size_t)capture_token.length);
+                capture->name[capture_token.length]='\\0';
+                parser_stamp_node_token(p,(ASTNode*)capture,&capture_token);
+                if(!node->captures)node->captures=(ASTNode*)capture;
+                else capture_tail->next=(ASTNode*)capture;
+                capture_tail=(ASTNode*)capture;
+                if(!check(p,TOKEN_COMMA))break;
+                advance(p);
+                if(check(p,TOKEN_RBRACKET)) {
+                    error_at(p,&p->current,ERR_PARSER_UNEXPECTED_TOKEN,
+                        "Trailing comma is not allowed in lambda capture lists.");
+                    ast_destroy((ASTNode*)node);return NULL;
+                }
+            } while(1);
+        }
+        if(!check(p,TOKEN_RBRACKET)) {
+            error_at(p,&p->current,ERR_PARSER_UNEXPECTED_TOKEN,
+                "Expected ']' after lambda capture list.");
+            ast_destroy((ASTNode*)node);return NULL;
+        }
+        advance(p);
+    }
+    if(!check(p,TOKEN_LPAREN)) {
+        error_at(p,&p->current,ERR_PARSER_EXPECTED_PAREN,msg_get(MSG_EXPECT_LPAREN_FUNC));
+        ast_destroy((ASTNode*)node);return NULL;
+    }
+    advance(p);
     node->params=parse_lambda_parameter_list(p);
-    if(!check(p,TOKEN_RPAREN)){error_at(p,&p->current,ERR_PARSER_EXPECTED_PAREN,msg_get(MSG_EXPECT_RPAREN_PARAMS));ast_destroy((ASTNode*)node);return NULL;}
+    if(!check(p,TOKEN_RPAREN)) {
+        error_at(p,&p->current,ERR_PARSER_EXPECTED_PAREN,msg_get(MSG_EXPECT_RPAREN_PARAMS));
+        ast_destroy((ASTNode*)node);return NULL;
+    }
     advance(p);
     if(match(p,TOKEN_GT)){node->body=parse_expression(p);node->body_is_expression=1;}
     else if(check(p,TOKEN_LBRACE)){advance(p);node->body=parse_block(p);node->body_is_expression=0;}
     else {error_at(p,&p->current,ERR_PARSER_UNEXPECTED_TOKEN,"Expected '>' expression or block after lambda parameters.");ast_destroy((ASTNode*)node);return NULL;}
     if(!node->body){ast_destroy((ASTNode*)node);return NULL;}
-    parser_stamp_node_tokens(p, (ASTNode*)node, &keyword, &p->previous);
+    parser_stamp_node_tokens(p,(ASTNode*)node,&keyword,&p->previous);
     return (ASTNode*)node;
 }
 
