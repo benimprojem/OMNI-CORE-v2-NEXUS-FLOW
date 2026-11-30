@@ -11586,7 +11586,6 @@ static void semantic_check_node(
             }
             {
                 int errors_before_flow = ctx->error_count;
-                ASTNode* source_node;
                 semantic_check(ctx, pipe->left);
                 semantic_check(ctx, pipe->right);
                 if (pipe->catch_block)
