@@ -1681,7 +1681,7 @@ f:main() {
     v:add_offset = (f:[&offset](value!i32) > offset + value)(3);
 
     v:a = add_base(2);
-    v:b = add_offset(3);
+    v:b = add_offset;
 }
 ~~~
 
