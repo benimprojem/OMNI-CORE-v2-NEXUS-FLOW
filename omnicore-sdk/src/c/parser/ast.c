@@ -188,7 +188,7 @@ ASTNode* ast_create(ASTNodeType type) {
     size_t size;
 
     /* Reject values outside the append-only public AST kind inventory. */
-    if ((int)type < (int)AST_PROGRAM || (int)type > (int)AST_TYPE_EXPR) {
+    if ((int)type < (int)AST_PROGRAM || (int)type > (int)AST_LAMBDA_CAPTURE) {
         return NULL;
     }
     size = get_node_size(type);
@@ -1011,7 +1011,7 @@ typedef struct {
 
 #define AST_STREAM_MAGIC "OCCAST\r\n"
 #define AST_STREAM_MAGIC_SIZE 8u
-#define AST_STREAM_VERSION 7u
+#define AST_STREAM_VERSION 8u
 
 
 static void ast_write_exact(ASTWriter* writer, const void* source, size_t size) {
@@ -1788,7 +1788,7 @@ static ASTNode* ast_deserialize_one(ASTReader* reader, int type_val) {
         case AST_RULE_DEFAULT: ((ASTRuleDefault*)node)->action=ast_deserialize_recursive(reader); break;
         case AST_APPLY_RULES: { ASTApplyRules* n=(ASTApplyRules*)node; n->ruleset_name=read_string(reader); n->args=ast_deserialize_recursive(reader); break; }
         case AST_ON_BLOCK: { ASTOnBlock* n=(ASTOnBlock*)node; n->ruleset_name=read_string(reader); n->event_name=read_string(reader); n->body=ast_deserialize_recursive(reader); break; }
-        case AST_LAMBDA: { ASTLambda* n=(ASTLambda*)node; n->params=ast_deserialize_recursive(reader); if(reader->failed)goto fail; n->body=ast_deserialize_recursive(reader); if(reader->failed)goto fail; if(!ast_read_exact(reader,&n->body_is_expression,sizeof(int)))goto fail; n->captures=ast_deserialize_recursive(reader); if(reader->failed)goto fail; break; }
+        case AST_LAMBDA: { ASTLambda* n=(ASTLambda*)node; n->params=ast_deserialize_recursive(reader); if(reader->failed)goto fail; n->body=ast_deserialize_recursive(reader); if(reader->failed)goto fail; if(!ast_read_exact(reader,&n->body_is_expression,sizeof(int)))goto fail; if(reader->format_version>=8u){n->captures=ast_deserialize_recursive(reader);if(reader->failed)goto fail;} break; }
         case AST_LAMBDA_CAPTURE: { ASTLambdaCapture* c=(ASTLambdaCapture*)node; c->name=read_string(reader); if(reader->failed || !ast_read_exact(reader,&c->by_reference,sizeof(int)))goto fail; break; }
         case AST_RELOCATE: { ASTRelocate* n=(ASTRelocate*)node; n->source=ast_deserialize_recursive(reader); if(reader->failed)goto fail; n->target=ast_deserialize_recursive(reader); break; }
         case AST_UNROLL: { ASTUnroll* n=(ASTUnroll*)node; n->count=ast_deserialize_recursive(reader); if(reader->failed)goto fail; n->loop=ast_deserialize_recursive(reader); break; }
@@ -1901,8 +1901,9 @@ static ASTNode* ast_deserialize_recursive(ASTReader* reader) {
 
         if (type_val == -1) return head;
 
-        if (type_val < AST_PROGRAM || type_val > AST_TYPE_EXPR ||
+        if (type_val < AST_PROGRAM || type_val > AST_LAMBDA_CAPTURE ||
             (type_val == AST_TYPE_EXPR && reader->format_version < 4u) ||
+            (type_val == AST_LAMBDA_CAPTURE && reader->format_version < 8u) ||
             reader->node_count >= AST_MAX_NODE_COUNT ||
             reader->depth >= AST_MAX_RECURSION_DEPTH) {
             reader->failed = 1;
@@ -2090,7 +2091,7 @@ static int ast_validation_chain(ASTValidationState*s,const ASTNode*n,const char*
     }
     while(n) {
         size_t active_index;
-        if ((int)n->type<(int)AST_PROGRAM || (int)n->type>(int)AST_TYPE_EXPR)
+        if ((int)n->type<(int)AST_PROGRAM || (int)n->type>(int)AST_LAMBDA_CAPTURE)
             return ast_validation_fail(s,AST_VALIDATE_INVALID_KIND,n,"type");
         if (n->source_span.has_location) {
             const OccSourceSpan* span = &n->source_span;
