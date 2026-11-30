@@ -44,13 +44,24 @@ f:main() {
 - Invalid target signature does not consume the source.
 - A Handler moved with `_>` is accepted at its new binding and can then flow to a processing call.
 - A flow move on one branch does not invalidate the source inside the alternative branch, but it does invalidate post-join use.
+- `?;` and `}?;` release allocations across all lexical scopes in the current function frame; global/caller allocations remain active.
+- Halt inside a named thread payload releases payload-local allocations and does not terminate the declaring function or release caller-owned allocations.
+
+## Increment 2 — Halt releases the complete execution frame
+
+Both `?;` (`AST_NEXUS_HALT`) and `}?;` (`AST_BLOCK_HALT`) now release every active allocation identity owned by the current function execution frame, including allocations created in enclosing lexical scopes. Global allocations and allocations owned by the caller/another function frame remain active.
+
+Named thread payloads share the declaring function depth during semantic traversal, so they require a separate scope-range cleanup. The implementation uses the thread payload's recorded capture-base depth to release all payload-local scopes without releasing the declaring function's allocations. Halt/loop state and the enclosing function-exit frame are restored after the payload is analyzed, so a payload Halt does not terminate the declaring function.
+
+Regression coverage includes statement Halt and block-end Halt with resources in both outer and inner function scopes, plus both Halt forms inside nested named-thread payload scopes while the caller retains and later releases its own allocation.
 
 ## Remaining SEM-009 work
 
 - Tuple/multi-source flow transfer (for example `(in, out) -> { ... }`) with atomic validation and no partial moves.
 - Forward target binding and relocation across lexical scopes; the target's declared scope/lifetime must be represented rather than guessed from the source position.
 - Ownership effects for `<<` and `>>` stream operations.
-- Handler table lifetime, replacement/consumption rules and interaction with `?;` / `}?;` cleanup.
+- Handler table replacement/consumption rules and complete close/release API contracts.
+- Thread-payload effects on global resources and cross-thread ownership/escape contracts.
 - Interprocedural ownership contracts for function parameters and return paths.
 - General explicit `copy(value)` semantics outside the existing thread-payload capture form, only if the normative language contract requires it.
 - Positive/negative/OOM regressions and exact-head Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI for each increment.
