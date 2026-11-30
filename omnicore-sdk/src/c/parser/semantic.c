@@ -14627,6 +14627,39 @@ static void semantic_prepare_lambda_captures(
         binding->is_initialized=source->is_initialized;
         binding->is_nullable=source->is_nullable;
         binding->callable_declaration=source->callable_declaration;
+        binding->param_count=source->param_count;
+        binding->required_param_count=source->required_param_count;
+        binding->is_variadic=source->is_variadic;
+        if (source->param_count > 0 && source->param_types) {
+            size_t parameter_count=(size_t)source->param_count;
+            size_t parameter_index;
+            if (parameter_count > SIZE_MAX / sizeof(*binding->param_types)) {
+                report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                    "Captured callback signature is too large to copy safely.");
+                continue;
+            }
+            binding->param_types=(char**)semantic_allocate(
+                ctx,parameter_count*sizeof(*binding->param_types));
+            if (!binding->param_types) {
+                binding->param_count=0;
+                semantic_set_result_error(ctx,SEMANTIC_RESULT_OUT_OF_MEMORY);
+                report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                    "Unable to copy captured callback signature metadata.");
+                continue;
+            }
+            memset(binding->param_types,0,
+                parameter_count*sizeof(*binding->param_types));
+            for (parameter_index=0u;parameter_index<parameter_count;
+                 ++parameter_index) {
+                binding->param_types[parameter_index]=semantic_duplicate(
+                    ctx,source->param_types[parameter_index]);
+                if (!binding->param_types[parameter_index]) {
+                    report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                        "Unable to copy a captured callback parameter type.");
+                    break;
+                }
+            }
+        }
     }
 }
 
