@@ -218,6 +218,7 @@ typedef struct {
     uint8_t control_flow_terminated;
     SemanticFunctionExitFrame* active_function_exit;
     const ASTLambda* active_lambda; /* Appended: current closure for explicit outer-binding checks. */
+    const ASTLambda* direct_lambda_call_target; /* Only this non-escaping lambda may borrow captures. */
 } SemanticContext;
 
 OCC_API void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_file_path);
