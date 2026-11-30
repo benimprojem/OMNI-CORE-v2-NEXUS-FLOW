@@ -1680,7 +1680,7 @@ f:main() {
     v:base!i32 = 10;
     v:offset!i32 = 5;
 
-    # base değeri kopyalanır; lambda dışındaki base değişse de kopya değişmez.
+    # base değeri kopyalanır; lambda doğrudan çağrılır.
     v:add_base = (f:[base](value!i32) > base + value)(2);
 
     # Referans yalnızca anında çağrılan lambda süresince ödünç alınır.
