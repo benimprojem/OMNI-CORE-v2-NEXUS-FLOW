@@ -146,12 +146,25 @@ static int check_relocation_borrow_state_transfer(void) {
         "f:main() { v:first!i32 = 1; v:second!i32 = 2; "
         "first _> (target); echo(target); target _> (next); "
         "second _> (target); echo(target); }";
+    const char* inner_value_can_move_to_outer_binding =
+        "f:main() { v:outer!i32 = 0; { v:inner!i32 = 42; "
+        "inner _> (outer); } echo(outer); }";
+    const char* inner_allocation_can_move_to_outer_owner =
+        "f:main() { v:outer = area(8); free(outer); "
+        "{ v:inner = area(16); inner _> (outer); } free(outer); }";
+    const char* inner_reference_cannot_outlive_its_owner_after_move =
+        "f:main() { v:outer_owner!i32 = 0; &outer!i32 = &outer_owner; "
+        "{ v:inner_owner!i32 = 1; &inner!i32 = &inner_owner; "
+        "inner _> (outer); } }";
     return check_source(shared_reference_binding_move, 0) &&
         check_source(shared_borrowed_owner_move, 0) &&
         check_source(mutable_reference_binding_move, 0) &&
         check_source(existing_destination_borrow_is_replaced, 0) &&
         check_source(destination_with_live_borrow_is_rejected, 1) &&
-        check_source(moved_destination_can_receive_new_owner, 0);
+        check_source(moved_destination_can_receive_new_owner, 0) &&
+        check_source(inner_value_can_move_to_outer_binding, 0) &&
+        check_source(inner_allocation_can_move_to_outer_owner, 0) &&
+        check_source(inner_reference_cannot_outlive_its_owner_after_move, 1);
 }
 
 
