@@ -5008,7 +5008,7 @@ static ASTNode* parse_lambda(Parser* p) {
                 capture->name=(char*)parser_malloc(p,(size_t)capture_token.length+1u);
                 if(!capture->name){ast_destroy((ASTNode*)capture);ast_destroy((ASTNode*)node);return NULL;}
                 memcpy(capture->name,capture_token.start,(size_t)capture_token.length);
-                capture->name[capture_token.length]='\\0';
+                capture->name[capture_token.length]='\0';
                 parser_stamp_node_token(p,(ASTNode*)capture,&capture_token);
                 if(!node->captures)node->captures=(ASTNode*)capture;
                 else capture_tail->next=(ASTNode*)capture;
