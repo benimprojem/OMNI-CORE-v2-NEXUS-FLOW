@@ -705,7 +705,7 @@ f:main() {
 
 ### 4.1.2 Halt: Etkin Kaynakların Toplu Sonlandırılması
 
-Halt, tek bir masayı seçip kapatma işlemi değildir. `?;` ve `}?;` yürütme bağlamındaki bütün etkin masa/kaynak sahipliklerini sonlandırır. Aralarındaki fark yazım konumudur; temizleme kapsamı farklı değildir:
+Halt, tek bir masayı seçip kapatma işlemi değildir. `?;` ve `}?;` yürütme bağlamındaki bütün etkin masa/kaynak sahipliklerini sonlandırır. Semantic cleanup, mevcut function frame'in tüm nested lexical scope'larını kapsar; global ve çağıran frame allocation'ları korunur. Named thread payload içindeki Halt yalnızca payload kaynaklarını temizler. Aralarındaki fark yazım konumudur; temizleme kapsamı farklı değildir:
 
 - **Statement Halt — `?;`:** Bir statement noktasında yazılır. O anda etkin olan bütün masalar ve sahip olunan kaynaklar sonlandırılır; devam eden normal akış sona erer.
 - **Block-end Halt — `}?;`:** Blok kapanışına yazılır. Aynı global etkin-kaynak sonlandırma davranışını uygular. Yalnızca son bloğun kaynaklarını temizleyen yerel bir kısaltma değildir.
