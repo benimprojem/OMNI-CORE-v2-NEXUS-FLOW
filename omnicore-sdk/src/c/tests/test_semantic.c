@@ -797,6 +797,12 @@ static int check_handler_capture_semantics(void) {
     const char* invalid_flow_target_keeps_source_owned =
         "f:process(value!str) {} f:main() { v:hand!i32 = 7; "
         "(hand) -> process(hand); echo(hand); }";
+    const char* alternative_branch_keeps_its_own_source_state =
+        "f:process(value!i32) {} f:main(flag!bool) { v:item!i32 = 7; "
+        "if(flag) { (item) -> process(item); } els { echo(item); } }";
+    const char* flow_move_on_one_path_blocks_use_after_join =
+        "f:process(value!i32) {} f:main(flag!bool) { v:item!i32 = 7; "
+        "if(flag) { (item) -> process(item); } echo(item); }";
     const char* relocated_handler_can_stream_from_new_owner =
         "f:process(value!i32) {} f:main() { (hand) <- 7; "
         "hand _> (next); (next) -> process(next); }";
@@ -815,6 +821,8 @@ static int check_handler_capture_semantics(void) {
         check_source(streamed_value_cannot_be_reused, 1) &&
         check_source(captured_handler_cannot_be_reused_after_flow, 1) &&
         check_source(invalid_flow_target_keeps_source_owned, 1) &&
+        check_source(alternative_branch_keeps_its_own_source_state, 0) &&
+        check_source(flow_move_on_one_path_blocks_use_after_join, 1) &&
         check_source(relocated_handler_can_stream_from_new_owner, 0);
 }
 static int check_malformed_nexus_and_argument_ast(void) {
