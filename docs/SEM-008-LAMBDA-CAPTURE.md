@@ -31,7 +31,7 @@ Only explicitly listed outer bindings are visible to the lambda. Lambda paramete
 
 - No implicit capture.
 - Semantic creates a separate lambda-scope binding for ordinary value capture and preserves callback signature metadata; allocation handles, ownership-bearing values, and already borrowed safe-reference bindings are rejected. Runtime closure storage/copy emission remains a later backend concern.
-- Reference capture syntax is parsed, but Semantic currently rejects it until closure escape/lifetime tracking is implemented. The `[&name]` examples below describe the target contract, not currently accepted executable code.
+- Reference capture is accepted only for an immediately invoked lambda; the borrow is scoped to that invocation. Stored/escaping reference-capturing closures are rejected until closure escape/lifetime tracking is implemented.
 - No ownership/move capture yet. Closure destruction and deterministic resource release must be specified before adding that third mode.
 - No automatic heap allocation or garbage collection is introduced by this contract.
 
@@ -68,7 +68,7 @@ v:duplicate = f:[x, x]() > x;       # duplicate capture
 v:resource = f:[area_handle]() > 1; # ownership handle cannot be copied
 ```
 
-Target rule: a reference-capturing closure must not outlive the referenced binding. Current implementation is deliberately stricter and rejects all reference captures; it will be relaxed only after escape analysis tracks closure origins through storage, assignment, return, callback passing, and control-flow merges.
+Target rule: a reference-capturing closure must not outlive the referenced binding. Current implementation accepts only immediately invoked reference-capturing lambdas. Stored/escaping closures remain rejected until escape analysis tracks closure origins through storage, assignment, return, callback passing, and control-flow merges.
 
 ## Implementation order
 
