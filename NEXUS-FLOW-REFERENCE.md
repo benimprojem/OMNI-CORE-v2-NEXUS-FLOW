@@ -1707,7 +1707,7 @@ v:bad = f:[x, x]() > x;          # Yinelenen capture.
 
 Allocation/ownership handle'ları bu sürümde değer veya referans capture ile taşınamaz. Lambda'ya sahiplik devri ve closure yok edilirken kaynak temizliği, ayrı ve deterministik bir ownership/closure-drop sözleşmesi gerektirir; bu özellik bu aşamada desteklenmez. Güvenli referans yakalamada da referansın kaynağı ve yaşam süresi statik olarak doğrulanır.
 
-**Durum:** Açık capture sözleşmesi tanımlandı. Parser/AST/Semantic uygulaması ve regresyon testleri SEM-008 kapsamında doğrulanana kadar özellik tamamlanmış sayılmaz.
+**Uygulama durumu:** Parser ve AST açık capture listesini destekler; Semantic değer yakalamayı uygular. Referans yakalama (`[&name]`) sözdizimsel olarak tanınır ancak closure escape/yaşam süresi analizi tamamlanana kadar Semantic tarafından reddedilir. Allocation/ownership handle yakalama da reddedilir. CI ve tüm regresyon testleri tamamlanmadan özellik tamamlanmış sayılmaz.
 
 ---
 
