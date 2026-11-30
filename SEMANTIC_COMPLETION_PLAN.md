@@ -35,7 +35,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | VERIFIED | SEM-003–005 |
 | 7 | SEM-007 | Function, Group, method and call binding | VERIFIED | SEM-001–006 |
 | 8 | SEM-008 | Lambda, callback and function-value semantics | IN_PROGRESS | SEM-005, SEM-007 |
-| 9 | SEM-009 | Ownership, move/copy, Handler and relocation | AUDIT_REQUIRED | SEM-005–008 |
+| 9 | SEM-009 | Ownership, move/copy, Handler and relocation | IN_PROGRESS | SEM-005–008 |
 | 10 | SEM-010 | Control-flow and path-sensitive validation | AUDIT_REQUIRED | SEM-005–009 |
 | 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | AUDIT_REQUIRED | SEM-001–010 |
 | 12 | SEM-012 | Diagnostics quality and diagnostic stability | AUDIT_REQUIRED | SEM-001–011 |
@@ -228,6 +228,16 @@ The order below is a dependency order. Audit results may mark an item already im
 - Inspect: single-owner rules, explicit `copy(...)`, moved-from invalidation, Handler table lifetime, `<-`, `->`, `_>`, forward target binding and cleanup.
 - Positive tests: valid move, valid copy, valid capture/processing and forward relocation.
 - Negative tests: use-after-move, double move, self-relocation, unknown target, type mismatch, duplicate owner and invalid scope/lifetime transfer.
+- Accept when: resource ownership and execution routing are distinct; relocation never acts as an implicit control-flow jump; all paths are validated.
+
+#### SEM-009 initial audit — success-flow ownership transfer (2026-11-30)
+
+- Existing coverage: `AST_NEXUS_CAPTURE` (`<-`) creates a lexical binding and carries allocation identity / safe-borrow provenance. `AST_RELOCATE` (`_>`) transfers Slot borrow state, allocation identity and lexical lifetime after checking source/destination type, self-relocation, moved source, active allocation, base-handle status, longer-lived aliases, active borrows, destination ownership and cross-frame restrictions. Relocation also tracks destination consumption and reports an unused/replaced transfer.
+- Gap found: `AST_NEXUS_PIPE` (`->`) previously checked its operands but did not invalidate the source binding. The normative reference says successful flow transfers ownership and the old source must not be reused.
+- Implemented first increment: for a single identifier source, Semantic checks the source, target call and attached processing block first; only if the entire flow adds no Semantic error does it set the source Slot's `is_moved`. A target type/argument failure leaves the source owned by the caller. Ordinary local values and `<-` captures are both valid flow sources; `->` is not restricted to Handler-only bindings.
+- Tests added: ordinary value transfer accepted; source reuse after flow rejected; captured Handler reuse after flow rejected; target signature mismatch does not consume source; a Handler relocated by `_>` can be used by its new owner.
+- Scope boundary: tuple/multi-source `->` transfer, full forward target binding across lexical scopes, `<<`/`>>` flow effects, Handler table cleanup/Halt integration and interprocedural ownership contracts remain open. No OIR/runtime cleanup behavior is claimed.
+- **CI correction log:** `SEM-009-F01` — initial test incorrectly assumed `->` accepted only a Handler capture; this contradicted the normative `(value) -> consume(value)` form. The rule was corrected to permit ordinary local values and enforce ownership transfer instead. `SEM-009-F02` — stale experimental Handler-marker references caused a C compile failure after the marker design was discarded; removed in commit `33a727524fdcb5ed8da21432f73f9c164e264149`. Exact-head CI for the corrected implementation/tests is pending.
 - Accept when: resource ownership and execution routing are distinct; relocation never acts as an implicit control-flow jump; all paths are validated.
 
 ### SEM-010 — Control flow and path-sensitive validation
