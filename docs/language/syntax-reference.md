@@ -1363,8 +1363,11 @@ f:main() {
     # Değer capture: lambda oluşturulurken değer kopyalanır.
     v:by_value = f:[base](n!i32) > base * n;
 
-    # Referans capture: yalnızca doğrudan/anında çağrı süresince ödünç alınır.
+    # Referans capture: doğrudan çağrıda borrow çağrı sonunda biter.
     v:result = (f:[&scale](n!i32) > scale * n)(4);
+
+    # Yerel closure saklama: borrow callback kapsamı sonuna kadar sürer.
+    v:stored = f:[&scale]() > scale;
 
     # Boş liste: dış değişken kullanımı yoktur.
     v:constant = f:[]() > 42;
@@ -1373,7 +1376,7 @@ f:main() {
 
 Kurallar:
 - `[name]` yalnızca kopyalanabilir normal değerler içindir; lambda kendi yerel binding'ini kullanır ve dış değişkenin sonraki değişikliklerinden etkilenmez.
-- `[&name]` salt-okunur ödünç alır. Şimdiki Semantic uygulamasında yalnızca `(f:[&name](...) > ...)(...)` gibi doğrudan/anında çağrıda kabul edilir; saklanan, döndürülen veya başka fonksiyona aktarılan closure biçimleri reddedilir.
+- `[&name]` salt-okunur ödünç alır. Doğrudan/anında çağrıda kullanılabilir. Ayrıca `v:callback = f:[&name]() > ...;` biçiminde, yakalanan değişkenle aynı veya daha kısa ömürlü yerel bir bildirimin initializer'ında saklanabilir. Bu durumda borrow, `callback` değişkeninin kapsamı bitene kadar sürer. Closure döndürülemez, başka değişkene kopyalanamaz/atanamaz ve fonksiyona argüman olarak geçirilemez. Daha uzun ömürlü veya dolaylı depolama reddedilir.
 - Aynı isim capture listesinde birden fazla yazılamaz. Lambda parametresi dış isimle çakışıyorsa parametre yerel gölgeleme yapar; ayrıca capture listesine eklenmemelidir.
 - Allocation handle, sahiplik taşıyan değer ve safe-reference değeri normal value/reference capture ile kopyalanamaz. Sahiplik/move capture ve closure temizliği bu aşamanın kapsamı dışındadır.
 - İç içe lambda dış lambda'nın capture'ını otomatik devralmaz; her lambda kendi kullandığı dış isimleri açıkça capture etmelidir.
@@ -1382,7 +1385,8 @@ Geçersiz örnekler:
 
 ```nexus
 v:implicit = f:() > outer;              # örtük capture
-v:stored = f:[&outer]() > outer;        # referans capture ile saklama
+v:copy = stored;                       # referans capture içeren closure kopyalanamaz
+ret stored;                             # referans capture içeren closure döndürülemez
 v:duplicate = f:[x, x]() > x;           # yinelenen capture
 v:resource = f:[buffer_handle]() > 1;   # sahiplik handle'ını kopyalama
 ```
