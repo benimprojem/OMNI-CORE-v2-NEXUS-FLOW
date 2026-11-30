@@ -1677,7 +1677,7 @@ f:main() {
     # base değeri kopyalanır; lambda dışındaki base değişse de kopya değişmez.
     v:add_base = f:[base](value!i32) > base + value;
 
-    # Hedef sözdizimi örneği; mevcut Semantic aşaması tüm [ &name ] capture biçimlerini şimdilik reddeder.
+    # Hedef sözdizimi örneği; mevcut Semantic aşaması tüm [&name] capture biçimlerini şimdilik reddeder.
     v:add_offset = f:[&offset](value!i32) > offset + value;
 
     v:a = add_base(2);
