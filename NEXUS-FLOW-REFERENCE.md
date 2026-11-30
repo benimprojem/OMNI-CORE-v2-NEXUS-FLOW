@@ -2348,7 +2348,7 @@ Capture edilen kaynak, masa üzerinden sonraki işlemlere aktarılabilir. Masa d
 (value) -> consume(value);
 ~~~
 
-`->` veriyi sonraki işleme veya akış bloğuna taşır. Sol taraftaki yerel binding, hedef çağrı ve bağlı işlem bloğu Semantic doğrulamasından başarıyla geçerse sahipliği hedef akışa devredilir; eski binding moved durumuna geçer ve sonraki kullanımı hatadır. Hedef çağrı tür/argüman doğrulamasında başarısız olursa sahiplik devri yapılmaz. Kaynak yalnızca özel bir Handler capture olmak zorunda değildir; normal bir yerel değer de akış kaynağı olabilir. Çoklu/tuple kaynak aktarımının tam sahiplik doğrulaması ayrıca tamamlanacaktır.
+`->` veriyi sonraki işleme veya akış bloğuna taşır. Sol taraftaki yerel binding, hedef çağrı ve bağlı işlem bloğu Semantic doğrulamasından başarıyla geçerse sahipliği hedef akışa devredilir; eski binding moved durumuna geçer ve sonraki kullanımı hatadır. Hedef çağrı tür/argüman doğrulamasında başarısız olursa sahiplik devri yapılmaz. Kaynak yalnızca özel bir Handler capture olmak zorunda değildir; normal bir yerel değer de akış kaynağı olabilir. Kontrol akışı birleşiminde başarılı `->` işlemi en az bir devam edebilir yolda gerçekleşmişse kaynak birleşim sonrasında moved kabul edilir; akışın gerçekleşmediği alternatif dal kendi giriş durumunu kullanabilir. Çoklu/tuple kaynak aktarımının tam sahiplik doğrulaması ayrıca tamamlanacaktır.
 
 Birden fazla değer blok biçiminde aktarılabilir:
 
