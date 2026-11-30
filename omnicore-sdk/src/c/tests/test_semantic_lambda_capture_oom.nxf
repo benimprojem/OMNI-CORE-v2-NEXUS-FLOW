@@ -1,0 +1,6 @@
+f:main() {
+    v:value!i32 = 10;
+    v:callback = f:[value](increment!i32) > value + increment;
+    v:result = (f:[&value](increment!i32) > value + increment)(2);
+    v:nested = f:[value]() > f:[value]() > value;
+}
