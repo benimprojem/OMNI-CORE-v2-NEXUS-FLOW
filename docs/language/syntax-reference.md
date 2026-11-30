@@ -1356,6 +1356,7 @@ Nexus Flow'da isimlendirilmiş thread çalışma gövdesi şu biçimdedir:
 **Lambda capture sözdizimi ve kapsamı (SEM-008):** Capture listesi `f:` ile parametre listesinin arasında yer alır. Liste yoksa lambda dış kapsamdaki değişkenleri kullanamaz; örtük capture yapılmaz. Liste boşsa `f:[](...)` biçimi aynı açık-kapsam kuralını belirtir.
 
 ```nexus
+nt:ScaleReader = f:()!i32;
 f:main() {
     v:base!i32 = 10;
     v:scale!i32 = 3;
@@ -1367,7 +1368,7 @@ f:main() {
     v:result = (f:[&scale](n!i32) > scale * n)(4);
 
     # Yerel closure saklama: borrow callback kapsamı sonuna kadar sürer.
-    v:stored = f:[&scale]() > scale;
+    v:stored!ScaleReader = f:[&scale]() > scale;
 
     # Boş liste: dış değişken kullanımı yoktur.
     v:constant = f:[]() > 42;
