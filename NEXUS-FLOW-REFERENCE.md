@@ -834,11 +834,25 @@ v:inverted = ~flags;
 v:left = value <<< amount;
 v:right = value >>> amount;
 
-source << destination;
-source >> destination;
+v:buffer!u8 = 0;
+v:local = area(64);
+v:shared = zone(64);
+
+buffer << local;  // local Area içeriğini buffer'a oku
+buffer >> shared; // buffer içeriğini shared Zone'a yaz
+
+release(addr(local));
+release(addr(shared));
 ~~~
 
-<<< ve >>> sayısal bit kaydırma operatörleridir. << ve >> Nexus Flow akış/zone işlemlerinde kullanılır; birbirlerinin yerine yazılmazlar.
+- `<<<` ve `>>>` sayısal bit kaydırma operatörleridir.
+- `source << zone_or_area` alan/zone içeriğini sol taraftaki yazılabilir hedefe **okur**.
+- `source >> zone_or_area` sol taraftaki değeri alan/zone içine **yazar**.
+- Sağ operand her iki işlemde de `area` veya `zone` handle'ı olmalıdır.
+- `<<` sol tarafında yazılabilir bir hedef gerekir; `>>` sol tarafı okunacak değerdir.
+- Bu işlemler handle sahipliğini taşımaz veya serbest bırakmaz. Handle, işlemden sonra da geçerlidir ve normal cleanup kuralına göre `release(addr(handle))` ile kapatılır.
+- Semantic aşaması operandları doğrulamadan akış etkisi uygulamaz. Bu, Semantic tarafında kısmi sahiplik değişikliğini önler. Veri kopyasının çalışma zamanında tamamen atomik olması; boyut, eşzamanlı erişim ve hata/rollback davranışını tanımlayan runtime/backend sözleşmesi tamamlanana kadar garanti edilmez.
+- Mevcut Semantic kapsamı sağdaki handle türünü ve `<<` solundaki yazılabilir hedef biçimini doğrular. Kaynak/hedef veri tipi, aktarım uzunluğu, kapasite ve eşzamanlı erişim kuralları henüz tamamlanmamıştır.
 
 ## 11.6 Atama
 
