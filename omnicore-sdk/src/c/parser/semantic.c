@@ -11613,6 +11613,12 @@ static void semantic_check_node(
                         }
                     } else if (pipe->left->type == AST_TUPLE) {
                         ASTNode* current;
+                        if (!((ASTTuple*)pipe->left)->elements) {
+                            report_error(ctx, pipe->left,
+                                ERR_SEMANTIC_TYPE_MISMATCH,
+                                "Multi-source success-flow requires at least one source identifier.");
+                            sources_valid = 0;
+                        }
                         for (current = ((ASTTuple*)pipe->left)->elements;
                              current; current = current->next) {
                             ASTNode* previous;
