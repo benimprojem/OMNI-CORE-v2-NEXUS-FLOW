@@ -1392,7 +1392,7 @@ v:duplicate = f:[x, x]() > x;           # yinelenen capture
 v:resource = f:[buffer_handle]() > 1;   # sahiplik handle'ını kopyalama
 ```
 
-Bu kurallar Semantic aşamasında doğrulanır. Closure nesnesinin fiziksel yerleşimi, değer kopyalarının runtime temsili ve closure destruction/codegen davranışı henüz uygulanmış sayılmaz.
+Bu kurallar Semantic aşamasında doğrulanır. Closure nesnesinin fiziksel yerleşimi, değer kopyalarının runtime temsili ve closure destruction/codegen davranışı henüz uygulanmış sayılmaz. Ayrıca bu aşamada lambda ifadesinin türü hâlâ `any` olarak kaydedilir; saklanan closure'ın callback türüne bağlanması ve değişken üzerinden çağrılması henüz desteklenmez. Doğrudan `(f:[&name](...) > ...)(...)` çağrısı desteklenir.
 
 **Pointer/reference örnekleri:**
 
