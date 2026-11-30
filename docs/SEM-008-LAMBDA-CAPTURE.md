@@ -1,6 +1,6 @@
 # SEM-008 — Lambda Capture Contract
 
-**Status:** Contract defined; C implementation and CI verification in progress  
+**Status:** Parser/AST and value-capture semantics implemented; reference-capture lifetime analysis and full CI verification remain open  
 **Branch:** `refactor/c-core-roadmap`
 
 ## Goals
@@ -30,7 +30,8 @@ Only explicitly listed outer bindings are visible to the lambda. Lambda paramete
 ## Exclusions in this phase
 
 - No implicit capture.
-- No ordinary copy/reference capture of allocation handles, ownership-bearing values, or already borrowed safe-reference bindings.
+- Value capture is implemented for ordinary values; allocation handles, ownership-bearing values, and already borrowed safe-reference bindings are rejected.
+- Reference capture syntax is parsed, but Semantic currently rejects it until closure escape/lifetime tracking is implemented. The `[&name]` examples below describe the target contract, not currently accepted executable code.
 - No ownership/move capture yet. Closure destruction and deterministic resource release must be specified before adding that third mode.
 - No automatic heap allocation or garbage collection is introduced by this contract.
 
@@ -67,16 +68,16 @@ v:duplicate = f:[x, x]() > x;       # duplicate capture
 v:resource = f:[area_handle]() > 1; # ownership handle cannot be copied
 ```
 
-A reference-capturing closure is rejected if it is returned, stored into a longer-lived location, or otherwise escapes the lifetime of the referenced binding. Calls proven to remain within the binding's lifetime are eligible.
+Target rule: a reference-capturing closure must not outlive the referenced binding. Current implementation is deliberately stricter and rejects all reference captures; it will be relaxed only after escape analysis tracks closure origins through storage, assignment, return, callback passing, and control-flow merges.
 
 ## Implementation order
 
 1. Extend AST with an ordered capture-entry node (name + value/reference mode).
 2. Parse an optional capture list between `f:` and `(parameters)`; preserve existing empty-capture syntax.
 3. In Semantic, resolve each capture against the enclosing scope before entering the lambda-local scope; reject missing/duplicate/non-capturable bindings.
-4. Materialize captured bindings in the lambda scope: independent copied slot for value capture; borrow/provenance-linked slot for reference capture.
+4. Materialize `[name]` as an independent copied binding in the lambda scope.
 5. Reject unlisted outer-scope identifier use. Keep lambda parameters local and shadowing.
-6. Track reference-capture origin through assignment, return, callback passing, and branch merges; reject closure escape where lifetime cannot be proven.
+6. Implement `[&name]` borrow binding only together with closure-origin tracking through assignment, return, callback passing, and branch merges; until then, reject it.
 7. Add parser, AST ownership/destruction, Semantic positive/negative, OOM, and CI regressions.
 
 ## Acceptance tests
