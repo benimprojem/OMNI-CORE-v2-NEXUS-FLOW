@@ -156,6 +156,12 @@ static int check_relocation_borrow_state_transfer(void) {
         "f:main() { v:outer!i32 = 0; "
         "{ v:inner_owner!i32 = 1; &inner!i32 = &inner_owner; "
         "inner _> (outer); } }";
+    const char* forward_relocation_target_is_visible_in_child_scope =
+        "f:main() { v:source!i32 = 42; v:moved = source _> (future); "
+        "{ echo(future); } }";
+    const char* nested_forward_relocation_target_does_not_escape =
+        "f:main() { { v:source!i32 = 42; v:moved = source _> (future); "
+        "echo(future); } echo(future); }";
     return check_source(shared_reference_binding_move, 0) &&
         check_source(shared_borrowed_owner_move, 0) &&
         check_source(mutable_reference_binding_move, 0) &&
@@ -164,7 +170,9 @@ static int check_relocation_borrow_state_transfer(void) {
         check_source(moved_destination_can_receive_new_owner, 0) &&
         check_source(inner_value_can_move_to_outer_binding, 0) &&
         check_source(inner_allocation_can_move_to_outer_owner, 0) &&
-        check_source(inner_reference_cannot_outlive_its_owner_after_move, 1);
+        check_source(inner_reference_cannot_outlive_its_owner_after_move, 1) &&
+        check_source(forward_relocation_target_is_visible_in_child_scope, 0) &&
+        check_source(nested_forward_relocation_target_does_not_escape, 1);
 }
 
 
