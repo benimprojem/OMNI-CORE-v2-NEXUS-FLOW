@@ -1,6 +1,6 @@
 # SEM-008 — Lambda Capture Contract
 
-**Status:** Parser/AST, Semantic value capture, immediate-call reference capture, same-or-shorter-scope local reference-capturing closure storage, direct escape rejection, and direct lambda-call argument validation are implemented. Control-flow merge analysis, indirect aggregate storage, and full SEM-008 verification remain open. Runtime/codegen closure materialization is not claimed at this Semantic stage.  
+**Status:** Parser/AST, Semantic value capture, immediate-call reference capture, same-or-shorter-scope local reference-capturing closure storage, direct escape rejection, and direct lambda-call argument validation are implemented. Conditional creation/rebinding of closures, aggregate/indirect storage, and full SEM-008 verification remain open. Runtime/codegen closure materialization is not claimed at this Semantic stage.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## Goals
@@ -93,13 +93,13 @@ The supported local-storage increment uses the existing borrow graph and a small
 
 The origin set must be copied, merged, and destroyed with the same rigor as existing borrow metadata. OOM injection must cover every allocation point, and branch-merge tests must prove that a reference captured on only one path is still treated as potentially borrowed.
 
-**Next tests:** owner/destination lifetime mismatch; multiple reference captures; branch merge with borrowed/non-borrowed alternatives; nested closure propagation; indirect storage rejection; OOM at each appended BorrowOrigin allocation. Do not widen the supported storage boundary until these tests and cross-platform CI pass.
+**Next tests:** owner/destination lifetime mismatch; multiple reference captures with one owner and distinct owners; conditional closure creation/rebinding; nested closure propagation; field/index storage rejection; OOM at each appended BorrowOrigin allocation. Do not widen the supported storage boundary until these tests and cross-platform CI pass.
 
 ## Verified implementation subset
 
 - Explicit capture parsing and AST serialization roundtrip are covered, including AST destruction and deserialization of the new capture node.
 - Semantic value capture creates a separate binding and preserves callback signature metadata.
-- Immediate reference capture installs a scoped shared borrow. Direct local-initializer storage installs persistent shared BorrowOrigin entries on the destination Slot and requires the owner to outlive the destination. Return, copy, reassignment, callback-argument escape, resource handles, and safe-reference values are rejected.
+- Immediate reference capture installs a scoped shared borrow. Direct local-initializer storage installs persistent shared BorrowOrigin entries on the destination Slot and requires the owner to outlive the destination. Return, copy, reassignment, tuple/aggregate storage, callback-argument escape, resource handles, and safe-reference values are rejected. Borrow-origin snapshots preserve the closure marker and union shared origins across control-flow merges.
 - Direct lambda calls validate positional and named arguments, required/default parameters, argument count and argument types.
 - Semantic OOM injection covers 38 allocation sites in the lambda-capture fixture. The five CI jobs (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind) passed for [run 46362708033](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46362708033); the AST fixture also passed all five jobs in [run 46362809915](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46362809915).
 
@@ -107,7 +107,7 @@ The origin set must be copied, merged, and destroyed with the same rigor as exis
 
 - Value capture sees the creation-time value even if the outer binding later changes.
 - Immediate reference capture observes the original binding; the borrow is released at invocation end.
-- Local reference-capturing closure storage is accepted only in a direct initializer with a safe lexical lifetime; return, copy, reassignment, and call-argument escape are rejected. Reference capture is immutable in this phase.
+- Local reference-capturing closure storage is accepted only in a direct initializer with a safe lexical lifetime; return, copy, reassignment, tuple/aggregate storage, and call-argument escape are rejected. Branch snapshots preserve the marker conservatively. Reference capture is immutable in this phase.
 - Empty list rejects any outer variable reference.
 - Duplicate and unresolved capture entries fail with source-located diagnostics.
 - Lambda parameter shadowing does not require a capture.
