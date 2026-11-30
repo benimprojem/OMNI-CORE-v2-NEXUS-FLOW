@@ -4120,12 +4120,16 @@ static int check_array_type_semantics(void) {
 
 static int check_lambda_capture_lifetime_semantics(void) {
     const char* allocation_handle_capture =
-        "f:main() { v:a = area(64); v:callback = f:() > a; free(a); }";
+        "f:main() { v:a = area(64); v:callback = f:[a]() > a; free(a); }";
     const char* safe_reference_capture =
         "f:main() { v:owner!i32 = 1; &reference!i32 = &owner; "
-        "v:callback = f:() > *reference; }";
-    const char* scalar_capture_is_allowed =
+        "v:callback = f:[&reference]() > *reference; }";
+    const char* implicit_scalar_capture_is_rejected =
         "f:main() { v:value!i32 = 1; v:callback = f:() > value; }";
+    const char* explicit_value_capture_is_allowed =
+        "f:main() { v:value!i32 = 1; v:callback = f:[value]() > value; }";
+    const char* explicit_reference_capture_is_allowed =
+        "f:main() { v:value!i32 = 1; v:callback = f:[&value]() > value; }";
     const char* lambda_parameter_shadows_outer_handle =
         "f:main() { v:a = area(64); v:callback = f:(a) > a; free(a); }";
     const char* typed_expression_and_block_lambdas =
@@ -4143,7 +4147,9 @@ static int check_lambda_capture_lifetime_semantics(void) {
         "v:second = f:() > missing_after_lambda_halt; }";
     return check_source(allocation_handle_capture, 1) &&
         check_source(safe_reference_capture, 1) &&
-        check_source(scalar_capture_is_allowed, 0) &&
+        check_source(implicit_scalar_capture_is_rejected, 1) &&
+        check_source(explicit_value_capture_is_allowed, 0) &&
+        check_source(explicit_reference_capture_is_allowed, 0) &&
         check_source(lambda_parameter_shadows_outer_handle, 0) &&
         check_source(typed_expression_and_block_lambdas, 0) &&
         check_source(lambda_default_parameters, 0) &&
