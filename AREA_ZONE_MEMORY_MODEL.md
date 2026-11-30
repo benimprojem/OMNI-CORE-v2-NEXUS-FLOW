@@ -1,6 +1,6 @@
 # AREA / ZONE — Mantıksal Bellek Alanları Tasarım Notu
 
-**Statü:** Tasarım kararı adayı; uygulama sözleşmesi ve sözdizimi henüz tamamlanmadı  
+**Statü:** Mantıksal Area/Zone modeli ve `<<` / `>>` yönleri belirlendi; runtime aktarım sözleşmesi henüz tamamlanmadı  
 **Kapsam:** NEXSUS Flow, OCC semantic modeli, hedef/OS bellek eşleme katmanı
 
 ## 1. Amaç
@@ -78,3 +78,33 @@ Alan seçimi tek başına sahiplik veya senkronizasyon sağlamaz. Aşağıdakile
 5. Yerleşim politikası kaynak kodunda mı, target config'te mi, ikisinde mi tanımlanacak?
 
 Bu sorular çözülmeden yeni sözdizimi veya fiziksel cache garantisi eklenmemelidir.
+
+
+## 9. Nexus Flow veri aktarım yönü
+
+Nexus Flow akış operatörleri için kullanım yönü:
+
+~~~nxf
+source << zone_or_area; // Area/Zone içeriğini source hedefine oku
+source >> zone_or_area; // source değerini Area/Zone içine yaz
+~~~
+
+- `<<` okuma yönüdür: sağdaki Area/Zone içeriği soldaki yazılabilir hedefe alınır.
+- `>>` yazma yönüdür: soldaki kaynak değer sağdaki Area/Zone içine yazılır.
+- Her iki operatörde de sağ operand bir Area/Zone handle'ıdır.
+- Bu işlemler handle sahipliğini devretmez ve handle'ı kapatmaz. Handle yaşam süresi mevcut allocation/cleanup kurallarına tabidir.
+- Semantic, sağ operandın handle türünü doğrular. Okuma yönünde sol hedefin değiştirilebilir olmasını ve mevcut borrow kurallarıyla çakışmamasını da doğrular.
+- Semantic doğrulaması, işlem etkisi uygulamadan önce tamamlanır. Ancak bu yalnızca derleme zamanı doğrulamasında kısmi sahiplik değişikliğinin önlenmesidir; runtime veri aktarımının atomik olduğunu göstermez.
+
+### 9.1 Runtime atomiklik ve aktarım sözleşmesi — açık
+
+Runtime/backend tasarımı şu kararları vermeden `<<` veya `>>` için atomik veri aktarımı garantisi verilmez:
+
+- Kaynak ve hedef veri tipi/yerleşim uyumluluğu.
+- Aktarım boyutu, kapasite sınırı ve kısa/uzun kaynak davranışı.
+- Başarısız aktarımda hedefin eski içeriğinin korunup korunmayacağı.
+- Zone üzerinde birden fazla çekirdek/thread erişiminde kilitleme veya atomik primitive gereksinimi.
+- Bellek sıralaması (memory ordering) ve görünürlük garantisi.
+- Hedefin bu işlem için gerekli atomiklik seviyesini desteklememesi halinde hata davranışı.
+
+İlk tercih basit ve etkili bir all-or-nothing işlem modeli olmalıdır: işlem başarısızsa hedefte kısmi güncelleme bırakılmamalıdır. Bunun uygulanabilirliği ve maliyeti hedef/runtime katmanında doğrulanmalıdır. Bu karar kesinleşene kadar Semantic aşaması veri boyutu, senkronizasyon veya gerçek runtime atomikliği varmış gibi davranmaz.
