@@ -14577,16 +14577,21 @@ static void semantic_prepare_lambda_captures(
             continue;
         }
         capture=(ASTLambdaCapture*)current;
-        for (previous=lambda->captures; previous!=current; previous=previous->next) {
-            const ASTLambdaCapture* prior;
-            if (!previous || previous->type!=AST_LAMBDA_CAPTURE) continue;
-            prior=(const ASTLambdaCapture*)previous;
-            if (prior->name && capture->name &&
-                strcmp(prior->name,capture->name)==0) {
-                report_error(ctx,current,ERR_SEMANTIC_REDEFINED,
-                    "Lambda capture list contains the same binding more than once.");
-                break;
+        {
+            int duplicate=0;
+            for (previous=lambda->captures; previous!=current; previous=previous->next) {
+                const ASTLambdaCapture* prior;
+                if (!previous || previous->type!=AST_LAMBDA_CAPTURE) continue;
+                prior=(const ASTLambdaCapture*)previous;
+                if (prior->name && capture->name &&
+                    strcmp(prior->name,capture->name)==0) {
+                    report_error(ctx,current,ERR_SEMANTIC_REDEFINED,
+                        "Lambda capture list contains the same binding more than once.");
+                    duplicate=1;
+                    break;
+                }
             }
+            if (duplicate) continue;
         }
         if (semantic_lambda_parameter_shadows_capture(lambda,capture->name)) {
             report_error(ctx,current,ERR_SEMANTIC_REDEFINED,
@@ -14603,6 +14608,11 @@ static void semantic_prepare_lambda_captures(
         if (source->is_moved) {
             report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
                 "A moved binding cannot be captured by a lambda.");
+            continue;
+        }
+        if (capture->by_reference) {
+            report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
+                "Reference capture syntax is recognized, but closure escape/lifetime tracking is not complete; reference captures are rejected for now.");
             continue;
         }
         if (source->allocation_identity!=0u ||
@@ -14623,14 +14633,6 @@ static void semantic_prepare_lambda_captures(
         binding->is_initialized=source->is_initialized;
         binding->is_nullable=source->is_nullable;
         binding->callable_declaration=source->callable_declaration;
-        if (capture->by_reference) {
-            char* path=semantic_duplicate(ctx,"");
-            if (!path || !semantic_install_borrow_origin(ctx,binding,source,1u,path)) {
-                free(path);
-                report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
-                    "Unable to establish the reference-capture borrow.");
-            }
-        }
     }
 }
 
