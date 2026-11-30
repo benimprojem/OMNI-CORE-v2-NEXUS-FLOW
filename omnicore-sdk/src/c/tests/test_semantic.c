@@ -4123,7 +4123,7 @@ static int check_lambda_capture_lifetime_semantics(void) {
         "f:main() { v:a = area(64); v:callback = f:[a]() > a; free(a); }";
     const char* safe_reference_capture =
         "f:main() { v:owner!i32 = 1; &reference!i32 = &owner; "
-        "v:callback = f:[&reference]() > *reference; }";
+        "v:result = (f:[&reference]() > *reference)(); }";
     const char* implicit_scalar_capture_is_rejected =
         "f:main() { v:value!i32 = 1; v:callback = f:() > value; }";
     const char* explicit_value_capture_is_allowed =
@@ -4142,6 +4142,11 @@ static int check_lambda_capture_lifetime_semantics(void) {
         "f:main() { v:value!i32 = 1; v:callback = f:[&value]() > value; }";
     const char* immediate_reference_capture_is_allowed =
         "f:main() { v:value!i32 = 1; v:result = (f:[&value]() > value)(); }";
+    const char* immediate_reference_capture_is_immutable =
+        "f:main() { v:value!i32 = 1; "
+        "v:result = (f:[&value]() { value = 2; ret value; })(); }";
+    const char* immediate_reference_capture_rejects_allocation_handle =
+        "f:main() { v:a = area(64); v:result = (f:[&a]() > a)(); free(a); }";
     const char* duplicate_capture_is_rejected =
         "f:main() { v:value!i32 = 1; v:callback = f:[value, value]() > value; }";
     const char* unresolved_capture_is_rejected =
@@ -4170,6 +4175,8 @@ static int check_lambda_capture_lifetime_semantics(void) {
         check_source(nested_lambda_does_not_capture_implicitly, 1) &&
         check_source(stored_reference_capture_is_rejected, 1) &&
         check_source(immediate_reference_capture_is_allowed, 0) &&
+        check_source(immediate_reference_capture_is_immutable, 1) &&
+        check_source(immediate_reference_capture_rejects_allocation_handle, 1) &&
         check_source(duplicate_capture_is_rejected, 1) &&
         check_source(unresolved_capture_is_rejected, 1) &&
         check_source(lambda_parameter_shadows_outer_handle, 0) &&
