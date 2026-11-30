@@ -2348,7 +2348,7 @@ Capture edilen kaynak, masa üzerinden sonraki işlemlere aktarılabilir. Masa d
 (value) -> consume(value);
 ~~~
 
-`->` veriyi sonraki işleme veya akış bloğuna taşır. Bir masa üzerinden akış, veriyi sıradan bir kopya gibi çoğaltmaz; kaynak sahipliği ve masa yaşam döngüsü kuralları geçerlidir.
+`->` veriyi sonraki işleme veya akış bloğuna taşır. Sol taraftaki yerel binding, hedef çağrı ve bağlı işlem bloğu Semantic doğrulamasından başarıyla geçerse sahipliği hedef akışa devredilir; eski binding moved durumuna geçer ve sonraki kullanımı hatadır. Hedef çağrı tür/argüman doğrulamasında başarısız olursa sahiplik devri yapılmaz. Kaynak yalnızca özel bir Handler capture olmak zorunda değildir; normal bir yerel değer de akış kaynağı olabilir. Çoklu/tuple kaynak aktarımının tam sahiplik doğrulaması ayrıca tamamlanacaktır.
 
 Birden fazla değer blok biçiminde aktarılabilir:
 
@@ -2451,7 +2451,7 @@ Bu adlar kullanım konvansiyonudur; özel masa türü veya otomatik dönüşüm 
 (h) -> process(h);
 ~~~
 
-Masa üzerinden akış kaynağı sonraki işleme aktarır. Başarılı sahiplik aktarımından sonra eski masa aynı kaynak üzerinde kullanılamaz.
+Masa üzerinden akış kaynağı sonraki işleme aktarır. Başarılı `->` akışından sonra kaynak binding moved olur ve aynı isimle tekrar kullanılamaz. Hedef çağrı doğrulaması başarısızsa transfer gerçekleşmez; kaynak sahipliği korunur.
 
 ## 27.4 Tekil Halt: `?;`
 
@@ -2481,7 +2481,7 @@ Masa üzerinden akış kaynağı sonraki işleme aktarır. Başarılı sahiplik 
 (h) -> process(h);
 ~~~
 
-Capture ile alınan kaynak fonksiyona veya flow işlemine aktarılır. Fonksiyonun parametre ve kaynak sözleşmesiyle masa türü uyumlu olmalıdır.
+Capture ile alınan kaynak fonksiyona veya flow işlemine aktarılır. Fonksiyonun parametre ve kaynak sözleşmesiyle masa türü uyumlu olmalıdır. `->` başarıyla tamamlandığında kaynak adı geçersizleşir; kaynak aktarımı bir kopya oluşturmaz.
 
 ## 27.7 Masa yaşam süresi
 
