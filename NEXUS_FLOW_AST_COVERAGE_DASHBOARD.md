@@ -1586,3 +1586,11 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - **Not verified yet:** exact-head CI/build is pending for the atomic tuple increment. Nested tuples/computed sources, forward target binding across lexical scopes, `<<`/`>>` effects, Halt cleanup integration and interprocedural ownership contracts remain open.
 
 - SEM-009 Halt cleanup checkpoint: `?;` and `}?;` now release allocations across the complete current function frame; named thread payload cleanup is isolated from the declaring function. Regression tests cover nested scopes and caller-resource preservation. Exact-head cross-platform CI is pending.
+
+
+### SEM-009 — Zone/Area read-write operators (2026-11-30)
+
+- Added Semantic checks for `source << zone_or_area` (read into a writable target) and `source >> zone_or_area` (write the source value into the handle).
+- The right operand must be an `area` or `zone` handle. The left operand of `<<` must be an identifier, member access, or index access.
+- These operations do not transfer handle ownership. Runtime-level atomic copy/rollback is not yet guaranteed; data layout, transfer size/capacity and synchronization remain runtime/backend contract work.
+- Regression tests added; exact-head CI pending.
