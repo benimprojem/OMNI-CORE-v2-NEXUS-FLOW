@@ -1325,41 +1325,46 @@ static int test_lambda_explicit_capture_ast(void) {
     FILE* stream=NULL;
     ASTNode* decoded=NULL;
     int valid=0;
+
     if(!parser)return 0;
     {
         ParserStatus status=parser_run(parser);
         if(status==PARSER_STATUS_OK && parser->error_count==0 && parser->ast_root) {
-        function=(ASTFuncDecl*)((ASTProgram*)parser->ast_root)->declarations;
-        statement=function && function->body && function->body->type==AST_BLOCK
-            ? ((ASTBlock*)function->body)->statements : NULL;
-        variable=statement && statement->type==AST_VAR_DECL
-            ? (ASTVarDecl*)statement : NULL;
-        lambda=variable && variable->initializer &&
-            variable->initializer->type==AST_LAMBDA
-            ? (ASTLambda*)variable->initializer : NULL;
-        first=lambda && lambda->captures &&
-            lambda->captures->type==AST_LAMBDA_CAPTURE
-            ? (ASTLambdaCapture*)lambda->captures : NULL;
-        second=first && first->base.next &&
-            first->base.next->type==AST_LAMBDA_CAPTURE
-            ? (ASTLambdaCapture*)first->base.next : NULL;
-        valid=lambda && first && second &&
-            strcmp(first->name,"value")==0 && !first->by_reference &&
-            strcmp(second->name,"state")==0 && second->by_reference &&
-            !second->base.next && ast_validate(parser->ast_root,NULL);
-        if(!valid) {
-            fprintf(stderr,"capture AST debug lambda=%p captures=%p first=%s/%d second=%s/%d ast_valid=%d\\n",
-                (void*)lambda,(void*)(lambda?lambda->captures:NULL),
-                first&&first->name?first->name:"<null>",first?first->by_reference:-1,
-                second&&second->name?second->name:"<null>",second?second->by_reference:-1,
-                parser->ast_root?ast_validate(parser->ast_root,NULL):0);
-        }
+            function=(ASTFuncDecl*)((ASTProgram*)parser->ast_root)->declarations;
+            statement=function && function->body &&
+                function->body->type==AST_BLOCK
+                ? ((ASTBlock*)function->body)->statements : NULL;
+            variable=statement && statement->type==AST_VAR_DECL
+                ? (ASTVarDecl*)statement : NULL;
+            lambda=variable && variable->initializer &&
+                variable->initializer->type==AST_LAMBDA
+                ? (ASTLambda*)variable->initializer : NULL;
+            first=lambda && lambda->captures &&
+                lambda->captures->type==AST_LAMBDA_CAPTURE
+                ? (ASTLambdaCapture*)lambda->captures : NULL;
+            second=first && first->base.next &&
+                first->base.next->type==AST_LAMBDA_CAPTURE
+                ? (ASTLambdaCapture*)first->base.next : NULL;
+            valid=lambda && first && second &&
+                strcmp(first->name,"value")==0 && !first->by_reference &&
+                strcmp(second->name,"state")==0 && second->by_reference &&
+                !second->base.next && ast_validate(parser->ast_root,NULL);
+            if(!valid) {
+                fprintf(stderr,
+                    "capture AST debug lambda=%p captures=%p first=%s/%d second=%s/%d ast_valid=%d\n",
+                    (void*)lambda,(void*)(lambda?lambda->captures:NULL),
+                    first&&first->name?first->name:"<null>",
+                    first?first->by_reference:-1,
+                    second&&second->name?second->name:"<null>",
+                    second?second->by_reference:-1,
+                    parser->ast_root?ast_validate(parser->ast_root,NULL):0);
+            }
         } else {
             Error* error;
-            fprintf(stderr,"Lambda capture parser status=%d errors=%d\\n",
+            fprintf(stderr,"Lambda capture parser status=%d errors=%d\n",
                 (int)status,parser->error_count);
             for(error=parser->error_head;error;error=error->next)
-                fprintf(stderr,"  %d:%d %s\\n",error->line,error->col,
+                fprintf(stderr,"  %d:%d %s\n",error->line,error->col,
                     error->message?error->message:"<no message>");
         }
     }
@@ -1402,7 +1407,7 @@ static int test_lambda_explicit_capture_ast(void) {
     if(decoded)ast_destroy(decoded);
     parser_destroy(parser);
     if(!valid) {
-        fprintf(stderr,"Explicit lambda capture AST/codec test failed.\\n");
+        fprintf(stderr,"Explicit lambda capture AST/codec test failed.\n");
         return 0;
     }
     if(!parser_source_reports_syntax_error("lambda-capture-missing-name.nxf",
