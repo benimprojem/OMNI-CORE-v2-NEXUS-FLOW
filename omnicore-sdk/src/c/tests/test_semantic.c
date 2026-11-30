@@ -842,6 +842,10 @@ static int check_handler_capture_semantics(void) {
         "f:process(left!i32,right!i32) {} "
         "f:main() { v:left!i32 = 1; v:right!i32 = 2; "
         "(left,1) -> process(left,right); }";
+    const char* invalid_tuple_target_keeps_every_source_owned =
+        "f:process(left!i32,right!str) {} "
+        "f:main() { v:left!i32 = 1; v:right!i32 = 2; "
+        "(left,right) -> process(left,right); echo(left); echo(right); }";
     return check_source(captured_type_is_preserved, 0) &&
         check_source(self_capture_is_undefined, 1) &&
         check_source(duplicate_handler_capture, 1) &&
@@ -863,7 +867,8 @@ static int check_handler_capture_semantics(void) {
         check_source(tuple_sources_transfer_together, 0) &&
         check_source(tuple_sources_cannot_be_reused_after_transfer, 1) &&
         check_source(duplicate_tuple_source_is_rejected, 1) &&
-        check_source(non_identifier_tuple_source_is_rejected, 1);
+        check_source(non_identifier_tuple_source_is_rejected, 1) &&
+        check_source(invalid_tuple_target_keeps_every_source_owned, 1);
 }
 static int check_malformed_nexus_and_argument_ast(void) {
     static const struct { ASTNodeType type; const char* message; } cases[] = {
