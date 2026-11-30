@@ -12790,8 +12790,10 @@ static void semantic_check_node(
         }
 
         case AST_BLOCK_HALT:
-            /* The owning AST_BLOCK closes this scope through its explicit-halt
-               path after statement traversal stops at this marker. */
+            /* A block-end Halt terminates the current execution context, not
+               merely the lexical block containing the marker. */
+            semantic_release_function_allocations(
+                ctx, (uint32_t)ctx->function_depth);
             semantic_record_annotation(
                 ctx, node, NULL, "void", SEMANTIC_RESULT_VALUE_RVALUE);
             ctx->halted_function_depth = (uint32_t)ctx->function_depth;
@@ -14159,9 +14161,11 @@ static void semantic_check_node(
         case AST_NEXUS_HALT: {
             ASTHalt* halt = (ASTHalt*)node;
             if (halt->expr) semantic_check(ctx, halt->expr);
-            /* ?; terminates only the currently active table/scope. */
-            semantic_release_scope_allocations(
-                ctx, (uint32_t)(ctx->current_depth < 0 ? 0 : ctx->current_depth));
+            /* ?; terminates the current execution context and releases
+               every allocation owned by this function frame, including
+               resources captured by enclosing lexical scopes. */
+            semantic_release_function_allocations(
+                ctx, (uint32_t)ctx->function_depth);
             if (ctx->active_function_exit &&
                 !semantic_function_exit_record(ctx, ctx->active_function_exit))
                 semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
