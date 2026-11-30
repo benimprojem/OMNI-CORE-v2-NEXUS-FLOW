@@ -71,6 +71,21 @@ Proje şu an **prototip / entegrasyon aşamasında**. Yüzde tamamlanma yerine m
 
 **Çıkış ölçütü:** Pozitif/negatif semantik testleri; hatalı programların codegen'e geçmemesi.
 
+## Çapraz aşama işi — Metin ve karakter kodlama sözleşmesi (ertelendi)
+
+**Durum:** Planlandı; SEM-008/SEM-009 veya mevcut Semantic sırası kesilmeyecek. Bu iş, mevcut AST/Semantic görevleri kapatıldıktan sonra ve OIR/Verifier veri sözleşmesi kesinleştirilmeden önce ele alınacak.
+
+- [ ] Nexus Flow kaynak metni ve tüm string literal değerleri için UTF-8 kodlama sözleşmesini tanımla; lexer, parser, AST, artifact/serialization ve runtime sınırlarında aynı byte-level sözleşmeyi koru.
+- [ ] UTF-8 geçerlilik politikası belirle: geçersiz byte dizileri, NUL, BOM, escape dizileri, byte uzunluğu ve Unicode code point sayımı.
+- [ ] `char` tipinin tek byte mı (0–255) yoksa Unicode code point mi temsil edeceğine karar ver; `str` ile karıştırma. Gerekirse byte-char ile Unicode scalar/rune tiplerini ayır.
+- [ ] String indeksleme, dilimleme, iterasyon ve uzunluk API'lerinin byte/code point/grapheme semantiğini açıkça tanımla.
+- [ ] C API sınırlarında UTF-8 buffer + açık byte length kullanımını ve NUL-terminated yardımcı API'lerin sınırlarını belgele.
+- [ ] ASCII uyumluluğu, çok byte'lı Türkçe/diğer Unicode karakterler, bozuk UTF-8, sınır kesilmesi, round-trip ve OOM testlerini ekle.
+
+**İlke:** `str` için UTF-8 hedeflenir. `char` semantiği test ve dil sözleşmesi kararı verilene kadar kesinleştirilmez; ASCII varsayımı sessizce Unicode karakter semantiği gibi sunulmaz.
+
+---
+
 ## Faz 3 — Kanonik OIR v1
 
 **Öncelik:** P0
