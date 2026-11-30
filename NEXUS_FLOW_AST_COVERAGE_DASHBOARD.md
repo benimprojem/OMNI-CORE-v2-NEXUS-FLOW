@@ -1573,3 +1573,12 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - Corrected the implicit false arm of an `if` without `els`: it now restores the pre-branch allocation state before joining, rather than accidentally inheriting the true arm's release.
 - Added regression fixtures for both branches releasing the same allocation despite different surrounding work, one-sided release followed by access, and one-sided release leaving a scope leak.
 - **Not yet verified:** no successful build or CI result is available for these commits. Loop fixed-point/iteration behavior and interprocedural function allocation-effect alternatives still require dedicated path-sensitive treatment. SEM-005 remains IN_PROGRESS; OIR remains gated.
+
+
+## SEM-009 — Success-flow ownership transfer checkpoint (2026-11-30)
+
+- `AST_NEXUS_PIPE` with `TOKEN_PIPE` (`->`) previously validated operands but did not invalidate the source binding.
+- Semantic now evaluates the source, target call and attached processing block first. It marks a single identifier source as moved only if the complete flow adds no Semantic error. A mismatched target leaves source ownership intact.
+- Ordinary local values and `<-` captures are both valid sources; this preserves the normative `(value) -> consume(value)` form. No special Handler-only type restriction was added.
+- Tests cover successful transfer, use-after-flow rejection, captured Handler transfer, failed-target non-consumption and `_>` relocation followed by `->` processing.
+- **Not verified yet:** exact-head CI is pending. Tuple/multi-source transfer, forward target binding across lexical scopes, `<<`/`>>` effects, Halt cleanup integration and interprocedural ownership contracts remain open.
