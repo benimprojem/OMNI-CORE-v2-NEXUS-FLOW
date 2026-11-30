@@ -605,6 +605,12 @@ static int populate_ast_fixture(ASTNode* node) {
             v->value=make_literal_fixture();
             return v->value!=NULL;
         }
+        case AST_LAMBDA_CAPTURE: {
+            ASTLambdaCapture* capture=(ASTLambdaCapture*)node;
+            if(!assign_text(&capture->name,"fixture_capture")) return 0;
+            capture->by_reference=1;
+            return 1;
+        }
         case AST_TYPE_EXPR: {
             ASTTypeExpr* v=(ASTTypeExpr*)node;
             ASTTypeExpr* named=(ASTTypeExpr*)ast_create(AST_TYPE_EXPR);
