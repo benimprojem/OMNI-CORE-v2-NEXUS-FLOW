@@ -540,9 +540,9 @@ static int semantic_expression_contains_borrowed_closure(
                 break;
             case AST_FUNC_CALL: {
                 const ASTCall* call = (const ASTCall*)current;
+                /* Calling a closure is not itself an escape; only its
+                   arguments can transport borrowed closures elsewhere. */
                 if (semantic_expression_contains_borrowed_closure(
-                        ctx, call->callee, depth + 1u) ||
-                    semantic_expression_contains_borrowed_closure(
                         ctx, call->args, depth + 1u)) return 1;
                 break;
             }
