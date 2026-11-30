@@ -10039,6 +10039,13 @@ static void semantic_check_node(
                 /* Resolve before introducing the name: m:x = x must not
                    accidentally resolve to the declaration itself. */
                 semantic_check(ctx, immutable->source);
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, immutable->source, 0u)) {
+                    report_error(ctx, immutable->source,
+                        ERR_SEMANTIC_TYPE_MISMATCH,
+                        "An immutable m: binding cannot store or copy a reference-capturing closure.");
+                    break;
+                }
                 value_type = get_expr_type(ctx, immutable->source);
             }
             if (existing && existing->depth == ctx->current_depth) {
@@ -11475,6 +11482,13 @@ static void semantic_check_node(
                 break;
             }
             semantic_check(ctx, capture->expr);
+            if (semantic_expression_contains_borrowed_closure(
+                    ctx, capture->expr, 0u)) {
+                report_error(ctx, capture->expr,
+                    ERR_SEMANTIC_TYPE_MISMATCH,
+                    "A Handler cannot retain a closure with reference captures.");
+                break;
+            }
             captured_type = get_expr_type(ctx, capture->expr);
 
             if (find_slot(ctx, capture->handler_name)) {
@@ -13351,13 +13365,13 @@ static void semantic_check_node(
                 /* The payload registry validator owns spawn argument shape;
                    don't also resolve the payload key as a normal variable. */
                 if (!is_spawn_api) semantic_check(ctx, call->args);
-                if (!is_spawn_api &&
-                    semantic_expression_contains_borrowed_closure(
-                        ctx, call->args, 0u)) {
-                    report_error(ctx, call->args,
-                        ERR_SEMANTIC_TYPE_MISMATCH,
-                        "A reference-capturing closure cannot be passed to a call without an explicit non-retention contract.");
-                }
+            }
+            if (call->args &&
+                semantic_expression_contains_borrowed_closure(
+                    ctx, call->args, 0u)) {
+                report_error(ctx, call->args,
+                    ERR_SEMANTIC_TYPE_MISMATCH,
+                    "A reference-capturing closure cannot be passed to a call, thread-copy operation, or spawn payload without an explicit non-retention contract.");
             }
             break;
         }
