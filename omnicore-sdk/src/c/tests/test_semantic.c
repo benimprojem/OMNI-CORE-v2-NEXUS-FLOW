@@ -4161,6 +4161,15 @@ static int check_lambda_capture_lifetime_semantics(void) {
     const char* stored_reference_capture_cannot_be_copied =
         "f:main() { v:value!i32 = 1; "
         "v:callback = f:[&value]() > value; v:other = callback; }";
+    const char* stored_reference_capture_cannot_be_hidden_in_tuple =
+        "f:main() { v:value!i32 = 1; "
+        "v:callback = f:[&value]() > value; v:pair = (callback, 1); }";
+    const char* stored_reference_capture_escape_survives_branch_merge =
+        "f:consume(callback) { ret; } "
+        "f:main() { v:value!i32 = 1; "
+        "v:callback = f:[&value]() > value; "
+        "if (true) { v:left!i32 = 1; } els { v:right!i32 = 2; } "
+        "consume(callback); }";
     const char* immediate_reference_capture_is_allowed =
         "f:main() { v:value!i32 = 1; v:result = (f:[&value]() > value)(); }";
     const char* immediate_reference_capture_is_immutable =
@@ -4204,6 +4213,8 @@ static int check_lambda_capture_lifetime_semantics(void) {
         check_source(stored_reference_capture_cannot_escape_by_return, 1) &&
         check_source(stored_reference_capture_cannot_be_passed_to_unknown_call, 1) &&
         check_source(stored_reference_capture_cannot_be_copied, 1) &&
+        check_source(stored_reference_capture_cannot_be_hidden_in_tuple, 1) &&
+        check_source(stored_reference_capture_escape_survives_branch_merge, 1) &&
         check_source(immediate_reference_capture_is_allowed, 0) &&
         check_source(immediate_reference_capture_is_immutable, 1) &&
         check_source(immediate_reference_capture_rejects_allocation_handle, 1) &&
