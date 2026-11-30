@@ -1343,7 +1343,7 @@ Nexus Flow'da isimlendirilmiş thread çalışma gövdesi şu biçimdedir:
 * **Tanımlama:** | `f:fonksiyon_adi(a, ...)!i32[] { ... }` | `fonksiyon_adi(a, ...) { ... }` 
 * **Zorlama:** | `f:topla(a!i32, b!i32)!i32 { ... }` |  `topla(a, b) { ... }`
 * **Varsayılan Parametreler:** | `f:topla(a:10, b:20)!i32 { ... }` | `topla(a:10, b:20) { ... }` 
-* **Lambda:** | `f:(a, b) > a*b;` | `v:kare = f:(a, b) > a*b;`
+* **Lambda:** | `f:[value, &borrowed](a, b) > a*b;` | `v:kare = f:[value](a, b) > value*a;`
 * **Anonim:** | `f:(a, b){...}` | `open => f:(a, b){...}` Group içinde
 * **Extern Tanımlama:** | `exf:fonksiyon_adi(a!i32, ...)!i64 { ... }` | `fonksiyon_adi(a, ...) { ... }`
 * **Generic:** | Generic type-parameter grameri henüz normatif değil | Mevcut Parser generic parameter listesi desteklemez 
@@ -1352,6 +1352,42 @@ Nexus Flow'da isimlendirilmiş thread çalışma gövdesi şu biçimdedir:
 **Parametre ayrımı:** Fonksiyon bildirimindeki `a:10` bir varsayılan parametre değeridir. Çağrıdaki `topla(a:10, b:20)` ise isimli argümanlardır. Bunlar aynı token biçimini kullansa da farklı Parser bağlamlarında farklı AST düğümleri üretir. Fonksiyonlar şu an tek bir dönüş tipi taşır; çoklu dönüş tipi grameri tanımlı değildir.
 
 **Default parametre Semantic kontratı:** Varsayılan initializer'ı olan parametreler, parametre listesinin sonunda kesintisiz bir suffix oluşturmalıdır; zorunlu parametre default parametreden sonra gelemez. Çağrıda bu suffix'ten parametreler atlanabilir, ancak default öncesindeki zorunlu parametreler sağlanmalıdır. Açıkça verilen değerler normal parametre türü kontrolünden geçer. Default ifadelerinin çağrı noktasında üretilmesi OIR/lowering sorumluluğudur.
+
+**Lambda capture sözdizimi ve kapsamı (SEM-008):** Capture listesi `f:` ile parametre listesinin arasında yer alır. Liste yoksa lambda dış kapsamdaki değişkenleri kullanamaz; örtük capture yapılmaz. Liste boşsa `f:[](...)` biçimi aynı açık-kapsam kuralını belirtir.
+
+```nexus
+f:main() {
+    v:base!i32 = 10;
+    v:scale!i32 = 3;
+
+    # Değer capture: lambda oluşturulurken değer kopyalanır.
+    v:by_value = f:[base](n!i32) > base * n;
+
+    # Referans capture: yalnızca doğrudan/anında çağrı süresince ödünç alınır.
+    v:result = (f:[&scale](n!i32) > scale * n)(4);
+
+    # Boş liste: dış değişken kullanımı yoktur.
+    v:constant = f:[]() > 42;
+}
+```
+
+Kurallar:
+- `[name]` yalnızca kopyalanabilir normal değerler içindir; lambda kendi yerel binding'ini kullanır ve dış değişkenin sonraki değişikliklerinden etkilenmez.
+- `[&name]` salt-okunur ödünç alır. Şimdiki Semantic uygulamasında yalnızca `(f:[&name](...) > ...)(...)` gibi doğrudan/anında çağrıda kabul edilir; saklanan, döndürülen veya başka fonksiyona aktarılan closure biçimleri reddedilir.
+- Aynı isim capture listesinde birden fazla yazılamaz. Lambda parametresi dış isimle çakışıyorsa parametre yerel gölgeleme yapar; ayrıca capture listesine eklenmemelidir.
+- Allocation handle, sahiplik taşıyan değer ve safe-reference değeri normal value/reference capture ile kopyalanamaz. Sahiplik/move capture ve closure temizliği bu aşamanın kapsamı dışındadır.
+- İç içe lambda dış lambda'nın capture'ını otomatik devralmaz; her lambda kendi kullandığı dış isimleri açıkça capture etmelidir.
+
+Geçersiz örnekler:
+
+```nexus
+v:implicit = f:() > outer;              # örtük capture
+v:stored = f:[&outer]() > outer;        # referans capture ile saklama
+v:duplicate = f:[x, x]() > x;           # yinelenen capture
+v:resource = f:[buffer_handle]() > 1;   # sahiplik handle'ını kopyalama
+```
+
+Bu kurallar Semantic aşamasında doğrulanır. Closure nesnesinin fiziksel yerleşimi, değer kopyalarının runtime temsili ve closure destruction/codegen davranışı henüz uygulanmış sayılmaz.
 
 **Pointer/reference örnekleri:**
 
