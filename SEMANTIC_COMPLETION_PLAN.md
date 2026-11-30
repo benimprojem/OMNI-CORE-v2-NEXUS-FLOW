@@ -247,6 +247,17 @@ The order below is a dependency order. Audit results may mark an item already im
 - Tests added: ordinary value transfer accepted; source reuse after flow rejected; captured Handler reuse after flow rejected; target signature mismatch does not consume source; a Handler relocated by `_>` can be used by its new owner. Branch tests also prove that the non-moving alternative path may still read the source, while post-join reuse is rejected.
 - Scope boundary: full forward target binding across lexical scopes, `<<`/`>>` flow effects, Handler table cleanup/Halt integration and interprocedural ownership contracts remain open. Flat tuple-of-identifiers transfer is now implemented as a separate atomic increment below. No OIR/runtime cleanup behavior is claimed.
 
+#### SEM-009 — Forward relocation target scope audit (2026-11-30, TESTS_ADDED)
+
+- Existing behavior: an unresolved parenthesized `_>` destination is introduced as a new Handler Slot at the relocation statement's current lexical depth. That binding is visible to nested child scopes, but is removed when its declaring scope exits. An already-existing outer destination can receive a value from an inner scope when borrow/allocation lifetime checks permit it.
+- Added positive/negative regressions for a forward-created destination read in a later child scope and for a destination created in an inner scope being unavailable after that scope exits. These tests assert lexical visibility rather than changing the binding algorithm.
+- Exact-head CI for these added tests is pending. Do not extend implicit target lifetime across sibling/outer scopes without an explicit declaration or a language-level rule.
+
+#### SEM-009 — `<<` / `>>` semantic contract audit (2026-11-30, BLOCKED_BY_CONTRACT)
+
+- Parser maps `TOKEN_LSHIFT` (`<<`) and `TOKEN_RSHIFT` (`>>`) to `AST_NEXUS_PIPE`; Semantic currently checks both operands but only applies ownership transfer for `TOKEN_PIPE` (`->`).
+- The syntax reference names `<<` as Zone write and `>>` as Flow feed, but does not define required source/destination types, zone capacity/layout checks, whether source values are copied or moved, or whether a feed target retains ownership.
+- No ownership mutation or permissive type rule should be invented until this contract is explicit. Keep the gap visible; do not silently treat these operators as `->`.
 #### SEM-009 — Atomic multi-source success-flow transfer (2026-11-30, IN_PROGRESS)
 
 - Implemented flat tuple source handling for `(left, right) -> target(left, right)`. Semantic first validates the complete source expression, target call and attached catch/processing block. It then validates every tuple member as a distinct, available identifier-backed variable.
