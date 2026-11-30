@@ -1306,6 +1306,59 @@ static int test_lambda_default_parameter_ast(void) {
     return valid;
 }
 
+static int test_lambda_explicit_capture_ast(void) {
+    static const char source[] =
+        "f:main() {"
+        " v:callback = f:[value, &state](x) > value + state + x;"
+        " v:block = f:[&state]() { ret state; };"
+        " v:empty = f:[]() > 1;"
+        "}";
+    ParserContext* parser=parser_init_source(
+        "lambda-explicit-capture.nxf",
+        (const uint8_t*)source,sizeof(source)-1u);
+    ASTFuncDecl* function;
+    ASTNode* statement;
+    ASTVarDecl* variable;
+    ASTLambda* lambda;
+    ASTLambdaCapture* first;
+    ASTLambdaCapture* second;
+    int valid=0;
+    if(!parser)return 0;
+    if(parser_run(parser)==PARSER_STATUS_OK &&
+       parser->error_count==0 && parser->ast_root) {
+        function=(ASTFuncDecl*)((ASTProgram*)parser->ast_root)->declarations;
+        statement=function && function->body && function->body->type==AST_BLOCK
+            ? ((ASTBlock*)function->body)->statements : NULL;
+        variable=statement && statement->type==AST_VAR_DECL
+            ? (ASTVarDecl*)statement : NULL;
+        lambda=variable && variable->initializer &&
+            variable->initializer->type==AST_LAMBDA
+            ? (ASTLambda*)variable->initializer : NULL;
+        first=lambda && lambda->captures &&
+            lambda->captures->type==AST_LAMBDA_CAPTURE
+            ? (ASTLambdaCapture*)lambda->captures : NULL;
+        second=first && first->base.next &&
+            first->base.next->type==AST_LAMBDA_CAPTURE
+            ? (ASTLambdaCapture*)first->base.next : NULL;
+        valid=lambda && first && second &&
+            strcmp(first->name,"value")==0 && !first->by_reference &&
+            strcmp(second->name,"state")==0 && second->by_reference &&
+            !second->base.next && ast_validate(parser->ast_root,NULL);
+    }
+    parser_destroy(parser);
+    if(!valid) {
+        fprintf(stderr,"Explicit lambda capture AST/codec test failed.\\n");
+        return 0;
+    }
+    if(!parser_source_reports_syntax_error("lambda-capture-missing-name.nxf",
+        "f:main() { v:cb = f:[&](x) > x; }",
+        sizeof("f:main() { v:cb = f:[&](x) > x; }")-1u)) return 0;
+    if(!parser_source_reports_syntax_error("lambda-capture-trailing-comma.nxf",
+        "f:main() { v:cb = f:[x,](x) > x; }",
+        sizeof("f:main() { v:cb = f:[x,](x) > x; }")-1u)) return 0;
+    return 1;
+}
+
 static int test_rules_lambda_relocate_unroll_ast(void) {
     static const char source[] =
         "f:main() {"
@@ -5044,6 +5097,10 @@ int main(int argc, char** argv) {
     if (!test_array_literal_ast()) { fprintf(stderr, "Array literal parser/codec test failed.\n"); FAIL_PARSER_TEST(); }
     if (!test_retry_metadata_rejects_overflow()) {
         fprintf(stderr, "Rolling retry count overflow was not rejected.\n");
+        FAIL_PARSER_TEST();
+    }
+    if (!test_lambda_explicit_capture_ast()) {
+        fprintf(stderr, "Explicit lambda capture parser test failed.\\n");
         FAIL_PARSER_TEST();
     }
     if (!test_lambda_default_parameter_ast()) {
