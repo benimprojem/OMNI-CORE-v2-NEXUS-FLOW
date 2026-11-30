@@ -851,11 +851,16 @@ static int check_handler_capture_semantics(void) {
         "f:main(flag!bool) { v:left!i32 = 1; v:right!i32 = 2; "
         "if(flag) { (left,right) -> process(left,right); } "
         "els { echo(left); echo(right); } }";
-    const char* tuple_transfer_on_one_path_blocks_both_after_join =
+    const char* tuple_transfer_on_one_path_blocks_left_after_join =
         "f:process(left!i32,right!i32) {} "
         "f:main(flag!bool) { v:left!i32 = 1; v:right!i32 = 2; "
         "if(flag) { (left,right) -> process(left,right); } "
-        "els { echo(left); echo(right); } echo(left); echo(right); }";
+        "els { echo(left); echo(right); } echo(left); }";
+    const char* tuple_transfer_on_one_path_blocks_right_after_join =
+        "f:process(left!i32,right!i32) {} "
+        "f:main(flag!bool) { v:left!i32 = 1; v:right!i32 = 2; "
+        "if(flag) { (left,right) -> process(left,right); } "
+        "els { echo(left); echo(right); } echo(right); }";
     return check_source(captured_type_is_preserved, 0) &&
         check_source(self_capture_is_undefined, 1) &&
         check_source(duplicate_handler_capture, 1) &&
@@ -880,7 +885,8 @@ static int check_handler_capture_semantics(void) {
         check_source(non_identifier_tuple_source_is_rejected, 1) &&
         check_source(invalid_tuple_target_keeps_every_source_owned, 1) &&
         check_source(tuple_transfer_alternative_branch_keeps_entry_ownership, 0) &&
-        check_source(tuple_transfer_on_one_path_blocks_both_after_join, 1);
+        check_source(tuple_transfer_on_one_path_blocks_left_after_join, 1) &&
+        check_source(tuple_transfer_on_one_path_blocks_right_after_join, 1);
 }
 static int check_malformed_nexus_and_argument_ast(void) {
     static const struct { ASTNodeType type; const char* message; } cases[] = {
