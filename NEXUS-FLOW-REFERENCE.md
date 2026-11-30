@@ -1649,9 +1649,15 @@ f:triple(value!i32)!i32 {
 v:triple_value = f:(value!i32) > value * 3;
 ~~~
 
-İlk biçim isimli fonksiyon tanımlar; ikinci biçim lambda ifadesidir. Lambda bir değişkene bağlanabilir ve callable bağlamında kullanılabilir.
+İlk biçim isimli fonksiyon tanımlar; ikinci biçim lambda ifadesidir. Lambda doğrudan ifade olarak çağrılabilir. Lambda'nın değişkende saklanması tek başına o değişkeni çağrılabilir callback yapmaz: lambda değerinin typed callback slot'a atanması ve `any` üzerinden çağrılması bu sürümde desteklenmez. Typed callback slot'ları isimli fonksiyon ve `exf` fonksiyon değerlerini kabul eder; parametre ve dönüş imzaları doğrulanır.
 
-## 20.5 Açık capture listesi
+## 20.5 Callable ve closure sınırı
+
+- İsimli fonksiyonlar typed callback değişkenlerine atanabilir, yeniden atanabilir ve bu değişkenler üzerinden çağrılabilir. Parametre adları/tipleri, gerekli parametre sayısı ve dönüş tipi callback imzasıyla uyumlu olmalıdır.
+- Lambda ifadeleri doğrudan çağrılabilir; konumsal/isimli argümanlar, varsayılan parametreler, argüman sayısı ve tipleri doğrulanır.
+- Lambda değerini typed callback değişkenine atamak veya inferred `any` binding üzerinden çağırmak bu sürümde geçersizdir. Saklanan lambda closure'ı yerel opaque değer olarak kalabilir; callable davranışı garanti edilmez.
+- Closure'ın çalışma zamanı ortamı, saklanan lambda üzerinden çağrı ve Codegen lowering henüz tanımlı değildir. Ownership/move capture da deterministik closure-drop sözleşmesi oluşana kadar desteklenmez.
+## 20.6 Açık capture listesi
 
 Lambda dış kapsamdan değişken kullanacaksa bunları capture listesinde açıkça bildirmelidir. Capture listesi, `f:` ile parametre listesinin arasına yazılır:
 
@@ -1663,7 +1669,7 @@ f:[value, &state](parametreler) { ... }
 İki capture türü vardır:
 
 - `[name]` — **değer yakalama**. Değişkenin değeri lambda oluşturulurken kopyalanır. Yakalanan değer lambda içinde bağımsız yerel değer olarak kullanılır. Yalnızca kopyalanabilir değerler yakalanabilir.
-- `[&name]` — **referans yakalama**. Lambda, dış kapsamdaki değişkene ödünç referansla erişir. İlk uygulama yalnızca lambda'nın aynı ifade içinde anında çağrıldığı biçimi kabul eder; böylece ödünç alma çağrı süresince yaşar. Saklanan, döndürülen veya başka şekilde kaçabilen closure'larda referans yakalama reddedilir.
+- `[&name]` — **referans yakalama**. Lambda, dış kapsamdaki değişkene ödünç referansla erişir. Anında çağrıda ödünç alma çağrı sonunda bırakılır. Saklanan yerel closure için yalnızca hedef binding'in tüm yakalanan kaynaklardan daha uzun yaşamadığı statik olarak kanıtlanabiliyorsa referans yakalama kabul edilir; döndürme, bilinmeyen fonksiyona aktarma, kopyalama veya başka kapsam dışına kaçış reddedilir.
 
 Birden fazla capture virgülle ayrılır. Capture listesinde aynı isim birden fazla kez bulunamaz. Lambda parametresi, aynı isimli dış değişkeni gölgeler; gölgelenen dış değişken için ayrıca capture gerekmez.
 
