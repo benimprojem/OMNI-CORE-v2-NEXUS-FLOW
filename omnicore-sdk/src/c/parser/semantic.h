@@ -76,6 +76,7 @@ struct Slot {
     SlotKind kind;
     int is_const;
     int is_moved;          /* Ownership transferred by TOKEN_RELOCATE. */
+    uint8_t is_handler;    /* Binding currently owns an active Nexus Handler capture. */
     ASTNode* relocation_origin; /* Original transfer site for an unused-destination warning. */
     uint8_t relocation_used; /* Set only by a successful value read, never by a write target. */
     uint32_t shared_borrow_count;
