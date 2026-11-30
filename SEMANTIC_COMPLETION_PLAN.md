@@ -1565,3 +1565,20 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Named thread payloads are a separate execution context despite sharing the enclosing function-depth counter during semantic traversal. Halt cleanup uses the payload capture-base scope to release all payload-local scopes and restores the declaring function's halt/loop/exit state afterward.
 - Regression coverage: statement and block Halt with allocations in outer and inner function scopes; both Halt forms inside nested named-thread payload scopes; caller allocation remains live and can be explicitly released after payload analysis.
 - Linux CTest passed on the exact implementation/test checkpoint; Windows, macOS, ASan/UBSan and Valgrind exact-head checks are pending at this note.
+
+
+#### SEM-009 — Zone/Area read-write flow contract (2026-11-30, IMPLEMENTED — CI PENDING)
+
+- Confirmed source syntax and direction:
+  - `source << zone_or_area`: read from the right-hand Zone/Area into the writable left-hand source target.
+  - `source >> zone_or_area`: write the left-hand source value into the right-hand Zone/Area.
+- Semantic validates the right operand as an `area` or `zone` handle for both operators. The read form (`<<`) additionally requires an assignable left expression (identifier, member, or index access).
+- Neither operator transfers or releases the handle's ownership. The handle remains live and follows the existing explicit-release / Halt cleanup rules.
+- Validation is performed only after both operands have been checked; no ownership state is mutated by these operators. This gives an all-or-nothing Semantic validation boundary.
+- Runtime copy atomicity is **not claimed**. Data type compatibility, transfer length/capacity, concurrent access/locking, and failure rollback need a defined runtime/backend contract before runtime atomicity can be promised.
+- Regression tests added for Area read, Zone write, missing right-hand handle, and non-writable read target. Exact-head CI is pending.
+- Relevant commits:
+  - `e03bfc1d97d1bac242b5a04ec920aa5d14b487cc` — Semantic direction/handle checks.
+  - `73f51321e5779299526e0b08cd8a724dd43c5315` — initial read/write tests.
+  - `b16ee29ef1534c00f33612fe71d1a1460710e54d` — test fixture cleanup.
+  - `d82cef2ab5c1459d65e5bd5e7e4fda96b22dbb0f` — syntax reference contract.
