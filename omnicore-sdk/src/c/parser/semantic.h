@@ -214,10 +214,10 @@ typedef struct {
     /* Appended to preserve offsets of the existing SemanticContext ABI fields. */
     uint32_t lambda_depth;
     uint32_t lambda_capture_base_depth;
-    const ASTLambda* active_lambda; /* Current closure for explicit outer-binding checks. */
     SemanticLoopControlFrame* active_loop;
     uint8_t control_flow_terminated;
     SemanticFunctionExitFrame* active_function_exit;
+    const ASTLambda* active_lambda; /* Appended: current closure for explicit outer-binding checks. */
 } SemanticContext;
 
 OCC_API void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_file_path);
