@@ -784,6 +784,13 @@ static int check_handler_capture_semantics(void) {
         "f:main() { v:a = area(64); (bundle) <- (a, 1); free(a); }";
     const char* captured_aggregate_safe_reference_rejected =
         "f:main() { v:owner!i32 = 1; (bundle) <- (&owner, 1); owner = 2; }";
+    const char* active_handler_can_stream_to_call =
+        "f:process(value!i32) {} f:main() { (hand) <- 7; (hand) -> process(hand); }";
+    const char* ordinary_binding_cannot_stream_as_handler =
+        "f:process(value!i32) {} f:main() { v:hand!i32 = 7; (hand) -> process(hand); }";
+    const char* relocated_handler_can_stream_from_new_owner =
+        "f:process(value!i32) {} f:main() { (hand) <- 7; "
+        "hand _> (next); (next) -> process(next); }";
     return check_source(captured_type_is_preserved, 0) &&
         check_source(self_capture_is_undefined, 1) &&
         check_source(duplicate_handler_capture, 1) &&
@@ -793,7 +800,10 @@ static int check_handler_capture_semantics(void) {
         check_source(captured_safe_reference_blocks_owner_mutation, 1) &&
         check_source(captured_shared_reference_copy_blocks_owner_mutation, 1) &&
         check_source(captured_aggregate_allocation_rejected, 1) &&
-        check_source(captured_aggregate_safe_reference_rejected, 1);
+        check_source(captured_aggregate_safe_reference_rejected, 1) &&
+        check_source(active_handler_can_stream_to_call, 0) &&
+        check_source(ordinary_binding_cannot_stream_as_handler, 1) &&
+        check_source(relocated_handler_can_stream_from_new_owner, 0);
 }
 static int check_malformed_nexus_and_argument_ast(void) {
     static const struct { ASTNodeType type; const char* message; } cases[] = {
