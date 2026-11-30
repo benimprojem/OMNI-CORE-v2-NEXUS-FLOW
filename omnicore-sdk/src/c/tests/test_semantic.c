@@ -826,6 +826,18 @@ static int check_handler_capture_semantics(void) {
     const char* relocated_handler_can_stream_from_new_owner =
         "f:process(value!i32) {} f:main() { (hand) <- 7; "
         "hand _> (next); (next) -> process(next); }";
+    const char* tuple_sources_transfer_together =
+        "f:process(left!i32,right!i32) {} "
+        "f:main() { v:left!i32 = 1; v:right!i32 = 2; "
+        "(left,right) -> process(left,right); echo(left); }";
+    const char* duplicate_tuple_source_is_rejected =
+        "f:process(left!i32,right!i32) {} "
+        "f:main() { v:left!i32 = 1; v:right!i32 = 2; "
+        "(left,left) -> process(left,right); }";
+    const char* non_identifier_tuple_source_is_rejected =
+        "f:process(left!i32,right!i32) {} "
+        "f:main() { v:left!i32 = 1; v:right!i32 = 2; "
+        "(left,1) -> process(left,right); }";
     return check_source(captured_type_is_preserved, 0) &&
         check_source(self_capture_is_undefined, 1) &&
         check_source(duplicate_handler_capture, 1) &&
@@ -843,7 +855,10 @@ static int check_handler_capture_semantics(void) {
         check_source(invalid_flow_target_keeps_source_owned, 1) &&
         check_source(alternative_branch_keeps_its_own_source_state, 0) &&
         check_source(flow_move_on_one_path_blocks_use_after_join, 1) &&
-        check_source(relocated_handler_can_stream_from_new_owner, 0);
+        check_source(relocated_handler_can_stream_from_new_owner, 0) &&
+        check_source(tuple_sources_transfer_together, 1) &&
+        check_source(duplicate_tuple_source_is_rejected, 1) &&
+        check_source(non_identifier_tuple_source_is_rejected, 1);
 }
 static int check_malformed_nexus_and_argument_ast(void) {
     static const struct { ASTNodeType type; const char* message; } cases[] = {
