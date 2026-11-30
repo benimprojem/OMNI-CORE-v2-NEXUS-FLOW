@@ -10536,13 +10536,6 @@ static void semantic_check_node(
                     "Lambda uses outer variable '%s' without explicitly capturing it.",
                     id->name ? id->name : "<unnamed>");
                 report_error(ctx,node,ERR_SEMANTIC_TYPE_MISMATCH,capture_message);
-            } else if (resolved && ctx->lambda_depth != 0u &&
-                (uint32_t)resolved->depth <= ctx->lambda_capture_base_depth &&
-                (resolved->allocation_identity != 0u ||
-                 semantic_type_contains_safe_reference(
-                     ctx, resolved->type_name, 0u))) {
-                report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
-                    "Lambda cannot capture an allocation-derived handle or safe reference because its closure has no verified lifetime/ownership contract.");
             } else if (resolved &&
                 ctx->borrow_operand_depth == 0u &&
                 ctx->assignment_target_depth == 0u &&
@@ -14601,8 +14594,7 @@ static void semantic_prepare_lambda_captures(
             continue;
         }
         source=find_slot(ctx,capture->name);
-        if (!source || source->kind!=SLOT_VAR ||
-            (uint32_t)source->depth>ctx->lambda_capture_base_depth) {
+        if (!source || source->kind!=SLOT_VAR) {
             report_error(ctx,current,ERR_SEMANTIC_UNDEFINED,
                 "Lambda capture must name a variable in an enclosing lexical scope.");
             continue;
