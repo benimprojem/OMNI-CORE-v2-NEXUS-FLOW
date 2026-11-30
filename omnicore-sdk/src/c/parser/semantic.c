@@ -14638,6 +14638,7 @@ static void semantic_prepare_lambda_captures(
             capture->by_reference ? 1 : source->is_const,
             source->type_name,current,1,0,0,0u);
         if (!binding) {
+            semantic_set_result_error(ctx,SEMANTIC_RESULT_OUT_OF_MEMORY);
             report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
                 "Unable to allocate lambda capture binding.");
             continue;
@@ -14649,6 +14650,8 @@ static void semantic_prepare_lambda_captures(
             char* borrow_path=semantic_duplicate(ctx,"");
             if (!borrow_path || !semantic_install_borrow_origin(
                     ctx,binding,source,1u,borrow_path)) {
+                if (!borrow_path)
+                    semantic_set_result_error(ctx,SEMANTIC_RESULT_OUT_OF_MEMORY);
                 free(borrow_path);
                 report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
                     "Unable to establish the immediate lambda reference-capture borrow.");
@@ -14682,6 +14685,7 @@ static void semantic_prepare_lambda_captures(
                 binding->param_types[parameter_index]=semantic_duplicate(
                     ctx,source->param_types[parameter_index]);
                 if (!binding->param_types[parameter_index]) {
+                    semantic_set_result_error(ctx,SEMANTIC_RESULT_OUT_OF_MEMORY);
                     report_error(ctx,current,ERR_SEMANTIC_TYPE_MISMATCH,
                         "Unable to copy a captured callback parameter type.");
                     break;
