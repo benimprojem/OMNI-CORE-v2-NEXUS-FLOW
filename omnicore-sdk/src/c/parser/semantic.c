@@ -9,6 +9,8 @@
 #include "../semantic/semantic_import_environment.h"
 
 static int semantic_slot_is_nominal_type(const Slot* slot);
+static int semantic_lambda_has_capture(const ASTLambda* lambda, const char* name);
+static void semantic_prepare_lambda_captures(SemanticContext* ctx, ASTLambda* lambda);
 static void semantic_validate_intr_intrinsic(SemanticContext* ctx, ASTNode* node);
 static void semantic_release_all_allocations(SemanticContext* ctx);
 static void semantic_release_scope_allocations(
