@@ -760,11 +760,20 @@ C Parser statement Halt için `AST_NEXUS_HALT`, blok kapanışındaki `}?;` içi
 >  Ternary kontrole benzer: Başarılı ise sola, başarısız ise akış sağa kayar.
 >  Bu listede geçen `null` artık ayrı bir literal tokenıdır ve null pointer değerini ifade eder. `none` henüz literal değildir; Option/Maybe türünün boş varyantı ayrıca tanımlanmalıdır. `null` değerinin yalnızca nullable pointer hedeflerine atanması Semantic doğrulamasında zorunlu kılınacaktır.
 ```
-# Hata Saptırmalı Akış,  Hatayı işlemek için Hata işleme bloğuna iletir. 
+# Hata Saptırmalı Akış, hatayı işleme bloğuna iletir.
 (h) <- file.open("a.txt",r) ?-> (e){ echo(e); };
 (h) -> process(h);
 
+# Başarılı akış sahipliği devreder; hand artık kullanılamaz.
+v:hand!i32 = 7;
+(hand) -> consume(hand);
+# echo(hand); # Semantic hatası: hand moved durumundadır.
+
+# Hedef çağrı tipi uyuşmazsa sahiplik devri yapılmaz.
+
 ```
+
+`->` sol taraftaki yerel binding'in sahipliğini hedef çağrı/işlem bloğuna aktarır. Semantic hedefi doğrulamadan binding'i moved yapmaz. Bu aşamada tekil identifier kaynak aktarımı doğrulanır; `(in, out)` gibi tuple/çoklu kaynak aktarımının sahiplik doğrulaması henüz tamamlanmamıştır.
 
 **ÖRNEK AKIŞ (SAMPLE FLOW)**
 
@@ -1303,7 +1312,7 @@ Database.memory.clear();
 
 ### 5.5 Relocate (`_>`)
 
-Relocate operatörünün normatif davranışı Bölüm 4.1.1'de tanımlanır. `_>` kaynak kod konumundan ilerideki başka bir kapsamda tanımlanacak Handler masasına veri ve sahiplik yönlendirir; yürütme sırasını değiştirmez.
+Relocate operatörünün normatif davranışı Bölüm 4.1.1'de tanımlanır. `_>` kaynak kod konumundan ilerideki başka bir kapsamda tanımlanacak Handler masasına veri ve sahiplik yönlendirir; yürütme sırasını değiştirmez. Başarılı relocation sonrasında eski kaynak binding kullanılamaz. `->` ile işlem akışına aktarma ve `_>` ile başka masaya relocation ayrı işlemlerdir.
 
 ### 5.6 Named Thread Block
 
