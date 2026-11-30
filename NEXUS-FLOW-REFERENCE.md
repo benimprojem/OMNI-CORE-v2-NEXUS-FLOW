@@ -1681,12 +1681,12 @@ f:main() {
     v:offset!i32 = 5;
 
     # base değeri kopyalanır; lambda dışındaki base değişse de kopya değişmez.
-    v:add_base = f:[base](value!i32) > base + value;
+    v:add_base = (f:[base](value!i32) > base + value)(2);
 
     # Referans yalnızca anında çağrılan lambda süresince ödünç alınır.
     v:add_offset = (f:[&offset](value!i32) > offset + value)(3);
 
-    v:a = add_base(2);
+    v:a = add_base;
     v:b = add_offset;
 }
 ~~~
@@ -1706,12 +1706,12 @@ Aşağıdaki kullanımlar geçersizdir:
 
 ~~~nxf
 v:bad = f:() > outer_value;       # Dış değişken capture edilmedi.
-v:bad = f:[&local]() > local;    # Saklanan closure referans yakalayamaz.
+v:bad = f:[&local]() > local;    # local closure, local değişkenden daha uzun yaşayamaz.
 v:bad = f:[buffer]() > addr(buffer); # Allocation handle sıradan kopya ile yakalanamaz.
 v:bad = f:[x, x]() > x;          # Yinelenen capture.
 ~~~
 
-Allocation/ownership handle'ları bu sürümde değer veya referans capture ile taşınamaz. Lambda'ya sahiplik devri ve closure yok edilirken kaynak temizliği, ayrı ve deterministik bir ownership/closure-drop sözleşmesi gerektirir; bu özellik bu aşamada desteklenmez. Referans yakalamanın hedef kuralı kaynak yaşam süresini statik olarak kanıtlamaktır. İlk güvenli alt küme yalnızca anında çağrılan lambda'ları kabul eder; saklanan veya kaçabilen closure'larda `[&name]` reddedilir.
+Allocation/ownership handle'ları bu sürümde değer veya referans capture ile taşınamaz. Lambda'ya sahiplik devri ve closure yok edilirken kaynak temizliği, ayrı ve deterministik bir ownership/closure-drop sözleşmesi gerektirir; bu özellik bu aşamada desteklenmez. Referans yakalamanın hedef kuralı kaynak yaşam süresini statik olarak kanıtlamaktır. İlk güvenli alt küme anında çağrıyı ve kaynaklarından daha uzun yaşamayacağı kanıtlanan yerel closure'ı kabul eder; kaynak yaşam süresi kanıtlanamayan veya kapsam dışına kaçabilen closure'larda `[&name]` reddedilir.
 
 
 
