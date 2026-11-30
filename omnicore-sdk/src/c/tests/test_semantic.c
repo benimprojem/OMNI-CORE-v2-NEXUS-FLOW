@@ -2114,6 +2114,9 @@ static int check_shift_operator_semantics(void) {
     const char* invalid_read_target =
         "f:main() { v:memory = zone(8); 7 << memory; "
         "release(addr(memory)); }";
+    const char* invalid_immutable_read_target =
+        "f:main() { m:source!u8 = 0; v:memory = area(8); "
+        "source << memory; release(addr(memory)); }";
     return check_source(valid_u8_shift_at_width, 0) &&
         check_source(valid_wide_shift_count, 0) &&
         check_source(invalid_fixed_bit_vector_shift, 1) &&
@@ -2126,7 +2129,8 @@ static int check_shift_operator_semantics(void) {
         check_source(valid_zone_write, 0) &&
         check_source(invalid_read_without_handle, 1) &&
         check_source(invalid_write_without_handle, 1) &&
-        check_source(invalid_read_target, 1);
+        check_source(invalid_read_target, 1) &&
+        check_source(invalid_immutable_read_target, 1);
 }
 
 static uint32_t semantic_test_pointer_node_id(
