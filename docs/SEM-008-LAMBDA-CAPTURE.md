@@ -1,6 +1,6 @@
 # SEM-008 — Lambda Capture Contract
 
-**Status:** Parser/AST, Semantic value capture, immediate-call reference capture, same-or-shorter-scope local reference-capturing closure storage, direct escape rejection, and direct lambda-call argument validation are implemented. Conditional creation/rebinding of closures, aggregate/indirect storage, and full SEM-008 verification remain open. Runtime/codegen closure materialization is not claimed at this Semantic stage.  
+**Status:** Parser/AST, Semantic value capture, immediate-call reference capture, same-or-shorter-scope local reference-capturing closure storage, direct escape rejection, and direct lambda-call argument validation are implemented. Conditional creation/rebinding of closures, aggregate/indirect storage, and full SEM-008 verification remain open. Runtime/codegen closure materialization is not claimed at this Semantic stage. Lambda expressions still have the current `any` expression annotation; this increment validates local storage lifetime, not inferred callback-signature compatibility or invocation through a stored lambda variable.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## Goals
