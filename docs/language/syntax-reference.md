@@ -1369,14 +1369,28 @@ f:main() {
     # Closure saklama: borrow, closure binding'inin kapsamı sonuna kadar sürer.
     v:stored = f:[&scale]() > scale;
 
+    # Birden fazla referans capture: her iki borrow da closure ömrünce tutulur.
+    v:combined = f:[&base, &scale]() > base * scale;
+
     # Boş liste: dış değişken kullanımı yoktur.
     v:constant = f:[]() > 42;
+
+    {
+        # İç scope closure: base/scale borrow'ları bu blok sonunda bırakılır.
+        v:short_lived = f:[&base, &scale]() > base + scale;
+    }
+    # short_lived sona erdi; base ve scale yeniden değiştirilebilir.
+    base = 12;
+    scale = 4;
 }
 ```
 
 Kurallar:
 - `[name]` yalnızca kopyalanabilir normal değerler içindir; lambda kendi yerel binding'ini kullanır ve dış değişkenin sonraki değişikliklerinden etkilenmez.
 - `[&name]` salt-okunur ödünç alır. Doğrudan/anında çağrıda kullanılabilir. Ayrıca `v:callback = f:[&name]() > ...;` biçiminde, yakalanan değişkenle aynı veya daha kısa ömürlü bir binding bildiriminin initializer'ında saklanabilir. Bu durumda borrow, `callback` değişkeninin kapsamı bitene kadar sürer. Closure döndürülemez, başka değişkene kopyalanamaz/atanamaz ve fonksiyona argüman olarak geçirilemez. Daha uzun ömürlü veya dolaylı depolama reddedilir. Closure yaşadığı sürece yakalanan değişken değiştirilemez; closure kapsamı bittiğinde borrow serbest bırakılır.
+- Bir closure birden fazla `&name` yakalayabilir. Her capture ayrı borrow origin olarak izlenir; closure binding'i sona erdiğinde tüm origin'ler bırakılır. Kaynaklardan herhangi birinin ömrü closure binding'inden kısa ise saklama reddedilir.
+- Closure yalnızca doğrudan bir değişken bildiriminin initializer'ında saklanabilir. Tuple/array/struct/Map/başka ifade içine sararak saklamak dolaylı depolamadır ve reddedilir.
+- Kontrol akışı birleşiminde closure'ın var olabileceği herhangi bir devam yolunda capture borrow'u aktifse, birleşim sonrasında kaynak üzerinde yazma engellenir. Closure'ın sona erdiği bütün yollar kanıtlanmadan borrow erken bırakılmaz.
 - Aynı isim capture listesinde birden fazla yazılamaz. Lambda parametresi dış isimle çakışıyorsa parametre yerel gölgeleme yapar; ayrıca capture listesine eklenmemelidir.
 - Allocation handle, sahiplik taşıyan değer ve safe-reference değeri normal value/reference capture ile kopyalanamaz. Sahiplik/move capture ve closure temizliği bu aşamanın kapsamı dışındadır.
 - İç içe lambda dış lambda'nın capture'ını otomatik devralmaz; her lambda kendi kullandığı dış isimleri açıkça capture etmelidir.
@@ -1388,6 +1402,7 @@ v:implicit = f:() > outer;              # örtük capture
 v:copy = stored;                       # referans capture içeren closure kopyalanamaz
 ret stored;                             # referans capture içeren closure döndürülemez
 v:pair = (stored, 1);                   # tuple/aggregate içine gizlenemez
+consume(stored);                        # escape sözleşmesi olmayan çağrıya geçirilemez
 v:duplicate = f:[x, x]() > x;           # yinelenen capture
 v:resource = f:[buffer_handle]() > 1;   # sahiplik handle'ını kopyalama
 ```
