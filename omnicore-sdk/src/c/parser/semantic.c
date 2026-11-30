@@ -11,6 +11,9 @@
 static int semantic_slot_is_nominal_type(const Slot* slot);
 static int semantic_lambda_has_capture(const ASTLambda* lambda, const char* name);
 static void semantic_prepare_lambda_captures(SemanticContext* ctx, ASTLambda* lambda);
+static void semantic_validate_lambda_call_arguments(
+    SemanticContext* ctx, ASTNode* call_node, ASTLambda* lambda, ASTNode* arguments
+);
 static void semantic_validate_intr_intrinsic(SemanticContext* ctx, ASTNode* node);
 static void semantic_release_all_allocations(SemanticContext* ctx);
 static void semantic_release_scope_allocations(
@@ -13157,6 +13160,10 @@ static void semantic_check_node(
                     }
                 }
             }
+            if (call->callee && call->callee->type == AST_LAMBDA) {
+                semantic_validate_lambda_call_arguments(
+                    ctx,node,(ASTLambda*)call->callee,call->args);
+            }
             semantic_validate_spawn_call(ctx, node, call);
             if (is_thread_copy_call) {
                 if (!call->args || call->args->next) {
@@ -14682,6 +14689,69 @@ static void semantic_prepare_lambda_captures(
             }
         }
     }
+}
+
+static void semantic_validate_lambda_call_arguments(
+    SemanticContext* ctx, ASTNode* call_node, ASTLambda* lambda,
+    ASTNode* arguments
+) {
+    ASTNode* parameter;
+    ASTFuncDecl declaration;
+    Slot function_slot;
+    char** parameter_types=NULL;
+    uint32_t parameter_count=0u;
+    uint32_t required_count=0u;
+    uint32_t parameter_index=0u;
+    int saw_default=0;
+    int is_variadic=0;
+    if(!ctx || !call_node || !lambda) return;
+    for(parameter=lambda->params;parameter;parameter=parameter->next) {
+        if(parameter->type==AST_VARIADIC_PARAM) {
+            is_variadic=1;
+            break;
+        }
+        if(parameter->type!=AST_VAR_DECL) continue;
+        ++parameter_count;
+        if(((ASTVarDecl*)parameter)->initializer) saw_default=1;
+        else if(!saw_default) ++required_count;
+    }
+    if(parameter_count>(uint32_t)INT_MAX ||
+       (size_t)parameter_count>SIZE_MAX/sizeof(*parameter_types)) {
+        report_error(ctx,call_node,ERR_SEMANTIC_ARG_COUNT,
+            "Inline lambda parameter count exceeds the supported call limit.");
+        return;
+    }
+    if(parameter_count) {
+        parameter_types=(char**)semantic_callocate(
+            ctx,(size_t)parameter_count,sizeof(*parameter_types));
+        if(!parameter_types) {
+            semantic_set_result_error(ctx,SEMANTIC_RESULT_OUT_OF_MEMORY);
+            report_error(ctx,call_node,ERR_SEMANTIC_TYPE_MISMATCH,
+                "Unable to allocate inline lambda call signature.");
+            return;
+        }
+        for(parameter=lambda->params;parameter;parameter=parameter->next) {
+            if(parameter->type==AST_VARIADIC_PARAM) break;
+            if(parameter->type!=AST_VAR_DECL) continue;
+            parameter_types[parameter_index++]=
+                ((ASTVarDecl*)parameter)->type_name;
+        }
+    }
+    memset(&declaration,0,sizeof(declaration));
+    declaration.base.type=AST_FUNC_DECL;
+    declaration.name=(char*)"<lambda>";
+    declaration.params=lambda->params;
+    memset(&function_slot,0,sizeof(function_slot));
+    function_slot.name=(char*)"<lambda>";
+    function_slot.kind=SLOT_FUNC;
+    function_slot.declaration_node=(ASTNode*)&declaration;
+    function_slot.param_count=(int)parameter_count;
+    function_slot.required_param_count=(int)required_count;
+    function_slot.is_variadic=is_variadic;
+    function_slot.param_types=parameter_types;
+    semantic_validate_call_arguments(
+        ctx,call_node,&function_slot,arguments,0u);
+    free(parameter_types);
 }
 
 void semantic_check(SemanticContext* ctx, ASTNode* node) {
