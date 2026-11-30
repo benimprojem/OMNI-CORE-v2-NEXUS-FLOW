@@ -2115,7 +2115,7 @@ static int check_shift_operator_semantics(void) {
         "f:main() { v:memory = zone(8); 7 << memory; "
         "release(addr(memory)); }";
     const char* invalid_immutable_read_target =
-        "f:main() { m:source!u8 = 0; v:memory = area(8); "
+        "f:main() { m:source = 0; v:memory = area(8); "
         "source << memory; release(addr(memory)); }";
     return check_source(valid_u8_shift_at_width, 0) &&
         check_source(valid_wide_shift_count, 0) &&
