@@ -1585,3 +1585,14 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 
 - Follow-up hardening: immutable read targets and targets with overlapping active borrows are rejected using the existing Semantic lvalue/borrow checks. Regression coverage includes immutable targets.
 - Additional implementation/test commits: `d33d664563926daab5c000eca4dc0e182bbb019e` and `f576d547b47af49797e0da2d13eb4f999df4129b`.
+
+
+#### SEM-009-F04 — Immutable read-target test fixture syntax (2026-11-30, FIXED)
+
+- **Severity:** Minor (test fixture; no compiler behavior defect established).
+- **File:** `omnicore-sdk/src/c/tests/test_semantic.c`, `check_shift_operator_semantics`.
+- **Reproduction:** the negative immutable-target case used `m:source!u8 = 0`, which the Parser rejects because immutable declarations use inferred form `m:name = expression` in the current syntax.
+- **Observed:** CI failed in the combined semantic test executable because the fixture failed during parsing, before the intended immutable-target Semantic assertion.
+- **Fix:** changed the fixture to `m:source = 0`; the Semantic case now reaches the intended `<<` immutable-target check.
+- **Commit:** `40fba3e78e25c3768af77eabbcf0a17f9bc6dbca`.
+- **Verification:** corrected exact-head CI pending.
