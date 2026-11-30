@@ -4140,6 +4140,10 @@ static int check_lambda_capture_lifetime_semantics(void) {
         "v:outer = f:[value]() > f:() > value; }";
     const char* direct_lambda_call_validates_argument_type =
         "f:main() { v:result = (f:(value!i32) > value)(1); }";
+    const char* direct_lambda_call_accepts_named_arguments =
+        "f:main() { v:result = (f:(left!i32,right!i32) > left + right)(right:2,left:1); }";
+    const char* direct_lambda_call_uses_default_parameters =
+        "f:main() { v:result = (f:(left!i32,right:2) > left + right)(1); }";
     const char* direct_lambda_call_rejects_argument_type =
         "f:main() { v:result = (f:(value!i32) > value)(\"wrong\"); }";
     const char* direct_lambda_call_rejects_missing_argument =
@@ -4182,6 +4186,8 @@ static int check_lambda_capture_lifetime_semantics(void) {
         check_source(nested_lambda_requires_its_own_capture, 0) &&
         check_source(nested_lambda_does_not_capture_implicitly, 1) &&
         check_source(direct_lambda_call_validates_argument_type, 0) &&
+        check_source(direct_lambda_call_accepts_named_arguments, 0) &&
+        check_source(direct_lambda_call_uses_default_parameters, 0) &&
         check_source(direct_lambda_call_rejects_argument_type, 1) &&
         check_source(direct_lambda_call_rejects_missing_argument, 1) &&
         check_source(direct_lambda_call_rejects_extra_argument, 1) &&
