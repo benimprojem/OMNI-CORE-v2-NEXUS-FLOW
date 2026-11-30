@@ -1052,7 +1052,7 @@ f:main() {
 }?;
 ~~~
 
-}?; bir blok kapanışına eklenerek o blok için halt davranışı belirtir. Normal statement biçimindeki ?; ile aynı kullanım değildir.
+}?; bir blok kapanışına eklenir; `?;` ile aynı yürütme-bağlamı cleanup davranışını uygular. Farkları cleanup kapsamı değil, sözdizimindeki konumlarıdır.
 
 ## 13.6 Hatalı blok
 
@@ -1364,7 +1364,7 @@ exit programdan çıkmak için kullanılır. Parametrenin anlamı çalışma ort
 ?;
 ~~~
 
-?; Nexus Flow halt biçimidir. Blok kapanışına eklenen }?; ile karıştırılmamalıdır; block-halt biçimi Bölüm 13.5'te açıklanır.
+`?;` Nexus Flow halt biçimidir. `}?;` ile aynı yürütme-bağlamı cleanup davranışına sahiptir; fark yalnızca yazım konumudur. Block-halt biçimi Bölüm 13.5'te açıklanır.
 
 ## 17.6 Defer
 
@@ -2462,7 +2462,7 @@ Masa üzerinden akış kaynağı sonraki işleme aktarır. Başarılı `->` akı
 }?; 
 ~~~
 
-`?;` yürütme bağlamındaki etkin masa/kaynak sahipliklerini sonlandıran halt biçimidir. Normal bir statement olarak yazılır.
+`?;` mevcut yürütme bağlamındaki tüm etkin masa/kaynak sahipliklerini sonlandırır. Semantic cleanup, yalnızca bulunduğu lexical scope'u değil, o yürütme bağlamının tüm function-frame allocation'larını kapsar; global veya çağıran frame'e ait allocation'lar etkilenmez. Normal bir statement olarak yazılır.
 
 ## 27.5 Block Halt: `}?;`
 
@@ -2472,7 +2472,7 @@ Masa üzerinden akış kaynağı sonraki işleme aktarır. Başarılı `->` akı
 }?; 
 ~~~
 
-`}?;` blok kapanışına eklenen halt biçimidir. Normal `?;` ile aynı halt davranışını blok kapanışında ifade eder; lexical scope'u daraltan yeni bir blok oluşturmaz.
+`}?;` blok kapanışına eklenen halt biçimidir. Normal `?;` ile aynı function-frame cleanup davranışını uygular; yalnızca kapanan bloğun allocation'larıyla sınırlı değildir ve lexical scope'u daraltan yeni bir blok oluşturmaz.
 
 ## 27.6 Masa ile fonksiyon çağrısı
 
@@ -3121,7 +3121,7 @@ defer {
 - Serbest bırakma sonrasında aynı allocation’a bağlı tüm pointer/handle alias’ları geçersizdir.
 - free(resource) eski yazım olarak geriye dönük uyumluluk için korunur; yeni kodda release(addr(resource)) tercih edilir.
 - Her area/zone allocation'ı her kontrol akışı yolunda açıkça kapatılmalıdır. Normal `}` kapsam kapanışı tek başına release değildir ve canlı allocation varsa Semantic hatası üretir.
-- `?;` mevcut tablonun allocation'larını, `}?;` ise hemen önce kapanan bloğun allocation'larını sonlandırır; bu işlemler dış kapsamın sahip olduğu allocation'ları kapatmaz.
+- `?;` ve `}?;` mevcut execution frame'in tüm lexical scope'larındaki allocation'ları sonlandırır. Global ve çağıran execution frame'e ait allocation'lar korunur. Named thread payload içindeki Halt yalnızca payload scope'larını temizler; onu tanımlayan fonksiyonun kaynaklarını kapatmaz.
 - Koşullu dallar birleşirken bir allocation herhangi bir devam yolunda hâlâ canlıysa kayıt korunur; o kimlik tüm yollarda kesin canlı değilse kullanımı ve yeniden serbest bırakılması reddedilir.
 - `ret` bir çıkış kenarıdır. Daha sonraki satırlardaki cleanup, dönüş yolundaki açık allocation'ı kapatmış sayılmaz.
 - `break` ve `continue` yalnızca geçerli loop yolunu/iterasyonunu sonlandırır; allocation durumu loop'un sıfır veya daha çok kez çalışabilen devam yollarıyla birlikte değerlendirilir.
