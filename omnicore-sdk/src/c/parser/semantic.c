@@ -2272,7 +2272,6 @@ typedef struct SemanticReferenceInitEntry {
     uint8_t is_initialized;
     uint8_t is_nullable;
     uint8_t is_moved;
-    uint8_t is_handler;
     uint8_t allocation_is_base;
     ASTNode* callable_declaration;
     Slot* borrow_origin;
@@ -2472,7 +2471,6 @@ static int semantic_reference_init_snapshot_capture(
             snapshot->entries[index].is_initialized = slot->is_initialized;
             snapshot->entries[index].is_nullable = slot->is_nullable;
             snapshot->entries[index].is_moved = slot->is_moved;
-            snapshot->entries[index].is_handler = slot->is_handler;
             snapshot->entries[index].allocation_is_base = slot->allocation_is_base;
             snapshot->entries[index].callable_declaration =
                 slot->callable_declaration;
@@ -2603,7 +2601,6 @@ static void semantic_reference_init_snapshot_restore_take(
         slot->is_initialized = snapshot->entries[index].is_initialized;
         slot->is_nullable = snapshot->entries[index].is_nullable;
         slot->is_moved = snapshot->entries[index].is_moved;
-        slot->is_handler = snapshot->entries[index].is_handler;
         slot->allocation_is_base = snapshot->entries[index].allocation_is_base;
         slot->allocation_identity =
             snapshot->entries[index].allocation_identity;
@@ -2709,7 +2706,6 @@ static void semantic_reference_init_snapshot_restore(
         slot->is_initialized = snapshot->entries[index].is_initialized;
         slot->is_nullable = snapshot->entries[index].is_nullable;
         slot->is_moved = snapshot->entries[index].is_moved;
-        slot->is_handler = snapshot->entries[index].is_handler;
         slot->allocation_is_base = snapshot->entries[index].allocation_is_base;
         slot->allocation_identity =
             snapshot->entries[index].allocation_identity;
@@ -2840,10 +2836,6 @@ static int semantic_reference_init_snapshot_merge(
                 right->entries[index].is_initialized);
             merged.entries[index].is_moved = (uint8_t)(
                 merged.entries[index].is_moved || right->entries[index].is_moved);
-            /* A binding is a Handler after a join only if every incoming
-               path still carries the Handler identity. */
-            merged.entries[index].is_handler = (uint8_t)(
-                merged.entries[index].is_handler && right->entries[index].is_handler);
             merged.entries[index].allocation_is_base = (uint8_t)(
                 merged.entries[index].allocation_is_base &&
                 right->entries[index].allocation_is_base);
@@ -11525,7 +11517,6 @@ static void semantic_check_node(
                 /* The captured expression has already been evaluated; the
                    newly created Handler binding is initialized immediately. */
                 handler_slot->is_initialized = 1u;
-                handler_slot->is_handler = 1u;
                 /* A Handler capture stores the evaluated value. If that value
                    is an allocation-backed handle/address, keep the same
                    identity and base status so free(), stale-use and scope
@@ -11553,25 +11544,25 @@ static void semantic_check_node(
                     "Nexus pipe requires both left and right operands.");
                 break;
             }
-            semantic_check(ctx, pipe->left);
-            if (pipe->op == TOKEN_RSHIFT) {
-                Slot* handler_slot = pipe->left->type == AST_IDENTIFIER
+            {
+                int errors_before_flow = ctx->error_count;
+                Slot* source_slot = pipe->left->type == AST_IDENTIFIER
                     ? find_slot(ctx, ((ASTIdentifier*)pipe->left)->name)
                     : NULL;
-                if (handler_slot && !handler_slot->is_moved &&
-                    !handler_slot->is_handler) {
-                    report_error(ctx, pipe->left,
-                        ERR_SEMANTIC_TYPE_MISMATCH,
-                        "Stream-out '->' requires an active Handler binding created by '<-'.");
-                } else if (!handler_slot &&
-                           pipe->left->type != AST_IDENTIFIER) {
-                    report_error(ctx, pipe->left,
-                        ERR_SEMANTIC_TYPE_MISMATCH,
-                        "Stream-out '->' requires a Handler identifier on its left side.");
+                semantic_check(ctx, pipe->left);
+                semantic_check(ctx, pipe->right);
+                if (pipe->catch_block)
+                    semantic_check(ctx, pipe->catch_block);
+                /* TOKEN_PIPE is the success-flow spelling '->'. The source
+                   remains readable while its processing target is checked;
+                   ownership transfers only when the whole flow is valid. */
+                if (pipe->op == TOKEN_PIPE && source_slot &&
+                    source_slot->kind == SLOT_VAR &&
+                    !source_slot->is_moved &&
+                    ctx->error_count == errors_before_flow) {
+                    source_slot->is_moved = 1;
                 }
             }
-            semantic_check(ctx, pipe->right);
-            if (pipe->catch_block) semantic_check(ctx, pipe->catch_block);
             break;
         }
 
