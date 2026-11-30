@@ -110,6 +110,7 @@ struct Slot {
     const ASTNode* fast_exec_owner; /* Non-owning FASTEXEC block that owns ASM labels. */
     uint32_t type_id;
     SemanticFunctionAllocationAlternative* allocation_alternatives; /* Correlated interprocedural free-effect paths. */
+    uint8_t has_borrowed_closure_capture; /* This closure keeps one or more outer shared borrows alive. */
     struct Slot* next;
 };
 
