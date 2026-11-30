@@ -153,7 +153,7 @@ static int check_relocation_borrow_state_transfer(void) {
         "f:main() { v:outer = area(8); free(outer); "
         "{ v:inner = area(16); inner _> (outer); } free(outer); }";
     const char* inner_reference_cannot_outlive_its_owner_after_move =
-        "f:main() { v:outer_owner!i32 = 0; &outer!i32 = &outer_owner; "
+        "f:main() { v:outer!i32 = 0; "
         "{ v:inner_owner!i32 = 1; &inner!i32 = &inner_owner; "
         "inner _> (outer); } }";
     return check_source(shared_reference_binding_move, 0) &&
