@@ -1,6 +1,6 @@
 # SEM-008 — Lambda Capture Contract
 
-**Status:** Parser/AST, Semantic value capture, immediate-call reference capture, same-or-shorter-scope local reference-capturing closure storage, direct escape rejection, and direct lambda-call argument validation are implemented. Conditional creation/rebinding of closures, aggregate/indirect storage, and full SEM-008 verification remain open. Runtime/codegen closure materialization is not claimed at this Semantic stage. Lambda expressions still have the current `any` expression annotation; this increment validates local storage lifetime, not inferred callback-signature compatibility or invocation through a stored lambda variable.  
+**Status:** Parser/AST, Semantic value capture, immediate-call reference capture, same-or-shorter-scope direct reference-capturing closure storage, direct escape rejection, and direct lambda-call argument validation are implemented. Conditional creation/rebinding of closures, aggregate/indirect storage, and full SEM-008 verification remain open. Runtime/codegen closure materialization is not claimed at this Semantic stage. Lambda expressions still have the current `any` expression annotation; this increment validates local storage lifetime, not inferred callback-signature compatibility or invocation through a stored lambda variable.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## Goals
@@ -67,7 +67,7 @@ v:duplicate = f:[x, x]() > x;       # duplicate capture
 v:resource = f:[area_handle]() > 1; # ownership handle cannot be copied
 ```
 
-Target rule: a reference-capturing closure must not outlive the referenced binding. Current implementation accepts immediate invocation and direct local-initializer storage only when the captured owner has an equal or longer lexical lifetime than the destination. Borrow origins are attached to the destination Slot; return, copy, reassignment, and callback argument escape are rejected. Indirect storage and control-flow merges remain closed.
+Target rule: a reference-capturing closure must not outlive the referenced binding. Current implementation accepts immediate invocation and direct binding-initializer storage only when the captured owner has an equal or longer lexical lifetime than the destination. Borrow origins are attached to the destination Slot; return, copy, reassignment, and callback argument escape are rejected. Indirect storage and control-flow merges remain closed.
 
 ## Implementation order
 
@@ -76,7 +76,7 @@ Target rule: a reference-capturing closure must not outlive the referenced bindi
 3. In Semantic, resolve each capture against the enclosing scope before entering the lambda-local scope; reject missing/duplicate/non-capturable bindings.
 4. Materialize `[name]` as an independent copied binding in the lambda scope.
 5. Reject unlisted outer-scope identifier use. Keep lambda parameters local and shadowing. Preserve callback signature metadata when capturing function values.
-6. Allow `[&name]` in a direct local declaration initializer only when the captured owner outlives the destination; attach every capture origin to the destination Slot's shared-borrow graph.
+6. Allow `[&name]` in a direct binding initializer only when the captured owner outlives the destination; attach every capture origin to the destination Slot's shared-borrow graph.
 7. Reject direct return, copy, reassignment, and callback-argument escape for closures with reference captures. Keep aggregate/indirect storage and branch-merge propagation disabled until separately modeled.
 8. Parser, AST ownership/destruction, Semantic positive/negative, OOM, and cross-platform CI regressions for the supported subset must remain green.
 
@@ -107,7 +107,7 @@ The origin set must be copied, merged, and destroyed with the same rigor as exis
 
 - Value capture sees the creation-time value even if the outer binding later changes.
 - Immediate reference capture observes the original binding; the borrow is released at invocation end.
-- Local reference-capturing closure storage is accepted only in a direct initializer with a safe lexical lifetime; return, copy, reassignment, tuple/aggregate storage, and call-argument escape are rejected. Branch snapshots preserve the marker conservatively. Reference capture is immutable in this phase.
+- Reference-capturing closure storage is accepted only in a direct binding initializer with a safe lexical lifetime; return, copy, reassignment, tuple/aggregate storage, and call-argument escape are rejected. Branch snapshots preserve the marker conservatively. Reference capture is immutable in this phase.
 - Empty list rejects any outer variable reference.
 - Duplicate and unresolved capture entries fail with source-located diagnostics.
 - Lambda parameter shadowing does not require a capture.
