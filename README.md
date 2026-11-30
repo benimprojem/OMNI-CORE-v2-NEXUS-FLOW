@@ -37,7 +37,7 @@ Derleyicinin güncel geliştirme yönü ve çalışma durumu aşağıdaki kök b
 - [Mevcut pipeline geçiş denetimi](PIPELINE_MIGRATION_AUDIT.md)
 - [Derleyici kaynak ve kapasite sınırları](COMPILER_RESOURCE_LIMITS.md)
 
-**Semantic aşama durumu (2026-11-29):** SEM-005 Pointer/Reference/Borrow/Lifetime/Initialization ve SEM-006 Struct/Union/Enum/Array/Map/Vec semantiği doğrulandı (Windows, Linux, macOS, ASan/UBSan ve Valgrind). Sıradaki çalışma paketi SEM-007 Function/Group/Method/Call Binding denetimidir. Güncel alt aşama ve CI kanıtları [Semantic Completion Plan](SEMANTIC_COMPLETION_PLAN.md) içinde tutulur.
+**Semantic aşama durumu (2026-11-30):** SEM-005 Pointer/Reference/Borrow/Lifetime/Initialization, SEM-006 aggregate/container, SEM-007 Function/Group/Method/Call Binding ve SEM-008 Lambda/Callback'ın tanımlı Semantic alt kümesi kapatıldı. SEM-008'de first-class callable closure değerleri, ownership capture ve runtime closure lowering açıkça ertelendi. SEM-009 Ownership/Move/Handler/Relocation çalışması sürüyor; `->` için atomik çoklu kaynak tuple transferi eklendi, exact-head CI doğrulaması bekleniyor. Ayrıntılar ve kanıtlar [Semantic Completion Plan](SEMANTIC_COMPLETION_PLAN.md) içinde tutulur.
 
 **Uygulama kararı:** Bu çalışma dalında tek etkin derleyici uygulaması C dilindedir. Kaynak kodu, build sistemi ve testler C tabanlıdır. OmniCore; Windows, Linux ve macOS için, seçilebilir CPU mimarisi ve isteğe bağlı CPU yetenekleriyle hedef üretmeyi amaçlar. Açık hedef seçilmezse host OS + host architecture varsayılan alınır. Gerçek platform desteği ilgili backend ve testlerle doğrulanır.
 
