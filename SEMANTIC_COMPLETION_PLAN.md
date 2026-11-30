@@ -245,7 +245,7 @@ The order below is a dependency order. Audit results may mark an item already im
 - Gap found: `AST_NEXUS_PIPE` (`->`) previously checked its operands but did not invalidate the source binding. The normative reference says successful flow transfers ownership and the old source must not be reused.
 - Implemented first increment: for a single identifier source, Semantic checks the source, target call and attached processing block first; only if the entire flow adds no Semantic error does it set the source Slot's `is_moved`. A target type/argument failure leaves the source owned by the caller. Ordinary local values and `<-` captures are both valid flow sources; `->` is not restricted to Handler-only bindings.
 - Tests added: ordinary value transfer accepted; source reuse after flow rejected; captured Handler reuse after flow rejected; target signature mismatch does not consume source; a Handler relocated by `_>` can be used by its new owner. Branch tests also prove that the non-moving alternative path may still read the source, while post-join reuse is rejected.
-- Scope boundary: tuple/multi-source `->` transfer, full forward target binding across lexical scopes, `<<`/`>>` flow effects, Handler table cleanup/Halt integration and interprocedural ownership contracts remain open. No OIR/runtime cleanup behavior is claimed.
+- Scope boundary: full forward target binding across lexical scopes, `<<`/`>>` flow effects, Handler table cleanup/Halt integration and interprocedural ownership contracts remain open. Flat tuple-of-identifiers transfer is now implemented as a separate atomic increment below. No OIR/runtime cleanup behavior is claimed.
 
 #### SEM-009 — Atomic multi-source success-flow transfer (2026-11-30, IN_PROGRESS)
 
