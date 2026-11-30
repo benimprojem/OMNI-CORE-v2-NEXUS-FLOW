@@ -786,8 +786,11 @@ static int check_handler_capture_semantics(void) {
         "f:main() { v:owner!i32 = 1; (bundle) <- (&owner, 1); owner = 2; }";
     const char* active_handler_can_stream_to_call =
         "f:process(value!i32) {} f:main() { (hand) <- 7; (hand) -> process(hand); }";
-    const char* ordinary_binding_cannot_stream_as_handler =
+    const char* ordinary_value_can_stream_to_call =
         "f:process(value!i32) {} f:main() { v:hand!i32 = 7; (hand) -> process(hand); }";
+    const char* streamed_value_cannot_be_reused =
+        "f:process(value!i32) {} f:main() { v:hand!i32 = 7; "
+        "(hand) -> process(hand); echo(hand); }";
     const char* relocated_handler_can_stream_from_new_owner =
         "f:process(value!i32) {} f:main() { (hand) <- 7; "
         "hand _> (next); (next) -> process(next); }";
@@ -802,7 +805,8 @@ static int check_handler_capture_semantics(void) {
         check_source(captured_aggregate_allocation_rejected, 1) &&
         check_source(captured_aggregate_safe_reference_rejected, 1) &&
         check_source(active_handler_can_stream_to_call, 0) &&
-        check_source(ordinary_binding_cannot_stream_as_handler, 1) &&
+        check_source(ordinary_value_can_stream_to_call, 0) &&
+        check_source(streamed_value_cannot_be_reused, 1) &&
         check_source(relocated_handler_can_stream_from_new_owner, 0);
 }
 static int check_malformed_nexus_and_argument_ast(void) {
