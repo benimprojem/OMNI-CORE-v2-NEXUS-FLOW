@@ -770,6 +770,13 @@ static int check_malformed_function_and_control_ast(void) {
     if (!check_source(
             "f:main() { (outer)>{ v:x!i32 = 1; "
             "(inner)>{ v:y!i32 = x; } } }", 1)) return 0;
+    if (!check_source(
+            "f:main() { v:outer = area(64); "
+            "(worker)>{ v:payload = area(32); { ?; } } free(outer); }", 0)) return 0;
+    if (!check_source(
+            "f:main() { v:outer = area(64); "
+            "(worker)>{ v:payload = area(32); "
+            "{ v:inner = area(16); }?; } free(outer); }", 0)) return 0;
     return 1;
 }
 
