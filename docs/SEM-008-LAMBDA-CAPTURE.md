@@ -1,6 +1,6 @@
 # SEM-008 — Lambda Capture Contract
 
-**Status:** Parser/AST and Semantic value-capture binding checks implemented; reference-capture lifetime analysis and full SEM-008 CI verification remain open. Runtime/codegen closure materialization is not claimed at this Semantic stage.  
+**Status:** Parser/AST, Semantic value capture, immediate-call reference capture, and direct lambda-call argument validation are implemented. Stored/escaping reference-capture lifetime analysis and full SEM-008 verification remain open. Runtime/codegen closure materialization is not claimed at this Semantic stage.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## Goals
@@ -43,10 +43,9 @@ f:main() {
     v:delta!i32 = 3;
 
     v:by_value = f:[base](n!i32) > base + n;
-    v:by_reference = f:[&delta](n!i32) > delta + n;
-
     v:first = by_value(2);
-    v:second = by_reference(4);
+    # Reference borrow exists only during this immediate invocation.
+    v:second = (f:[&delta](n!i32) > delta + n)(4);
 }
 ```
 
@@ -77,16 +76,18 @@ Target rule: a reference-capturing closure must not outlive the referenced bindi
 3. In Semantic, resolve each capture against the enclosing scope before entering the lambda-local scope; reject missing/duplicate/non-capturable bindings.
 4. Materialize `[name]` as an independent copied binding in the lambda scope.
 5. Reject unlisted outer-scope identifier use. Keep lambda parameters local and shadowing. Preserve callback signature metadata when capturing function values.
-6. Implement `[&name]` borrow binding only together with closure-origin tracking through assignment, return, callback passing, and branch merges; until then, reject it.
+6. Keep `[&name]` restricted to immediate invocation with a scoped shared borrow. Extend to stored closures only after closure-origin tracking through assignment, return, callback passing, and branch merges.
 7. Add parser, AST ownership/destruction, Semantic positive/negative, OOM, and CI regressions.
 
 ## Acceptance tests
 
 - Value capture sees the creation-time value even if the outer binding later changes.
-- Reference capture observes the original binding and is rejected after its lifetime ends.
+- Immediate reference capture observes the original binding; the borrow is released at invocation end.
+- Stored/escaping reference capture is rejected; reference capture is immutable in this phase.
 - Empty list rejects any outer variable reference.
 - Duplicate and unresolved capture entries fail with source-located diagnostics.
 - Lambda parameter shadowing does not require a capture.
 - Allocation handles and safe-reference bindings cannot use ordinary capture modes.
 - Nested lambdas require their own explicit captures; no implicit transitive capture.
+- Direct lambda invocation validates positional/named arguments, required/default parameters, count and type.
 - AST destruction and Semantic OOM injection remain leak/double-free safe.
