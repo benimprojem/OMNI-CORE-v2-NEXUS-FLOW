@@ -77,7 +77,15 @@ Target rule: a reference-capturing closure must not outlive the referenced bindi
 4. Materialize `[name]` as an independent copied binding in the lambda scope.
 5. Reject unlisted outer-scope identifier use. Keep lambda parameters local and shadowing. Preserve callback signature metadata when capturing function values.
 6. Keep `[&name]` restricted to immediate invocation with a scoped shared borrow. Extend to stored closures only after closure-origin tracking through assignment, return, callback passing, and branch merges.
-7. Add parser, AST ownership/destruction, Semantic positive/negative, OOM, and CI regressions.
+7. Parser, AST ownership/destruction, Semantic positive/negative, OOM, and cross-platform CI regressions for the current subset are green; broader closure lifetime and ownership rules remain open.
+
+## Verified implementation subset
+
+- Explicit capture parsing and AST serialization roundtrip are covered, including AST destruction and deserialization of the new capture node.
+- Semantic value capture creates a separate binding and preserves callback signature metadata.
+- Immediate reference capture installs a scoped shared borrow; stored/escaping references, resource handles and safe-reference values are rejected.
+- Direct lambda calls validate positional and named arguments, required/default parameters, argument count and argument types.
+- Semantic OOM injection covers 38 allocation sites in the lambda-capture fixture. The five CI jobs (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind) passed for [run 46362708033](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46362708033); the AST fixture also passed all five jobs in [run 46362809915](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46362809915).
 
 ## Acceptance tests
 
