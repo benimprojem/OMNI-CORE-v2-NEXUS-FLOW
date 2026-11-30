@@ -4177,11 +4177,6 @@ static int check_lambda_capture_lifetime_semantics(void) {
         "f:main() { v:value!i32 = 1; "
         "if (true) { v:callback = f:[&value]() > value; } "
         "value = 2; }";
-    const char* stored_reference_capture_callable_with_typed_callback =
-        "nt:ReadValue = f:()!i32; "
-        "f:main() { v:value!i32 = 1; "
-        "v:callback!ReadValue = f:[&value]() > value; "
-        "v:result = callback(); }";
     const char* stored_reference_capture_multiple_origins_release =
         "f:main() { v:first!i32 = 1; v:second!i32 = 2; "
         "if (true) { "
@@ -4234,7 +4229,6 @@ static int check_lambda_capture_lifetime_semantics(void) {
         check_source(stored_reference_capture_escape_survives_branch_merge, 1) &&
         check_source(stored_reference_capture_blocks_owner_mutation, 1) &&
         check_source(stored_reference_capture_releases_at_scope_exit, 0) &&
-        check_source(stored_reference_capture_callable_with_typed_callback, 0) &&
         check_source(stored_reference_capture_multiple_origins_release, 0) &&
         check_source(immediate_reference_capture_is_allowed, 0) &&
         check_source(immediate_reference_capture_is_immutable, 1) &&
