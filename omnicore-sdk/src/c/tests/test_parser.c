@@ -1322,6 +1322,8 @@ static int test_lambda_explicit_capture_ast(void) {
     ASTLambda* lambda;
     ASTLambdaCapture* first;
     ASTLambdaCapture* second;
+    FILE* stream=NULL;
+    ASTNode* decoded=NULL;
     int valid=0;
     if(!parser)return 0;
     {
@@ -1361,6 +1363,43 @@ static int test_lambda_explicit_capture_ast(void) {
                     error->message?error->message:"<no message>");
         }
     }
+    if(valid) {
+        ASTFuncDecl* decoded_function;
+        ASTBlock* decoded_body;
+        ASTVarDecl* decoded_variable;
+        ASTLambda* decoded_lambda;
+        ASTLambdaCapture* decoded_first;
+        ASTLambdaCapture* decoded_second;
+        stream=tmpfile();
+        if(!stream || !ast_serialize(parser->ast_root,stream) ||
+           fseek(stream,0L,SEEK_SET)!=0) valid=0;
+        if(valid) decoded=ast_deserialize(stream);
+        decoded_function=decoded && decoded->type==AST_PROGRAM
+            ? (ASTFuncDecl*)((ASTProgram*)decoded)->declarations : NULL;
+        decoded_body=decoded_function && decoded_function->body &&
+            decoded_function->body->type==AST_BLOCK
+            ? (ASTBlock*)decoded_function->body : NULL;
+        decoded_variable=decoded_body && decoded_body->statements &&
+            decoded_body->statements->type==AST_VAR_DECL
+            ? (ASTVarDecl*)decoded_body->statements : NULL;
+        decoded_lambda=decoded_variable && decoded_variable->initializer &&
+            decoded_variable->initializer->type==AST_LAMBDA
+            ? (ASTLambda*)decoded_variable->initializer : NULL;
+        decoded_first=decoded_lambda && decoded_lambda->captures &&
+            decoded_lambda->captures->type==AST_LAMBDA_CAPTURE
+            ? (ASTLambdaCapture*)decoded_lambda->captures : NULL;
+        decoded_second=decoded_first && decoded_first->base.next &&
+            decoded_first->base.next->type==AST_LAMBDA_CAPTURE
+            ? (ASTLambdaCapture*)decoded_first->base.next : NULL;
+        valid=valid && decoded && ast_validate(decoded,NULL) &&
+            decoded_first && decoded_second &&
+            strcmp(decoded_first->name,"value")==0 &&
+            !decoded_first->by_reference &&
+            strcmp(decoded_second->name,"state")==0 &&
+            decoded_second->by_reference && !decoded_second->base.next;
+    }
+    if(stream)fclose(stream);
+    if(decoded)ast_destroy(decoded);
     parser_destroy(parser);
     if(!valid) {
         fprintf(stderr,"Explicit lambda capture AST/codec test failed.\\n");
