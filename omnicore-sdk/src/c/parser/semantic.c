@@ -11667,6 +11667,32 @@ static void semantic_check_node(
                             ERR_SEMANTIC_TYPE_MISMATCH,
                             "Nexus success-flow requires an identifier or a tuple of identifiers as its source.");
                     }
+                } else if ((pipe->op == TOKEN_LSHIFT ||
+                            pipe->op == TOKEN_RSHIFT) &&
+                           ctx->error_count == errors_before_flow) {
+                    const char* destination_type =
+                        get_expr_type(ctx, pipe->right);
+                    if (destination_type && destination_type[0] == '!')
+                        ++destination_type;
+                    if (!destination_type ||
+                        (strcmp(destination_type, "area") != 0 &&
+                         strcmp(destination_type, "zone") != 0)) {
+                        report_error(ctx, pipe->right,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "Zone/Area flow requires an area or zone handle on the right-hand side.");
+                    } else if (pipe->op == TOKEN_LSHIFT &&
+                        pipe->left->type != AST_IDENTIFIER &&
+                        pipe->left->type != AST_MEMBER_ACCESS &&
+                        pipe->left->type != AST_INDEX_ACCESS) {
+                        report_error(ctx, pipe->left,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "Zone/Area read requires a writable source target on the left-hand side.");
+                    }
+                    /* << reads from the handle into the left lvalue; >>
+                       writes the left value into the handle. Neither operation
+                       transfers or releases the handle's ownership. All
+                       validation precedes any state change; this Semantic
+                       phase does not claim runtime transaction atomicity. */
                 }
             }
             break;
