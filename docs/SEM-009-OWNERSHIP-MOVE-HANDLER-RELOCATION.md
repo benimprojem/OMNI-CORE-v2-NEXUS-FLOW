@@ -112,3 +112,11 @@ The following issues were found in a focused coordinator review and corrected. T
 - Code head: 488eb6e1cf512c94f39f49e203cd165bd464b9ee.
 - Exact-head CI [46602382785](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46602382785) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
 - Independent review, backend/runtime target contract, and remaining SEM-009 acceptance checks remain open. Do not close SEM-009 or start LANG-MUST-001 yet.
+
+
+## SemanticResult / OIR handoff update (2026-12-01)
+
+- SemanticResult annotation flags now carry mutually exclusive AREA and ZONE memory-domain metadata; no AREA/ZONE primitive type records are emitted.
+- OIR SEMANTIC_AST schema is extended to 1.5 for these flags. The OIR codec accepts bits 2/3, rejects the combination of both, and the complete artifact reader rejects domain flags in schema 1.0–1.4 artifacts.
+- The OIR writer copies the annotation flags unchanged. This is a narrow cross-module compatibility extension, not completion of the broader OIR stage.
+- Target allocation/runtime implementation remains deferred. AREA is a placement preference; ZONE is an explicit shared-memory request and unsupported targets must not silently degrade it to private AREA.
