@@ -162,7 +162,7 @@ Nexus Flow'da değişken, fonksiyon, tip, alan ve modül adları kullanılır. B
 |---|---|
 | v: | Değişken bildirimi |
 | c: | Sabit işaretli değişken bildirimi |
-| m: | Değiştirilemez değer bildirimi |
+| m: | Zorunluluk (must) bildirimi; kaynak/veri gereksinimi |
 | nt: | Yeni tip bildirimi |
 | f: | Fonksiyon bildirimi |
 | struct: | Struct tipi |
@@ -281,27 +281,19 @@ c:table[4]!u32 = [16, 32, 64, 128];
 
 c: değişken bildirimiyle aynı temel yazım biçimini kullanır; bildirime sabit niteliği verir.
 
-## 5.4 Değiştirilemez değer: m:
+## 5.4 Zorunluluk bildirimi: m: (Must)
 
-~~~nxf
-m:limit = 64;
-m:welcome = "Welcome";
-m:ratio = 1.25;
-~~~
+`m:` "must" anlamındadır. Bir kaynağın veya verinin bulunmasının zorunlu olduğunu belirtir; değiştirilemez/immutable değişken bildirimi değildir.
 
-Genel yazım:
+Amaçlanan kullanım alanları:
 
-~~~text
-m:name = expression;
-~~~
+- Bağlılık veya proje kaynağı eklendiğinde gerekli dosyanın mevcut olduğunu doğrulamak.
+- Bir değişkenin gösterdiği zorunlu veri/kaynağın mevcut ve kullanılabilir olduğunu doğrulamak.
+- Zorunlu gereksinim karşılanmadığında derleme/yükleme işlemini açık bir tanıyla durdurmak; sessizce atlamak veya isteğe bağlı kabul etmek yasaktır.
 
-İsim ve başlangıç ifadesi zorunludur. Bu bildirim biçiminde açık tip ve array suffix kullanımı tanımlı değildir.
+`use module.name;` modül içe aktarma ve modül bağımlılık grafiği oluşturma işlemidir. `m:` ise genel zorunlu kaynak/veri gereksinimidir; `use` yerine geçmez.
 
-~~~nxf
-m:limit;       # Başlangıç değeri eksik.
-m:limit = ;    # İfade eksik.
-m: = 10;       # İsim eksik.
-~~~
+**Sözdizimi ve aşama sözleşmesi:** Dosya gereksinimi ile değişken/veri gereksiniminin kesin yazım biçimi, statik olarak mı yoksa çalışma zamanında mı kontrol edileceği ve tanıların hangi aşamada üretileceği henüz tamamlanmamıştır. Bu nedenle aşağıdaki eski yorum geçerli dil kuralı değildir: `m:name = expression;` biçiminin immutable bildirim sayılması. Parser/Semantic/OIR geçişi tamamlanana kadar bu bölüm tasarım kararı olarak değerlendirilmelidir.
 
 ## 5.5 Alan bildirimi
 
