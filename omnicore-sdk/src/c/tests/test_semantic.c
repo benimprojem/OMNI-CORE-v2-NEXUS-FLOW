@@ -3361,6 +3361,10 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "f:main(cond!bool) { v:handle = area(16); "
         "if (cond) { echo(1); } els { echo(2); } "
         "handle -> consume(handle); }";
+    const char* allocation_handle_in_tuple_flow_rejected =
+        "f:consume(value!i32) {} "
+        "f:main() { v:handle = area(16); v:item!i32 = 1; "
+        "(handle, item) -> consume(item); ?; }";
     const char* owning_area_to_any_rejected =
         "f:consume(value!any) {} "
         "f:main() { v:handle = area(16); handle -> consume(handle); free(handle); }";
@@ -3397,6 +3401,7 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         check_source(owning_zone_parameter_forwarded, 0) &&
         check_source(owning_area_after_relocation, 0) &&
         check_source(owning_area_after_branch_merge, 0) &&
+        check_source(allocation_handle_in_tuple_flow_rejected, 1) &&
         check_source(owning_area_to_any_rejected, 1) &&
         check_source(owning_area_to_extern_rejected, -1) &&
         check_source(nested_call_is_not_ownership_transfer, 1) &&
