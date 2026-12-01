@@ -593,6 +593,17 @@ static int semantic_expression_contains_borrowed_closure(
                         ctx, ((const ASTNamedArg*)current)->value,
                         depth + 1u)) return 1;
                 break;
+            case AST_RELOCATE: {
+                const ASTRelocate* relocate = (const ASTRelocate*)current;
+                /* Relocation moves the closure state to its destination. Check
+                   both sides so pre-transfer and post-transfer expression
+                   walks can still detect a reference-capturing closure. */
+                if (semantic_expression_contains_borrowed_closure(
+                        ctx, relocate->source, depth + 1u) ||
+                    semantic_expression_contains_borrowed_closure(
+                        ctx, relocate->target, depth + 1u)) return 1;
+                break;
+            }
             default:
                 break;
         }
@@ -10480,6 +10491,7 @@ static void semantic_check_node(
                 initializing_slot_active = 1;
                 semantic_check(ctx, decl->initializer);
                 if (decl->initializer->type != AST_LAMBDA &&
+                    decl->initializer->type != AST_RELOCATE &&
                     semantic_expression_contains_borrowed_closure(
                         ctx, decl->initializer, 0u)) {
                     report_error(ctx, decl->initializer,
