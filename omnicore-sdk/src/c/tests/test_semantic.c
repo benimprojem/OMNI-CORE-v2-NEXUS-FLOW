@@ -3198,10 +3198,27 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "f:consume(value!area) { release(addr(value)); } "
         "f:main() { v:handle = area(16); handle -> consume(handle); "
         "echo(handle); }";
+    const char* owning_zone_parameter_release =
+        "f:consume(value!zone) { release(addr(value)); } "
+        "f:main() { v:handle = zone(16); handle -> consume(handle); }";
+    const char* owning_parameter_forwarded =
+        "f:dispose(value!area) { release(addr(value)); } "
+        "f:forward(value!area) { value -> dispose(value); } "
+        "f:main() { v:handle = area(16); handle -> forward(handle); }";
+    const char* owning_area_to_any_rejected =
+        "f:consume(value!any) {} "
+        "f:main() { v:handle = area(16); handle -> consume(handle); }";
+    const char* owning_area_to_extern_rejected =
+        "exf:consume(value!area); "
+        "f:main() { v:handle = area(16); handle -> consume(handle); }";
     return check_source(owning_area_parameter_release, 0) &&
         check_source(owning_area_parameter_leak, 1) &&
         check_source(owning_area_parameter_normal_call, 1) &&
         check_source(owning_area_parameter_source_reuse, 1) &&
+        check_source(owning_zone_parameter_release, 0) &&
+        check_source(owning_parameter_forwarded, 0) &&
+        check_source(owning_area_to_any_rejected, 1) &&
+        check_source(owning_area_to_extern_rejected, 1) &&
         check_source(any_parameter_call, 1) &&
         check_source(any_inline_allocation_expression, 1) &&
         check_source(any_parameter_escape, 1) &&
