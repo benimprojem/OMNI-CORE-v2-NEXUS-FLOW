@@ -95,6 +95,7 @@ void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_
     ctx->validating_function_parameters = NULL;
     ctx->direct_self_call_seen = 0u;
     ctx->is_speculative_fork = 0u;
+    ctx->ast_enum_variant_snapshots = NULL;
     ctx->next_borrow_identity = 0u;
     ctx->next_slot_identity = 0u;
     ctx->allocation_paths = NULL;
@@ -216,6 +217,50 @@ static void semantic_set_result_error(
         status != SEMANTIC_RESULT_OK) {
         ctx->result_status = status;
     }
+}
+
+static int semantic_record_ast_enum_variant_snapshot(
+    SemanticContext* ctx, ASTEnumVariant* variant
+) {
+    SemanticAstEnumVariantSnapshot* snapshot;
+    if (!ctx || !variant) return 0;
+    if (!ctx->is_speculative_fork) return 1;
+    for (snapshot = ctx->ast_enum_variant_snapshots; snapshot;
+         snapshot = snapshot->next) {
+        if (snapshot->variant == variant) return 1;
+    }
+    snapshot = (SemanticAstEnumVariantSnapshot*)semantic_callocate(
+        ctx, 1u, sizeof(*snapshot));
+    if (!snapshot) {
+        semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+        return 0;
+    }
+    snapshot->variant = variant;
+    snapshot->discriminant_value = variant->discriminant_value;
+    snapshot->has_resolved_discriminant = variant->has_resolved_discriminant;
+    snapshot->next = ctx->ast_enum_variant_snapshots;
+    ctx->ast_enum_variant_snapshots = snapshot;
+    return 1;
+}
+
+static void semantic_restore_ast_enum_variant_snapshots(
+    SemanticContext* ctx
+) {
+    SemanticAstEnumVariantSnapshot* snapshot;
+    if (!ctx) return;
+    snapshot = ctx->ast_enum_variant_snapshots;
+    while (snapshot) {
+        SemanticAstEnumVariantSnapshot* next = snapshot->next;
+        if (snapshot->variant) {
+            snapshot->variant->discriminant_value =
+                snapshot->discriminant_value;
+            snapshot->variant->has_resolved_discriminant =
+                snapshot->has_resolved_discriminant;
+        }
+        free(snapshot);
+        snapshot = next;
+    }
+    ctx->ast_enum_variant_snapshots = NULL;
 }
 
 static uint32_t semantic_node_id(
@@ -14968,6 +15013,9 @@ static void semantic_check_node(
                     {
                         int64_t resolved_value = 0;
                         int value_valid = 1;
+                        int variant_snapshot_ok =
+                            semantic_record_ast_enum_variant_snapshot(
+                                ctx, variant);
                         if (variant->discriminant_expr) {
                             if (!semantic_eval_integer_constant(
                                     variant->discriminant_expr, &resolved_value)) {
@@ -15005,15 +15053,17 @@ static void semantic_check_node(
                                     }
                                 }
                             }
-                            variant->discriminant_value = resolved_value;
-                            variant->has_resolved_discriminant = 1u;
+                            if (variant_snapshot_ok) {
+                                variant->discriminant_value = resolved_value;
+                                variant->has_resolved_discriminant = 1u;
+                            }
                             if (resolved_value == INT64_MAX) {
                                 next_discriminant_valid = 0;
                             } else {
                                 next_discriminant = resolved_value + 1;
                                 next_discriminant_valid = 1;
                             }
-                        } else {
+                        } else if (variant_snapshot_ok) {
                             variant->has_resolved_discriminant = 0u;
                         }
                     }
@@ -16825,6 +16875,7 @@ fail:
 
 void semantic_context_fork_destroy(SemanticContext* fork) {
     if (!fork) return;
+    semantic_restore_ast_enum_variant_snapshots(fork);
     semantic_fork_slots_destroy(fork->head);
     fork->head = NULL;
     semantic_allocation_paths_destroy(fork->allocation_paths);
@@ -16862,6 +16913,7 @@ void semantic_context_fork_destroy(SemanticContext* fork) {
 void semantic_destroy(SemanticContext* ctx) {
     if (!ctx) return;
 
+    semantic_restore_ast_enum_variant_snapshots(ctx);
     Slot* current;
     semantic_release_all_allocations(ctx);
     /* Release all cross-Slot links before destroying any Slot. */
