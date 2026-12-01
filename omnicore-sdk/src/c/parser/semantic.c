@@ -8025,13 +8025,17 @@ static int semantic_ast_may_call_function_directly(
             }
             case AST_UNARY_EXPR:
             case AST_POSTFIX_EXPR:
-            case AST_RETURN:
-            case AST_UNPACK: {
+            case AST_RETURN: {
                 const ASTUnaryExpr* unary = (const ASTUnaryExpr*)node;
                 if (semantic_ast_may_call_function_directly(
                         unary->operand, function_name, depth + 1u)) return 1;
                 break;
             }
+            case AST_UNPACK:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTUnpack*)node)->expr,
+                        function_name, depth + 1u)) return 1;
+                break;
             case AST_CAST: {
                 const ASTCast* cast = (const ASTCast*)node;
                 if (semantic_ast_may_call_function_directly(
@@ -8288,7 +8292,6 @@ static int semantic_ast_may_call_function_directly(
             case AST_BREAK:
             case AST_CONTINUE:
             case AST_NEXUS_JUMP:
-            case AST_NEXUS_HALT:
             case AST_PATTERN_BINDING:
             case AST_LAMBDA_CAPTURE:
             case AST_VARIADIC_PARAM:
