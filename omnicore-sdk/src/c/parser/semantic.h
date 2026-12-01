@@ -118,8 +118,9 @@ struct Slot {
     uint32_t type_id;
     SemanticFunctionAllocationAlternative* allocation_alternatives; /* Correlated interprocedural free-effect paths. */
     uint8_t has_borrowed_closure_capture; /* This closure keeps one or more outer shared borrows alive. */
-    uint8_t fork_owned; /* Internal marker: this Slot belongs to a speculative SemanticContext fork. */
     struct Slot* next;
+    /* Appended to preserve existing Slot field offsets. */
+    uint8_t fork_owned; /* Internal marker: this Slot belongs to a speculative SemanticContext fork. */
 };
 
 struct OccSemanticImportEnvironment; /* Borrowed, immutable import catalog. */
