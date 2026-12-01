@@ -7051,6 +7051,16 @@ static int check_intrinsic_semantics(void) {
         "v:global_area = area(64); "
         "f:maybe_cleanup(cond!bool) { if (cond) { free(global_area); } } "
         "f:main() { maybe_cleanup(true); free(global_area); }";
+    const char* select_return_arm_does_not_skip_later_release =
+        "v:global_area = area(64); "
+        "f:maybe_cleanup(cond!bool) { select(cond) { "
+        "true -> { ret; } default -> { free(global_area); } } } "
+        "f:main() { maybe_cleanup(true); free(global_area); }";
+    const char* scan_return_arm_does_not_skip_later_release =
+        "v:global_area = area(64); "
+        "f:maybe_cleanup(value!i32) { scan(value) { "
+        "1 -> { ret; } else -> { free(global_area); } } } "
+        "f:main() { maybe_cleanup(1); free(global_area); }";
     const char* function_free_on_every_exit_is_unconditional =
         "v:global_area = area(64); "
         "f:always_cleanup(cond!bool) { "
@@ -7200,6 +7210,8 @@ static int check_intrinsic_semantics(void) {
         check_source(halt_does_not_release_global_allocation, 0) &&
         check_source(function_analysis_does_not_consume_global_allocation, 0) &&
         check_source(conditional_function_free_is_not_unconditional, -1) &&
+        check_source(select_return_arm_does_not_skip_later_release, -1) &&
+        check_source(scan_return_arm_does_not_skip_later_release, -1) &&
         check_source(function_free_on_every_exit_is_unconditional, 1) &&
         check_source(nested_conditional_function_free_stays_conditional, -1) &&
         check_source(conditional_function_free_on_return_stays_conditional, -1) &&
