@@ -1164,6 +1164,7 @@ static Slot* add_slot(
         return NULL;
     }
     memset(s, 0, sizeof(*s));
+    s->fork_owned = ctx->is_speculative_fork ? 1u : 0u;
     s->name = semantic_duplicate(ctx, name ? name : "");
     s->type_name = type_name ? semantic_duplicate(ctx, type_name) : NULL;
     if (!s->name || (type_name && !s->type_name)) {
