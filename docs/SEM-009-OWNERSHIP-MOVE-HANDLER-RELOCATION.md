@@ -187,3 +187,12 @@ The following issues were found in a focused coordinator review and corrected. T
 - **Assessment:** No concrete source/argument binding mismatch or alias-survival bypass was confirmed in this pass. This is a focused coordinator review, not independent reviewer sign-off.
 - **Test commit:** `f070fe920204151b5df5b4ca981856cda632bc06`.
 - **Verification:** No local C test execution is claimed. Exact-head CI is still required; SEM-009 remains IN_PROGRESS.
+
+
+## F05 adversarial review follow-up A3 — owning parameter cleanup on branch exits (2026-12-01)
+
+- **Review question:** does an owning `!area`/`!zone` parameter have to be released or forwarded on every feasible callee exit path, rather than merely somewhere in the function body?
+- **Regression additions:** `owning_area_parameter_released_on_every_branch` releases the parameter independently in both `if` and `els` branches and expects success. `owning_area_parameter_leaks_on_one_branch` releases it in only one branch and expects a Semantic error.
+- These tests specifically exercise the callee's parameter allocation identity against alternative allocation-path states. They complement the existing straight-line release, leak, and forwarding cases.
+- **Test commit:** `2223ebfe8ee0aa1f85359187d68d27cfc4d74413`.
+- **Verification:** not locally executed; exact-head CI remains required. This review does not claim that the tests passed or that F05 is independently signed off.
