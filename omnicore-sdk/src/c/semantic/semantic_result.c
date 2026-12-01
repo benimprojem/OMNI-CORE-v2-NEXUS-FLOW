@@ -503,7 +503,13 @@ SemanticResultStatus semantic_result_set_annotation(
         resolved_type_id > result->type_count ||
         value_category > SEMANTIC_RESULT_VALUE_FUNCTION_DESIGNATOR ||
         (flags & (uint16_t)~(SEMANTIC_RESULT_ANNOTATION_FLAG_ADDRESS_RECEIVER |
-            SEMANTIC_RESULT_ANNOTATION_FLAG_THREAD_CAPTURE)) != 0u) {
+            SEMANTIC_RESULT_ANNOTATION_FLAG_THREAD_CAPTURE |
+            SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+            SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) != 0u ||
+        (flags & (SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+            SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) ==
+            (SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+             SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) {
         return SEMANTIC_RESULT_INVALID_DATA;
     }
 
@@ -813,7 +819,13 @@ SemanticResultStatus semantic_result_finalize(
             annotation->resolved_type_id > result->type_count ||
             annotation->value_category > SEMANTIC_RESULT_VALUE_FUNCTION_DESIGNATOR ||
             (annotation->flags & (uint16_t)~(SEMANTIC_RESULT_ANNOTATION_FLAG_ADDRESS_RECEIVER |
-                SEMANTIC_RESULT_ANNOTATION_FLAG_THREAD_CAPTURE)) != 0u) {
+                SEMANTIC_RESULT_ANNOTATION_FLAG_THREAD_CAPTURE |
+                SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) != 0u ||
+            (annotation->flags & (SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) ==
+                (SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                 SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) {
             return SEMANTIC_RESULT_INVALID_DATA;
         }
         if ((annotation->flags &
