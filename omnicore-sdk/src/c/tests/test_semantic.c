@@ -3361,6 +3361,15 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "f:main(cond!bool) { v:handle = area(16); "
         "if (cond) { echo(1); } els { echo(2); } "
         "handle -> consume(handle); }";
+    const char* owning_area_transfer_invalidates_old_alias =
+        "f:consume(value!area) { release(addr(value)); } "
+        "f:main() { v:handle = area(16); v:alias = handle; "
+        "handle -> consume(handle); echo(alias); }";
+    const char* owning_area_transfer_resolves_shadowed_source =
+        "f:consume(value!area) { release(addr(value)); } "
+        "f:main() { v:handle = area(32); "
+        "{ v:handle = area(16); handle -> consume(handle); } "
+        "free(handle); }";
     const char* allocation_handle_in_tuple_flow_rejected =
         "f:consume(value!i32) {} "
         "f:main() { v:handle = area(16); v:item!i32 = 1; "
@@ -3401,6 +3410,8 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         check_source(owning_zone_parameter_forwarded, 0) &&
         check_source(owning_area_after_relocation, 0) &&
         check_source(owning_area_after_branch_merge, 0) &&
+        check_source(owning_area_transfer_invalidates_old_alias, 1) &&
+        check_source(owning_area_transfer_resolves_shadowed_source, 0) &&
         check_source(allocation_handle_in_tuple_flow_rejected, 1) &&
         check_source(owning_area_to_any_rejected, 1) &&
         check_source(owning_area_to_extern_rejected, -1) &&
