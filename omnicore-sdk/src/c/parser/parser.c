@@ -3508,7 +3508,10 @@ static ASTNode* parse_func_decl(Parser* p) {
                          ast_destroy((ASTNode*)func);
                          return NULL;
                      }
-                     if(param->type_name && (strncmp(param->type_name,"f:(",3u)!=0 || !strchr(param->type_name,'['))) {
+                     if(param->type_name &&
+                        strcmp(param->type_name, "area") != 0 &&
+                        strcmp(param->type_name, "zone") != 0 &&
+                        (strncmp(param->type_name,"f:(",3u)!=0 || !strchr(param->type_name,'['))) {
                          param->type_expr=parser_build_type_expr(p,param->type_name,&type_start,&p->previous,has_bang);
                          if(!param->type_expr) { ast_destroy((ASTNode*)func); return NULL; }
                      }
