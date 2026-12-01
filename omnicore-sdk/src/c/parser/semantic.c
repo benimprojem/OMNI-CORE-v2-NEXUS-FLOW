@@ -84,6 +84,8 @@ void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_
     ctx->ownership_transfer_source = NULL;
     ctx->ownership_transfer_call = NULL;
     ctx->validating_function_parameters = NULL;
+    ctx->direct_self_call_seen = 0u;
+    ctx->is_speculative_fork = 0u;
     ctx->next_borrow_identity = 0u;
     ctx->next_slot_identity = 0u;
     ctx->allocation_paths = NULL;
@@ -7993,6 +7995,9 @@ static void semantic_apply_function_allocation_effects(
     SemanticContext* ctx, ASTNode* call_node, Slot* function_slot
 ) {
     SemanticFunctionAllocationAlternative* alternative;
+    if (ctx && function_slot &&
+        ctx->current_function_slot == function_slot)
+        ctx->direct_self_call_seen = 1u;
     AllocationPathState* combined_head = NULL;
     AllocationPathState* combined_tail = NULL;
     const AllocationPathState* caller_path;
@@ -15977,6 +15982,8 @@ int semantic_context_fork(SemanticContext* source, SemanticContext* fork) {
     fork->ownership_transfer_source = source->ownership_transfer_source;
     fork->ownership_transfer_call = source->ownership_transfer_call;
     fork->validating_function_parameters = source->validating_function_parameters;
+    fork->direct_self_call_seen = source->direct_self_call_seen;
+    fork->is_speculative_fork = 1u;
     fork->import_environment = source->import_environment;
     fork->test_allocation_fail_at = source->test_allocation_fail_at;
 
