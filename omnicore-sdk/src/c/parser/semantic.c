@@ -8440,10 +8440,10 @@ static void semantic_validate_call_arguments(
                                     ? "area" : "zone";
                             char message[256];
                             (void)snprintf(message, sizeof(message),
-                                "Allocation memory-domain mismatch: parameter requires '%s', but argument originates from '%s'.",
+                                msg_get(ERR_SEMANTIC_MEMORY_DOMAIN_MISMATCH),
                                 expected_name, actual_name);
                             report_error(ctx, argument,
-                                ERR_SEMANTIC_ARG_TYPE, message);
+                                ERR_SEMANTIC_MEMORY_DOMAIN_MISMATCH, message);
                         } else if (!are_types_compatible(
                                        ctx, expected_type, argument_type)) {
                             char message[256];
