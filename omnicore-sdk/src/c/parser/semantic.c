@@ -76,6 +76,7 @@ void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_
     ctx->lambda_capture_base_depth = 0u;
     ctx->active_lambda = NULL;
     ctx->direct_lambda_call_target = NULL;
+    ctx->ownership_transfer_source = NULL;
     ctx->next_borrow_identity = 0u;
     ctx->next_slot_identity = 0u;
     ctx->allocation_paths = NULL;
@@ -5603,13 +5604,13 @@ static uint64_t semantic_register_owned_parameter_allocation(
     if (identity == 0u) return 0u;
     parameter_slot->allocation_identity = identity;
     parameter_slot->allocation_is_base = 1u;
-    parameter_slot->function_depth = ctx->function_depth + 1u;
+    parameter_slot->function_depth = ctx->function_depth;
     for (path = ctx->allocation_paths; path; path = path->next) {
         ActiveAllocation* allocation;
         for (allocation = path->allocations; allocation;
              allocation = allocation->next) {
             if (allocation->identity == identity) {
-                allocation->function_depth = ctx->function_depth + 1u;
+                allocation->function_depth = ctx->function_depth;
                 break;
             }
         }
@@ -5652,19 +5653,22 @@ static int semantic_pipe_source_is_argument(
     if (!source || source->type != AST_IDENTIFIER ||
         !call_expression || call_expression->type != AST_FUNC_CALL)
         return 0;
-    source_name = ((const ASTIdentifier*)source)->name;
-    if (!source_name) return 0;
-    for (argument = ((const ASTCall*)call_expression)->args;
-         argument; argument = argument->next) {
-        const ASTNode* value = argument;
-        if (argument->type == AST_NAMED_ARG)
-            value = ((const ASTNamedArg*)argument)->value;
-        if (value && value->type == AST_IDENTIFIER &&
-            ((const ASTIdentifier*)value)->name &&
-            strcmp(source_name, ((const ASTIdentifier*)value)->name) == 0)
-            return 1;
+    {
+        unsigned int matches = 0u;
+        source_name = ((const ASTIdentifier*)source)->name;
+        if (!source_name) return 0;
+        for (argument = ((const ASTCall*)call_expression)->args;
+             argument; argument = argument->next) {
+            const ASTNode* value = argument;
+            if (argument->type == AST_NAMED_ARG)
+                value = ((const ASTNamedArg*)argument)->value;
+            if (value && value->type == AST_IDENTIFIER &&
+                ((const ASTIdentifier*)value)->name &&
+                strcmp(source_name, ((const ASTIdentifier*)value)->name) == 0)
+                ++matches;
+        }
+        return matches == 1u;
     }
-    return 0;
 }
 
 static int semantic_release_allocation(
@@ -12649,14 +12653,6 @@ static void semantic_check_node(
                             if (semantic_is_reference_type_name(
                                     parameter_slot->type_name))
                                 parameter_slot->borrow_origin = parameter_slot;
-                            if (semantic_is_area_zone_type_name(
-                                    parameter_slot->type_name) &&
-                                !semantic_register_owned_parameter_allocation(
-                                    ctx, parameter_slot, parameter_node)) {
-                                report_error(ctx, parameter_node,
-                                    ERR_SEMANTIC_TYPE_MISMATCH,
-                                    "Unable to establish the owning allocation identity for this area/zone parameter.");
-                            }
                         }
                     }
                 }
@@ -12817,6 +12813,32 @@ static void semantic_check_node(
                     function_entry_state_captured =
                         semantic_reference_init_snapshot_capture(
                             ctx, &function_entry_state);
+                    /* Owning parameters enter the callee allocation state
+                       only after the caller-state snapshot, so function
+                       analysis cannot leak symbolic parameter identities back
+                       into the surrounding declaration/call context. */
+                    {
+                        ASTNode* owning_parameter;
+                        for (owning_parameter = func->params; owning_parameter;
+                             owning_parameter = owning_parameter->next) {
+                            if (owning_parameter->type == AST_VAR_DECL) {
+                                ASTVarDecl* parameter =
+                                    (ASTVarDecl*)owning_parameter;
+                                Slot* parameter_slot =
+                                    semantic_find_slot_by_declaration(
+                                        ctx, owning_parameter);
+                                if (parameter_slot &&
+                                    semantic_is_area_zone_type_name(
+                                        parameter_slot->type_name) &&
+                                    !semantic_register_owned_parameter_allocation(
+                                        ctx, parameter_slot, owning_parameter)) {
+                                    report_error(ctx, owning_parameter,
+                                        ERR_SEMANTIC_TYPE_MISMATCH,
+                                        "Unable to establish the owning allocation identity for this area/zone parameter.");
+                                }
+                            }
+                        }
+                    }
                     function_exit_frame.parent = previous_function_exit;
                     ctx->active_function_exit = &function_exit_frame;
                     ctx->current_function_slot = function_slot;
