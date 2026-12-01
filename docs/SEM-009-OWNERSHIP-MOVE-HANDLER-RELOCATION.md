@@ -530,3 +530,13 @@ The recursive positive/negative regression fixtures now use `release(addr(global
 - **Finding:** repeated `release(addr(identifier))` could emit both stale-identifier and generic inactive-allocation diagnostics. **Fix:** the inactive branch recognizes the direct address form and avoids duplicate reporting.
 
 These are coordinator findings and fixes, not independent-review sign-off. Independent adversarial review remains outstanding.
+
+
+### A11 alias-effect normalization follow-up
+
+- **Finding:** several visible Slot bindings can share one allocation identity. Capturing an effect for every alias would make a single release appear multiple times in one summary and could consume the same caller allocation more than once.
+- **Fix:** each exit alternative now records one canonical base-binding Slot per released allocation identity, preferring the longest-lived binding and then the oldest stable Slot identity. Effect insertion and effect-set equality are duplicate-safe as an additional invariant.
+- Added positive and negative recursive regressions: release through `alias_area` is accepted once, while releasing the original `global_area` again after the recursive call is rejected.
+- The preferred `release(addr(...))` syntax is used in these regressions.
+
+**Verification:** exact commit `04d7b2dfb271e83124939275d94474e379199941` passed all 74 Linux and Windows CTest tests, ASan/UBSan, and Valgrind; macOS remained queued. The duplicate-safe effect-member equality change is in `1e2109d6936668ca21aac46c6b4af10fdb4dc82a`; a fresh exact-head run is required for that final code state. Independent adversarial review remains outstanding, so A11 and SEM-009 remain IN_PROGRESS.
