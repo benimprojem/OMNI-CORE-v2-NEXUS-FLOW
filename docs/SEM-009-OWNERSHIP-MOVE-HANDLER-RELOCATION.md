@@ -68,7 +68,7 @@ Regression coverage includes statement Halt and block-end Halt with resources in
 
 ## Remaining SEM-009 work
 
-- Allocation-backed tuple ownership handoff, nested tuple sources and computed ownership sources. The already implemented flat tuple move validation must remain intact; this item is only the unsupported allocation-provenance extension.
+- Allocation-backed tuple ownership handoff, nested tuple sources and computed ownership sources remain unsupported. Allocation-backed tuple members are now explicitly rejected in tuple success-flow; preserve the already implemented flat tuple move validation while a complete allocation-provenance extension is designed.
 - Any remaining forward target-binding edge cases across lexical scopes; do not redo the already verified forward relocation-scope work.
 - Preserve the established `<<` / `>>` memory-access semantics: `value << memory` is an atomic read from memory into the value, and `value >> memory` is an atomic write from the value into memory. Do not reinterpret these operators as ownership-transfer or handle-to-handle operators. Backend/runtime work remains for supported widths, alignment, capacity/failure behavior, and the synchronization/memory-order guarantees required by each target.
 - Handler table replacement/consumption rules and complete close/release API contracts.
