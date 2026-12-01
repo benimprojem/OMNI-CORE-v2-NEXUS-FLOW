@@ -420,7 +420,7 @@ The first ownership audit of `SemanticContext` and `Slot` establishes the follow
 
 Additional source findings:
 
-- `destroy_slot()` owns and frees Slot strings, parameter type strings/array, FieldInfo nodes/strings, and function allocation alternatives. Borrow-origin nodes are released by `semantic_release_borrow_binding()` before Slot destruction; the fork must preserve this lifecycle so clone destruction exercises the normal cleanup path.
+- `destroy_slot()` owns and frees Slot strings, parameter type strings/array, FieldInfo nodes/strings, and function allocation alternatives. Ordinary scope/context cleanup releases borrow bindings before Slot destruction. Fork teardown instead frees its private BorrowOrigin graph directly: decrementing borrow counters or recursively traversing owners is unnecessary once the entire isolated graph is being discarded. It must still free the aliased `borrow_path` exactly once.
 - `semantic_check()` and `get_expr_type()` can run with durable result recording disabled: annotation recording is guarded by `result_enabled`, while expression types are derived from AST and Slot state. The fork must nevertheless retain its own expression-type intern pool.
 - `SemanticContext.lang` is zero-initialized and has no other direct use in the current `semantic.c`; it does not currently require a language-resource clone. The import environment is read-only and borrowed.
 - The current `SemanticReferenceInitSnapshot` is not a substitute for this graph clone. Its restore path only restores selected variable fields and allocation paths; it cannot restore arbitrary Slot metadata or registry state.
@@ -442,3 +442,28 @@ Added two source-level regressions in `omnicore-sdk/src/c/tests/test_semantic.c`
 Test commit: `951988273092063417eea5d602f25ceb7a4623fd`.
 
 These tests are regression specifications only at this point. They have not been executed locally. The exact commit currently has no GitHub workflow runs and no combined status entries, so neither pass nor failure is claimed. The disposable SemanticContext fork and fixed-point solver remain unimplemented; SEM-009 remains IN_PROGRESS.
+
+
+### A11 fork implementation checkpoint — clone graph and isolation tests
+
+- Added `Slot.fork_owned` as an internal discriminator, appended after the existing `next` field so existing Slot field offsets are preserved. Language-visible `Slot.name` and stable `semantic_identity` are unchanged.
+- Added `semantic_context_fork()` and `semantic_context_fork_destroy()` APIs. The fork owns a separate Slot chain; originals and clones are never mixed in one `ctx->head` list.
+- Slot cloning copies owned names/type strings, parameter arrays, `FieldInfo` lists, and function allocation-effect alternatives. A second pass remaps `borrowed_from`, `borrow_origin`, and `BorrowOrigin.owner`; unmappable non-null internal links fail closed.
+- Borrow-origin paths are copied once per origin; cloned `borrow_path` aliases the cloned first origin path. The no-origin case is copied independently.
+- Allocation paths, active identities, release histories, expression-type intern entries, and thread-block/capture registries are cloned. Context-held Slot pointers and `active_thread_block` are rebound to fork-owned records.
+- Immutable AST/import references remain borrowed. Diagnostics and node-ID resolution are detached, durable SemanticResult recording is disabled, and active loop/function-exit frame pointers are not shallow-copied.
+- Fork teardown frees only fork-owned graphs. Clone failure reports `SEMANTIC_RESULT_OUT_OF_MEMORY` and leaves the source context untouched.
+
+Regression coverage added in `test_semantic.c`:
+
+- Empty-context fork creation/destruction.
+- Multiple Slot cloning with owner/borrower links and `BorrowOrigin.owner` remapping.
+- Parameter arrays, `FieldInfo`, function allocation alternatives, active/released allocation paths, expression-type interning, and thread-block captures.
+- Mutation isolation and source-graph preservation after fork destruction.
+- Deterministic allocation-failure injection at every allocation point observed by a successful baseline clone.
+
+Implementation/test commits: `92ef4ce86a7343ec5bb10099775a9d641b53399e`, `789eeb8a090d5b614df30e77e825960529fc7cb3`, `a0eb750668990a3a3453d0c3d1f7f0e873673bd1`, `0ee9e5f6f010d53d85dd0452cb32814a514f7209`, `3e681e453d7f547fe944882cddcd10ada0b09a13`, `1139ec1ee7480ee2e752bde86de0eb10f1a0d47c`, `2eba7527d59b111364d6e6cc04c7a8698feed0e4`, `a657a90b09991377d4a812f95c6ec0ef47c4d6c0`.
+
+**Verification:** tests are committed but have not yet been observed passing. GitHub Actions runs for earlier commits in this change set were queued; the latest test commit still requires an exact-head build/test result. No local execution is claimed. Independent code review and any resulting fixes are still required.
+
+**Remaining A11 work:** complete the field-by-field lifecycle review, confirm exact-head CI, then wire the direct-self-recursive fixed-point solver and recursive ownership regressions. A11 and SEM-009 remain IN_PROGRESS.
