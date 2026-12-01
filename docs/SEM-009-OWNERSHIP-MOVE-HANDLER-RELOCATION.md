@@ -153,3 +153,25 @@ The following issues were found in a focused coordinator review and corrected. T
 - These are Semantic acceptance tests only. They do not prove target-level atomic code generation, width/alignment support, synchronization, or that a read-plus-write pair is one indivisible transaction.
 - Test commit: `0e15bcbc01f6159807f7b6714f155e244ae1c1b1`.
 - No workflow run or status check was returned for this exact commit at review time. The tests remain unverified until exact-head CI runs; do not mark the increment complete based on the commit alone.
+
+
+## F05 adversarial review finding A1 — allocation-backed tuple flow (2026-12-01)
+
+- **Severity:** Medium — ownership-contract bypass / inconsistent move state.
+- **Location:** `omnicore-sdk/src/c/parser/semantic.c`, `AST_NEXUS_PIPE` tuple-source validation (around line 11902 at the fix).
+- **Reproduction before the fix:**
+  ```nxf
+  f:consume(value!i32) {}
+  f:main() {
+      v:handle = area(16);
+      v:item!i32 = 1;
+      (handle, item) -> consume(item);
+      ?;
+  }
+  ```
+- **Finding:** The tuple-source path validated identifiers and then marked every source Slot moved, but it did not hand off allocation identity for an allocation-backed member. The allocation remained in the caller's active-allocation paths. A later frame halt could clean it, allowing this unsupported tuple ownership shape to avoid the ordinary scope-leak diagnostic even though no allocation-provenance tuple contract existed.
+- **Fix:** Reject any tuple success-flow member whose Slot carries a nonzero allocation identity. The check occurs before the tuple's second-pass move commit, so ordinary flat tuple moves remain unchanged and allocation-backed sources are not partially consumed.
+- **Regression:** `allocation_handle_in_tuple_flow_rejected` expects a Semantic error for the reproduction.
+- **Code commit:** `01be55dc37f2bf1d9fb0c63a544ae044e95165cc`.
+- **Test commit:** `e791005aadc858c475a96aff4cd4c8223147175b`.
+- **Verification:** The PR head is the test commit, but GitHub returned no workflow run or status check for that exact SHA. The regression is committed but not yet CI-verified. This is a coordinator review finding/fix, not the required independent reviewer sign-off.
