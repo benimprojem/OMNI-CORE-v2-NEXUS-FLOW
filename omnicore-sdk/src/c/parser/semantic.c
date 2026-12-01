@@ -600,7 +600,7 @@ static int is_primitive_type_for_result(const char* name) {
         "u16", "i16", "i8", "i128", "u128", "f32", "f128", "d32", "d64", "d128", "char", "bit", "byte",
         "8bit", "16bit", "32bit", "64bit", "128bit",
         "1byte", "2byte", "4byte", "8byte", "16byte", "Vec2", "Vec3", "Vec4",
-        "void", "any", "area", "zone"
+        "void", "any"
     };
     size_t i;
     for (i = 0u; i < sizeof(names) / sizeof(names[0]); ++i) {
@@ -638,6 +638,9 @@ static uint32_t semantic_type_id(
     if (!ctx || !ctx->result_enabled ||
         ctx->result_status != SEMANTIC_RESULT_OK ||
         !type_name || !*type_name) return 0u;
+    /* area/zone are allocation-domain annotations, not source data types. */
+    if (semantic_memory_domain_from_type_name(type_name) !=
+        SEMANTIC_MEMORY_DOMAIN_NONE) return 0u;
     if (*name == '!') {
         flags |= SEMANTIC_RESULT_TYPE_FLAG_HARD;
         ++name;
@@ -4968,8 +4971,7 @@ static int is_type_defined(SemanticContext* ctx, const char* type_name) {
         strcmp(type_name, "Vec2") == 0 || strcmp(type_name, "Vec3") == 0 ||
         strcmp(type_name, "Vec4") == 0 || strcmp(type_name, "map") == 0 ||
         strcmp(type_name, "Map") == 0 || strcmp(type_name, "void") == 0 ||
-        strcmp(type_name, "any") == 0 || strcmp(type_name, "area") == 0 ||
-        strcmp(type_name, "zone") == 0) {
+        strcmp(type_name, "any") == 0) {
         return 1;
     }
 
@@ -10323,7 +10325,10 @@ static void semantic_check_node(
                     "Bu ismi daha önce kullandınız.", 0, 0);
             } else {
                 if (element_type && *element_type) {
-                    if (is_type_defined(ctx, element_type)) valid_type = 1;
+                    if (ctx->validating_function_parameters &&
+                        semantic_is_area_zone_type_name(element_type))
+                        valid_type = 1;
+                    else if (is_type_defined(ctx, element_type)) valid_type = 1;
                     else if (is_inline &&
                         (strcmp(element_type, "struct") == 0 ||
                          strcmp(element_type, "union") == 0)) valid_type = 1;
@@ -12563,6 +12568,8 @@ static void semantic_check_node(
             const char* function_name = func->name;
             int return_type_valid = 1;
             int errors_before_return_type = ctx->error_count;
+            uint8_t previous_validating_function_parameters =
+                ctx->validating_function_parameters;
             SemanticReferenceInitSnapshot function_entry_state = {0};
             int function_entry_state_captured = 0;
             if ((!function_name || !*function_name) &&
@@ -12680,7 +12687,11 @@ static void semantic_check_node(
             if (func->params) {
                 ASTNode* parameter_node;
                 uint32_t parameter_index = 0u;
+                ctx->validating_function_parameters =
+                    (uint8_t)(node->type == AST_FUNC_DECL);
                 semantic_check(ctx, func->params);
+                ctx->validating_function_parameters =
+                    previous_validating_function_parameters;
                 if (node->type == AST_EXTERN_DECL) {
                     ASTNode* extern_parameter;
                     for (extern_parameter = func->params; extern_parameter;
