@@ -1677,3 +1677,14 @@ Required implementation sequence:
 - Platform policy: `area` is a placement preference, not a physical locality guarantee. `zone` is an explicit shared-memory request; real backend/runtime support and its target matrix are deferred. Unsupported targets must not silently degrade it to private area memory.
 - Code head `c12bef25ab9b873f14820a6c061f2732fbc064ce`; exact-head CI [46601177253](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46601177253) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
 - Remaining: independent adversarial review, audit of every SemanticResult consumer with domain annotations (type_id intentionally absent), and backend/runtime target contract. Keep SEM-009 IN_PROGRESS.
+
+
+#### SEM-009-F05 — final memory-domain correction checkpoint (2026-12-01, IMPLEMENTED SLICE — EXACT-HEAD CI PASSED)
+
+- The owning-parameter annotation requires the explicit hard marker: value!area / value!zone. Soft value:area / value:zone is rejected. Extern ownership annotations are rejected until an external allocation-lifetime ABI exists.
+- The new ActiveAllocation.memory_domain field is appended after the existing next member so existing ActiveAllocation field offsets remain stable. SemanticContext's new parameter-list pointer is appended to its public structure.
+- Parameter AST resolution now occurs before the allocation ownership gate, so the gate checks the actual parameter's hard marker rather than an unset local pointer.
+- A dedicated SemanticResult regression verifies that valid area/zone allocation and owning parameter use do not publish area or zone as primitive type records.
+- Coordinator adversarial pass findings were fixed: path metadata copy/equality, duplicate cross-domain diagnostics, type-registry leakage, soft annotation acceptance, parameter-resolution ordering, and ActiveAllocation field layout. This pass is not an independent reviewer sign-off; independent review remains outstanding.
+- Final code head for this slice: 488eb6e1cf512c94f39f49e203cd165bd464b9ee; exact-head CI [46602382785](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46602382785) passed all five jobs.
+- F05 is not closed until independent review and the remaining SEM-009 acceptance criteria pass. zone runtime/backend allocation and target support remain deferred; syntax/static ownership intent is present, not an implemented shared-memory runtime.
