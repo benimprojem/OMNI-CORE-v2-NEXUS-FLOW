@@ -15605,8 +15605,11 @@ static void semantic_fork_slot_owned_data_destroy(Slot* slot) {
 static void semantic_fork_slots_destroy(Slot* slots) {
     while (slots) {
         Slot* next = slots->next;
-        semantic_fork_slot_owned_data_destroy(slots);
-        destroy_slot(slots);
+        /* Never release an original Slot if a mixed list is supplied by mistake. */
+        if (slots->fork_owned) {
+            semantic_fork_slot_owned_data_destroy(slots);
+            destroy_slot(slots);
+        }
         slots = next;
     }
 }
