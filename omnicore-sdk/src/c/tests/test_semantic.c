@@ -7571,6 +7571,7 @@ static int check_semantic_context_fork_isolation(void) {
             !copied_owner->allocation_alternatives ||
             !copied_owner->allocation_alternatives->effects ||
             copied_owner->allocation_alternatives->effects->target_slot_identity != 11u ||
+            !fork.allocation_paths ||
             !fork.allocation_paths->allocations ||
             fork.allocation_paths->allocations->identity != 44u ||
             fork.allocation_paths->allocations->memory_domain != SEMANTIC_MEMORY_DOMAIN_AREA ||
@@ -7594,6 +7595,10 @@ static int check_semantic_context_fork_isolation(void) {
         if (strcmp(owner->name, "owner") != 0) ok = 0;
     }
     semantic_context_fork_destroy(&fork);
+    if (owner->shared_borrow_count != 1u ||
+        borrower->borrowed_from != owner ||
+        !borrower->borrow_origins ||
+        borrower->borrow_origins->owner != owner) ok = 0;
 
     for (fail_at = 1u; ok && fail_at <= allocation_count; ++fail_at) {
         semantic_test_fail_allocation_at(&source, fail_at);
