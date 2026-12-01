@@ -8489,34 +8489,48 @@ static int semantic_function_allocation_alternatives_union(
 ) {
     SemanticFunctionAllocationAlternative* head = NULL;
     SemanticFunctionAllocationAlternative* tail = NULL;
-    const SemanticFunctionAllocationAlternative* alternative;
-    size_t count;
+    const SemanticFunctionAllocationAlternative* source;
+    size_t count = 0u;
     if (!ctx || !output) return 0;
     *output = NULL;
-    if (!semantic_fork_clone_function_effects(ctx, left, &head)) {
-        semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
-        return 0;
-    }
-    for (tail = head; tail && tail->next; tail = tail->next) {}
-    count = semantic_function_allocation_alternative_count(head);
-    if (count > SEMANTIC_RECURSIVE_EFFECT_MAX_ALTERNATIVES) {
-        semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
-        goto fail;
-    }
-    for (alternative = right; alternative; alternative = alternative->next) {
+    for (source = left; source; source = source->next) {
         SemanticFunctionAllocationAlternative* existing;
         SemanticFunctionAllocationAlternative* copy = NULL;
         SemanticFunctionAllocationAlternative one;
         for (existing = head; existing; existing = existing->next) {
             if (semantic_function_allocation_alternatives_equal(
-                    existing, alternative)) break;
+                    existing, source)) break;
         }
         if (existing) continue;
         if (count >= SEMANTIC_RECURSIVE_EFFECT_MAX_ALTERNATIVES) {
             semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
             goto fail;
         }
-        one = *alternative;
+        one = *source;
+        one.next = NULL;
+        if (!semantic_fork_clone_function_effects(ctx, &one, &copy)) {
+            semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+            goto fail;
+        }
+        if (tail) tail->next = copy;
+        else head = copy;
+        tail = copy;
+        ++count;
+    }
+    for (source = right; source; source = source->next) {
+        SemanticFunctionAllocationAlternative* existing;
+        SemanticFunctionAllocationAlternative* copy = NULL;
+        SemanticFunctionAllocationAlternative one;
+        for (existing = head; existing; existing = existing->next) {
+            if (semantic_function_allocation_alternatives_equal(
+                    existing, source)) break;
+        }
+        if (existing) continue;
+        if (count >= SEMANTIC_RECURSIVE_EFFECT_MAX_ALTERNATIVES) {
+            semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+            goto fail;
+        }
+        one = *source;
         one.next = NULL;
         if (!semantic_fork_clone_function_effects(ctx, &one, &copy)) {
             semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
