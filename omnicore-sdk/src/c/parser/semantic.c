@@ -13872,7 +13872,11 @@ static void semantic_check_node(
                     ctx->current_function_slot = function_slot;
                     ctx->direct_self_call_seen = 0u;
                     if (node->type == AST_FUNC_DECL &&
-                        function_entry_state_captured) {
+                        function_entry_state_captured &&
+                        return_type_valid &&
+                        ctx->error_count == errors_before_return_type) {
+                        /* Do not spend speculative work on a declaration whose
+                           signature/parameter validation has already failed. */
                         (void)semantic_solve_direct_recursive_allocation_effects(
                             ctx, function_slot, node, func->body,
                             function_entry_state.allocation_paths);
