@@ -3212,8 +3212,8 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "exf:consume(value!area); "
         "f:main() { v:handle = area(16); handle -> consume(handle); free(handle); }";
     const char* nested_call_is_not_ownership_transfer =
-        "f:consume(value!area) { release(addr(value)); } "
-        "f:wrap() {} "
+        "f:consume(value!area)!i32 { release(addr(value)); ret 1; } "
+        "f:wrap(value!i32) {} "
         "f:main() { v:handle = area(16); "
         "handle -> wrap(consume(handle)); free(handle); }";
     return check_source(owning_area_parameter_release, 0) &&
