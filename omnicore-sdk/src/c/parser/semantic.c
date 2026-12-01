@@ -15731,14 +15731,26 @@ static void semantic_check_node(
                                     freed_binding = find_slot(
                                         ctx, ((ASTIdentifier*)freed_binding_expression)->name);
                                 }
-                                if (!ctx->current_function_slot ||
-                                    !freed_binding ||
-                                    freed_binding->function_depth >=
-                                        ctx->function_depth ||
-                                    freed_binding->allocation_identity != identity) {
+                                if (!ctx->current_function_slot) {
                                     report_error(ctx, value,
                                         ERR_SEMANTIC_TYPE_MISMATCH,
-                                        "A function cannot summarize free() through a local/computed alias of an outer allocation; free the direct owning binding or use an explicit ownership-transfer contract.");
+                                        "A function allocation summary requires an active function context for outer-allocation release.");
+                                    release_allowed = 0;
+                                } else if (!freed_binding) {
+                                    report_error(ctx, value,
+                                        ERR_SEMANTIC_TYPE_MISMATCH,
+                                        "A function may release an outer allocation only through its direct owning identifier or release(addr(identifier)).");
+                                    release_allowed = 0;
+                                } else if (freed_binding->function_depth >=
+                                           ctx->function_depth) {
+                                    report_error(ctx, value,
+                                        ERR_SEMANTIC_TYPE_MISMATCH,
+                                        "A function may summarize release only for an allocation owned outside the current function.");
+                                    release_allowed = 0;
+                                } else if (freed_binding->allocation_identity != identity) {
+                                    report_error(ctx, value,
+                                        ERR_SEMANTIC_TYPE_MISMATCH,
+                                        "release(addr(identifier)) does not refer to the direct base allocation identity.");
                                     release_allowed = 0;
                                 }
                             }
