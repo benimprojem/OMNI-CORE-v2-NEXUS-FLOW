@@ -599,7 +599,8 @@ static int is_primitive_type_for_result(const char* name) {
         "i32", "u8", "str", "bool", "f64", "i64", "u64", "u32",
         "u16", "i16", "i8", "i128", "u128", "f32", "f128", "d32", "d64", "d128", "char", "bit", "byte",
         "8bit", "16bit", "32bit", "64bit", "128bit",
-        "1byte", "2byte", "4byte", "8byte", "16byte", "Vec2", "Vec3", "Vec4", "void", "any"
+        "1byte", "2byte", "4byte", "8byte", "16byte", "Vec2", "Vec3", "Vec4",
+        "void", "any", "area", "zone"
     };
     size_t i;
     for (i = 0u; i < sizeof(names) / sizeof(names[0]); ++i) {
