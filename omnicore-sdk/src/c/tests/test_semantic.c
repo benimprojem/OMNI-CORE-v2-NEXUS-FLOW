@@ -4534,6 +4534,9 @@ static int check_lambda_capture_lifetime_semantics(void) {
     const char* stored_reference_capture_cannot_escape_by_relocation_return =
         "f:make() { v:value!i32 = 1; v:callback = f:[&value]() > value; "
         "ret callback _> (escaped); }";
+    const char* stored_reference_capture_can_move_within_owner_scope =
+        "f:main() { v:value!i32 = 1; v:callback = f:[&value]() > value; "
+        "v:moved = callback _> (next); }";
     const char* stored_reference_capture_cannot_be_passed_to_unknown_call =
         "f:consume(callback) { ret; } "
         "f:main() { v:value!i32 = 1; "
@@ -4604,6 +4607,7 @@ static int check_lambda_capture_lifetime_semantics(void) {
         check_source(stored_reference_capture_within_owner_scope_is_allowed, 0) &&
         check_source(stored_reference_capture_cannot_escape_by_return, 1) &&
         check_source(stored_reference_capture_cannot_escape_by_relocation_return, 1) &&
+        check_source(stored_reference_capture_can_move_within_owner_scope, 0) &&
         check_source(stored_reference_capture_cannot_be_passed_to_unknown_call, 1) &&
         check_source(stored_reference_capture_cannot_be_copied, 1) &&
         check_source(stored_reference_capture_cannot_be_hidden_in_tuple, 1) &&
