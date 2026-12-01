@@ -7532,7 +7532,7 @@ static int check_semantic_context_fork_isolation(void) {
         type_name->name = semantic_test_copy_text("&interned");
         source.expression_type_names = type_name;
         source.current_func_return_type = type_name->name;
-        source.current_method_receiver_type = type_name->name;
+        source.current_method_receiver_type = owner->name;
     }
     thread_block = (ThreadBlockEntry*)calloc(1u, sizeof(*thread_block));
     capture = (ThreadBlockCapture*)calloc(1u, sizeof(*capture));
@@ -7598,7 +7598,7 @@ static int check_semantic_context_fork_isolation(void) {
             !fork.expression_type_names ||
             fork.expression_type_names == source.expression_type_names ||
             fork.current_func_return_type != fork.expression_type_names->name ||
-            fork.current_method_receiver_type != fork.expression_type_names->name ||
+            fork.current_method_receiver_type != copied_owner->name ||
             !fork.thread_blocks || fork.thread_blocks == source.thread_blocks ||
             fork.active_thread_block != fork.thread_blocks ||
             !fork.thread_blocks->captures ||
