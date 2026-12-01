@@ -8,6 +8,15 @@
 #include "lexer.h"
 #include "../semantic/semantic_import_environment.h"
 
+#define SEMANTIC_RECURSIVE_EFFECT_MAX_ITERATIONS 32u
+#define SEMANTIC_RECURSIVE_EFFECT_MAX_ALTERNATIVES 256u
+#define SEMANTIC_RECURSIVE_EFFECT_MAX_PATHS 4096u
+
+static int semantic_fork_clone_function_effects(
+    SemanticContext* fork,
+    const SemanticFunctionAllocationAlternative* source,
+    SemanticFunctionAllocationAlternative** output
+);
 static int semantic_slot_is_nominal_type(const Slot* slot);
 static uint8_t semantic_memory_domain_from_type_name(const char* type_name);
 static uint8_t semantic_memory_domain_from_allocation_node(const ASTNode* origin);
