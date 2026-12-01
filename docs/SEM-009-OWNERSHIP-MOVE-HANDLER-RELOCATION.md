@@ -349,3 +349,13 @@ Added two ownership regressions in which the first `select`/`scan` arm returns a
 
 - **Test commit:** `375aca1bc8e50ce629656ad766c006378d333ec7`.
 - **Verification:** committed, not executed locally; exact-head CI still required.
+
+
+## A11 — Recursive function allocation-effect fixed point (2026-12-01)
+
+- **Review finding:** function allocation-effect summaries are currently produced after the function body has been analyzed. A recursive call made from that body therefore sees no completed summary for its own function slot. `semantic_apply_function_allocation_effects` returns without applying effects when `allocation_alternatives` is absent. The body can consequently miss an ownership conflict between an effect performed by a recursive invocation and a later effect in the current invocation.
+- **Concrete counterexample to add as a regression:** a global allocation is released after a conditional self-call; for a positive recursion depth, the inner invocation releases it and the outer invocation attempts to release the same allocation identity again. The current single-pass summary construction can record only the outer release and miss the inner release at the recursive call site.
+- **Decision:** implement recursive effect summaries by a fixed-point analysis, not by blanket rejection of recursive functions. The summary domain must preserve correlated feasible exit alternatives and allocation identities; it must not collapse distinct paths into a single unconditional effect set. Iteration must converge when the summary set stops changing, and repeated release of one identity along a feasible recursive path must be diagnosed rather than deduplicated as an idempotent effect.
+- **Implementation constraint:** do not simply call the function body a second time in the existing mutable SemanticContext. A correct iteration must isolate/restore function-local symbols, allocation paths, diagnostics, control-flow state, borrow state, and SemanticResult annotations so re-analysis does not leak state or duplicate diagnostics. Recursive call-graph/SCC handling should be explicit, with a bounded convergence/failure policy for resource exhaustion or non-convergence.
+- **Scope:** start with direct self-recursion, then cover mutually recursive declarations only if the language's declaration/visibility rules permit them. Non-recursive function summaries and existing path-sensitive behavior must remain unchanged.
+- **Verification status:** this is a confirmed analysis gap from source inspection, not a completed fix. No code or regression test has been committed for A11 yet; no local test or CI execution is claimed. SEM-009 remains IN_PROGRESS.
