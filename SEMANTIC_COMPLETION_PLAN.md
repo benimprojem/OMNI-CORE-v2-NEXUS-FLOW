@@ -247,25 +247,26 @@ The order below is a dependency order. Audit results may mark an item already im
 - Tests added: ordinary value transfer accepted; source reuse after flow rejected; captured Handler reuse after flow rejected; target signature mismatch does not consume source; a Handler relocated by `_>` can be used by its new owner. Branch tests also prove that the non-moving alternative path may still read the source, while post-join reuse is rejected.
 - Scope boundary: full forward target binding across lexical scopes, `<<`/`>>` flow effects, Handler table cleanup/Halt integration and interprocedural ownership contracts remain open. Flat tuple-of-identifiers transfer is now implemented as a separate atomic increment below. No OIR/runtime cleanup behavior is claimed.
 
-#### SEM-009 — Forward relocation target scope audit (2026-11-30, TESTS_ADDED)
+#### SEM-009 — Forward relocation target scope audit (2026-11-30, VERIFIED)
 
 - Existing behavior: an unresolved parenthesized `_>` destination is introduced as a new Handler Slot at the relocation statement's current lexical depth. That binding is visible to nested child scopes, but is removed when its declaring scope exits. An already-existing outer destination can receive a value from an inner scope when borrow/allocation lifetime checks permit it.
 - Added positive/negative regressions for a forward-created destination read in a later child scope and for a destination created in an inner scope being unavailable after that scope exits. These tests assert lexical visibility rather than changing the binding algorithm.
-- Exact-head CI for these added tests is pending. Do not extend implicit target lifetime across sibling/outer scopes without an explicit declaration or a language-level rule.
+- Exact-head verification: branch-head commit `324b0f428fdb78db8b3142874ea6c45ab13c0f95`, GitHub Actions run [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347); all five jobs passed (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind).
+- Do not extend implicit target lifetime across sibling/outer scopes without an explicit declaration or a language-level rule.
 
 #### SEM-009 — `<<` / `>>` semantic contract audit (2026-11-30, BLOCKED_BY_CONTRACT)
 
 - Parser maps `TOKEN_LSHIFT` (`<<`) and `TOKEN_RSHIFT` (`>>`) to `AST_NEXUS_PIPE`; Semantic currently checks both operands but only applies ownership transfer for `TOKEN_PIPE` (`->`).
 - The syntax reference names `<<` as Zone write and `>>` as Flow feed, but does not define required source/destination types, zone capacity/layout checks, whether source values are copied or moved, or whether a feed target retains ownership.
 - No ownership mutation or permissive type rule should be invented until this contract is explicit. Keep the gap visible; do not silently treat these operators as `->`.
-#### SEM-009 — Atomic multi-source success-flow transfer (2026-11-30, IN_PROGRESS)
+#### SEM-009 — Atomic multi-source success-flow transfer (2026-11-30, IMPLEMENTED — VERIFIED)
 
 - Implemented flat tuple source handling for `(left, right) -> target(left, right)`. Semantic first validates the complete source expression, target call and attached catch/processing block. It then validates every tuple member as a distinct, available identifier-backed variable.
 - Ownership mutation is a separate second pass: all source Slots become moved only after every source and the complete target path are valid. Empty tuples, non-identifier members, duplicate source names, unavailable/moved sources and target errors reject the flow without partially moving earlier sources.
 - Regression cases added: valid two-source transfer; use-after-transfer rejection; duplicate source rejection; non-identifier member rejection; target signature failure with subsequent reads of both sources to assert neither was consumed.
-- Scope remains flat tuple-of-identifiers only; nested tuples and computed source expressions are rejected. Exact-head CI/build evidence for this implementation is pending; do not mark this increment verified until Windows, Ubuntu, macOS, ASan/UBSan and Valgrind jobs pass.
+- Scope remains flat tuple-of-identifiers only; nested tuples and computed source expressions are rejected by design. Exact-head verification: branch-head commit `324b0f428fdb78db8b3142874ea6c45ab13c0f95`, GitHub Actions run [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347); all five jobs passed.
 
-- **CI correction log:** `SEM-009-F01` — initial test incorrectly assumed `->` accepted only a Handler capture; this contradicted the normative `(value) -> consume(value)` form. The rule was corrected to permit ordinary local values and enforce ownership transfer instead. `SEM-009-F02` — stale experimental Handler-marker references caused a C compile failure after the marker design was discarded; removed in commit `33a727524fdcb5ed8da21432f73f9c164e264149`. Exact-head CI for the corrected implementation/tests is pending.
+- **CI correction log:** `SEM-009-F01` — initial test incorrectly assumed `->` accepted only a Handler capture; this contradicted the normative `(value) -> consume(value)` form. The rule was corrected to permit ordinary local values and enforce ownership transfer instead. `SEM-009-F02` — stale experimental Handler-marker references caused a C compile failure after the marker design was discarded; removed in commit `33a727524fdcb5ed8da21432f73f9c164e264149`. Exact-head CI for the corrected implementation/tests is covered by run [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347), all five jobs successful.
 - `SEM-009-F03` — commit `2d957c47f2b89a1d0681ee12b6090f4f1b3e906b`, run `46500752695`, jobs `Build and test (ubuntu-latest)`, `Build and test (windows-latest)` and `ASan/UBSan (ubuntu-latest)`: the new tuple branch-join regression expected one diagnostic after using both moved tuple members, while Semantic correctly emitted one use-after-move diagnostic for each member. Classification: test expectation/assertion mismatch (Minor); source: `omnicore-sdk/src/c/tests/test_semantic.c`, `check_handler_capture_semantics`. Fixed by splitting the assertion into independent left/right negative cases in commit `92edaba42459ed8362b5644f03d579ac7d7028a7`; exact-head retest pending.
 - Accept when: resource ownership and execution routing are distinct; relocation never acts as an implicit control-flow jump; all paths are validated.
 
@@ -1559,15 +1560,15 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Exact-head GitHub Actions run [46312622479](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46312622479) passed all five jobs: Windows C build/tests, Ubuntu C build/tests, macOS C build/tests, ASan/UBSan and Valgrind. The exact head was `8b429aa6d40a3342207b0fc1de534635ff716662`.
 - **Closure boundary:** SEM-007 is VERIFIED for the function, local Group/method, extern, callback-call and imported-function binding forms that are defined by the current language contract. The reference still says default-parameter syntax/evaluation is not finalized; existing local implementation/tests are preserved, but no cross-module default payload or optional imported parameter behavior is claimed. Imported Group method dispatch is also not claimed because the module member/visibility contract does not currently define it. These are specification boundaries, not silently implemented features. OIR remains gated on SEM-008 through SEM-014.
 
-#### SEM-009 implementation checkpoint — execution-frame Halt cleanup (2026-11-30)
+#### SEM-009 implementation checkpoint — execution-frame Halt cleanup (2026-11-30, VERIFIED)
 
 - Corrected both `AST_NEXUS_HALT` (`?;`) and `AST_BLOCK_HALT` (`}?;`) to release all active allocation identities owned by the current function execution frame, not only the current lexical scope. Global and caller-owned allocations remain active.
 - Named thread payloads are a separate execution context despite sharing the enclosing function-depth counter during semantic traversal. Halt cleanup uses the payload capture-base scope to release all payload-local scopes and restores the declaring function's halt/loop/exit state afterward.
 - Regression coverage: statement and block Halt with allocations in outer and inner function scopes; both Halt forms inside nested named-thread payload scopes; caller allocation remains live and can be explicitly released after payload analysis.
-- Linux CTest passed on the exact implementation/test checkpoint; Windows, macOS, ASan/UBSan and Valgrind exact-head checks are pending at this note.
+- Exact-head verification: run [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347) passed all five jobs (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind).
 
 
-#### SEM-009 — Zone/Area read-write flow contract (2026-11-30, IMPLEMENTED — CI PENDING)
+#### SEM-009 — Zone/Area read-write flow contract (2026-11-30, IMPLEMENTED — VERIFIED)
 
 - Confirmed source syntax and direction:
   - `source << zone_or_area`: read from the right-hand Zone/Area into the writable left-hand source target.
@@ -1576,7 +1577,7 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - Neither operator transfers or releases the handle's ownership. The handle remains live and follows the existing explicit-release / Halt cleanup rules.
 - Validation is performed only after both operands have been checked; no ownership state is mutated by these operators. This gives an all-or-nothing Semantic validation boundary.
 - Runtime copy atomicity is **not claimed**. Data type compatibility, transfer length/capacity, concurrent access/locking, and failure rollback need a defined runtime/backend contract before runtime atomicity can be promised.
-- Regression tests added for Area read, Zone write, missing right-hand handle, and non-writable read target. Exact-head CI is pending.
+- Regression tests added for Area read, Zone write, missing right-hand handle, and non-writable read target. Exact-head CI run [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347) passed all five jobs.
 - Relevant commits:
   - `e03bfc1d97d1bac242b5a04ec920aa5d14b487cc` — Semantic direction/handle checks.
   - `73f51321e5779299526e0b08cd8a724dd43c5315` — initial read/write tests.
@@ -1621,4 +1622,13 @@ Mevcut uygulamayla çakışma:
 
 Önerilen basit model: `m:` tek bir "required item" AST kavramı olsun; gereksinim türü (file/resource veya data) açıkça temsil edilsin. Dosya varlığı host provider tarafından proje güvenlik/policy sınırları içinde doğrulansın; data requirement mevcut name/initialization/type kurallarıyla doğrulansın. Runtime'da belirlenen değerler için gerekli kontrol compile-time'da yapılabiliyormuş gibi gösterilmesin.
 
-**Takip işi:** LANG-MUST-001 — MUST requirement grammar + AST/OIR contract. SEM-009'dan bağımsız dil/Resolver sözleşmesi; Codegen'e geçiş değildir.
+**Takip işi:** LANG-MUST-001 — MUST requirement grammar + AST/OIR contract. SEM-009 kapandıktan sonra ele alınacak; SEM-009'dan bağımsız dil/Resolver sözleşmesidir, Codegen'e geçiş değildir.
+
+
+### SEM-009 — Güncel doğrulama ve kapanış sınırı (2026-12-01)
+
+- Branch head: `324b0f428fdb78db8b3142874ea6c45ab13c0f95`.
+- Exact-head GitHub Actions run [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347) başarılı: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind — 5/5.
+- Bu CI; flat tuple transferi, forward relocation lexical-scope testleri, execution-frame Halt cleanup ve `<<` / `>>` Semantic testlerini içeren mevcut branch head'ini doğrular.
+- Bu doğrulama SEM-009'u tek başına kapatmaz. Kalan Semantic işi: fonksiyon çağrıları ve dönüş sınırları boyunca ownership/move etkilerinin açık sözleşmesi ve bağımsız test denetimi. Bu sözleşme tamamlanmadan SEM-009 VERIFIED/CLOSED yapılmayacaktır.
+- Nested tuple ve computed-expression kaynakları flat tuple transfer kapsamının dışındadır. `<<` / `>>` için all-or-nothing runtime aktarımı tasarım kararıdır; staging/commit, kapasite, eşzamanlılık ve memory-order uygulaması runtime/backend işidir, mevcut Semantic CI bu garantiyi kanıtlamaz.
