@@ -3206,6 +3206,9 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "f:main() { v:handle = area(16); handle -> consume(handle); free(handle); }";
     const char* area_is_not_a_general_data_type =
         "f:main() { v:memory!area = area(16); free(memory); }";
+    const char* soft_area_parameter_is_not_owning =
+        "f:consume(value:area) { release(addr(value)); } "
+        "f:main() { v:handle = area(16); handle -> consume(handle); free(handle); }";
     const char* zone_is_not_a_general_data_type =
         "f:main() { v:memory!zone = zone(16); free(memory); }";
     const char* owning_zone_to_area_rejected =
@@ -3235,6 +3238,7 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         check_source(owning_zone_to_area_rejected, 1) &&
         check_source(area_is_not_a_general_data_type, -1) &&
         check_source(zone_is_not_a_general_data_type, -1) &&
+        check_source(soft_area_parameter_is_not_owning, -1) &&
         check_source(owning_parameter_forwarded, 0) &&
         check_source(owning_area_to_any_rejected, 1) &&
         check_source(owning_area_to_extern_rejected, -1) &&
