@@ -3482,6 +3482,17 @@ static void semantic_allocation_paths_destroy(AllocationPathState* paths) {
 }
 
 /* NULL denotes the initial single path with no live allocations. */
+static size_t semantic_allocation_paths_count(
+    const AllocationPathState* paths
+) {
+    size_t count = 0u;
+    for (; paths; paths = paths->next) {
+        if (count == SIZE_MAX) return SIZE_MAX;
+        ++count;
+    }
+    return count;
+}
+
 static int semantic_allocation_paths_clone(
     SemanticContext* ctx, const AllocationPathState* source,
     AllocationPathState** output
@@ -3490,6 +3501,12 @@ static int semantic_allocation_paths_clone(
     AllocationPathState* tail = NULL;
     if (!ctx || !output) return 0;
     *output = NULL;
+    if (ctx->is_speculative_fork &&
+        semantic_allocation_paths_count(source) >
+            SEMANTIC_RECURSIVE_EFFECT_MAX_PATHS) {
+        semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+        return 0;
+    }
     if (!source) {
         head = (AllocationPathState*)semantic_callocate(ctx, 1u, sizeof(*head));
         if (!head) goto allocation_failure;
@@ -3568,6 +3585,13 @@ static int semantic_allocation_paths_merge(
     if (!ctx || !output) return 0;
     *output = NULL;
     if (!semantic_allocation_paths_clone(ctx, left, &head)) return 0;
+    if (ctx->is_speculative_fork &&
+        semantic_allocation_paths_count(head) >
+            SEMANTIC_RECURSIVE_EFFECT_MAX_PATHS) {
+        semantic_allocation_paths_destroy(head);
+        semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+        return 0;
+    }
     for (tail = head; tail && tail->next; tail = tail->next) {}
     for (source = right; source; source = source->next) {
         AllocationPathState* existing;
@@ -3580,6 +3604,13 @@ static int semantic_allocation_paths_merge(
             }
         }
         if (duplicate) continue;
+        if (ctx->is_speculative_fork &&
+            semantic_allocation_paths_count(head) >=
+                SEMANTIC_RECURSIVE_EFFECT_MAX_PATHS) {
+            semantic_allocation_paths_destroy(head);
+            semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+            return 0;
+        }
         copy = (AllocationPathState*)semantic_callocate(ctx, 1u, sizeof(*copy));
         if (!copy) goto allocation_failure;
         if (!semantic_snapshot_allocations_clone(
