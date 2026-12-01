@@ -86,3 +86,13 @@ No runtime resource destruction, OIR lowering or Codegen behavior is claimed by 
 - `area` and `zone` are allocation-domain contracts, not ordinary data types. The existing `value!area` / `value!zone` parameter spelling is retained as an owning-parameter annotation; it must not make either name a general variable, return, aggregate, or NewType target type.
 - Programmer code is not forced to request either domain. Advanced zone synchronization, view, locking, process-sharing, and memory-order semantics may be deferred until a target/runtime ABI is specified.
 - F05 must preserve the logical allocation domain across control-flow alternatives, moves, and direct owning-parameter handoff. Domain mismatch must be rejected before caller ownership is mutated.
+
+
+## Area/zone implementation checkpoint (2026-12-01)
+
+- `area(size)` is a dynamic allocation request with a local/processor-near placement preference. It does not promise a particular cache, core, NUMA node, or physical RAM location; OS/CPU/allocator/runtime policy remains authoritative.
+- `zone(size)` remains an explicit shared-memory request. The current compiler work covers syntax, static ownership/lifetime tracking, and domain-preserving handoff only. A real shared-memory ABI, target support matrix, process-sharing scope, synchronization, view, lock, and memory-order behavior are deferred until a backend/runtime contract exists.
+- Unsupported shared-memory targets must not silently turn `zone` into private `area` memory. The eventual backend must either satisfy the declared shared-memory contract or report that the target does not support it.
+- The programmer is not required to use either API. Ordinary values do not imply an `area` or `zone` request.
+- Code checkpoint: `c12bef25ab9b873f14820a6c061f2732fbc064ce`. Exact-head CI run [46601177253](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46601177253) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- This closes only the memory-domain correction slice. F05 still requires independent adversarial review and any remaining fixes; SEM-009 remains IN_PROGRESS.
