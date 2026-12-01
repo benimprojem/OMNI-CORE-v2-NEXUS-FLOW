@@ -8166,6 +8166,9 @@ static void semantic_validate_call_arguments(
                     ctx, argument_value)) {
                 int explicit_owner_transfer =
                     ctx->ownership_transfer_source != NULL &&
+                    function_slot->declaration_node &&
+                    function_slot->declaration_node->type == AST_FUNC_DECL &&
+                    ((ASTFuncDecl*)function_slot->declaration_node)->body != NULL &&
                     semantic_is_area_zone_type_name(expected_type) &&
                     semantic_pipe_source_is_argument(
                         ctx->ownership_transfer_source, call_node) &&
@@ -12845,6 +12848,9 @@ static void semantic_check_node(
                     ctx->active_function_exit = &function_exit_frame;
                     ctx->current_function_slot = function_slot;
                     semantic_check(ctx, func->body);
+                    if (!ctx->control_flow_terminated)
+                        semantic_check_function_allocations_closed(
+                            ctx, (uint32_t)ctx->function_depth);
                     /* A normal fallthrough is an exit alongside every
                        explicit ret path captured while analyzing the body. */
                     if (function_entry_state_captured) {
