@@ -3489,7 +3489,8 @@ static int semantic_allocation_path_equal(
         for (candidate = right->allocations; candidate; candidate = candidate->next)
             if (candidate->identity == current->identity &&
                 candidate->function_depth == current->function_depth &&
-                candidate->scope_depth == current->scope_depth)
+                candidate->scope_depth == current->scope_depth &&
+                candidate->memory_domain == current->memory_domain)
                 break;
         if (!candidate) return 0;
     }
