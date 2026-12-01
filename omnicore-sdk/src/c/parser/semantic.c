@@ -15584,18 +15584,18 @@ static Slot* semantic_fork_map_slot(
 static void semantic_fork_slot_owned_data_destroy(Slot* slot) {
     BorrowOrigin* origin;
     if (!slot) return;
-    origin = slot->borrow_origins;
-    while (origin) {
-        BorrowOrigin* next = origin->next;
-        free(origin->path);
-        free(origin);
-        origin = next;
-    }
-    slot->borrow_origins = NULL;
-    /* borrow_path aliases the first BorrowOrigin path when origins exist. */
-    if (!slot->borrow_path || !slot->borrowed_from) {
-        /* No-origin borrow_path is independently owned. */
-        if (!slot->borrow_origins) free(slot->borrow_path);
+    {
+        int had_origins = slot->borrow_origins != NULL;
+        origin = slot->borrow_origins;
+        while (origin) {
+            BorrowOrigin* next = origin->next;
+            free(origin->path);
+            free(origin);
+            origin = next;
+        }
+        slot->borrow_origins = NULL;
+        /* With origins, borrow_path aliases the first origin path. */
+        if (!had_origins) free(slot->borrow_path);
     }
     slot->borrow_path = NULL;
     slot->borrowed_from = NULL;
@@ -16023,6 +16023,21 @@ void semantic_context_fork_destroy(SemanticContext* fork) {
     fork->thread_blocks = NULL;
     fork->thread_block_tail = NULL;
     fork->active_thread_block = NULL;
+    {
+        Error* error = fork->error_head;
+        while (error) {
+            Error* next = error->next;
+            free(error->filename);
+            free(error->message);
+            free(error->suggestion);
+            free(error->hint);
+            free(error);
+            error = next;
+        }
+        fork->error_head = NULL;
+        fork->error_tail = NULL;
+        fork->error_count = 0;
+    }
     semantic_result_destroy(&fork->result);
     fork->result_enabled = 0u;
     fork->diagnostics = NULL;
