@@ -3116,8 +3116,9 @@ v:shared = zone(size);
 - Gerçek yerleşim; CPU mimarisi, işletim sistemi, allocator/runtime politikası ve hedefin bellek hiyerarşisine bağlıdır. Hedef bu tercihi sağlayamıyorsa runtime desteklenen genel tahsis politikasını kullanabilir; bu durum fiziksel yakınlık garantisi olarak sunulmaz.
 - `zone(size)`, programcının açıkça paylaşımlı bellek talep etmesidir. Paylaşımın kapsamı (çekirdekler, thread'ler, süreçler veya cihazlar) hedef/runtime tarafından tanımlanır.
 - `zone` isteği desteklenmeyen hedefte sessizce özel/yerel `area` tahsisine dönüştürülmemelidir. Hedefin desteklemediği paylaşım sözleşmesi için açık destek hatası veya tanımlı bir fallback politikası gerekir.
-- Programcı `area` kullanmaya zorlanmaz; `zone` da her program için zorunlu değildir. Paylaşımlı bellek gerekmiyorsa normal değerler ve `area` yeterlidir.
+- Programcı `area` kullanmaya zorlanmaz; `zone` da her program için zorunlu değildir. Paylaşımlı bellek gerekmiyorsa normal değerler veya `area` kullanımı yeterlidir.
 - Bu adlar veri türü veya fiziksel bellek adresi sınıfı değil, allocation memory-domain sözleşmesidir. `value!area` / `value!zone` yalnızca sahiplik alanını belirten parametre sözleşmesidir; sıradan değişken, dönüş veya aggregate veri türü olarak kullanılmamalıdır.
+- Bu OCC aşamasında `area`/`zone` için sözdizimi, statik sahiplik ve domain doğrulaması tanımlıdır; gerçek tahsis ve fiziksel yerleşim backend/runtime sorumluluğudur ve henüz uygulanmış sayılmaz.
 - Tahsis, hizalama, fiziksel eşleme, paylaşım kapsamı ve cleanup target/runtime bellek modeline bağlıdır.
 
 ### 35.7 release, free ve defer
@@ -3233,7 +3234,7 @@ f:main() {
 }
 ~~~
 
-- `value!area` ve `value!zone`, genel veri türleri değil, owning parametre için allocation memory-domain sözleşmeleridir.
+- `value!area` ve `value!zone`, genel veri türleri değil, owning parametre için allocation memory-domain sözleşmeleridir. `!` zorunludur; `value:area` / `value:zone` owning parametre tanımı değildir ve reddedilir.
 - `value!area` yalnızca `area(...)` kökenli allocation'ı; `value!zone` yalnızca `zone(...)` kökenli allocation'ı kabul eder. Domain eşleşmesi sahiplik aktarımında korunur.
 - Bu parametreler borrow değil, owning parametredir. Çağrı `memory -> consume(memory)` biçiminde yapılır.
 - Parametre domain'i, gerçek fiziksel yerleşim garantisi vermez; yalnızca çağrı sınırındaki allocation niyetini ve sahiplik sözleşmesini korur.
