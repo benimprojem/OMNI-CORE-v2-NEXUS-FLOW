@@ -2253,6 +2253,8 @@ static int check_area_zone_semantic_result_domains(void) {
         (const uint8_t*)source, strlen(source));
     SemanticContext semantic;
     uint32_t i;
+    int saw_area_domain = 0;
+    int saw_zone_domain = 0;
     int ok;
     if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
         if (parser) parser_destroy(parser);
@@ -2270,6 +2272,19 @@ static int check_area_zone_semantic_result_domains(void) {
                      strcmp(name, "zone") == 0))
             ok = 0;
     }
+    for (i = 0u; ok && i < semantic.result.annotation_count; ++i) {
+        uint16_t flags = semantic.result.annotations[i].flags;
+        if ((flags & SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA) != 0u)
+            saw_area_domain = 1;
+        if ((flags & SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE) != 0u)
+            saw_zone_domain = 1;
+        if ((flags & (SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                      SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) ==
+            (SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+             SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE))
+            ok = 0;
+    }
+    ok = ok && saw_area_domain && saw_zone_domain;
     if (!ok) {
         fprintf(stderr,
             "Area/zone SemanticResult domain separation failed: errors=%d status=%d types=%u\n",
