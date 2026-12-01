@@ -1646,3 +1646,22 @@ Mevcut uygulamayla çakışma:
 - Scope boundary: the first handoff slice supports one identifier-backed allocation source per direct -> target call. Allocation-backed tuple sources, computed sources, imported/extern ownership ABI, callback retention and runtime resource destruction are not claimed.
 - Verification: implementation checkpoint bdb3d7681e6719f8e0f8ca42d7442f95034f0151; GitHub Actions run [46585738217](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46585738217) passed all five jobs (Windows, Ubuntu, macOS, ASan/UBSan and Valgrind) on the exact implementation/test head. Keep SEM-009 IN_PROGRESS: this verifies the F05 slice only, not every remaining SEM-009 acceptance criterion.
 
+
+
+### SEM-009-F05 memory-domain correction (2026-12-01)
+
+The initial F05 implementation accepted `area` and `zone` as built-in Semantic/SemanticResult types. That representation is not the intended language model and must be corrected before F05 is considered closed.
+
+Normative direction:
+- `area(size)` is the default dynamic allocation request with a local/processor-near placement preference, not a physical locality guarantee. OS/CPU/allocator policy may choose the actual placement.
+- `zone(size)` is an explicit shared-memory request. Unsupported shared-memory targets must not silently treat it as private `area` memory.
+- `area` and `zone` are allocation memory-domain metadata, not general data types. `value!area` / `value!zone` remain owning-parameter annotations only; reject their use as ordinary variable, return, aggregate, or NewType types.
+- Domain identity must be retained on each active allocation and copied/merged with every feasible allocation path. A direct `->` handoff is valid only when the source allocation domain matches the receiving owning-parameter domain. Check the match before mutating caller ownership.
+- No program is required to use either domain explicitly. Advanced `zone.sync/view/lock`, cross-process sharing, memory-order, and target-specific shared-memory ABI may be deferred; the first `zone` slice must state its supported scope and fail explicitly when unavailable.
+
+Required implementation sequence:
+1. Separate allocation-domain metadata from ordinary Semantic type identity.
+2. Preserve the domain through allocation registration, path cloning/merging, relocation, and function-parameter symbolic ownership.
+3. Add positive and negative tests for same-domain and cross-domain handoff, plus rejection of `area/zone` as general data types.
+4. Update the syntax reference and F05 record, then run exact-head CI.
+5. Keep SEM-009 IN_PROGRESS until the independent adversarial review and all acceptance checks pass.
