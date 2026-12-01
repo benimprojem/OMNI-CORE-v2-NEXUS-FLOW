@@ -3283,6 +3283,19 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "f:dispose(value!area) { release(addr(value)); } "
         "f:forward(value!area) { value -> dispose(value); } "
         "f:main() { v:handle = area(16); handle -> forward(handle); }";
+    const char* owning_zone_parameter_forwarded =
+        "f:dispose(value!zone) { release(addr(value)); } "
+        "f:forward(value!zone) { value -> dispose(value); } "
+        "f:main() { v:handle = zone(16); handle -> forward(handle); }";
+    const char* owning_area_after_relocation =
+        "f:consume(value!area) { release(addr(value)); } "
+        "f:main() { v:handle = area(16); "
+        "v:moved = handle _> next; next -> consume(next); }";
+    const char* owning_area_after_branch_merge =
+        "f:consume(value!area) { release(addr(value)); } "
+        "f:main(cond!bool) { v:handle = area(16); "
+        "if (cond) { echo(1); } els { echo(2); } "
+        "handle -> consume(handle); }";
     const char* owning_area_to_any_rejected =
         "f:consume(value!any) {} "
         "f:main() { v:handle = area(16); handle -> consume(handle); free(handle); }";
@@ -3310,6 +3323,9 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         check_source(soft_area_parameter_is_not_owning, -1) &&
         check_source(soft_zone_parameter_is_not_owning, -1) &&
         check_source(owning_parameter_forwarded, 0) &&
+        check_source(owning_zone_parameter_forwarded, 0) &&
+        check_source(owning_area_after_relocation, 0) &&
+        check_source(owning_area_after_branch_merge, 0) &&
         check_source(owning_area_to_any_rejected, 1) &&
         check_source(owning_area_to_extern_rejected, -1) &&
         check_source(nested_call_is_not_ownership_transfer, 1) &&
