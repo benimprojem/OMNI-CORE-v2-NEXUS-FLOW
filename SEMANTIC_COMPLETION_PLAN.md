@@ -1696,3 +1696,11 @@ Required implementation sequence:
 - OIR SEMANTIC_AST schema minor is now 5. Its annotation codec accepts the new flags, rejects both flags being set together, and the artifact reader rejects memory-domain flags in schema 1.0–1.4 artifacts. The writer transports the flags unchanged.
 - This is a minimal compatibility extension required by the SemanticResult module boundary; it does not mark the wider OIR implementation phase complete.
 - Actual AREA placement policy and ZONE shared-memory runtime/target ABI remain backend/runtime work and are not claimed as implemented.
+
+
+#### F05 SemanticResult/OIR exact-head verification
+
+- Code head: e42c4dabb24788a6aab1e8d33b0335227f3df670.
+- OIR SEMANTIC_AST schema 1.5 carries the mutually exclusive AREA/ZONE annotation flags; schema 1.0–1.4 readers reject them. The semantic-result integration test follows the current schema constant rather than hard-coding 1.4.
+- Exact-head CI [46604593142](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46604593142) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- This validates the narrow cross-module metadata path; it does not complete OIR or the shared-memory runtime.
