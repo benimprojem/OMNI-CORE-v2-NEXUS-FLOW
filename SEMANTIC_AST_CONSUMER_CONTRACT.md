@@ -27,7 +27,7 @@ The following sections are mandatory and unique. Each uses section version 1 and
 | `OIR_SECTION_SEMANTIC_SCOPES` | Scope IDs, parent scope, depth, flags and owning AST node |
 | `OIR_SECTION_SEMANTIC_TYPES` | Stable-in-artifact type IDs and referenced type/symbol metadata |
 | `OIR_SECTION_SEMANTIC_SYMBOLS` | Symbol IDs, scope/declaration node, kind, flags and type |
-| `OIR_SECTION_SEMANTIC_ANNOTATIONS` | Per-node scope, resolved symbol/type and value category |
+| `OIR_SECTION_SEMANTIC_ANNOTATIONS` | Per-node scope, resolved symbol/type, value category and schema-1.5 allocation memory-domain flags; domain flags are not data types and may accompany type_id=0 |
 | `OIR_SECTION_SEMANTIC_RELATIONS` | Ordered relationships such as function parameters |
 
 `OIR_SECTION_SEMANTIC_CONVERSIONS` is optional. If present, it uses version 1; it is not required for a consumer that does not need explicit conversion records.
@@ -71,3 +71,13 @@ IDs are scoped to one artifact. They are not process-global handles and must not
 - A consumer must treat output as unpublished unless the module result says success, `output_validity == OIR_VALIDITY_VALID`, and `bytes_written` identifies the complete artifact.
 
 This contract does not define IR lowering semantics, machine code layout, or linker behavior. Those are separate downstream specifications.
+
+
+### Allocation memory-domain annotation (SEMANTIC_AST schema 1.5)
+
+- Bit 2 identifies the logical AREA allocation request; bit 3 identifies the logical ZONE request. The bits are mutually exclusive.
+- These flags are allocation metadata, not type IDs. A consumer must not invent primitive AREA/ZONE types when resolved_type_id is zero.
+- AREA is a malloc-like allocation request with a local/processor-near preference; actual placement remains controlled by the target CPU, OS, allocator and runtime.
+- ZONE is an explicit shared-memory request. A target that cannot satisfy it must report unsupported behavior rather than silently converting it to private AREA memory.
+- The flags carry intent only; they do not claim that the current Semantic stage has implemented a target-specific allocator or shared-memory runtime.
+- Schema 1.0–1.4 artifacts must not contain these bits. Schema 1.5 readers accept them and reject an annotation that sets both domain bits.
