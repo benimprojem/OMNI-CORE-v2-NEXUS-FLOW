@@ -341,3 +341,11 @@ The ownership-path review found that `AST_SELECT` and `AST_SCAN` analyzed each a
 The Semantic analysis now resets the per-arm termination and halted-function state to the incoming state before checking each arm. Only non-terminating arms contribute to the post-construct allocation/reference snapshot. A construct with a final `default`/`else` arm is marked as terminating only when every valid arm terminates; without that final catch-all arm, the unmatched path remains a fallthrough alternative. Function-exit and loop-control paths continue to be recorded by their existing mechanisms.
 
 Regression cases were added for a bad return type in the second `select` arm and the second `scan` arm. The code and tests are committed, but execution and exact-head CI have not yet been verified; this item remains pending validation.
+
+
+### A9 follow-up — Interprocedural ownership-effect regressions
+
+Added two ownership regressions in which the first `select`/`scan` arm returns and a later catch-all arm releases a caller-owned allocation. The caller then attempts another release. Semantic analysis must visit the later arm, preserve both feasible function-exit alternatives, and reject the possible double release at the call site. These cases specifically exercise the interaction between per-arm termination isolation and interprocedural allocation-effect summaries.
+
+- **Test commit:** `375aca1bc8e50ce629656ad766c006378d333ec7`.
+- **Verification:** committed, not executed locally; exact-head CI still required.
