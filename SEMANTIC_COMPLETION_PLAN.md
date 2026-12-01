@@ -1688,3 +1688,11 @@ Required implementation sequence:
 - Coordinator adversarial pass findings were fixed: path metadata copy/equality, duplicate cross-domain diagnostics, type-registry leakage, soft annotation acceptance, parameter-resolution ordering, and ActiveAllocation field layout. This pass is not an independent reviewer sign-off; independent review remains outstanding.
 - Final code head for this slice: 488eb6e1cf512c94f39f49e203cd165bd464b9ee; exact-head CI [46602382785](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46602382785) passed all five jobs.
 - F05 is not closed until independent review and the remaining SEM-009 acceptance criteria pass. zone runtime/backend allocation and target support remain deferred; syntax/static ownership intent is present, not an implemented shared-memory runtime.
+
+
+#### SEM-009-F05 — SemanticResult and OIR memory-domain handoff (2026-12-01)
+
+- SemanticResult annotations now publish mutually exclusive AREA/ZONE memory-domain flags (bits 2/3); no AREA/ZONE primitive type records are generated. The dedicated semantic regression checks both domain flags and the absence of such type records.
+- OIR SEMANTIC_AST schema minor is now 5. Its annotation codec accepts the new flags, rejects both flags being set together, and the artifact reader rejects memory-domain flags in schema 1.0–1.4 artifacts. The writer transports the flags unchanged.
+- This is a minimal compatibility extension required by the SemanticResult module boundary; it does not mark the wider OIR implementation phase complete.
+- Actual AREA placement policy and ZONE shared-memory runtime/target ABI remain backend/runtime work and are not claimed as implemented.
