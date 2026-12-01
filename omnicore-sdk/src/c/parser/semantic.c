@@ -15975,6 +15975,22 @@ int semantic_context_fork(SemanticContext* source, SemanticContext* fork) {
             fork, source->thread_blocks, &fork->thread_blocks,
             &fork->thread_block_tail)) goto fail;
 
+    /* Rebind context strings that may point into the cloned intern pool. */
+    {
+        const SemanticTypeName* original_type;
+        SemanticTypeName* copied_type;
+        for (original_type = source->expression_type_names,
+             copied_type = fork->expression_type_names;
+             original_type && copied_type;
+             original_type = original_type->next,
+             copied_type = copied_type->next) {
+            if (source->current_func_return_type == original_type->name)
+                fork->current_func_return_type = copied_type->name;
+            if (source->current_method_receiver_type == original_type->name)
+                fork->current_method_receiver_type = copied_type->name;
+        }
+    }
+
     fork->current_function_slot = semantic_fork_map_slot(
         source->head, fork->head, source->current_function_slot);
     if (source->current_function_slot && !fork->current_function_slot) goto fail;
@@ -16007,6 +16023,7 @@ int semantic_context_fork(SemanticContext* source, SemanticContext* fork) {
     return 1;
 
 fail:
+    semantic_set_result_error(fork, SEMANTIC_RESULT_OUT_OF_MEMORY);
     semantic_context_fork_destroy(fork);
     return 0;
 }
