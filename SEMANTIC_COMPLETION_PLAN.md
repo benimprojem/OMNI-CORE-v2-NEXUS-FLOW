@@ -1650,7 +1650,7 @@ Mevcut uygulamayla çakışma:
 
 ### SEM-009-F05 memory-domain correction (2026-12-01)
 
-The initial F05 implementation accepted `area` and `zone` as built-in Semantic/SemanticResult types. That representation is not the intended language model and must be corrected before F05 is considered closed.
+The initial F05 implementation accepted `area` and `zone` as built-in Semantic/SemanticResult types. This was the wrong representation. The first correction slice now removes them from the general type registry and retains them only as owning-parameter annotations, with separate allocation-domain metadata. Independent review and remaining acceptance checks are still required before F05 closes.
 
 Normative direction:
 - `area(size)` is the default dynamic allocation request with a local/processor-near placement preference, not a physical locality guarantee. OS/CPU/allocator policy may choose the actual placement.
