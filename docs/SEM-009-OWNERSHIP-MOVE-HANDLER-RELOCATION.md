@@ -464,16 +464,14 @@ Regression coverage added in `test_semantic.c`:
 
 Implementation/test commits: `92ef4ce86a7343ec5bb10099775a9d641b53399e`, `789eeb8a090d5b614df30e77e825960529fc7cb3`, `a0eb750668990a3a3453d0c3d1f7f0e873673bd1`, `0ee9e5f6f010d53d85dd0452cb32814a514f7209`, `3e681e453d7f547fe944882cddcd10ada0b09a13`, `1139ec1ee7480ee2e752bde86de0eb10f1a0d47c`, `2eba7527d59b111364d6e6cc04c7a8698feed0e4`, `a657a90b09991377d4a812f95c6ec0ef47c4d6c0`, `253ce23f66c011934dec2ed84d296c68699260fa`, `8daaecb4e8e6f29612487d7edb8eef917795873c`, `2a7ec1ca72825f73525166c8da26fc91b8dcc3c5`.
 
-**Verification:** tests are committed but have not yet been observed passing. GitHub Actions runs for earlier commits in this change set were queued; the latest test commit still requires an exact-head build/test result. No local execution is claimed. Independent code review and any resulting fixes are still required.
-
-**Remaining A11 work:** complete the field-by-field lifecycle review, confirm exact-head CI, then wire the direct-self-recursive fixed-point solver and recursive ownership regressions. A11 and SEM-009 remain IN_PROGRESS.
+**Historical checkpoint:** at this point in the work, tests had not yet been observed passing and the recursive solver was not wired. This status is superseded by the later A11 implementation and CI checkpoints below.
 
 
 Follow-up review fixes: `current_method_receiver_type` is rebound when it aliases a Slot name (rather than incorrectly retaining the source Slot's string), and fork teardown now checks `fork_owned` before freeing a Slot. The test suite asserts receiver-name remapping and verifies that destroying the fork leaves the original borrow graph/counters unchanged. These changes are included in the commits listed above.
 
-A build attempt on the earlier exact head exposed two malformed adjacent C string literals in existing owning-area parameter regression fixtures (`test_semantic.c`, around the branch-release cases). Both missing opening quotes are corrected in commit `160470bfa5a24f745d73d767020a18df0c80ede0`. The earlier CI failure therefore cannot be treated as a fork test failure; the corrected exact head still needs a fresh build/test run.
+Historical CI finding: an earlier exact head exposed two malformed adjacent C string literals in existing owning-area parameter regression fixtures (`test_semantic.c`). Both missing opening quotes were corrected in commit `160470bfa5a24f745d73d767020a18df0c80ede0`; the later successful CI checkpoints below supersede this pending status.
 
-The corrected build then compiled successfully on Linux, Windows, and the sanitizer configuration. The fork isolation/OOM test ran before the rest of `test_semantic` and passed (the executable proceeded into later tests). CTest exposed one separate pre-existing duplicate-diagnostic case: a second `release(addr(a))` reported both the stale identifier and the generic inactive-allocation error. The inactive-allocation check now unwraps direct `addr(identifier)` arguments before deciding whether the identifier walk already reported the stale handle; fix commit `b4196804fdebce042f1bd63cf6be2624dd904333`. The exact-head rerun is pending. The previous CTest failure is not being marked as a pass.
+Historical CI finding: the first corrected build passed fork isolation/OOM checks but exposed duplicate diagnostics for a repeated `release(addr(a))`. The stale-handle path was corrected in commit `b4196804fdebce042f1bd63cf6be2624dd904333`; the subsequent A11 CI checkpoints below record the completed reruns.
 
 
 ### A11 direct-self-recursion fixed-point implementation
