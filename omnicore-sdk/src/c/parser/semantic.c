@@ -77,6 +77,7 @@ void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_
     ctx->active_lambda = NULL;
     ctx->direct_lambda_call_target = NULL;
     ctx->ownership_transfer_source = NULL;
+    ctx->ownership_transfer_call = NULL;
     ctx->next_borrow_identity = 0u;
     ctx->next_slot_identity = 0u;
     ctx->allocation_paths = NULL;
@@ -8166,6 +8167,7 @@ static void semantic_validate_call_arguments(
                     ctx, argument_value)) {
                 int explicit_owner_transfer =
                     ctx->ownership_transfer_source != NULL &&
+                    ctx->ownership_transfer_call == call_node &&
                     function_slot->declaration_node &&
                     function_slot->declaration_node->type == AST_FUNC_DECL &&
                     ((ASTFuncDecl*)function_slot->declaration_node)->body != NULL &&
@@ -11692,12 +11694,17 @@ static void semantic_check_node(
                 int errors_before_flow = ctx->error_count;
                 const ASTNode* previous_transfer_source =
                     ctx->ownership_transfer_source;
+                const ASTNode* previous_transfer_call =
+                    ctx->ownership_transfer_call;
                 semantic_check(ctx, pipe->left);
                 if (pipe->op == TOKEN_PIPE &&
-                    pipe->left->type == AST_IDENTIFIER)
+                    pipe->left->type == AST_IDENTIFIER) {
                     ctx->ownership_transfer_source = pipe->left;
+                    ctx->ownership_transfer_call = pipe->right;
+                }
                 semantic_check(ctx, pipe->right);
                 ctx->ownership_transfer_source = previous_transfer_source;
+                ctx->ownership_transfer_call = previous_transfer_call;
                 if (pipe->catch_block)
                     semantic_check(ctx, pipe->catch_block);
 
