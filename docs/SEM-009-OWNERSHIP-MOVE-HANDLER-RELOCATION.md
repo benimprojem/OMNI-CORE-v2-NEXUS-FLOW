@@ -399,3 +399,34 @@ Initial scope is direct self-recursion only. The function's Slot/signature alrea
 **Important implementation gate:** the fork helper must have a field-by-field ownership audit and clone/destroy tests before it is used by the solver. In particular, cloning only Slot scalar fields is insufficient: all owned subgraphs and every cross-Slot pointer must be remapped. This decision does not claim that the fork helper or fixed-point solver has been implemented.
 
 **Verification:** source inspection only. No code or tests changed in this design update; no local test or exact-head CI execution is claimed.
+### A11 fork ownership audit — clone/destroy requirements
+
+The first ownership audit of `SemanticContext` and `Slot` establishes the following clone contract before implementation:
+
+| State | Ownership / fork rule |
+|---|---|
+| `Slot` chain | Deep-clone every Slot; preserve scalar identity/scope/type/ownership state. Rebuild the chain in the same lookup order. |
+| Slot-owned strings and arrays | Deep-clone `name`, `type_name`, each `param_types` entry and the array itself. |
+| `FieldInfo` | Deep-clone the full linked list and its `name`, `type_name`, and `array_type_name` strings. |
+| Borrow graph | Deep-clone every `BorrowOrigin` and its owned `path`; remap `owner`, `borrowed_from`, and `borrow_origin` to cloned Slots. Rebuild `borrow_path` as the alias of the cloned first origin path, not as a second allocation. |
+| Function allocation summaries | Deep-clone every alternative/effect node. Preserve stable target Slot identities and borrowed AST source pointers. |
+| Allocation paths | Deep-clone every path, active allocation, and released-allocation history. Preserve allocation identities and AST origin pointers. |
+| Expression type intern pool | Deep-clone `SemanticTypeName` nodes and strings because expression typing may add entries during speculative analysis. |
+| Thread-block registry | Deep-clone entries, captures, names, and type strings; remap `active_thread_block` to its forked entry. Declaration and first-use AST pointers remain borrowed. |
+| Slot references held by context | Remap `current_function_slot`, `assignment_borrow_guard_owner`, and `initializing_slot` to cloned Slots. |
+| AST/import references | Keep filename, declaration/origin AST pointers, lexical Group/FASTEXEC owners, lambda pointers, ownership-transfer AST pointers, and the immutable import environment as borrowed references, after verifying each field's producer. |
+| Diagnostics and result | Start with a private empty error list; detach the shared diagnostic collector. Initialize a private result but set `result_enabled = 0`, `node_id_resolver = NULL`, and `node_id_context = NULL`. |
+| Stack frames | Do not shallow-copy active loop/function-exit frame pointers. The speculative function body installs its own function-exit frame; loop state must be initialized to the same function-entry semantics without retaining an outer loop frame. |
+
+Additional source findings:
+
+- `destroy_slot()` owns and frees Slot strings, parameter type strings/array, FieldInfo nodes/strings, and function allocation alternatives. Borrow-origin nodes are released by `semantic_release_borrow_binding()` before Slot destruction; the fork must preserve this lifecycle so clone destruction exercises the normal cleanup path.
+- `semantic_check()` and `get_expr_type()` can run with durable result recording disabled: annotation recording is guarded by `result_enabled`, while expression types are derived from AST and Slot state. The fork must nevertheless retain its own expression-type intern pool.
+- `SemanticContext.lang` is zero-initialized and has no other direct use in the current `semantic.c`; it does not currently require a language-resource clone. The import environment is read-only and borrowed.
+- The current `SemanticReferenceInitSnapshot` is not a substitute for this graph clone. Its restore path only restores selected variable fields and allocation paths; it cannot restore arbitrary Slot metadata or registry state.
+
+Clone implementation must be two-phase: first create all Slot shells and owned non-relational data, then remap cross-Slot edges and clone borrow-origin graphs. Any non-null internal Slot pointer that cannot be mapped into the fork is a clone failure. Partial-clone cleanup must be safe at every allocation-failure point, and no original pointer may be freed or mutated by fork destruction.
+
+Required clone tests before solver integration: empty context; multiple Slots with aliases and borrow parent/child links; active/released allocation paths; function alternatives; FieldInfo and parameter arrays; thread-block registry; injected allocation failure at every clone allocation; fork mutation isolation; and destroy-order safety. The recursive fixed-point regression tests are separate and must follow.
+
+**Verification:** ownership/lifecycle source audit only. No clone helper, tests, or solver code has been committed in this update.
