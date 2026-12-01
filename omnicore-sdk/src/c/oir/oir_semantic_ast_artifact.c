@@ -245,6 +245,23 @@ OirStatus oir_semantic_ast_artifact_open(
         }
     }
 
+    /* Schema 1.5 adds allocation memory-domain annotation flags. */
+    if (result.envelope.header.payload_schema_minor < 5u) {
+        uint32_t annotation_index;
+        for (annotation_index = 0u;
+            annotation_index < result.annotations.record_count;
+            ++annotation_index) {
+            OirSemanticAnnotation annotation;
+            status = oir_semantic_annotations_get(
+                &result.annotations, annotation_index, &annotation);
+            if (status != OIR_STATUS_OK) return status;
+            if ((annotation.flags &
+                    (OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                     OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) != 0u)
+                return OIR_STATUS_INVALID_SECTION;
+        }
+    }
+
     *out_view = result;
     return OIR_STATUS_OK;
 }
