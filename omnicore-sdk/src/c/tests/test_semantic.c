@@ -7481,7 +7481,8 @@ static int check_semantic_context_fork_restores_ast_annotations(void) {
         return 0;
     }
     semantic_check(&fork, (ASTNode*)enumeration);
-    if (fork.error_count != 0 || !first->has_resolved_discriminant) ok = 0;
+    if (fork.error_count != 0 || !first->has_resolved_discriminant ||
+        !fork.head || !fork.head->fork_owned) ok = 0;
     semantic_context_fork_destroy(&fork);
     if (first->has_resolved_discriminant ||
         first->discriminant_value != 0) ok = 0;
