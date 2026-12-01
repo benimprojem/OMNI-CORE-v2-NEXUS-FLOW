@@ -16908,39 +16908,13 @@ fail:
 
 void semantic_context_fork_destroy(SemanticContext* fork) {
     if (!fork) return;
-    semantic_restore_ast_enum_variant_snapshots(fork);
-    semantic_fork_slots_destroy(fork->head);
-    fork->head = NULL;
-    semantic_allocation_paths_destroy(fork->allocation_paths);
-    fork->allocation_paths = NULL;
-    semantic_fork_expression_types_destroy(fork->expression_type_names);
-    fork->expression_type_names = NULL;
-    semantic_fork_thread_blocks_destroy(fork->thread_blocks);
-    fork->thread_blocks = NULL;
-    fork->thread_block_tail = NULL;
-    fork->active_thread_block = NULL;
-    {
-        Error* error = fork->error_head;
-        while (error) {
-            Error* next = error->next;
-            free(error->filename);
-            free(error->message);
-            free(error->suggestion);
-            free(error->hint);
-            free(error);
-            error = next;
-        }
-        fork->error_head = NULL;
-        fork->error_tail = NULL;
-        fork->error_count = 0;
-    }
-    semantic_result_destroy(&fork->result);
-    fork->result_enabled = 0u;
-    fork->diagnostics = NULL;
-    fork->import_environment = NULL;
-    fork->current_function_slot = NULL;
-    fork->assignment_borrow_guard_owner = NULL;
-    fork->initializing_slot = NULL;
+    /*
+     * A fork owns its entire Slot chain, including Slots created while the
+     * speculative body is being analyzed. Use the normal context destructor
+     * so those late-created Slots and their borrow bindings are released too.
+     * The source context is never linked into this private chain.
+     */
+    semantic_destroy(fork);
 }
 
 void semantic_destroy(SemanticContext* ctx) {
