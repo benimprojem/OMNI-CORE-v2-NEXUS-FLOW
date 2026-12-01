@@ -8328,7 +8328,11 @@ static int semantic_ast_may_call_function_directly(
             case AST_FREE:
             case AST_ZONE_SYNC:
             case AST_ZONE_VIEW:
-            case AST_ZONE_LOCK: {
+            case AST_ZONE_LOCK:
+            case AST_DATE:
+            case AST_DATENOW:
+            case AST_TIME:
+            case AST_CLOCK: {
                 const ASTCall* call = (const ASTCall*)node;
                 if (semantic_ast_may_call_function_directly(
                         call->args, function_name, depth + 1u)) return 1;
@@ -8345,12 +8349,7 @@ static int semantic_ast_may_call_function_directly(
             case AST_VARIADIC_PARAM:
             case AST_USE:
             case AST_ASM_LABEL:
-            case AST_ASM_BLOCK:
             case AST_PANIC:
-            case AST_DATE:
-            case AST_DATENOW:
-            case AST_TIME:
-            case AST_CLOCK:
             case AST_BLOCK_HALT:
                 break;
             default:
@@ -8408,6 +8407,10 @@ static int semantic_function_allocation_alternatives_union(
     }
     for (tail = head; tail && tail->next; tail = tail->next) {}
     count = semantic_function_allocation_alternative_count(head);
+    if (count > SEMANTIC_RECURSIVE_EFFECT_MAX_ALTERNATIVES) {
+        semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+        goto fail;
+    }
     for (alternative = right; alternative; alternative = alternative->next) {
         SemanticFunctionAllocationAlternative* existing;
         SemanticFunctionAllocationAlternative* copy = NULL;
