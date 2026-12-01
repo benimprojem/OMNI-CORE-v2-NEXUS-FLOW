@@ -175,3 +175,15 @@ The following issues were found in a focused coordinator review and corrected. T
 - **Code commit:** `01be55dc37f2bf1d9fb0c63a544ae044e95165cc`.
 - **Test commit:** `e791005aadc858c475a96aff4cd4c8223147175b`.
 - **Verification:** The PR head is the test commit, but GitHub returned no workflow run or status check for that exact SHA. The regression is committed but not yet CI-verified. This is a coordinator review finding/fix, not the required independent reviewer sign-off.
+
+
+## F05 adversarial review follow-up A2 — alias invalidation and lexical shadowing (2026-12-01)
+
+- **Review scope:** direct `->` handoff source resolution, alias lifetime after transfer, and same-name bindings in nested lexical scopes.
+- **Resolution check:** `find_slot` resolves the visible binding from the current scope stack. The flow source and direct call argument are semantically checked in the same lexical context; the handoff path then resolves the source Slot before the enclosing block exits. The current direct-identifier restriction and exact-name/unique-argument check reject computed and nested-call sources.
+- **Alias check:** declaration initialization preserves the allocation identity on direct aliases. `semantic_transfer_allocation` removes that identity from every feasible caller allocation path. Subsequent identifier use of any surviving alias is diagnosed because its identity is no longer active; the source binding itself is also marked moved. This prevents an alias from remaining a usable caller-side owner after the callee accepts ownership.
+- **Regression additions:** `owning_area_transfer_invalidates_old_alias` transfers `handle` to an owning callee and then attempts to use `alias`; it expects a Semantic error. `owning_area_transfer_resolves_shadowed_source` creates an outer and inner `handle`, transfers the inner binding inside its block, then releases the still-owned outer binding; it expects no Semantic error.
+- **Files:** `omnicore-sdk/src/c/parser/semantic.c` (`find_slot`, `semantic_transfer_allocation`, `AST_IDENTIFIER`, `AST_NEXUS_PIPE`); `omnicore-sdk/src/c/tests/test_semantic.c` (`check_allocation_handle_call_escape_rejection_semantics`).
+- **Assessment:** No concrete source/argument binding mismatch or alias-survival bypass was confirmed in this pass. This is a focused coordinator review, not independent reviewer sign-off.
+- **Test commit:** `f070fe920204151b5df5b4ca981856cda632bc06`.
+- **Verification:** No local C test execution is claimed. Exact-head CI is still required; SEM-009 remains IN_PROGRESS.
