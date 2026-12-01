@@ -13874,6 +13874,7 @@ static void semantic_check_node(
                     if (node->type == AST_FUNC_DECL &&
                         function_entry_state_captured &&
                         return_type_valid &&
+                        ctx->result_status == SEMANTIC_RESULT_OK &&
                         ctx->error_count == errors_before_return_type) {
                         /* Do not spend speculative work on a declaration whose
                            signature/parameter validation has already failed. */
