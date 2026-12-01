@@ -55,6 +55,17 @@ Named thread payloads share the declaring function depth during semantic travers
 
 Regression coverage includes statement Halt and block-end Halt with resources in both outer and inner function scopes, plus both Halt forms inside nested named-thread payload scopes while the caller retains and later releases its own allocation.
 
+## Increment 3 — -> allocation ownership enters owning parameters
+
+- area and zone are now accepted in parameter type positions (value!area, value!zone) and recognized as built-in Semantic / SemanticResult types.
+- A body-bearing Nexus Flow function with an area/zone parameter receives a symbolic allocation identity in the callee execution frame. The identity is created after the caller-state snapshot so declaration analysis cannot leak parameter allocations back into the enclosing scope.
+- Allocation-derived arguments cross a typed parameter boundary only when the argument is the exact source identifier of the direct -> target call and the receiving parameter is area or zone. Ordinary calls, any, extern, variadic and nested-call boundaries remain rejected.
+- On successful flow, the caller allocation identity is removed from every feasible caller allocation path without recording a release event; the source Slot is invalidated/moved. The callee's symbolic parameter allocation must be released or forwarded on every exit path, including normal fallthrough and explicit return.
+- A failed target/argument validation leaves the caller's allocation active and usable. -> cannot consume an allocation-backed source unless that same source is passed exactly once as a direct argument to the target call.
+- Regressions cover area and zone release, chained function-to-function forwarding, missing cleanup, ordinary-call rejection, caller use-after-transfer, any/extern rejection, and nested-call rejection.
+- Scope: this increment supports one identifier-backed allocation source per -> target call. Allocation-backed tuple transfer, computed sources, imported/extern ownership contracts, callback retention and runtime destruction remain outside this slice.
+- Exact implementation head: bdb3d7681e6719f8e0f8ca42d7442f95034f0151. CI run 46585738217 was in progress at this checkpoint; do not mark SEM-009-F05 or SEM-009 closed until the exact final documentation head passes all five jobs.
+
 ## Remaining SEM-009 work
 
 - Tuple/multi-source flow transfer (for example `(in, out) -> { ... }`) with atomic validation and no partial moves.
