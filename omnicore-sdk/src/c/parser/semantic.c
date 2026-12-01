@@ -10,6 +10,10 @@
 
 static int semantic_slot_is_nominal_type(const Slot* slot);
 static uint8_t semantic_memory_domain_from_type_name(const char* type_name);
+static uint8_t semantic_memory_domain_from_allocation_node(const ASTNode* origin);
+static uint8_t semantic_allocation_memory_domain(
+    const SemanticContext* ctx, uint64_t identity
+);
 static int semantic_lambda_has_capture(const ASTLambda* lambda, const char* name);
 static void semantic_prepare_lambda_captures(SemanticContext* ctx, ASTLambda* lambda);
 static void semantic_validate_lambda_call_arguments(
@@ -1216,6 +1220,23 @@ static void semantic_record_annotation(
             slot->depth <= (int)ctx->active_thread_block->capture_base_depth &&
             ctx->thread_capture_copy_depth != 0u)
             annotation_flags |= SEMANTIC_RESULT_ANNOTATION_FLAG_THREAD_CAPTURE;
+        {
+            uint8_t memory_domain =
+                semantic_memory_domain_from_type_name(type_name);
+            if (memory_domain == SEMANTIC_MEMORY_DOMAIN_NONE)
+                memory_domain =
+                    semantic_memory_domain_from_allocation_node(node);
+            if (memory_domain == SEMANTIC_MEMORY_DOMAIN_NONE &&
+                slot && slot->allocation_identity != 0u)
+                memory_domain = semantic_allocation_memory_domain(
+                    ctx, slot->allocation_identity);
+            if (memory_domain == SEMANTIC_MEMORY_DOMAIN_AREA)
+                annotation_flags |=
+                    SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA;
+            else if (memory_domain == SEMANTIC_MEMORY_DOMAIN_ZONE)
+                annotation_flags |=
+                    SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE;
+        }
         status = semantic_result_set_annotation(
             &ctx->result,
             node_id,
