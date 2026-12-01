@@ -3207,10 +3207,10 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "f:main() { v:handle = area(16); handle -> forward(handle); }";
     const char* owning_area_to_any_rejected =
         "f:consume(value!any) {} "
-        "f:main() { v:handle = area(16); handle -> consume(handle); }";
+        "f:main() { v:handle = area(16); handle -> consume(handle); free(handle); }";
     const char* owning_area_to_extern_rejected =
         "exf:consume(value!area); "
-        "f:main() { v:handle = area(16); handle -> consume(handle); }";
+        "f:main() { v:handle = area(16); handle -> consume(handle); free(handle); }";
     const char* nested_call_is_not_ownership_transfer =
         "f:consume(value!area) { release(addr(value)); } "
         "f:wrap() {} "
