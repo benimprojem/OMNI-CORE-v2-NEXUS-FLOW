@@ -372,3 +372,30 @@ A second source inspection refined the fixed-point design:
 - **Required analysis shape:** establish visible function signatures first, then solve allocation-effect summaries over the recursive call graph using isolated analysis state. Iterate monotonically until the path-correlated summaries stabilize. A resource/convergence limit must fail closed with a clear Semantic diagnostic/status; it must never silently publish an incomplete summary. The normal Semantic validation pass must emit diagnostics and durable annotations only once, after summaries are stable.
 - **Scope remains staged:** first prove the isolated summary solver for direct self-recursion. Add mutually recursive SCC support only with the declaration prepass and tests. Preserve existing non-recursive summaries and all current branch/loop alternatives.
 - **Verification:** design clarification only; no code or tests changed in this update. No local test or exact-head CI execution is claimed.
+### A11 implementation design decision — disposable SemanticContext fork
+
+The source review compared two isolation strategies: restoring the live context from a checkpoint, and analyzing against a disposable fork. The checkpoint route is rejected for this task. The current `SemanticReferenceInitSnapshot` is intentionally narrow: it restores selected variable/reference fields and allocation paths, but it does not cover the complete mutable semantic graph. Extending it into a transaction would duplicate ownership and rollback logic across many independently evolving fields.
+
+The selected design is a **disposable SemanticContext fork** for recursive allocation-effect solving:
+
+- Create the fork at the function-body entry boundary, after the function signature and parameter Slots exist and before body analysis mutates caller-visible state.
+- Clone the live Slot graph, including owned strings/arrays/field metadata, allocation-effect alternatives, and borrow-origin relationships. Remap every internal `Slot*` edge (`borrowed_from`, `borrow_origin`, `BorrowOrigin.owner`, and related links) to the corresponding cloned Slot. AST declaration/origin pointers and the immutable import environment remain borrowed references.
+- Clone allocation paths, active allocation identities, and path-local release histories. Preserve monotonic identity values so a summary's `target_slot_identity` refers to the same logical binding in the fork.
+- Copy the scalar lexical/semantic configuration needed to resolve names and types. Give the fork private error storage; detach the shared diagnostic collector; disable durable `SemanticResult` writes and node-ID resolution. The analysis must not modify the original result, diagnostics, Slots, or allocation paths.
+- Run each speculative body analysis only in the fork. After each pass, extract the candidate `SemanticFunctionAllocationAlternative` set. Publish only the converged summary back to the original function Slot; discard the fork and all speculative local state.
+- Keep the ordinary Semantic pass as the single source of durable annotations. The fork exists only to solve allocation effects; it is not a second general validation pass.
+
+The fixed-point update must be a monotone **union of complete alternatives**, not a union of individual effects. Each alternative remains one correlated set of releases from one feasible exit. Deduplicate equivalent alternatives by stable target Slot identities, retain an explicit empty alternative when a feasible exit releases nothing, and never turn a conditional release into an unconditional one. This gives a finite effect domain for a fixed function body and finite visible outer-allocation set. Add explicit limits for path/alternative growth and iteration count; hitting a limit produces a Semantic failure and must not publish a partial summary.
+
+Diagnostics policy:
+
+1. If the ordinary body pass already has Semantic errors or the fork cannot be cloned completely, do not run the solver.
+2. Speculative diagnostics remain private while summaries are changing.
+3. Once a stable summary is reached, retain the final speculative diagnostic result once. Transfer only newly discovered recursive ownership errors to the original diagnostic stream; do not duplicate diagnostics already emitted by the ordinary pass.
+4. On allocation failure, clone failure, cycle/non-convergence, or resource-limit exhaustion, fail closed with one clear diagnostic/status and leave the original function summary unpublished.
+
+Initial scope is direct self-recursion only. The function's Slot/signature already exists when its own body is analyzed, so its recursive call can be resolved. Mutual-recursion SCCs remain excluded until a scope-aware signature predeclaration design is separately justified. Existing non-recursive summary behavior must remain unchanged.
+
+**Important implementation gate:** the fork helper must have a field-by-field ownership audit and clone/destroy tests before it is used by the solver. In particular, cloning only Slot scalar fields is insufficient: all owned subgraphs and every cross-Slot pointer must be remapped. This decision does not claim that the fork helper or fixed-point solver has been implemented.
+
+**Verification:** source inspection only. No code or tests changed in this design update; no local test or exact-head CI execution is claimed.
