@@ -462,8 +462,11 @@ Regression coverage added in `test_semantic.c`:
 - Mutation isolation and source-graph preservation after fork destruction.
 - Deterministic allocation-failure injection at every allocation point observed by a successful baseline clone.
 
-Implementation/test commits: `92ef4ce86a7343ec5bb10099775a9d641b53399e`, `789eeb8a090d5b614df30e77e825960529fc7cb3`, `a0eb750668990a3a3453d0c3d1f7f0e873673bd1`, `0ee9e5f6f010d53d85dd0452cb32814a514f7209`, `3e681e453d7f547fe944882cddcd10ada0b09a13`, `1139ec1ee7480ee2e752bde86de0eb10f1a0d47c`, `2eba7527d59b111364d6e6cc04c7a8698feed0e4`, `a657a90b09991377d4a812f95c6ec0ef47c4d6c0`.
+Implementation/test commits: `92ef4ce86a7343ec5bb10099775a9d641b53399e`, `789eeb8a090d5b614df30e77e825960529fc7cb3`, `a0eb750668990a3a3453d0c3d1f7f0e873673bd1`, `0ee9e5f6f010d53d85dd0452cb32814a514f7209`, `3e681e453d7f547fe944882cddcd10ada0b09a13`, `1139ec1ee7480ee2e752bde86de0eb10f1a0d47c`, `2eba7527d59b111364d6e6cc04c7a8698feed0e4`, `a657a90b09991377d4a812f95c6ec0ef47c4d6c0`, `253ce23f66c011934dec2ed84d296c68699260fa`, `8daaecb4e8e6f29612487d7edb8eef917795873c`, `2a7ec1ca72825f73525166c8da26fc91b8dcc3c5`.
 
 **Verification:** tests are committed but have not yet been observed passing. GitHub Actions runs for earlier commits in this change set were queued; the latest test commit still requires an exact-head build/test result. No local execution is claimed. Independent code review and any resulting fixes are still required.
 
 **Remaining A11 work:** complete the field-by-field lifecycle review, confirm exact-head CI, then wire the direct-self-recursive fixed-point solver and recursive ownership regressions. A11 and SEM-009 remain IN_PROGRESS.
+
+
+Follow-up review fixes: `current_method_receiver_type` is rebound when it aliases a Slot name (rather than incorrectly retaining the source Slot's string), and fork teardown now checks `fork_owned` before freeing a Slot. The test suite asserts receiver-name remapping and verifies that destroying the fork leaves the original borrow graph/counters unchanged. These changes are included in the commits listed above.
