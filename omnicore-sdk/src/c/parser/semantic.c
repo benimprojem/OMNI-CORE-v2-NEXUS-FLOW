@@ -14831,12 +14831,23 @@ static void semantic_check_node(
                         ActiveAllocation* active =
                             semantic_find_active_allocation(ctx, identity);
                         if (!active) {
-                            Slot* direct_handle =
-                                value && value->type == AST_IDENTIFIER
+                            ASTNode* handle_expression = value;
+                            Slot* direct_handle;
+                            /* addr(handle) also walks the handle identifier and
+                               reports stale use before this release check. */
+                            if (handle_expression &&
+                                handle_expression->type == AST_ADDR) {
+                                handle_expression = semantic_intrinsic_argument_value(
+                                    ((ASTCall*)handle_expression)->args);
+                            }
+                            direct_handle =
+                                handle_expression &&
+                                handle_expression->type == AST_IDENTIFIER
                                     ? find_slot(ctx,
-                                        ((ASTIdentifier*)value)->name) : NULL;
-                            /* AST_IDENTIFIER already reports a stale tracked
-                               handle. Avoid a second, less-specific free error. */
+                                        ((ASTIdentifier*)handle_expression)->name)
+                                    : NULL;
+                            /* The identifier walk already reports stale tracked
+                               handles; avoid a second, less-specific free error. */
                             if (!direct_handle ||
                                 direct_handle->allocation_identity != identity) {
                                 report_error(ctx, value,
