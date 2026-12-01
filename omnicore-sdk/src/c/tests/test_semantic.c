@@ -2242,6 +2242,45 @@ static int check_newtype_result_base_metadata(void) {
     return 1;
 }
 
+static int check_area_zone_semantic_result_domains(void) {
+    const char* source =
+        "f:consume(value!area) { release(addr(value)); } "
+        "f:share(value!zone) { release(addr(value)); } "
+        "f:main() { v:local = area(8); free(local); "
+        "v:shared = zone(8); free(shared); }";
+    ParserContext* parser = parser_init_source(
+        "semantic-memory-domain-result.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext semantic;
+    uint32_t i;
+    int ok;
+    if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
+        if (parser) parser_destroy(parser);
+        return 0;
+    }
+    semantic_init(&semantic, "semantic-memory-domain-result.nxf", NULL);
+    semantic_attach_node_id_resolver(
+        &semantic, semantic_test_pointer_node_id, NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    ok = semantic.error_count == 0 &&
+        semantic.result_status == SEMANTIC_RESULT_OK;
+    for (i = 0u; ok && i < semantic.result.type_count; ++i) {
+        const char* name = semantic.result.types[i].name;
+        if (name && (strcmp(name, "area") == 0 ||
+                     strcmp(name, "zone") == 0))
+            ok = 0;
+    }
+    if (!ok) {
+        fprintf(stderr,
+            "Area/zone SemanticResult domain separation failed: errors=%d status=%d types=%u\n",
+            semantic.error_count, (int)semantic.result_status,
+            semantic.result.type_count);
+    }
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
 static int check_map_key_type_semantics(void) {
     const char* map_scalar_keys =
         "f:main() { v:values!map; values[1]; values[1.5]; "
@@ -7632,6 +7671,10 @@ if (!check_call_temporary_borrow_semantics()) {
     }
     if (!check_newtype_result_base_metadata()) {
         fprintf(stderr, "NewType SemanticResult metadata checks failed.\n");
+        return 1;
+    }
+    if (!check_area_zone_semantic_result_domains()) {
+        fprintf(stderr, "Area/zone SemanticResult domain checks failed.\n");
         return 1;
     }
     if (!check_lambda_capture_lifetime_semantics()) {
