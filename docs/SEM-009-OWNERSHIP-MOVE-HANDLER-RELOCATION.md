@@ -289,3 +289,12 @@ The active `refactor/c-core-roadmap` branch contains three distinct thread desig
 - **Code commit:** `41d17711a50d3d9b79acbfd91e67051cf2898dcb`.
 - **Test commit:** `9baef52b1ba98df625fedee34ecc5da835a2faac`.
 - **Verification:** No local C test execution is claimed. Exact-head CI for the test commit has not yet been verified. This is a coordinator finding/fix, not independent reviewer sign-off; SEM-009 remains IN_PROGRESS.
+
+
+### Callback/closure retention and `copy(value)` scope follow-up
+
+- The callback/closure escape review confirmed the existing conservative boundary for reference-capturing closures: direct return, unknown call arguments, ordinary copying/rebinding, aggregate/container storage, Handler capture, and spawn/thread-copy transport are rejected. Local closure storage is accepted only when the captured owner outlives the closure binding; borrow-origin metadata is carried through branch snapshots and explicit relocation.
+- A5 closed one uncovered expression shape: returning a reference-capturing closure through `AST_RELOCATE`. No broader callback ownership/retention contract is introduced by this fix.
+- `copy(value)` is currently recognized as a special operation only when `ctx->active_thread_block` is set. In that context it requires exactly one expression and enters the explicit thread-capture validation path. Outside a thread block, the spelling is not a general Semantic intrinsic; it follows ordinary call resolution. The current Language Reference Manual does not define a global `copy()` intrinsic contract.
+- **Decision:** Do not globalize `copy(value)` or infer that it duplicates arbitrary values/resources. If a general copy intrinsic is desired later, define copyability, deep/shallow behavior, ownership/alias effects, failure behavior, and aggregate semantics first. The current thread-capture form remains a narrowly scoped capture operation, not an allocation ownership transfer.
+- **Verification:** source inspection only for this scope assessment; no additional test or CI claim.
