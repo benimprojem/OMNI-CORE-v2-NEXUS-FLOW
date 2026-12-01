@@ -8789,7 +8789,8 @@ static void semantic_apply_function_allocation_effects(
     const AllocationPathState* caller_path;
     size_t combined_count = 0u;
     if (ctx && function_slot &&
-        ctx->current_function_slot == function_slot)
+        ctx->current_function_slot == function_slot &&
+        !ctx->active_lambda && !ctx->active_thread_block)
         ctx->direct_self_call_seen = 1u;
     if (!ctx || !function_slot || !function_slot->declaration_node ||
         function_slot->declaration_node->type != AST_FUNC_DECL ||
