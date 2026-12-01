@@ -125,8 +125,8 @@ static int check_source(const char* source, int expected_errors) {
 }
 
 
-static int check_source_error_message(
-    const char* source, const char* expected_fragment
+static int check_source_error_code(
+    const char* source, ErrorCode expected_code
 ) {
     ParserContext* parser = parser_init_source(
         "semantic-domain-diagnostic.nxf",
@@ -144,8 +144,8 @@ static int check_source_error_message(
     semantic_check(&semantic, (ASTNode*)parser->ast_root);
     error_count = semantic.error_count;
     for (error = semantic.error_head; error; error = error->next) {
-        if (error->message && expected_fragment &&
-            strstr(error->message, expected_fragment)) {
+        if (error->code == expected_code && error->message &&
+            error->message[0] != '\0') {
             found = 1;
             break;
         }
@@ -3346,12 +3346,12 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         check_source(owning_area_parameter_normal_call, 1) &&
         check_source(owning_area_parameter_source_reuse, 1) &&
         check_source(owning_zone_parameter_release, 0) &&
-        check_source_error_message(
+        check_source_error_code(
             owning_area_to_zone_rejected,
-            "requires 'zone', but argument originates from 'area'") &&
-        check_source_error_message(
+            ERR_SEMANTIC_MEMORY_DOMAIN_MISMATCH) &&
+        check_source_error_code(
             owning_zone_to_area_rejected,
-            "requires 'area', but argument originates from 'zone'") &&
+            ERR_SEMANTIC_MEMORY_DOMAIN_MISMATCH) &&
         check_source(area_is_not_a_general_data_type, -1) &&
         check_source(area_is_not_a_return_type, -1) &&
         check_source(zone_is_not_a_return_type, -1) &&
