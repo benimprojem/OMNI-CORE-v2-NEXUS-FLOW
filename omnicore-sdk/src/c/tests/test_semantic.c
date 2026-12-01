@@ -7568,6 +7568,14 @@ static int check_semantic_context_fork_isolation(void) {
             !copied_borrower->borrow_origins ||
             copied_borrower->borrow_origins->owner != copied_owner ||
             copied_borrower->borrow_path != copied_borrower->borrow_origins->path ||
+            !copied_owner->allocation_alternatives ||
+            !copied_owner->allocation_alternatives->effects ||
+            copied_owner->allocation_alternatives->effects->target_slot_identity != 11u ||
+            !fork.allocation_paths->allocations ||
+            fork.allocation_paths->allocations->identity != 44u ||
+            fork.allocation_paths->allocations->memory_domain != SEMANTIC_MEMORY_DOMAIN_AREA ||
+            !fork.allocation_paths->releases ||
+            fork.allocation_paths->releases->identity != 33u ||
             fork.current_function_slot != copied_owner ||
             fork.assignment_borrow_guard_owner != copied_owner ||
             fork.initializing_slot != copied_borrower ||
@@ -7579,7 +7587,9 @@ static int check_semantic_context_fork_isolation(void) {
             fork.current_method_receiver_type != fork.expression_type_names->name ||
             !fork.thread_blocks || fork.thread_blocks == source.thread_blocks ||
             fork.active_thread_block != fork.thread_blocks ||
-            !fork.thread_blocks->captures) ok = 0;
+            !fork.thread_blocks->captures ||
+            !fork.thread_blocks->captures->name ||
+            strcmp(fork.thread_blocks->captures->name, "captured") != 0) ok = 0;
         if (copied_owner && copied_owner->name) copied_owner->name[0] = 'X';
         if (strcmp(owner->name, "owner") != 0) ok = 0;
     }
