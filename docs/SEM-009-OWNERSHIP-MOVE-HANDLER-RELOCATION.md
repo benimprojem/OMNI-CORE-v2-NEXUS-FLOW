@@ -70,7 +70,7 @@ Regression coverage includes statement Halt and block-end Halt with resources in
 
 - Allocation-backed tuple ownership handoff, nested tuple sources and computed ownership sources. The already implemented flat tuple move validation must remain intact; this item is only the unsupported allocation-provenance extension.
 - Any remaining forward target-binding edge cases across lexical scopes; do not redo the already verified forward relocation-scope work.
-- Runtime/backend effects for `<<` and `>>`: capacity, atomicity, copy-vs-move, synchronization and memory-order contracts.
+- Preserve the established `<<` / `>>` memory-access semantics: `value << memory` is an atomic read from memory into the value, and `value >> memory` is an atomic write from the value into memory. Do not reinterpret these operators as ownership-transfer or handle-to-handle operators. Backend/runtime work remains for supported widths, alignment, capacity/failure behavior, and the synchronization/memory-order guarantees required by each target.
 - Handler table replacement/consumption rules and complete close/release API contracts.
 - Thread-payload effects on global resources and cross-thread ownership/escape contracts.
 - Ownership ABI for imported/extern functions, allocation ownership returned from functions, and callback retention beyond the F05 direct body-bearing owning-parameter handoff.
@@ -134,3 +134,13 @@ The following issues were found in a focused coordinator review and corrected. T
 - Exact code head: `0d852e4bcf755282aa1189bc617eb7360074454b`.
 - Exact-head GitHub Actions [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan, and Valgrind.
 - This remains a coordinator verification, not an independent reviewer sign-off. F05 and SEM-009 stay IN_PROGRESS until independent adversarial review and remaining acceptance criteria are completed.
+
+
+## Atomic memory access and area/zone transfer clarification (2026-12-01)
+
+- The existing operator contract is retained: `value << memory` performs an atomic read from the memory handle into the value; `value >> memory` performs an atomic write from the value into the memory handle.
+- These operators access the contents of a memory region. They do not transfer allocation ownership, move a handle, or define a direct handle-to-handle assignment.
+- Area-to-zone and zone-to-area data transfer can be expressed as an atomic read from the source region followed by an atomic write to the destination region, subject to the target/runtime's supported access width, alignment, and domain rules.
+- The read and write are individually atomic operations. The pair is not implicitly one indivisible transaction: another execution context may observe or modify the destination between the two operations unless a separate synchronization/transaction contract is introduced.
+- The same model applies to area-to-zone-to-area transfers. Copying data does not consume the source allocation. Ownership movement remains a separate operation governed by the existing move/relocation rules.
+- Semantic regressions must preserve the current operator direction and reject unsupported operands without changing ownership state. Runtime/backend tests must cover atomicity boundaries and cross-domain transfer failure behavior when those contracts are implemented.
