@@ -225,9 +225,17 @@ static int semantic_record_ast_enum_variant_snapshot(
     SemanticAstEnumVariantSnapshot* snapshot;
     if (!ctx || !variant) return 0;
     if (!ctx->is_speculative_fork) return 1;
-    for (snapshot = ctx->ast_enum_variant_snapshots; snapshot;
-         snapshot = snapshot->next) {
-        if (snapshot->variant == variant) return 1;
+    {
+        size_t snapshot_count = 0u;
+        for (snapshot = ctx->ast_enum_variant_snapshots; snapshot;
+             snapshot = snapshot->next) {
+            if (snapshot->variant == variant) return 1;
+            ++snapshot_count;
+        }
+        if (snapshot_count >= SEMANTIC_RECURSIVE_EFFECT_MAX_PATHS) {
+            semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+            return 0;
+        }
     }
     snapshot = (SemanticAstEnumVariantSnapshot*)semantic_callocate(
         ctx, 1u, sizeof(*snapshot));
@@ -8615,6 +8623,13 @@ static int semantic_solve_direct_recursive_allocation_effects(
     if (!semantic_ast_may_call_function_directly(
             body, function_slot->name, 0u)) return 1;
 
+    if (semantic_function_allocation_alternative_count(
+            function_slot->allocation_alternatives) >
+            SEMANTIC_RECURSIVE_EFFECT_MAX_ALTERNATIVES) {
+        semantic_recursive_effect_analysis_failure(
+            ctx, function_node, SEMANTIC_RESULT_INVALID_DATA);
+        return 0;
+    }
     if (!semantic_fork_clone_function_effects(
             ctx, function_slot->allocation_alternatives, &candidate)) {
         semantic_recursive_effect_analysis_failure(
@@ -16459,6 +16474,12 @@ static int semantic_fork_clone_function_effects(
     SemanticFunctionAllocationAlternative* head = NULL;
     SemanticFunctionAllocationAlternative* tail = NULL;
     *output = NULL;
+    if (fork && fork->is_speculative_fork &&
+        semantic_function_allocation_alternative_count(source) >
+            SEMANTIC_RECURSIVE_EFFECT_MAX_ALTERNATIVES) {
+        semantic_set_result_error(fork, SEMANTIC_RESULT_INVALID_DATA);
+        return 0;
+    }
     for (; source; source = source->next) {
         SemanticFunctionAllocationAlternative* alternative =
             (SemanticFunctionAllocationAlternative*)semantic_callocate(
