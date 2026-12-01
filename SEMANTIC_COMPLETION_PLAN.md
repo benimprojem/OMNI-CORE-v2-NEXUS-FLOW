@@ -1704,3 +1704,14 @@ Required implementation sequence:
 - OIR SEMANTIC_AST schema 1.5 carries the mutually exclusive AREA/ZONE annotation flags; schema 1.0–1.4 readers reject them. The semantic-result integration test follows the current schema constant rather than hard-coding 1.4.
 - Exact-head CI [46604593142](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46604593142) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
 - This validates the narrow cross-module metadata path; it does not complete OIR or the shared-memory runtime.
+
+
+#### SEM-009-F05 — domain path and general-type follow-up (2026-12-01, EXACT-HEAD CI PASSED)
+
+- Domain lookup now returns ambiguous when any feasible path lacks a known allocation domain; it cannot infer a domain from only the paths where the identity happens to be present.
+- Loop/path intersection matching includes memory domain alongside allocation identity and lifetime depths. All ActiveAllocation clone/candidate sites preserve the field.
+- Added positive tests for zone-to-zone owning-parameter forwarding, area ownership handoff after relocation, and area ownership handoff after a branch merge.
+- Added negative tests for using area/zone as ordinary variable types, function return types, and Struct field types. Existing SemanticResult tests verify the domain flags are mutually exclusive and no area/zone primitive type records are emitted.
+- Exact code head: `0d852e4bcf755282aa1189bc617eb7360074454b`.
+- Exact-head CI run [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- This is a coordinator adversarial pass only, not independent reviewer sign-off. Keep F05 and SEM-009 IN_PROGRESS until an independent review and remaining SEM-009 acceptance checks are complete. The real shared-memory Zone ABI and target support matrix remain deferred.
