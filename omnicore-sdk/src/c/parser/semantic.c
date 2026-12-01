@@ -8361,6 +8361,301 @@ static int semantic_ast_may_call_function_directly(
     return 0;
 }
 
+static size_t semantic_function_allocation_alternative_count(
+    const SemanticFunctionAllocationAlternative* alternatives
+) {
+    size_t count = 0u;
+    for (; alternatives; alternatives = alternatives->next) {
+        if (count == SIZE_MAX) return SIZE_MAX;
+        ++count;
+    }
+    return count;
+}
+
+static int semantic_function_allocation_alternative_lists_equal(
+    const SemanticFunctionAllocationAlternative* left,
+    const SemanticFunctionAllocationAlternative* right
+) {
+    const SemanticFunctionAllocationAlternative* alternative;
+    const SemanticFunctionAllocationAlternative* candidate;
+    if (semantic_function_allocation_alternative_count(left) !=
+        semantic_function_allocation_alternative_count(right)) return 0;
+    for (alternative = left; alternative; alternative = alternative->next) {
+        for (candidate = right; candidate; candidate = candidate->next) {
+            if (semantic_function_allocation_alternatives_equal(
+                    alternative, candidate)) break;
+        }
+        if (!candidate) return 0;
+    }
+    return 1;
+}
+
+static int semantic_function_allocation_alternatives_union(
+    SemanticContext* ctx,
+    const SemanticFunctionAllocationAlternative* left,
+    const SemanticFunctionAllocationAlternative* right,
+    SemanticFunctionAllocationAlternative** output
+) {
+    SemanticFunctionAllocationAlternative* head = NULL;
+    SemanticFunctionAllocationAlternative* tail = NULL;
+    const SemanticFunctionAllocationAlternative* alternative;
+    size_t count;
+    if (!ctx || !output) return 0;
+    *output = NULL;
+    if (!semantic_fork_clone_function_effects(ctx, left, &head)) {
+        semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+        return 0;
+    }
+    for (tail = head; tail && tail->next; tail = tail->next) {}
+    count = semantic_function_allocation_alternative_count(head);
+    for (alternative = right; alternative; alternative = alternative->next) {
+        SemanticFunctionAllocationAlternative* existing;
+        SemanticFunctionAllocationAlternative* copy = NULL;
+        SemanticFunctionAllocationAlternative one;
+        for (existing = head; existing; existing = existing->next) {
+            if (semantic_function_allocation_alternatives_equal(
+                    existing, alternative)) break;
+        }
+        if (existing) continue;
+        if (count >= SEMANTIC_RECURSIVE_EFFECT_MAX_ALTERNATIVES) {
+            semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+            goto fail;
+        }
+        one = *alternative;
+        one.next = NULL;
+        if (!semantic_fork_clone_function_effects(ctx, &one, &copy)) {
+            semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+            goto fail;
+        }
+        if (tail) tail->next = copy;
+        else head = copy;
+        tail = copy;
+        ++count;
+    }
+    *output = head;
+    return 1;
+fail:
+    semantic_function_allocation_alternatives_destroy(head);
+    return 0;
+}
+
+static int semantic_run_function_allocation_effect_iteration(
+    SemanticContext* iteration,
+    ASTNode* body,
+    Slot* function_slot,
+    const AllocationPathState* entry_paths
+) {
+    SemanticFunctionExitFrame frame = {0};
+    SemanticFunctionExitFrame* previous_exit;
+    AllocationPathState* exit_paths;
+    int owns_exit_paths = 1;
+    if (!iteration || !body || !function_slot) return 0;
+    previous_exit = iteration->active_function_exit;
+    frame.parent = previous_exit;
+    iteration->active_function_exit = &frame;
+    iteration->current_function_slot = function_slot;
+    iteration->direct_self_call_seen = 0u;
+
+    semantic_check(iteration, body);
+    if (iteration->result_status != SEMANTIC_RESULT_OK) goto fail;
+    if (!iteration->control_flow_terminated)
+        semantic_check_function_allocations_closed(
+            iteration, (uint32_t)iteration->function_depth);
+
+    exit_paths = frame.exit_paths;
+    frame.exit_paths = NULL;
+    if (!iteration->control_flow_terminated) {
+        if (exit_paths) {
+            AllocationPathState* merged = NULL;
+            if (!semantic_allocation_paths_merge(
+                    iteration, exit_paths, iteration->allocation_paths,
+                    &merged)) {
+                semantic_allocation_paths_destroy(exit_paths);
+                exit_paths = NULL;
+                goto fail;
+            }
+            semantic_allocation_paths_destroy(exit_paths);
+            exit_paths = merged;
+        } else {
+            exit_paths = iteration->allocation_paths;
+            owns_exit_paths = 0;
+        }
+    }
+
+    if ((exit_paths || !iteration->control_flow_terminated) &&
+        !semantic_capture_function_allocation_alternatives(
+            iteration, function_slot, entry_paths, exit_paths)) {
+        if (iteration->result_status == SEMANTIC_RESULT_OK)
+            semantic_set_result_error(
+                iteration, SEMANTIC_RESULT_OUT_OF_MEMORY);
+        if (owns_exit_paths)
+            semantic_allocation_paths_destroy(exit_paths);
+        goto fail;
+    }
+    if (owns_exit_paths)
+        semantic_allocation_paths_destroy(exit_paths);
+    semantic_allocation_paths_destroy(frame.exit_paths);
+    iteration->active_function_exit = previous_exit;
+    return iteration->result_status == SEMANTIC_RESULT_OK;
+
+fail:
+    semantic_allocation_paths_destroy(frame.exit_paths);
+    iteration->active_function_exit = previous_exit;
+    if (iteration->result_status == SEMANTIC_RESULT_OK)
+        semantic_set_result_error(iteration, SEMANTIC_RESULT_OUT_OF_MEMORY);
+    return 0;
+}
+
+static void semantic_recursive_effect_analysis_failure(
+    SemanticContext* ctx, ASTNode* function_node, SemanticResultStatus status
+) {
+    if (!ctx) return;
+    semantic_set_result_error(ctx, status);
+    if (status == SEMANTIC_RESULT_INVALID_DATA) {
+        report_error(ctx, function_node, ERR_SEMANTIC_TYPE_MISMATCH,
+            "Direct-recursive allocation-effect analysis exceeded its bounded path, alternative, or iteration limit; no partial summary was published.");
+    } else {
+        report_error(ctx, function_node, ERR_SEMANTIC_TYPE_MISMATCH,
+            "Direct-recursive allocation-effect analysis could not complete because its isolated context could not be cloned or analyzed.");
+    }
+}
+
+static int semantic_solve_direct_recursive_allocation_effects(
+    SemanticContext* ctx,
+    Slot* function_slot,
+    ASTNode* function_node,
+    ASTNode* body,
+    const AllocationPathState* entry_paths
+) {
+    SemanticFunctionAllocationAlternative* candidate = NULL;
+    unsigned int iteration_index;
+    int recursion_seen = 0;
+    if (!ctx || !function_slot || !function_node || !body ||
+        !entry_paths || !function_slot->name) return 1;
+    if (!semantic_ast_may_call_function_directly(
+            body, function_slot->name, 0u)) return 1;
+
+    if (!semantic_fork_clone_function_effects(
+            ctx, function_slot->allocation_alternatives, &candidate)) {
+        semantic_recursive_effect_analysis_failure(
+            ctx, function_node, SEMANTIC_RESULT_OUT_OF_MEMORY);
+        return 0;
+    }
+
+    for (iteration_index = 0u;
+         iteration_index < SEMANTIC_RECURSIVE_EFFECT_MAX_ITERATIONS;
+         ++iteration_index) {
+        SemanticContext iteration;
+        Slot* iteration_function;
+        SemanticFunctionAllocationAlternative* next_candidate = NULL;
+        SemanticFunctionAllocationAlternative* published = NULL;
+        SemanticResultStatus iteration_status;
+        int stable;
+
+        if (!semantic_context_fork(ctx, &iteration)) {
+            iteration_status = iteration.result_status;
+            semantic_function_allocation_alternatives_destroy(candidate);
+            semantic_recursive_effect_analysis_failure(
+                ctx, function_node,
+                iteration_status == SEMANTIC_RESULT_INVALID_DATA
+                    ? SEMANTIC_RESULT_INVALID_DATA
+                    : SEMANTIC_RESULT_OUT_OF_MEMORY);
+            return 0;
+        }
+        iteration.is_speculative_fork = 1u;
+        iteration.direct_self_call_seen = 0u;
+        iteration_function = semantic_find_slot_by_identity(
+            &iteration, function_slot->semantic_identity);
+        if (!iteration_function) {
+            semantic_context_fork_destroy(&iteration);
+            semantic_function_allocation_alternatives_destroy(candidate);
+            semantic_recursive_effect_analysis_failure(
+                ctx, function_node, SEMANTIC_RESULT_INVALID_DATA);
+            return 0;
+        }
+
+        semantic_function_allocation_alternatives_destroy(
+            iteration_function->allocation_alternatives);
+        iteration_function->allocation_alternatives = NULL;
+        if (!semantic_fork_clone_function_effects(
+                &iteration, candidate,
+                &iteration_function->allocation_alternatives)) {
+            iteration_status = iteration.result_status;
+            semantic_context_fork_destroy(&iteration);
+            semantic_function_allocation_alternatives_destroy(candidate);
+            semantic_recursive_effect_analysis_failure(
+                ctx, function_node,
+                iteration_status == SEMANTIC_RESULT_INVALID_DATA
+                    ? SEMANTIC_RESULT_INVALID_DATA
+                    : SEMANTIC_RESULT_OUT_OF_MEMORY);
+            return 0;
+        }
+
+        if (!semantic_run_function_allocation_effect_iteration(
+                &iteration, body, iteration_function, entry_paths)) {
+            iteration_status = iteration.result_status;
+            semantic_context_fork_destroy(&iteration);
+            semantic_function_allocation_alternatives_destroy(candidate);
+            semantic_recursive_effect_analysis_failure(
+                ctx, function_node,
+                iteration_status == SEMANTIC_RESULT_INVALID_DATA
+                    ? SEMANTIC_RESULT_INVALID_DATA
+                    : SEMANTIC_RESULT_OUT_OF_MEMORY);
+            return 0;
+        }
+
+        if (iteration_index == 0u &&
+            !iteration.direct_self_call_seen) {
+            semantic_context_fork_destroy(&iteration);
+            semantic_function_allocation_alternatives_destroy(candidate);
+            return 1; /* Conservative AST prefilter was a false positive. */
+        }
+        recursion_seen = 1;
+        if (!semantic_function_allocation_alternatives_union(
+                ctx, candidate, iteration_function->allocation_alternatives,
+                &next_candidate)) {
+            iteration_status = ctx->result_status;
+            semantic_context_fork_destroy(&iteration);
+            semantic_function_allocation_alternatives_destroy(candidate);
+            semantic_recursive_effect_analysis_failure(
+                ctx, function_node,
+                iteration_status == SEMANTIC_RESULT_INVALID_DATA
+                    ? SEMANTIC_RESULT_INVALID_DATA
+                    : SEMANTIC_RESULT_OUT_OF_MEMORY);
+            return 0;
+        }
+        stable = semantic_function_allocation_alternative_lists_equal(
+            candidate, next_candidate);
+        semantic_context_fork_destroy(&iteration);
+
+        if (stable && recursion_seen) {
+            if (!semantic_fork_clone_function_effects(
+                    ctx, next_candidate, &published)) {
+                semantic_function_allocation_alternatives_destroy(candidate);
+                semantic_function_allocation_alternatives_destroy(
+                    next_candidate);
+                semantic_recursive_effect_analysis_failure(
+                    ctx, function_node, SEMANTIC_RESULT_OUT_OF_MEMORY);
+                return 0;
+            }
+            semantic_function_allocation_alternatives_destroy(
+                function_slot->allocation_alternatives);
+            function_slot->allocation_alternatives = published;
+            semantic_function_allocation_alternatives_destroy(candidate);
+            semantic_function_allocation_alternatives_destroy(next_candidate);
+            return 1;
+        }
+
+        semantic_function_allocation_alternatives_destroy(candidate);
+        candidate = next_candidate;
+    }
+
+    semantic_function_allocation_alternatives_destroy(candidate);
+    semantic_recursive_effect_analysis_failure(
+        ctx, function_node, SEMANTIC_RESULT_INVALID_DATA);
+    return 0;
+}
+
 static int semantic_allocation_has_active_borrows(
     const SemanticContext* ctx, uint64_t identity
 ) {
