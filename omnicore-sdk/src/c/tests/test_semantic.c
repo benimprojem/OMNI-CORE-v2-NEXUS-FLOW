@@ -847,6 +847,9 @@ static int check_handler_capture_semantics(void) {
     const char* captured_allocation_alias_becomes_stale =
         "f:main() { (h) <- area(64); v:alias = h; "
         "free(h); echo(alias); }";
+    const char* captured_allocation_source_becomes_stale_after_alias_release =
+        "f:main() { (h) <- area(64); v:alias = h; "
+        "free(alias); echo(h); }";
     const char* captured_safe_reference_can_be_read =
         "f:main() { v:owner!i32 = 1; (reference) <- &owner; "
         "v:value!i32 = *reference; }";
@@ -928,6 +931,7 @@ static int check_handler_capture_semantics(void) {
         check_source(duplicate_handler_capture, 1) &&
         check_source(captured_allocation_can_be_released, 0) &&
         check_source(captured_allocation_alias_becomes_stale, 1) &&
+        check_source(captured_allocation_source_becomes_stale_after_alias_release, 1) &&
         check_source(captured_safe_reference_can_be_read, 0) &&
         check_source(captured_safe_reference_blocks_owner_mutation, 1) &&
         check_source(captured_shared_reference_copy_blocks_owner_mutation, 1) &&
