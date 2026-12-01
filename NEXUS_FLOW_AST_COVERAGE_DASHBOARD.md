@@ -2,7 +2,7 @@
 
 - Branch head `324b0f428fdb78db8b3142874ea6c45ab13c0f95`, GitHub Actions [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı.
 - Bu head; tuple ownership transfer, forward relocation scope, execution-frame Halt cleanup ve Zone/Area `<<` / `>>` Semantic kontrollerini içerir.
-- **SEM-009 henüz kapalı değil.** Fonksiyon çağrısı/dönüş sınırlarında ownership-effect sözleşmesi ve bağımsız denetim tamamlanmalı. Nested tuple/computed source kapsam dışıdır. Zone/Area all-or-nothing runtime aktarımı Semantic aşamasında garanti edilmiş değildir.
+- **SEM-009 henüz kapalı değil.** `->` ile allocation handle callee'ye taşınırken caller moved oluyor ancak callee parametresi allocation identity almıyor; typed `area`/`zone` argümanı mevcut çağrı doğrulamasında reddediliyor. Bu açık hata `SEM-009-F05` olarak kaydedildi. Nested tuple/computed source kapsam dışıdır. Zone/Area all-or-nothing runtime aktarımı Semantic aşamasında garanti edilmiş değildir.
 - `m:` MUST sözleşmesi `LANG-MUST-001` olarak Semantic planına kaydedildi; SEM-009 kapandıktan sonra ele alınacak.
 
 ---
