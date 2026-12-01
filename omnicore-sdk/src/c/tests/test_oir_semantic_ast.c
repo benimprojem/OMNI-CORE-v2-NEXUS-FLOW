@@ -816,6 +816,32 @@ int main(void) {
             conversion_view.record_count == 0u);
     }
 
+    {
+        OirSemanticAnnotation domain_annotations[2] = {
+            { 1u, 1u, 0u, 0u, OIR_SEMANTIC_VALUE_RVALUE,
+                OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA },
+            { 2u, 1u, 0u, 0u, OIR_SEMANTIC_VALUE_RVALUE,
+                OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE }
+        };
+        OirSemanticAnnotation invalid_domain_annotation = {
+            1u, 1u, 0u, 0u, OIR_SEMANTIC_VALUE_RVALUE,
+            OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE
+        };
+        uint8_t domain_bytes[OIR_SEMANTIC_ANNOTATIONS_HEADER_SIZE +
+            2u * OIR_SEMANTIC_ANNOTATION_RECORD_SIZE];
+        size_t domain_written = 0u;
+        OirSemanticAnnotationsView domain_view;
+        assert(oir_semantic_annotations_write(domain_bytes,
+            sizeof(domain_bytes), domain_annotations, 2u,
+            &domain_written) == OIR_STATUS_OK);
+        assert(oir_semantic_annotations_open(domain_bytes,
+            domain_written, &domain_view) == OIR_STATUS_OK);
+        assert(oir_semantic_annotations_write(domain_bytes,
+            sizeof(domain_bytes), &invalid_domain_annotation, 1u,
+            &domain_written) == OIR_STATUS_INVALID_SECTION);
+    }
+
     puts("OIR SEMANTIC_AST all table codec tests passed.");
     return 0;
 }
