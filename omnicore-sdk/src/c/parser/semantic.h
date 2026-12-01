@@ -263,7 +263,7 @@ OCC_API SemanticResultStatus semantic_finalize_result(
 OCC_API void semantic_check(SemanticContext* ctx, ASTNode* node);
 OCC_API void semantic_print_errors(SemanticContext* ctx);
 OCC_API void semantic_destroy(SemanticContext* ctx);
-/* Creates an isolated speculative context; AST/import data remains borrowed. */
+/* Creates an isolated speculative context in an uninitialized/destroyed destination; AST/import data remains borrowed. */
 OCC_API int semantic_context_fork(SemanticContext* source, SemanticContext* fork);
 OCC_API void semantic_context_fork_destroy(SemanticContext* fork);
 OCC_API void semantic_test_fail_allocation_at(
