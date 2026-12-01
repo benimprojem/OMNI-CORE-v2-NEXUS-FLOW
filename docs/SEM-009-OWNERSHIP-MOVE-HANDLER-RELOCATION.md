@@ -495,3 +495,15 @@ The corrected build then compiled successfully on Linux, Windows, and the saniti
 - Corrective change: `semantic_context_fork_destroy()` now delegates to the standard `semantic_destroy()` lifecycle. This is valid because a fork owns its entire private Slot chain, including cloned Slots and any Slots subsequently created during speculative analysis; it also ensures ordinary borrow-binding teardown and all context-owned lists are released consistently.
 - Added a regression assertion that Slots created by speculative enum analysis are marked `fork_owned`. Code fix: `eec4425fb8276b71205d0ab0d5c289c67462ee6b`; test: `3d5e240157ad045577dc96d00710a0a1f817ad82`.
 - **Current verification:** exact-head CI for the corrective code and test commits is queued/pending. The prior sanitizer/Valgrind failure is confirmed and is not being marked as resolved until the new exact-head jobs pass. A11 and SEM-009 remain IN_PROGRESS.
+
+
+### A11 follow-up hardening and current verification
+
+- `Slot.fork_owned` is now set not only on cloned Slots but also on every Slot created by `add_slot()` while `is_speculative_fork` is active. This was required for safe teardown of local declarations created during speculative body analysis.
+- Added a direct AST regression proving enum discriminant annotations are restored after speculative enum analysis. The ASan run initially exposed the missing marker on newly-created Slots (355 bytes in six allocations); the marker fix removed that leak.
+- Direct-self-call tracking excludes nested lambda and thread payload execution. The speculative function-body frame clears any enclosing lambda/thread marker before analyzing its own body; nested lambda/thread nodes establish their own markers.
+- Added bounds for cloned function-effect summaries and AST mutation snapshots, and classify unmappable Slot links as invalid fork data rather than misreporting them as OOM.
+
+Follow-up commits: `197170c48b8346e031e67cd2f71d4669dc2d48f6`, `f6e90b8c72d5fad44470bd13980739e70d91d011`, `d242f2fd8068ca9fe7f8b732066589033d52d4f7`, `2805e2f8b6d4654995cc36a4e42be35a8b1dd696`, `271bb71972d2a4fc3b6759773361f1ae209c6269`, `cdab9831b9cd5b1fd936a17ddc1df016e4b4a424`, `84f888d3b6b9e739afd479a2497bf0050f9bb8c3`, `86f811b244d62318878540d449e9651c524f1093`, `9eb90fa2c8a02a84b97f02ca86e36c5d8d0bcc3d`, `94c955ae47d9e9ed58363fce6401c29b5b25e186`, `37a68724f189964dfbe97b2c26b78305553045e7`, `5609e3882397ce150b5939c1880c0143e6f89fdc`, `ff1795303c03ae659e3f8c450c277ef66d94235a`.
+
+**Verification:** exact commit `37a68724f189964dfbe97b2c26b78305553045e7` passed Linux build/tests, Windows build/tests, ASan/UBSan, and Valgrind; macOS remained queued. On `ff1795303c03ae659e3f8c450c277ef66d94235a`, Linux build/tests and ASan/UBSan have passed; Windows and Valgrind are still running, and macOS is queued. The branch head is newer than the last fully completed cross-platform/sanitizer run, so A11 remains IN_PROGRESS pending the latest exact-head results and independent review.
