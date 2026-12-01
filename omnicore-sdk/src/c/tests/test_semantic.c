@@ -3185,7 +3185,24 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "f:main() { v:handle = area(16); "
         "v:pointer!RawI32 = cast(addr(handle),RawI32); "
         "consume(pointer = cast(addr(handle),RawI32)); free(handle); }";
-    return check_source(any_parameter_call, 1) &&
+    const char* owning_area_parameter_release =
+        "f:consume(value!area) { release(addr(value)); } "
+        "f:main() { v:handle = area(16); handle -> consume(handle); }";
+    const char* owning_area_parameter_leak =
+        "f:consume(value!area) { echo(addr(value)); } "
+        "f:main() { v:handle = area(16); handle -> consume(handle); }";
+    const char* owning_area_parameter_normal_call =
+        "f:consume(value!area) { release(addr(value)); } "
+        "f:main() { v:handle = area(16); consume(handle); free(handle); }";
+    const char* owning_area_parameter_source_reuse =
+        "f:consume(value!area) { release(addr(value)); } "
+        "f:main() { v:handle = area(16); handle -> consume(handle); "
+        "echo(handle); }";
+    return check_source(owning_area_parameter_release, 0) &&
+        check_source(owning_area_parameter_leak, 1) &&
+        check_source(owning_area_parameter_normal_call, 1) &&
+        check_source(owning_area_parameter_source_reuse, 1) &&
+        check_source(any_parameter_call, 1) &&
         check_source(any_inline_allocation_expression, 1) &&
         check_source(any_parameter_escape, 1) &&
         check_source(extern_any_parameter, 1) &&
