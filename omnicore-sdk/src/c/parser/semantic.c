@@ -8460,12 +8460,23 @@ static int semantic_function_allocation_alternative_lists_equal(
     const SemanticFunctionAllocationAlternative* candidate;
     if (semantic_function_allocation_alternative_count(left) !=
         semantic_function_allocation_alternative_count(right)) return 0;
+    /* Require a one-to-one match: duplicate entries must not mask a missing
+       alternative in the other set. */
     for (alternative = left; alternative; alternative = alternative->next) {
+        size_t matches = 0u;
         for (candidate = right; candidate; candidate = candidate->next) {
             if (semantic_function_allocation_alternatives_equal(
-                    alternative, candidate)) break;
+                    alternative, candidate)) ++matches;
         }
-        if (!candidate) return 0;
+        if (matches != 1u) return 0;
+    }
+    for (alternative = right; alternative; alternative = alternative->next) {
+        size_t matches = 0u;
+        for (candidate = left; candidate; candidate = candidate->next) {
+            if (semantic_function_allocation_alternatives_equal(
+                    alternative, candidate)) ++matches;
+        }
+        if (matches != 1u) return 0;
     }
     return 1;
 }
