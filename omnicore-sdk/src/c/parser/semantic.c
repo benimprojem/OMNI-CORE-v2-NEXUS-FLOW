@@ -15975,6 +15975,21 @@ int semantic_context_fork(SemanticContext* source, SemanticContext* fork) {
             fork, source->thread_blocks, &fork->thread_blocks,
             &fork->thread_block_tail)) goto fail;
 
+    /* The active method receiver type aliases its declaring Slot name. */
+    {
+        const Slot* original_slot;
+        Slot* copied_slot;
+        for (original_slot = source->head, copied_slot = fork->head;
+             original_slot && copied_slot;
+             original_slot = original_slot->next,
+             copied_slot = copied_slot->next) {
+            if (source->current_method_receiver_type == original_slot->name) {
+                fork->current_method_receiver_type = copied_slot->name;
+                break;
+            }
+        }
+    }
+
     /* Rebind context strings that may point into the cloned intern pool. */
     {
         const SemanticTypeName* original_type;
