@@ -5584,6 +5584,89 @@ static uint64_t semantic_register_allocation(
     return identity;
 }
 
+/* A typed area/zone parameter is an owning parameter. Its symbolic allocation
+   belongs to the callee frame even though parameters are declared before the
+   function body increments function_depth. */
+static int semantic_is_area_zone_type_name(const char* type_name) {
+    if (type_name && type_name[0] == '!') ++type_name;
+    return type_name &&
+        (strcmp(type_name, "area") == 0 || strcmp(type_name, "zone") == 0);
+}
+
+static uint64_t semantic_register_owned_parameter_allocation(
+    SemanticContext* ctx, Slot* parameter_slot, ASTNode* parameter_node
+) {
+    AllocationPathState* path;
+    uint64_t identity;
+    if (!ctx || !parameter_slot || !parameter_node) return 0u;
+    identity = semantic_register_allocation(ctx, parameter_node);
+    if (identity == 0u) return 0u;
+    parameter_slot->allocation_identity = identity;
+    parameter_slot->allocation_is_base = 1u;
+    parameter_slot->function_depth = ctx->function_depth + 1u;
+    for (path = ctx->allocation_paths; path; path = path->next) {
+        ActiveAllocation* allocation;
+        for (allocation = path->allocations; allocation;
+             allocation = allocation->next) {
+            if (allocation->identity == identity) {
+                allocation->function_depth = ctx->function_depth + 1u;
+                break;
+            }
+        }
+    }
+    return identity;
+}
+
+/* Transfer is not release: remove the allocation from the caller's feasible
+   states without recording a free event. Validate all paths before mutation. */
+static int semantic_transfer_allocation(
+    SemanticContext* ctx, uint64_t identity
+) {
+    AllocationPathState* path;
+    if (!ctx || identity == 0u || !ctx->allocation_paths) return 0;
+    for (path = ctx->allocation_paths; path; path = path->next) {
+        ActiveAllocation* allocation;
+        for (allocation = path->allocations; allocation;
+             allocation = allocation->next)
+            if (allocation->identity == identity) break;
+        if (!allocation) return 0;
+    }
+    for (path = ctx->allocation_paths; path; path = path->next) {
+        ActiveAllocation** link = &path->allocations;
+        while (*link && (*link)->identity != identity)
+            link = &(*link)->next;
+        if (*link) {
+            ActiveAllocation* removed = *link;
+            *link = removed->next;
+            free(removed);
+        }
+    }
+    return 1;
+}
+
+static int semantic_pipe_source_is_argument(
+    const ASTNode* source, const ASTNode* call_expression
+) {
+    const ASTNode* argument;
+    const char* source_name;
+    if (!source || source->type != AST_IDENTIFIER ||
+        !call_expression || call_expression->type != AST_FUNC_CALL)
+        return 0;
+    source_name = ((const ASTIdentifier*)source)->name;
+    if (!source_name) return 0;
+    for (argument = ((const ASTCall*)call_expression)->args;
+         argument; argument = argument->next) {
+        const ASTNode* value = argument;
+        if (argument->type == AST_NAMED_ARG)
+            value = ((const ASTNamedArg*)argument)->value;
+        if (value && value->type == AST_IDENTIFIER &&
+            ((const ASTIdentifier*)value)->name &&
+            strcmp(source_name, ((const ASTIdentifier*)value)->name) == 0)
+            return 1;
+    }
+    return 0;
+}
+
 static int semantic_release_allocation(
     SemanticContext* ctx, uint64_t identity, const ASTNode* release_origin
 ) {
@@ -8076,8 +8159,21 @@ static void semantic_validate_call_arguments(
                   parameter_index >= (uint32_t)function_slot->param_count) &&
                 semantic_expression_contains_allocation_handle(
                     ctx, argument_value)) {
-                report_error(ctx, argument, ERR_SEMANTIC_ARG_TYPE,
-                    "An allocation-derived handle/address cannot cross a typed function parameter until the callee has an explicit allocation-lifetime contract.");
+                int explicit_owner_transfer =
+                    ctx->ownership_transfer_source != NULL &&
+                    semantic_is_area_zone_type_name(expected_type) &&
+                    semantic_pipe_source_is_argument(
+                        ctx->ownership_transfer_source, call_node) &&
+                    argument_value && argument_value->type == AST_IDENTIFIER &&
+                    ctx->ownership_transfer_source->type == AST_IDENTIFIER &&
+                    ((ASTIdentifier*)argument_value)->name &&
+                    ((ASTIdentifier*)ctx->ownership_transfer_source)->name &&
+                    strcmp(((ASTIdentifier*)argument_value)->name,
+                           ((ASTIdentifier*)ctx->ownership_transfer_source)->name) == 0;
+                if (!explicit_owner_transfer) {
+                    report_error(ctx, argument, ERR_SEMANTIC_ARG_TYPE,
+                        "An allocation-derived handle/address may cross a typed parameter only through an explicit -> ownership transfer to an area/zone parameter.");
+                }
             }
             if (expected_type && semantic_type_is_any(ctx, expected_type) &&
                 (semantic_expression_contains_safe_reference(
@@ -11586,8 +11682,14 @@ static void semantic_check_node(
             }
             {
                 int errors_before_flow = ctx->error_count;
+                const ASTNode* previous_transfer_source =
+                    ctx->ownership_transfer_source;
                 semantic_check(ctx, pipe->left);
+                if (pipe->op == TOKEN_PIPE &&
+                    pipe->left->type == AST_IDENTIFIER)
+                    ctx->ownership_transfer_source = pipe->left;
                 semantic_check(ctx, pipe->right);
+                ctx->ownership_transfer_source = previous_transfer_source;
                 if (pipe->catch_block)
                     semantic_check(ctx, pipe->catch_block);
 
@@ -11609,7 +11711,21 @@ static void semantic_check_node(
                                 "Nexus success-flow source is not an available owned variable.");
                             sources_valid = 0;
                         } else {
-                            source_slot->is_moved = 1;
+                            if (source_slot->allocation_identity != 0u) {
+                                if (!semantic_pipe_source_is_argument(
+                                        pipe->left, pipe->right) ||
+                                    !semantic_transfer_allocation(
+                                        ctx, source_slot->allocation_identity)) {
+                                    report_error(ctx, pipe->left,
+                                        ERR_SEMANTIC_TYPE_MISMATCH,
+                                        "Allocation ownership can be transferred only when the same handle is passed to an owning area/zone parameter on every feasible path.");
+                                    sources_valid = 0;
+                                } else {
+                                    source_slot->allocation_identity = 0u;
+                                    source_slot->allocation_is_base = 0u;
+                                }
+                            }
+                            if (sources_valid) source_slot->is_moved = 1;
                         }
                     } else if (pipe->left->type == AST_TUPLE) {
                         ASTNode* current;
@@ -12533,6 +12649,14 @@ static void semantic_check_node(
                             if (semantic_is_reference_type_name(
                                     parameter_slot->type_name))
                                 parameter_slot->borrow_origin = parameter_slot;
+                            if (semantic_is_area_zone_type_name(
+                                    parameter_slot->type_name) &&
+                                !semantic_register_owned_parameter_allocation(
+                                    ctx, parameter_slot, parameter_node)) {
+                                report_error(ctx, parameter_node,
+                                    ERR_SEMANTIC_TYPE_MISMATCH,
+                                    "Unable to establish the owning allocation identity for this area/zone parameter.");
+                            }
                         }
                     }
                 }
