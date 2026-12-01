@@ -787,7 +787,13 @@ static OirStatus validate_annotation_records(
             scope_id == 0u ||
             value_category > OIR_SEMANTIC_VALUE_FUNCTION_DESIGNATOR ||
             (flags & (uint16_t)~(OIR_SEMANTIC_ANNOTATION_FLAG_ADDRESS_RECEIVER |
-                OIR_SEMANTIC_ANNOTATION_FLAG_THREAD_CAPTURE)) != 0u) {
+                OIR_SEMANTIC_ANNOTATION_FLAG_THREAD_CAPTURE |
+                OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) != 0u ||
+            (flags & (OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) ==
+                (OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                 OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) {
             return OIR_STATUS_INVALID_SECTION;
         }
         previous_node_id = node_id;
@@ -899,7 +905,13 @@ OirStatus oir_semantic_annotations_write(
             annotation->scope_id == 0u ||
             annotation->value_category > OIR_SEMANTIC_VALUE_FUNCTION_DESIGNATOR ||
             (annotation->flags & (uint16_t)~(OIR_SEMANTIC_ANNOTATION_FLAG_ADDRESS_RECEIVER |
-                OIR_SEMANTIC_ANNOTATION_FLAG_THREAD_CAPTURE)) != 0u) {
+                OIR_SEMANTIC_ANNOTATION_FLAG_THREAD_CAPTURE |
+                OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) != 0u ||
+            (annotation->flags & (OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) ==
+                (OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA |
+                 OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE)) {
             return OIR_STATUS_INVALID_SECTION;
         }
         previous_node_id = annotation->node_id;
