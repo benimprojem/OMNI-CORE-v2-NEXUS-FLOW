@@ -144,3 +144,12 @@ The following issues were found in a focused coordinator review and corrected. T
 - The read and write are individually atomic operations. The pair is not implicitly one indivisible transaction: another execution context may observe or modify the destination between the two operations unless a separate synchronization/transaction contract is introduced.
 - The same model applies to area-to-zone-to-area transfers. Copying data does not consume the source allocation. Ownership movement remains a separate operation governed by the existing move/relocation rules.
 - Semantic regressions must preserve the current operator direction and reject unsupported operands without changing ownership state. Runtime/backend tests must cover atomicity boundaries and cross-domain transfer failure behavior when those contracts are implemented.
+
+
+## Atomic area/zone access regression update (2026-12-01)
+
+- Extended `check_shift_operator_semantics` with positive cases for both operations against both allocation domains: `value << area_handle`, `value >> area_handle`, `value << zone_handle`, and `value >> zone_handle`.
+- Added an `area → zone → area` data round-trip sequence using an atomic read followed by an atomic write at each boundary. Both allocation handles are explicitly released afterwards, verifying that these accesses do not consume allocation ownership.
+- These are Semantic acceptance tests only. They do not prove target-level atomic code generation, width/alignment support, synchronization, or that a read-plus-write pair is one indivisible transaction.
+- Test commit: `0e15bcbc01f6159807f7b6714f155e244ae1c1b1`.
+- No workflow run or status check was returned for this exact commit at review time. The tests remain unverified until exact-head CI runs; do not mark the increment complete based on the commit alone.
