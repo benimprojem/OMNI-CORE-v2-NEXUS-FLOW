@@ -512,3 +512,10 @@ Follow-up commits: `197170c48b8346e031e67cd2f71d4669dc2d48f6`, `f6e90b8c72d5fad4
 The recursive positive/negative regression fixtures now use `release(addr(global_area))`, not only the compatibility spelling `free(global_area)`. Function allocation summaries accept `release(addr(identifier))` when `addr` directly wraps the outer owning identifier; member/index/computed projections and local aliases remain rejected. The stale-handle diagnostic path unwraps the same direct `addr(identifier)` form so one invalid repeated release does not emit duplicate diagnostics.
 
 **Latest completed verification:** exact commit `c5ddaa48fc0cd2e2c60f118f46128efd3ae12167` passed all 74 CTest tests on Linux and Windows, ASan/UBSan, and Valgrind. The macOS job remained queued. This run includes the AST restoration test, fork-owned Slot cleanup, recursive positive/negative tests using `release(addr(...))`, and the outer-allocation summary rule. Independent review is still pending; A11 and SEM-009 remain IN_PROGRESS until that review and the queued macOS job are resolved.
+
+
+### A11 convergence-set review and latest CI
+
+- The alternative-set union now normalizes duplicates on both inputs, and convergence comparison requires one-to-one membership rather than allowing duplicate alternatives to mask a missing path. This preserves the fixed-point contract even if a future producer supplies a non-normalized summary.
+
+**Latest exact-head verification:** commit `217530467f991e683325d4d59adc8ae9dc3b6a51` passed all 74 CTest tests on Linux and Windows, ASan/UBSan, and Valgrind. The macOS job was still queued. The only remaining A11 gates are macOS CI completion and the independent adversarial review; A11 and SEM-009 remain IN_PROGRESS.
