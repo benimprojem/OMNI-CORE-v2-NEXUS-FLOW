@@ -155,6 +155,23 @@ static int check_source_error_code(
     return found && error_count == 1;
 }
 
+static int check_memory_domain_diagnostic_localization(void) {
+    const char* message;
+    int english_ok;
+    int turkish_ok;
+    message = msg_get(ERR_SEMANTIC_MEMORY_DOMAIN_MISMATCH);
+    english_ok = message &&
+        strstr(message, "Allocation memory-domain mismatch") != NULL;
+    msg_destroy();
+    msg_init("lang/messages_tr.conf");
+    message = msg_get(ERR_SEMANTIC_MEMORY_DOMAIN_MISMATCH);
+    turkish_ok = message &&
+        strstr(message, "Bellek tahsis alanı uyuşmazlığı") != NULL;
+    msg_destroy();
+    msg_init("lang/messages_en.conf");
+    return english_ok && turkish_ok;
+}
+
 static int check_relocation_borrow_state_transfer(void) {
     const char* shared_reference_binding_move =
         "f:main() { v:owner!i32 = 1; &reference!i32 = &owner; "
@@ -7315,6 +7332,10 @@ int main(int argc, char** argv) {
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
+    if (!check_memory_domain_diagnostic_localization()) {
+        fprintf(stderr, "Area/zone diagnostic localization checks failed.\\n");
+        return 1;
+    }
     if (!check_call_argument_diagnostic_locations()) {
         fprintf(stderr, "Call argument diagnostic location tests failed.\n");
         return 1;
