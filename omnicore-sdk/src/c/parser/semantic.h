@@ -155,6 +155,14 @@ typedef struct ThreadBlockEntry {
     struct ThreadBlockEntry* next;
 } ThreadBlockEntry;
 
+/* Speculative passes restore semantic writes to borrowed AST enum nodes. */
+typedef struct SemanticAstEnumVariantSnapshot {
+    ASTEnumVariant* variant;
+    int64_t discriminant_value;
+    uint8_t has_resolved_discriminant;
+    struct SemanticAstEnumVariantSnapshot* next;
+} SemanticAstEnumVariantSnapshot;
+
 typedef struct SemanticLoopControlFrame SemanticLoopControlFrame;
 typedef struct SemanticFunctionExitFrame SemanticFunctionExitFrame;
 
@@ -235,6 +243,7 @@ typedef struct {
     /* Appended speculative-analysis controls; preserve prior SemanticContext offsets. */
     uint8_t direct_self_call_seen;
     uint8_t is_speculative_fork;
+    SemanticAstEnumVariantSnapshot* ast_enum_variant_snapshots;
 } SemanticContext;
 
 OCC_API void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_file_path);
