@@ -8024,6 +8024,20 @@ static int semantic_ast_may_call_function_directly(
                         ((const ASTBlock*)node)->statements,
                         function_name, depth + 1u)) return 1;
                 break;
+            case AST_ENUM_VARIANT: {
+                const ASTEnumVariant* variant = (const ASTEnumVariant*)node;
+                if (semantic_ast_may_call_function_directly(
+                        variant->data, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        variant->discriminant_expr, function_name,
+                        depth + 1u)) return 1;
+                break;
+            }
+            case AST_PATTERN_CONSTRUCTOR:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTPatternConstructor*)node)->bindings,
+                        function_name, depth + 1u)) return 1;
+                break;
             case AST_VAR_DECL: {
                 const ASTVarDecl* declaration = (const ASTVarDecl*)node;
                 if (semantic_ast_may_call_function_directly(
@@ -8301,6 +8315,10 @@ static int semantic_ast_may_call_function_directly(
                 break;
             /* Intrinsic call-shaped nodes all store their operands in ASTCall. */
             case AST_ECHO:
+            case AST_SPAWN:
+            case AST_SEND:
+            case AST_RECEIVE:
+            case AST_DONE:
             case AST_AREA:
             case AST_ADDR:
             case AST_LEN:
@@ -8349,6 +8367,9 @@ static int semantic_ast_may_call_function_directly(
             case AST_VARIADIC_PARAM:
             case AST_USE:
             case AST_ASM_LABEL:
+            case AST_ASM_BLOCK:
+            case AST_LISTEN:
+            case AST_AI_LOGIC:
             case AST_PANIC:
             case AST_BLOCK_HALT:
                 break;
