@@ -68,12 +68,12 @@ Regression coverage includes statement Halt and block-end Halt with resources in
 
 ## Remaining SEM-009 work
 
-- Tuple/multi-source flow transfer (for example `(in, out) -> { ... }`) with atomic validation and no partial moves.
-- Forward target binding and relocation across lexical scopes; the target's declared scope/lifetime must be represented rather than guessed from the source position.
-- Ownership effects for `<<` and `>>` stream operations.
+- Allocation-backed tuple ownership handoff, nested tuple sources and computed ownership sources. The already implemented flat tuple move validation must remain intact; this item is only the unsupported allocation-provenance extension.
+- Any remaining forward target-binding edge cases across lexical scopes; do not redo the already verified forward relocation-scope work.
+- Runtime/backend effects for `<<` and `>>`: capacity, atomicity, copy-vs-move, synchronization and memory-order contracts.
 - Handler table replacement/consumption rules and complete close/release API contracts.
 - Thread-payload effects on global resources and cross-thread ownership/escape contracts.
-- Interprocedural ownership contracts for function parameters and return paths.
+- Ownership ABI for imported/extern functions, allocation ownership returned from functions, and callback retention beyond the F05 direct body-bearing owning-parameter handoff.
 - General explicit `copy(value)` semantics outside the existing thread-payload capture form, only if the normative language contract requires it.
 - Positive/negative/OOM regressions and exact-head Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI for each increment.
 
