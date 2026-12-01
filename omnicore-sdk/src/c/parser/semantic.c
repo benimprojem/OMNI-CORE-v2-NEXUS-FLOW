@@ -8655,7 +8655,7 @@ static void semantic_recursive_effect_analysis_failure(
     semantic_set_result_error(ctx, status);
     if (status == SEMANTIC_RESULT_INVALID_DATA) {
         report_error(ctx, function_node, ERR_SEMANTIC_TYPE_MISMATCH,
-            "Direct-recursive allocation-effect analysis exceeded its bounded path, alternative, or iteration limit; no partial summary was published.");
+            "Direct-recursive allocation-effect analysis exceeded a configured bound or encountered an inconsistent fork graph; no partial summary was published.");
     } else {
         report_error(ctx, function_node, ERR_SEMANTIC_TYPE_MISMATCH,
             "Direct-recursive allocation-effect analysis could not complete because its isolated context could not be cloned or analyzed.");
