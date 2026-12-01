@@ -430,3 +430,15 @@ Clone implementation must be two-phase: first create all Slot shells and owned n
 Required clone tests before solver integration: empty context; multiple Slots with aliases and borrow parent/child links; active/released allocation paths; function alternatives; FieldInfo and parameter arrays; thread-block registry; injected allocation failure at every clone allocation; fork mutation isolation; and destroy-order safety. The recursive fixed-point regression tests are separate and must follow.
 
 **Verification:** ownership/lifecycle source audit only. No clone helper, tests, or solver code has been committed in this update.
+
+
+### A11 recursive-effect regression tests added
+
+Added two source-level regressions in `omnicore-sdk/src/c/tests/test_semantic.c`:
+
+- `recursive_cleanup_releases_twice` is negative: a recursive call may release the same global allocation in the inner invocation, after which the outer invocation also releases it. The semantic pass must reject the repeated release.
+- `recursive_cleanup_releases_once` is positive: the recursive branch delegates cleanup to the next invocation and only the base branch releases the allocation. The semantic pass must accept this single-release recursion.
+
+Test commit: `951988273092063417eea5d602f25ceb7a4623fd`.
+
+These tests are regression specifications only at this point. They have not been executed locally. The exact commit currently has no GitHub workflow runs and no combined status entries, so neither pass nor failure is claimed. The disposable SemanticContext fork and fixed-point solver remain unimplemented; SEM-009 remains IN_PROGRESS.
