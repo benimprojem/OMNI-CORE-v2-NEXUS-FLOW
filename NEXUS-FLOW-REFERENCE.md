@@ -3112,10 +3112,13 @@ v:memory = area(size);
 v:shared = zone(size);
 ~~~
 
-- area yerel/çekirdeğe yakın bellek alanı niyetini ifade eder.
-- zone daha geniş paylaşım alanı niyetini ifade eder.
-- Bunlar belirli CPU cache seviyeleri veya fiziksel RAM bölgeleri garantisi değildir.
-- Tahsis, hizalama, paylaşım, fiziksel eşleme ve cleanup target/runtime bellek modeline bağlıdır.
+- `area(size)`, varsayılan dinamik bellek tahsisidir. Yerel/işlemciye yakın bellek kullanımını tercih etme niyetini bildirir; belirli bir CPU cache seviyesi, çekirdek, NUMA düğümü veya fiziksel RAM bölgesi garantisi vermez.
+- Gerçek yerleşim; CPU mimarisi, işletim sistemi, allocator/runtime politikası ve hedefin bellek hiyerarşisine bağlıdır. Hedef bu tercihi sağlayamıyorsa runtime desteklenen genel tahsis politikasını kullanabilir; bu durum fiziksel yakınlık garantisi olarak sunulmaz.
+- `zone(size)`, programcının açıkça paylaşımlı bellek talep etmesidir. Paylaşımın kapsamı (çekirdekler, thread'ler, süreçler veya cihazlar) hedef/runtime tarafından tanımlanır.
+- `zone` isteği desteklenmeyen hedefte sessizce özel/yerel `area` tahsisine dönüştürülmemelidir. Hedefin desteklemediği paylaşım sözleşmesi için açık destek hatası veya tanımlı bir fallback politikası gerekir.
+- Programcı `area` kullanmaya zorlanmaz; `zone` da her program için zorunlu değildir. Paylaşımlı bellek gerekmiyorsa normal değerler ve `area` yeterlidir.
+- Bu adlar veri türü veya fiziksel bellek adresi sınıfı değil, allocation memory-domain sözleşmesidir. `value!area` / `value!zone` yalnızca sahiplik alanını belirten parametre sözleşmesidir; sıradan değişken, dönüş veya aggregate veri türü olarak kullanılmamalıdır.
+- Tahsis, hizalama, fiziksel eşleme, paylaşım kapsamı ve cleanup target/runtime bellek modeline bağlıdır.
 
 ### 35.7 release, free ve defer
 
@@ -3148,11 +3151,11 @@ v:local_view = zone.view();
 zone.lock();
 ~~~
 
-- zone.sync() zone verisini senkronize etme isteğidir.
-- zone.view() zone içeriğine salt-okunur view/map oluşturma isteğidir.
-- zone.lock() manuel kritik bölge/lock isteğidir.
+- `zone.sync()`, `zone.view()` ve `zone.lock()` gelecekteki paylaşımlı bellek API'si için ayrılmış kullanım biçimleridir.
+- Bu işlemlerin memory-order, görünürlük, atomiklik, kilit yaşam süresi, deadlock ve süreçler arası paylaşım kuralları henüz normatif değildir.
+- İlk `zone` sürümünün kapsamı yalnızca hedefin desteklediği paylaşımlı allocation isteği ve sahiplik/lifetime doğrulamasıyla sınırlı tutulabilir. Sync/view/lock API'si ayrı bir sürüm aşamasına bırakılabilir.
 
-**Kısmen tanımlı:** Bu çağrılar genel member-call biçiminde yazılabilir; runtime etkisi, lock bırakma/RAII, deadlock, memory-order ve target destek matrisi normatif olarak tamamlanmamıştır.
+**Durum:** `zone(size)` sözdizimi ve temel allocation/lifetime takibi vardır; gerçek paylaşımlı bellek ABI'si ve hedef destek matrisi tamamlanmış değildir. Backend bu sözleşme olmadan gerçek shared-memory garantisi vermemelidir.
 
 ### 35.9 Hedefe bağlı kullanım kuralları
 
@@ -3230,8 +3233,10 @@ f:main() {
 }
 ~~~
 
-- area ve zone, fonksiyon parametrelerinde açık sahiplik türü olarak kullanılabilir: value!area veya value!zone.
-- Bu parametreler borrow değil, owning parametredir. Çağrı memory -> consume(memory) biçiminde yapılır.
+- `value!area` ve `value!zone`, genel veri türleri değil, owning parametre için allocation memory-domain sözleşmeleridir.
+- `value!area` yalnızca `area(...)` kökenli allocation'ı; `value!zone` yalnızca `zone(...)` kökenli allocation'ı kabul eder. Domain eşleşmesi sahiplik aktarımında korunur.
+- Bu parametreler borrow değil, owning parametredir. Çağrı `memory -> consume(memory)` biçiminde yapılır.
+- Parametre domain'i, gerçek fiziksel yerleşim garantisi vermez; yalnızca çağrı sınırındaki allocation niyetini ve sahiplik sözleşmesini korur.
 - Başarılı aktarımda çağıranın eski memory bağlaması moved olur; aynı eski bağlama tekrar okunamaz veya serbest bırakılamaz.
 - Callee, aldığı allocation'ı her çıkış yolunda release(addr(memory)) ile kapatmalı veya başka bir owning area/zone parametresine yine açık -> ile aktarmalıdır.
 - Hedef çağrı veya argüman doğrulaması başarısızsa caller sahipliği korunur; kaynak moved yapılmaz.
