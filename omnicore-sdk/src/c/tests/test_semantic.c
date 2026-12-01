@@ -1903,6 +1903,12 @@ static int check_function_all_path_return_semantics(void) {
     const char* scan_else_all_return =
         "f:choose(value!i32)!i32 { scan(value) { "
         "1 -> { ret 1; } else -> { ret 2; } } }";
+    const char* select_second_arm_bad_return_type =
+        "f:choose(value!bool)!i32 { select(value) { "
+        "true -> { ret 1; } default -> { ret \"bad\"; } } }";
+    const char* scan_second_arm_bad_return_type =
+        "f:choose(value!i32)!i32 { scan(value) { "
+        "1 -> { ret 1; } else -> { ret \"bad\"; } } }";
     const char* void_function_may_fall_through =
         "f:work()!void { v:value!i32 = 1; }";
     const char* infinite_loop_diverges =
@@ -1913,6 +1919,8 @@ static int check_function_all_path_return_semantics(void) {
         check_source(select_default_all_return, 0) &&
         check_source(select_without_default_missing_path, 1) &&
         check_source(scan_else_all_return, 0) &&
+        check_source(select_second_arm_bad_return_type, 1) &&
+        check_source(scan_second_arm_bad_return_type, 1) &&
         check_source(void_function_may_fall_through, 0) &&
         check_source(infinite_loop_diverges, 0);
 }
