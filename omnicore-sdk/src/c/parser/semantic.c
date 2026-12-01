@@ -7917,10 +7917,18 @@ static int semantic_function_allocation_alternatives_equal(
     for (effect = right->effects; effect; effect = effect->next) ++right_count;
     if (left_count != right_count) return 0;
     for (effect = left->effects; effect; effect = effect->next) {
+        size_t matches = 0u;
         for (candidate = right->effects; candidate; candidate = candidate->next)
             if (candidate->target_slot_identity ==
-                effect->target_slot_identity) break;
-        if (!candidate) return 0;
+                effect->target_slot_identity) ++matches;
+        if (matches != 1u) return 0;
+    }
+    for (candidate = right->effects; candidate; candidate = candidate->next) {
+        size_t matches = 0u;
+        for (effect = left->effects; effect; effect = effect->next)
+            if (effect->target_slot_identity ==
+                candidate->target_slot_identity) ++matches;
+        if (matches != 1u) return 0;
     }
     return 1;
 }
@@ -7931,6 +7939,8 @@ static int semantic_function_allocation_alternative_add_effect(
 ) {
     SemanticFunctionAllocationEffect* effect;
     if (!ctx || !alternative || target_slot_identity == 0u) return 0;
+    for (effect = alternative->effects; effect; effect = effect->next)
+        if (effect->target_slot_identity == target_slot_identity) return 1;
     effect = (SemanticFunctionAllocationEffect*)semantic_callocate(
         ctx, 1u, sizeof(*effect));
     if (!effect) {
