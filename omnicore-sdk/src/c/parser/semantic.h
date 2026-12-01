@@ -232,6 +232,9 @@ typedef struct {
     const ASTNode* ownership_transfer_source; /* Single explicit -> source authorized for an owning area/zone parameter. */
     const ASTNode* ownership_transfer_call; /* Exact direct call node authorized by the current -> flow. */
     const ASTNode* validating_function_parameters; /* Exact parameter list allowed to carry area/zone annotations. */
+    /* Appended speculative-analysis controls; preserve prior SemanticContext offsets. */
+    uint8_t direct_self_call_seen;
+    uint8_t is_speculative_fork;
 } SemanticContext;
 
 OCC_API void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_file_path);
