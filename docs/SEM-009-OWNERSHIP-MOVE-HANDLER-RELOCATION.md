@@ -358,7 +358,7 @@ Added two ownership regressions in which the first `select`/`scan` arm returns a
 - **Decision:** implement recursive effect summaries by a fixed-point analysis, not by blanket rejection of recursive functions. The summary domain must preserve correlated feasible exit alternatives and allocation identities; it must not collapse distinct paths into a single unconditional effect set. Iteration must converge when the summary set stops changing, and repeated release of one identity along a feasible recursive path must be diagnosed rather than deduplicated as an idempotent effect.
 - **Implementation constraint:** do not simply call the function body a second time in the existing mutable SemanticContext. A correct iteration must isolate/restore function-local symbols, allocation paths, diagnostics, control-flow state, borrow state, and SemanticResult annotations so re-analysis does not leak state or duplicate diagnostics. Recursive call-graph/SCC handling should be explicit, with a bounded convergence/failure policy for resource exhaustion or non-convergence.
 - **Scope:** start with direct self-recursion, then cover mutually recursive declarations only if the language's declaration/visibility rules permit them. Non-recursive function summaries and existing path-sensitive behavior must remain unchanged.
-- **Verification status:** this is a confirmed analysis gap from source inspection, not a completed fix. No code or regression test has been committed for A11 yet; no local test or CI execution is claimed. SEM-009 remains IN_PROGRESS.
+- **Historical status (superseded below):** this entry records the initial finding before implementation. The fork, fixed-point solver, and regressions are documented in the later A11 implementation checkpoints.
 
 
 ### A11 design clarification — declaration visibility and finite effect domain
@@ -396,7 +396,7 @@ Diagnostics policy:
 
 Initial scope is direct self-recursion only. The function's Slot/signature already exists when its own body is analyzed, so its recursive call can be resolved. Mutual-recursion SCCs remain excluded until a scope-aware signature predeclaration design is separately justified. Existing non-recursive summary behavior must remain unchanged.
 
-**Important implementation gate:** the fork helper must have a field-by-field ownership audit and clone/destroy tests before it is used by the solver. In particular, cloning only Slot scalar fields is insufficient: all owned subgraphs and every cross-Slot pointer must be remapped. This decision does not claim that the fork helper or fixed-point solver has been implemented.
+**Historical implementation gate (subsequently satisfied in code and tests, pending final exact-head verification):** the fork helper required a field-by-field ownership audit and clone/destroy tests before solver use. The implementation and test checkpoints below supersede the original planning status.
 
 **Verification:** source inspection only. No code or tests changed in this design update; no local test or exact-head CI execution is claimed.
 ### A11 fork ownership audit — clone/destroy requirements
@@ -429,7 +429,7 @@ Clone implementation must be two-phase: first create all Slot shells and owned n
 
 Required clone tests before solver integration: empty context; multiple Slots with aliases and borrow parent/child links; active/released allocation paths; function alternatives; FieldInfo and parameter arrays; thread-block registry; injected allocation failure at every clone allocation; fork mutation isolation; and destroy-order safety. The recursive fixed-point regression tests are separate and must follow.
 
-**Verification:** ownership/lifecycle source audit only. No clone helper, tests, or solver code has been committed in this update.
+**Historical status (superseded below):** this audit preceded the fork helper and solver commits. The later implementation checkpoint records the code and tests.
 
 
 ### A11 recursive-effect regression tests added
@@ -441,7 +441,7 @@ Added two source-level regressions in `omnicore-sdk/src/c/tests/test_semantic.c`
 
 Test commit: `951988273092063417eea5d602f25ceb7a4623fd`.
 
-These tests are regression specifications only at this point. They have not been executed locally. The exact commit currently has no GitHub workflow runs and no combined status entries, so neither pass nor failure is claimed. The disposable SemanticContext fork and fixed-point solver remain unimplemented; SEM-009 remains IN_PROGRESS.
+These tests were initially added as regression specifications. They are now wired to the implemented fixed-point solver; their later CI results and remaining validation are recorded in the A11 CI checkpoints below. SEM-009 remains IN_PROGRESS.
 
 
 ### A11 fork implementation checkpoint — clone graph and isolation tests
@@ -486,3 +486,12 @@ The corrected build then compiled successfully on Linux, Windows, and the saniti
 - The two direct-recursion regressions are now covered: recursive inner release followed by an outer second release is rejected; a conditional recursive release retains both the empty and release alternatives and remains valid.
 
 **CI checkpoint:** exact commit `cce352a8f6ff2916be73368f4efc645c52fcd298` completed Linux build/tests, Windows build/tests, ASan/UBSan, and Valgrind jobs successfully. The macOS job was still queued when this checkpoint was written. This CI run predates the AST enum mutation-snapshot addition and its dedicated test; the latest branch head therefore still requires its own exact-head CI result. A separate independent review remains pending. A11 and SEM-009 remain IN_PROGRESS.
+
+
+### A11 CI and lifecycle follow-up — fork teardown leak
+
+- The exact commit `a2039ac89c8611d4890d22a619c2ec3c9bdf76f0` passed Linux build/tests, Windows build/tests, macOS build/tests, ASan/UBSan, and Valgrind. This covered the recursive-effect solver, AST prefilter completeness correction, and enum-AST snapshot isolation before the later method-call prefilter refinement.
+- The subsequent method-call prefilter commit `197170c48b8346e031e67cd2f71d4669dc2d48f6` compiled and passed the normal Linux/Windows build-test jobs, but ASan/UBSan and Valgrind exposed a 355-byte leak in `check_semantic_context_fork_restores_ast_annotations`. The leak originated from Slots created during speculative semantic analysis; the fork-specific destructor did not release all dynamically-created Slot state.
+- Corrective change: `semantic_context_fork_destroy()` now delegates to the standard `semantic_destroy()` lifecycle. This is valid because a fork owns its entire private Slot chain, including cloned Slots and any Slots subsequently created during speculative analysis; it also ensures ordinary borrow-binding teardown and all context-owned lists are released consistently.
+- Added a regression assertion that Slots created by speculative enum analysis are marked `fork_owned`. Code fix: `eec4425fb8276b71205d0ab0d5c289c67462ee6b`; test: `3d5e240157ad045577dc96d00710a0a1f817ad82`.
+- **Current verification:** exact-head CI for the corrective code and test commits is queued/pending. The prior sanitizer/Valgrind failure is confirmed and is not being marked as resolved until the new exact-head jobs pass. A11 and SEM-009 remain IN_PROGRESS.
