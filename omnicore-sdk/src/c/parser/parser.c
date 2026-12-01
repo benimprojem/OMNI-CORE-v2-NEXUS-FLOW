@@ -2621,6 +2621,8 @@ static int parser_is_type_start(Parser* p) {
     return p && (
         (p->current.type >= TOKEN_TYPE_U8 && p->current.type <= TOKEN_TYPE_ANY) ||
         p->current.type == TOKEN_IDENTIFIER ||
+        p->current.type == TOKEN_KW_AREA ||
+        p->current.type == TOKEN_KW_ZONE ||
         p->current.type == TOKEN_STAR ||
         p->current.type == TOKEN_BIT_AND ||
         (p->current.type == TOKEN_KW_FN && p->current.length == 2 && p->current.start[1] == ':' &&
@@ -2677,7 +2679,9 @@ static int parser_parse_type_name(Parser* p, char** out,
 
     if (!((p->current.type >= TOKEN_TYPE_U8 &&
             p->current.type <= TOKEN_TYPE_ANY) ||
-          p->current.type == TOKEN_IDENTIFIER)) {
+          p->current.type == TOKEN_IDENTIFIER ||
+          p->current.type == TOKEN_KW_AREA ||
+          p->current.type == TOKEN_KW_ZONE)) {
         error_at(p, &p->current, ERR_PARSER_EXPECTED_EXPRESSION,
             "Expected a type name after pointer/reference modifier.");
         return 0;
