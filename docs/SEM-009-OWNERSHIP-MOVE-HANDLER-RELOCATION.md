@@ -285,9 +285,9 @@ The active `refactor/c-core-roadmap` branch contains three distinct thread desig
   ```
 - **Finding:** The closure's reference-capture borrow was attached to its local binding. `AST_RELOCATE` transferred that borrow state to the new destination Handler, but the expression-level borrowed-closure detector did not traverse relocation nodes. Consequently the return guard could miss the newly relocated Handler and accept a closure whose captured owner belonged to the returning frame.
 - **Fix:** The detector now examines both source and destination of `AST_RELOCATE`. The ordinary variable-initializer copy guard explicitly exempts a direct relocation initializer so a lifetime-valid local move is not confused with a copy. Return/call/Handler escape checks still reject a relocated borrowed closure.
-- **Regression:** Added `stored_reference_capture_cannot_escape_by_relocation_return` to `omnicore-sdk/src/c/tests/test_semantic.c`; it expects a Semantic error.
+- **Regressions:** Added `stored_reference_capture_cannot_escape_by_relocation_return` (expects a Semantic error) and `stored_reference_capture_can_move_within_owner_scope` (expects success) to `omnicore-sdk/src/c/tests/test_semantic.c`.
 - **Code commit:** `41d17711a50d3d9b79acbfd91e67051cf2898dcb`.
-- **Test commit:** `9baef52b1ba98df625fedee34ecc5da835a2faac`.
+- **Test commits:** `9baef52b1ba98df625fedee34ecc5da835a2faac` (negative case) and `5926e07574f77604b98f5069845ad44c19d991cc` (positive local-move case).
 - **Verification:** No local C test execution is claimed. Exact-head CI for the test commit has not yet been verified. This is a coordinator finding/fix, not independent reviewer sign-off; SEM-009 remains IN_PROGRESS.
 
 
@@ -298,3 +298,13 @@ The active `refactor/c-core-roadmap` branch contains three distinct thread desig
 - `copy(value)` is currently recognized as a special operation only when `ctx->active_thread_block` is set. In that context it requires exactly one expression and enters the explicit thread-capture validation path. Outside a thread block, the spelling is not a general Semantic intrinsic; it follows ordinary call resolution. The current Language Reference Manual does not define a global `copy()` intrinsic contract.
 - **Decision:** Do not globalize `copy(value)` or infer that it duplicates arbitrary values/resources. If a general copy intrinsic is desired later, define copyability, deep/shallow behavior, ownership/alias effects, failure behavior, and aggregate semantics first. The current thread-capture form remains a narrowly scoped capture operation, not an allocation ownership transfer.
 - **Verification:** source inspection only for this scope assessment; no additional test or CI claim.
+
+
+## Thread payload global-effect boundary review A6 (2026-12-01)
+
+- **Severity:** Informational / deferred contract — indirect shared-state access is not covered by the current thread-payload capture validator.
+- **Current direct-access rule:** while analyzing a named `thread_block`, references to variables from the enclosing lexical scope (including globals) must use explicit `copy(name)`. Safe references and allocation-derived handles cannot be captured by value because that would not extend or transfer the backing resource lifetime.
+- **Indirect-access boundary:** a thread payload can call an ordinary named function. The call is validated against its callable signature, but the current Semantic call path does not recursively analyze or enforce the callee's global read/write effects as thread-safe. A function invoked by a payload may therefore access global mutable state under its ordinary function semantics.
+- **Ownership boundary:** `spawn` validates that its target is a declared named `thread_block` or a zero-argument function. It does not transfer an allocation identity from the declaring context into the payload. The current thread capture metadata describes copied values, not a cross-thread ownership-transfer protocol.
+- **Decision:** do not add an ad-hoc ban on ordinary calls or global state access before the Thread Runtime contract is consolidated. No race-freedom, synchronization, shared-global ownership, or cross-thread release guarantee is currently established by Semantic. Future rules need to define the thread-safety/effect annotation model, synchronization primitives and memory ordering, global resource lifetime, spawn/join completion semantics, and message ownership/failure behavior together.
+- **Review status:** coordinator source review only. No code change is justified without the normative runtime contract; no concurrency behavior is claimed as tested. Thread-document consolidation remains deferred until the end of the current SEM work.
