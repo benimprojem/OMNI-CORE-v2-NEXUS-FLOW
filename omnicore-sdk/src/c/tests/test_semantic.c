@@ -7434,6 +7434,8 @@ static int check_nested_loop_release_history_oom(void) {
 static int check_semantic_context_fork_isolation(void) {
     SemanticContext source;
     SemanticContext fork;
+    SemanticContext empty_source;
+    SemanticContext empty_fork;
     Slot* owner;
     Slot* borrower;
     FieldInfo* field;
@@ -7449,6 +7451,17 @@ static int check_semantic_context_fork_isolation(void) {
     uint32_t allocation_count = 0u;
     uint32_t fail_at;
     int ok = 1;
+
+    semantic_init(&empty_source, "semantic-context-fork-empty.nxf", NULL);
+    if (!semantic_context_fork(&empty_source, &empty_fork)) {
+        semantic_destroy(&empty_source);
+        return 0;
+    }
+    if (empty_fork.head || !empty_fork.allocation_paths ||
+        empty_fork.result_enabled || empty_fork.diagnostics) ok = 0;
+    semantic_context_fork_destroy(&empty_fork);
+    semantic_destroy(&empty_source);
+    if (!ok) return 0;
 
     semantic_init(&source, "semantic-context-fork.nxf", NULL);
     owner = (Slot*)calloc(1u, sizeof(*owner));
