@@ -3112,7 +3112,7 @@ v:memory = area(size);
 v:shared = zone(size);
 ~~~
 
-- `area(size)`, varsayılan dinamik bellek tahsisidir. Yerel/işlemciye yakın bellek kullanımını tercih etme niyetini bildirir; belirli bir CPU cache seviyesi, çekirdek, NUMA düğümü veya fiziksel RAM bölgesi garantisi vermez.
+- `area(size)`, malloc-benzeri dinamik bellek tahsis isteğidir. Yerel/işlemciye yakın bellek kullanımını tercih etme niyetini bildirir; belirli bir CPU cache seviyesi, çekirdek, NUMA düğümü veya fiziksel RAM bölgesi garantisi vermez.
 - Gerçek yerleşim; CPU mimarisi, işletim sistemi, allocator/runtime politikası ve hedefin bellek hiyerarşisine bağlıdır. Hedef bu tercihi sağlayamıyorsa runtime desteklenen genel tahsis politikasını kullanabilir; bu durum fiziksel yakınlık garantisi olarak sunulmaz.
 - `zone(size)`, programcının açıkça paylaşımlı bellek talep etmesidir. Paylaşımın kapsamı (çekirdekler, thread'ler, süreçler veya cihazlar) hedef/runtime tarafından tanımlanır.
 - `zone` isteği desteklenmeyen hedefte sessizce özel/yerel `area` tahsisine dönüştürülmemelidir. Hedefin desteklemediği paylaşım sözleşmesi için açık destek hatası veya tanımlı bir fallback politikası gerekir.
