@@ -7448,7 +7448,7 @@ static int check_semantic_context_fork_restores_ast_annotations(void) {
     int ok = 1;
     if (!parser) return 0;
     if (parser_run(parser) != 0 || !parser->ast_root ||
-        parser->ast_root->type != AST_PROGRAM) {
+        ((ASTNode*)parser->ast_root)->type != AST_PROGRAM) {
         parser_destroy(parser);
         return 0;
     }
