@@ -208,3 +208,9 @@ The following issues were found in a focused coordinator review and corrected. T
 - **Code locations:** `semantic.c` `AST_NEXUS_CAPTURE` (new-binding rule), `AST_RELOCATE` (destination overwrite and identity transfer), `AST_NEXUS_PIPE` (source consumption), and `AST_FREE` (release validation).
 - **Test commit:** `3f866bf02ab15ebae7548b14a6c76a800a82ea42`.
 - **Verification:** test source has been committed, but it has not been executed locally. Exact-head CI remains required; this is coordinator review, not independent sign-off.
+
+
+### Close API scope boundary
+
+- No `close()` intrinsic or `AST_CLOSE` semantic operation is currently defined in `semantic.c`, and no corresponding semantic regression exists in `test_semantic.c`.
+- Therefore `release()` is currently the allocation-lifetime operation, not a generic resource/Handler close operation. File/socket/device/OS-handle close semantics must not be inferred from allocation release and remain a separate future contract if Nexus Flow introduces those resource types/APIs.
