@@ -1630,5 +1630,15 @@ Mevcut uygulamayla çakışma:
 - Branch head: `324b0f428fdb78db8b3142874ea6c45ab13c0f95`.
 - Exact-head GitHub Actions run [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347) başarılı: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind — 5/5.
 - Bu CI; flat tuple transferi, forward relocation lexical-scope testleri, execution-frame Halt cleanup ve `<<` / `>>` Semantic testlerini içeren mevcut branch head'ini doğrular.
-- Bu doğrulama SEM-009'u tek başına kapatmaz. Kalan Semantic işi: fonksiyon çağrıları ve dönüş sınırları boyunca ownership/move etkilerinin açık sözleşmesi ve bağımsız test denetimi. Bu sözleşme tamamlanmadan SEM-009 VERIFIED/CLOSED yapılmayacaktır.
+- Bu doğrulama SEM-009'u tek başına kapatmaz. `SEM-009-F05` ile belgelenen açık hata: `->` çağrısında kaynak çağıranda moved yapılırken allocation kimliği callee parametresine aktarılmıyor; typed `area`/`zone` parametresi bu yüzden allocation handle kabul etmiyor ve callee içinde `release(addr(param))` doğrulanamıyor. Bu handoff sözleşmesi ve bağımsız test denetimi tamamlanmadan SEM-009 VERIFIED/CLOSED yapılmayacaktır.
 - Nested tuple ve computed-expression kaynakları flat tuple transfer kapsamının dışındadır. `<<` / `>>` için all-or-nothing runtime aktarımı tasarım kararıdır; staging/commit, kapasite, eşzamanlılık ve memory-order uygulaması runtime/backend işidir, mevcut Semantic CI bu garantiyi kanıtlamaz.
+
+
+#### SEM-009-F05 — `->` allocation ownership does not enter callee parameter (2026-12-01, OPEN — MAJOR)
+
+- **File/function:** `omnicore-sdk/src/c/parser/semantic.c`, `semantic_validate_call_arguments()`, `AST_NEXUS_PIPE` handling, and `AST_FUNC_DECL` parameter setup.
+- **Reproduction shape:** allocate an `area`/ `zone` handle, then transfer it with `resource -> consume(resource)`, where `consume` has a typed `area`/`zone` parameter and attempts `release(addr(resource))`.
+- **Observed:** `semantic_validate_call_arguments()` rejects allocation-derived arguments crossing any typed function parameter because no allocation-lifetime contract exists. The `->` path invokes the same validator before marking the caller Slot moved. Separately, function parameter setup marks parameters initialized but does not attach an allocation identity to an owning `area`/`zone` parameter. Therefore the current success-flow implementation cannot complete an actual allocation ownership handoff to a callee.
+- **Impact:** caller-side move invalidation exists, but callee-side ownership/provenance is not represented. This is a real ownership-contract gap, not a CI failure.
+- **Required next slice:** define the smallest supported parameter contract, add symbolic parameter allocation identities and exit-path cleanup validation, allow only explicit `->` transfer across the typed parameter boundary, and add positive/negative function-body plus caller regressions. Extern, variadic and `any` boundaries remain rejected unless separately specified.
+- **Verification:** current branch code checkpoint run [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347) is green 5/5, but it does not contain a regression for this missing handoff. SEM-009 remains IN_PROGRESS.
