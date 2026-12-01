@@ -1596,3 +1596,29 @@ Normative language reference updated: Map and Vec contracts, C-like Union cross-
 - **Fix:** changed the fixture to `m:source = 0`; the Semantic case now reaches the intended `<<` immutable-target check.
 - **Commit:** `40fba3e78e25c3768af77eabbcf0a17f9bc6dbca`.
 - **Verification:** corrected exact-head CI pending.
+
+
+### Dil sözleşmesi düzeltmesi — `m:` MUST anlamı (2026-12-01, DESIGN DECISION)
+
+Kullanıcı kararı: `m:` "must" / zorunluluk anlamındadır. Immutable değer bildirimi değildir.
+
+Amaçlanan kapsam:
+- Bağlılık/proje kaynağı eklendiğinde gerekli dosyanın varlığını doğrulamak.
+- Bir değişkenin gösterdiği gerekli veri/kaynağın mevcut ve kullanılabilir olduğunu doğrulamak.
+- Eksik zorunlu gereksinimde açık hata üretmek; optional dependency gibi davranmamak.
+
+Sorumluluk ayrımı:
+- `use` modül içe aktarımıdır; Module Resolver modül kimliği, kaynak çözümleme ve dependency graph işini yürütür.
+- `m:` genel zorunlu dosya/kaynak/veri gereksinimidir. Dosya gereksinimi host-owned resource/source provider üzerinden, veri gereksinimi Semantic veya uygun runtime kontrolü üzerinden ele alınmalıdır.
+- `m:` için kesin gramer, dosya ile data requirement ayrımı, kontrol zamanı ve tanı sözleşmesi henüz kararlaştırılmadı. Bu ayrıntılar belirlenmeden parser grammar veya runtime davranışı varsayılmayacak.
+
+Mevcut uygulamayla çakışma:
+- Parser `m:name = expression;` biçimini `AST_MUST_DECL` olarak üretip immutable-value bildirimi gibi yorumluyor.
+- Semantic `SEMANTIC_RESULT_SYMBOL_FLAG_IMMUTABLE` ekliyor.
+- OIR Semantic AST doğrulaması node kind 103'ü immutable sembol bildirimi olarak kabul ediyor.
+- AST print/serialize/deserialize ve testler aynı eski anlamı taşıyor.
+- Dolayısıyla bu yalnızca dokümantasyon düzeltmesi değildir. AST payload/semantics, Parser, Semantic, OIR symbol validation, syntax reference ve testlerin birlikte göç etmesi gerekir. Mevcut immutable `m:` davranışı artık normatif kabul edilmeyecek; geçiş ayrı ve izlenebilir bir iş olarak yapılacak.
+
+Önerilen basit model: `m:` tek bir "required item" AST kavramı olsun; gereksinim türü (file/resource veya data) açıkça temsil edilsin. Dosya varlığı host provider tarafından proje güvenlik/policy sınırları içinde doğrulansın; data requirement mevcut name/initialization/type kurallarıyla doğrulansın. Runtime'da belirlenen değerler için gerekli kontrol compile-time'da yapılabiliyormuş gibi gösterilmesin.
+
+**Takip işi:** LANG-MUST-001 — MUST requirement grammar + AST/OIR contract. SEM-009'dan bağımsız dil/Resolver sözleşmesi; Codegen'e geçiş değildir.
