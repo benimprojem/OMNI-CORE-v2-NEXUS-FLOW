@@ -57,7 +57,7 @@ Regression coverage includes statement Halt and block-end Halt with resources in
 
 ## Increment 3 — -> allocation ownership enters owning parameters
 
-- area and zone are accepted only as owning-parameter annotations (value!area / value!zone), not as general Semantic/SemanticResult data types. Allocation region is stored separately on ActiveAllocation.
+- area and zone are accepted only as explicit hard owning-parameter annotations (value!area / value!zone); the ! marker is mandatory. Soft value:area / value:zone forms and ordinary variable/return/aggregate/NewType/callback type positions are rejected. They are not general Semantic/SemanticResult data types. Allocation region is stored separately on ActiveAllocation.
 - A body-bearing Nexus Flow function with an area/zone parameter receives a symbolic allocation identity in the callee execution frame. The identity is created after the caller-state snapshot so declaration analysis cannot leak parameter allocations back into the enclosing scope.
 - Allocation-derived arguments cross a typed parameter boundary only when the argument is the exact source identifier of the direct -> target call and the receiving parameter is area or zone. Ordinary calls, any, extern, variadic and nested-call boundaries remain rejected.
 - On successful flow, the caller allocation identity is removed from every feasible caller allocation path without recording a release event; the source Slot is invalidated/moved. The callee's symbolic parameter allocation must be released or forwarded on every exit path, including normal fallthrough and explicit return.
@@ -96,3 +96,19 @@ No runtime resource destruction, OIR lowering or Codegen behavior is claimed by 
 - The programmer is not required to use either API. Ordinary values do not imply an `area` or `zone` request.
 - Code checkpoint: `c12bef25ab9b873f14820a6c061f2732fbc064ce`. Exact-head CI run [46601177253](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46601177253) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
 - This closes only the memory-domain correction slice. F05 still requires independent adversarial review and any remaining fixes; SEM-009 remains IN_PROGRESS.
+
+
+## Coordinator adversarial review log (2026-12-01)
+
+The following issues were found in a focused coordinator review and corrected. This is not represented as an independent reviewer sign-off; the separate independent review remains outstanding.
+
+1. **Domain metadata propagation:** path snapshots and loop-path candidate copies needed to preserve the new domain field. All ActiveAllocation clone/candidate paths now copy it, and path equality includes it.
+2. **Duplicate cross-domain diagnostic:** a known area/zone mismatch was producing both a domain-specific error and the ordinary argument mismatch. The ownership gate now defers known mismatches to the ordinary argument type diagnostic while still rejecting unknown provenance.
+3. **General type leakage:** area/zone were initially published as primitive SemanticResult types. They are now excluded from the general type registry, allowed only on direct owning parameter declarations, and their SemanticResult type ID is absent. A dedicated regression verifies no area or zone type records are emitted.
+4. **Soft parameter leakage:** value:area and value:zone could otherwise be treated as owning annotations. The semantic gate now requires the explicit hard ! marker, with negative tests for both soft forms.
+5. **Call-parameter validation order:** the parameter AST node was resolved after the ownership gate, making the new hard-marker check see a null parameter. Parameter resolution now precedes transfer validation; same-domain positive handoff tests pass.
+6. **Public struct layout:** adding memory_domain before ActiveAllocation.next would shift the existing next-field offset. The new field is appended after next to preserve existing field offsets.
+
+- Code head: 488eb6e1cf512c94f39f49e203cd165bd464b9ee.
+- Exact-head CI [46602382785](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46602382785) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- Independent review, backend/runtime target contract, and remaining SEM-009 acceptance checks remain open. Do not close SEM-009 or start LANG-MUST-001 yet.
