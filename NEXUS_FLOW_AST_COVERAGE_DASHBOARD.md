@@ -1594,3 +1594,11 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - The right operand must be an `area` or `zone` handle. The left operand of `<<` must be an identifier, member access, or index access.
 - These operations do not transfer handle ownership. Runtime-level atomic copy/rollback is not yet guaranteed; data layout, transfer size/capacity and synchronization remain runtime/backend contract work.
 - Regression tests added; exact-head CI pending.
+
+
+### Dil sözleşmesi düzeltmesi — `m:` MUST (2026-12-01)
+
+- `m:` kullanıcı kararıyla "must" / zorunluluk bildirimi anlamındadır; immutable değer değildir.
+- Hedef kullanım: bağlılıkla gelen dosya/kaynak varlığı ve değişkenin gösterdiği zorunlu verinin mevcutluğunu doğrulamak.
+- `use` modül import/dependency graph sorumluluğunu korur; `m:` genel required resource/data kontrolüdür.
+- Mevcut AST/Semantic/OIR kodu `m:` önekini immutable value olarak yorumluyor. LANG-MUST-001 kapsamında kontrollü AST/OIR migration gereklidir; bu özellik henüz uygulanmış değildir.
