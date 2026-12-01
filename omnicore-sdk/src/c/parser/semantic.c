@@ -79,7 +79,7 @@ void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_
     ctx->direct_lambda_call_target = NULL;
     ctx->ownership_transfer_source = NULL;
     ctx->ownership_transfer_call = NULL;
-    ctx->validating_function_parameters = 0u;
+    ctx->validating_function_parameters = NULL;
     ctx->next_borrow_identity = 0u;
     ctx->next_slot_identity = 0u;
     ctx->allocation_paths = NULL;
@@ -5646,6 +5646,17 @@ static int semantic_is_area_zone_type_name(const char* type_name) {
         (strcmp(type_name, "area") == 0 || strcmp(type_name, "zone") == 0);
 }
 
+static int semantic_is_current_function_parameter(
+    const SemanticContext* ctx, const ASTNode* node
+) {
+    const ASTNode* parameter;
+    if (!ctx || !node) return 0;
+    for (parameter = ctx->validating_function_parameters; parameter;
+         parameter = parameter->next)
+        if (parameter == node) return 1;
+    return 0;
+}
+
 static uint64_t semantic_register_owned_parameter_allocation(
     SemanticContext* ctx, Slot* parameter_slot, ASTNode* parameter_node
 ) {
@@ -10327,7 +10338,7 @@ static void semantic_check_node(
                     "Bu ismi daha önce kullandınız.", 0, 0);
             } else {
                 if (element_type && *element_type) {
-                    if (ctx->validating_function_parameters &&
+                    if (semantic_is_current_function_parameter(ctx, node) &&
                         semantic_is_area_zone_type_name(element_type))
                         valid_type = 1;
                     else if (is_type_defined(ctx, element_type)) valid_type = 1;
@@ -12570,7 +12581,7 @@ static void semantic_check_node(
             const char* function_name = func->name;
             int return_type_valid = 1;
             int errors_before_return_type = ctx->error_count;
-            uint8_t previous_validating_function_parameters =
+            const ASTNode* previous_validating_function_parameters =
                 ctx->validating_function_parameters;
             SemanticReferenceInitSnapshot function_entry_state = {0};
             int function_entry_state_captured = 0;
@@ -12689,7 +12700,7 @@ static void semantic_check_node(
             if (func->params) {
                 ASTNode* parameter_node;
                 uint32_t parameter_index = 0u;
-                ctx->validating_function_parameters = 1u;
+                ctx->validating_function_parameters = func->params;
                 semantic_check(ctx, func->params);
                 ctx->validating_function_parameters =
                     previous_validating_function_parameters;
