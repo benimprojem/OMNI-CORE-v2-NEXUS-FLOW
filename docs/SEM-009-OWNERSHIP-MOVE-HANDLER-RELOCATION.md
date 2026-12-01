@@ -470,3 +470,5 @@ Implementation/test commits: `92ef4ce86a7343ec5bb10099775a9d641b53399e`, `789eeb
 
 
 Follow-up review fixes: `current_method_receiver_type` is rebound when it aliases a Slot name (rather than incorrectly retaining the source Slot's string), and fork teardown now checks `fork_owned` before freeing a Slot. The test suite asserts receiver-name remapping and verifies that destroying the fork leaves the original borrow graph/counters unchanged. These changes are included in the commits listed above.
+
+A build attempt on the earlier exact head exposed two malformed adjacent C string literals in existing owning-area parameter regression fixtures (`test_semantic.c`, around the branch-release cases). Both missing opening quotes are corrected in commit `160470bfa5a24f745d73d767020a18df0c80ede0`. The earlier CI failure therefore cannot be treated as a fork test failure; the corrected exact head still needs a fresh build/test run.
