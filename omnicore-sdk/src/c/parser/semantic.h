@@ -27,11 +27,18 @@ typedef struct FieldInfo {
 // Masa (Slot) - Sembol Tablosu Kaydı
 typedef struct Slot Slot;
 
+typedef enum SemanticMemoryDomain {
+    SEMANTIC_MEMORY_DOMAIN_NONE = 0,
+    SEMANTIC_MEMORY_DOMAIN_AREA = 1,
+    SEMANTIC_MEMORY_DOMAIN_ZONE = 2
+} SemanticMemoryDomain;
+
 typedef struct ActiveAllocation {
     uint64_t identity;
     const ASTNode* origin; /* Allocation expression identity; never a numeric address. */
     uint32_t function_depth;
     uint32_t scope_depth;
+    uint8_t memory_domain; /* Logical allocation request; not a physical placement guarantee. */
     struct ActiveAllocation* next;
 } ActiveAllocation;
 
