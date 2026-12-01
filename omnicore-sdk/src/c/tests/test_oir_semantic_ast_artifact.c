@@ -131,6 +131,36 @@ int main(void) {
     CHECK(decoded_annotation.node_id == 1u &&
         decoded_annotation.flags == OIR_SEMANTIC_ANNOTATION_FLAG_THREAD_CAPTURE);
 
+    /* Schema 1.5 carries allocation memory-domain flags; 1.4 must reject them. */
+    capture_annotation.flags = OIR_SEMANTIC_ANNOTATION_FLAG_THREAD_CAPTURE |
+        OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA;
+    CHECK(oir_semantic_annotations_write(annotations, sizeof(annotations),
+        &capture_annotation, 1u, &annotation_written) == OIR_STATUS_OK);
+    sections[4].data = annotations;
+    sections[4].length = annotation_written;
+    header.payload_schema_minor = OIR_SEMANTIC_AST_SCHEMA_MINOR;
+    CHECK(oir_artifact_write(artifact, sizeof(artifact), &header,
+        sections, 6u, &artifact_written) == OIR_STATUS_OK);
+    CHECK(oir_semantic_ast_artifact_open(artifact, artifact_written, &view,
+        incoming, 1u, visited, 1u, stack, 1u, owner_scope, 2u) ==
+        OIR_STATUS_OK);
+    CHECK(oir_semantic_annotations_get(
+        &view.annotations, 0u, &decoded_annotation) == OIR_STATUS_OK);
+    CHECK((decoded_annotation.flags &
+        OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA) != 0u);
+    header.payload_schema_minor = OIR_SEMANTIC_AST_SCHEMA_MINOR - 1u;
+    CHECK(oir_artifact_write(artifact, sizeof(artifact), &header,
+        sections, 6u, &artifact_written) == OIR_STATUS_OK);
+    CHECK(oir_semantic_ast_artifact_open(artifact, artifact_written, &view,
+        incoming, 1u, visited, 1u, stack, 1u, owner_scope, 2u) ==
+        OIR_STATUS_INVALID_SECTION);
+    capture_annotation.flags = OIR_SEMANTIC_ANNOTATION_FLAG_THREAD_CAPTURE;
+    CHECK(oir_semantic_annotations_write(annotations, sizeof(annotations),
+        &capture_annotation, 1u, &annotation_written) == OIR_STATUS_OK);
+    sections[4].data = annotations;
+    sections[4].length = annotation_written;
+    header.payload_schema_minor = OIR_SEMANTIC_AST_SCHEMA_MINOR;
+
     /* Schema 1.0 remains readable when no 1.1 Group records or annotation flags are present. */
     capture_annotation.flags = 0u;
     CHECK(oir_semantic_annotations_write(annotations, sizeof(annotations),
