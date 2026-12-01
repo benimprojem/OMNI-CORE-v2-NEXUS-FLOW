@@ -15553,6 +15553,485 @@ void semantic_print_errors(SemanticContext* ctx) {
     printf("%s\n", msg_get(MSG_SEMANTIC_SEPARATOR));
 }
 
+
+/* Speculative fork helpers. AST and import objects remain borrowed; every
+   mutable SemanticContext-owned graph is private to the fork. */
+static char* semantic_fork_strdup(
+    SemanticContext* fork, const char* value
+) {
+    size_t length;
+    char* copy;
+    if (!value) return NULL;
+    length = strlen(value) + 1u;
+    copy = (char*)semantic_callocate(fork, length, sizeof(char));
+    if (copy) memcpy(copy, value, length);
+    return copy;
+}
+
+static Slot* semantic_fork_map_slot(
+    const Slot* source_head, Slot* fork_head, const Slot* target
+) {
+    const Slot* source;
+    Slot* copy;
+    if (!target) return NULL;
+    for (source = source_head, copy = fork_head;
+         source && copy; source = source->next, copy = copy->next) {
+        if (source == target) return copy;
+    }
+    return NULL;
+}
+
+static void semantic_fork_slot_owned_data_destroy(Slot* slot) {
+    BorrowOrigin* origin;
+    if (!slot) return;
+    origin = slot->borrow_origins;
+    while (origin) {
+        BorrowOrigin* next = origin->next;
+        free(origin->path);
+        free(origin);
+        origin = next;
+    }
+    slot->borrow_origins = NULL;
+    /* borrow_path aliases the first BorrowOrigin path when origins exist. */
+    if (!slot->borrow_path || !slot->borrowed_from) {
+        /* No-origin borrow_path is independently owned. */
+        if (!slot->borrow_origins) free(slot->borrow_path);
+    }
+    slot->borrow_path = NULL;
+    slot->borrowed_from = NULL;
+    slot->borrow_origin = NULL;
+}
+
+static void semantic_fork_slots_destroy(Slot* slots) {
+    while (slots) {
+        Slot* next = slots->next;
+        semantic_fork_slot_owned_data_destroy(slots);
+        destroy_slot(slots);
+        slots = next;
+    }
+}
+
+static int semantic_fork_clone_function_effects(
+    SemanticContext* fork,
+    const SemanticFunctionAllocationAlternative* source,
+    SemanticFunctionAllocationAlternative** output
+) {
+    SemanticFunctionAllocationAlternative* head = NULL;
+    SemanticFunctionAllocationAlternative* tail = NULL;
+    *output = NULL;
+    for (; source; source = source->next) {
+        SemanticFunctionAllocationAlternative* alternative =
+            (SemanticFunctionAllocationAlternative*)semantic_callocate(
+                fork, 1u, sizeof(*alternative));
+        const SemanticFunctionAllocationEffect* source_effect;
+        SemanticFunctionAllocationEffect** effect_tail;
+        if (!alternative) goto fail;
+        if (tail) tail->next = alternative;
+        else head = alternative;
+        tail = alternative;
+        effect_tail = &alternative->effects;
+        for (source_effect = source->effects; source_effect;
+             source_effect = source_effect->next) {
+            SemanticFunctionAllocationEffect* effect =
+                (SemanticFunctionAllocationEffect*)semantic_callocate(
+                    fork, 1u, sizeof(*effect));
+            if (!effect) goto fail;
+            effect->target_slot_identity = source_effect->target_slot_identity;
+            effect->free_origin = source_effect->free_origin;
+            *effect_tail = effect;
+            effect_tail = &effect->next;
+        }
+    }
+    *output = head;
+    return 1;
+fail:
+    while (head) {
+        SemanticFunctionAllocationAlternative* next = head->next;
+        SemanticFunctionAllocationEffect* effect = head->effects;
+        while (effect) {
+            SemanticFunctionAllocationEffect* effect_next = effect->next;
+            free(effect);
+            effect = effect_next;
+        }
+        free(head);
+        head = next;
+    }
+    return 0;
+}
+
+static int semantic_fork_clone_slots(
+    SemanticContext* fork, const Slot* source_head, Slot** output
+) {
+    const Slot* source;
+    Slot* head = NULL;
+    Slot* tail = NULL;
+    *output = NULL;
+    for (source = source_head; source; source = source->next) {
+        Slot* copy = (Slot*)semantic_callocate(fork, 1u, sizeof(*copy));
+        FieldInfo** field_tail;
+        BorrowOrigin** origin_tail;
+        int i;
+        if (!copy) goto fail;
+        /* Copy scalar state and borrowed AST references, then replace every
+           owned or relational pointer before publishing the node. */
+        *copy = *source;
+        copy->next = NULL;
+        copy->fork_owned = 1u;
+        copy->name = NULL;
+        copy->type_name = NULL;
+        copy->param_types = NULL;
+        copy->fields = NULL;
+        copy->allocation_alternatives = NULL;
+        copy->borrow_origins = NULL;
+        copy->borrowed_from = NULL;
+        copy->borrow_origin = NULL;
+        copy->borrow_path = NULL;
+
+        copy->name = semantic_fork_strdup(fork, source->name);
+        if (source->name && !copy->name) goto node_fail;
+        copy->type_name = semantic_fork_strdup(fork, source->type_name);
+        if (source->type_name && !copy->type_name) goto node_fail;
+
+        if (source->param_count < 0) goto node_fail;
+        if (source->param_types && source->param_count > 0) {
+            copy->param_types = (char**)semantic_callocate(
+                fork, (size_t)source->param_count, sizeof(char*));
+            if (!copy->param_types) goto node_fail;
+            for (i = 0; i < source->param_count; ++i) {
+                copy->param_types[i] =
+                    semantic_fork_strdup(fork, source->param_types[i]);
+                if (source->param_types[i] && !copy->param_types[i])
+                    goto node_fail;
+            }
+        }
+
+        field_tail = &copy->fields;
+        {
+            const FieldInfo* field;
+            for (field = source->fields; field; field = field->next) {
+                FieldInfo* field_copy = (FieldInfo*)semantic_callocate(
+                    fork, 1u, sizeof(*field_copy));
+                if (!field_copy) goto node_fail;
+                field_copy->is_const = field->is_const;
+                field_copy->is_hard_typed = field->is_hard_typed;
+                field_copy->name = semantic_fork_strdup(fork, field->name);
+                field_copy->type_name =
+                    semantic_fork_strdup(fork, field->type_name);
+                field_copy->array_type_name =
+                    semantic_fork_strdup(fork, field->array_type_name);
+                if ((field->name && !field_copy->name) ||
+                    (field->type_name && !field_copy->type_name) ||
+                    (field->array_type_name && !field_copy->array_type_name)) {
+                    free(field_copy->name);
+                    free(field_copy->type_name);
+                    free(field_copy->array_type_name);
+                    free(field_copy);
+                    goto node_fail;
+                }
+                *field_tail = field_copy;
+                field_tail = &field_copy->next;
+            }
+        }
+
+        if (!semantic_fork_clone_function_effects(
+                fork, source->allocation_alternatives,
+                &copy->allocation_alternatives)) goto node_fail;
+
+        origin_tail = &copy->borrow_origins;
+        {
+            const BorrowOrigin* origin;
+            for (origin = source->borrow_origins; origin;
+                 origin = origin->next) {
+                BorrowOrigin* origin_copy = (BorrowOrigin*)semantic_callocate(
+                    fork, 1u, sizeof(*origin_copy));
+                if (!origin_copy) goto node_fail;
+                origin_copy->borrower_identity = origin->borrower_identity;
+                origin_copy->parent_identity = origin->parent_identity;
+                origin_copy->kind = origin->kind;
+                origin_copy->path = semantic_fork_strdup(fork, origin->path);
+                if (origin->path && !origin_copy->path) {
+                    free(origin_copy);
+                    goto node_fail;
+                }
+                *origin_tail = origin_copy;
+                origin_tail = &origin_copy->next;
+            }
+        }
+        if (!source->borrow_origins && source->borrow_path) {
+            copy->borrow_path = semantic_fork_strdup(fork, source->borrow_path);
+            if (!copy->borrow_path) goto node_fail;
+        }
+        if (tail) tail->next = copy;
+        else head = copy;
+        tail = copy;
+        continue;
+
+node_fail:
+        copy->next = NULL;
+        semantic_fork_slots_destroy(copy);
+        goto fail;
+    }
+
+    /* Second pass: all cross-Slot links must resolve inside the fork. */
+    {
+        const Slot* original;
+        Slot* copy;
+        for (original = source_head, copy = head;
+             original && copy; original = original->next, copy = copy->next) {
+            const BorrowOrigin* original_origin;
+            BorrowOrigin* copied_origin;
+            if (original->borrowed_from) {
+                copy->borrowed_from = semantic_fork_map_slot(
+                    source_head, head, original->borrowed_from);
+                if (!copy->borrowed_from) goto fail;
+            }
+            if (original->borrow_origin) {
+                copy->borrow_origin = semantic_fork_map_slot(
+                    source_head, head, original->borrow_origin);
+                if (!copy->borrow_origin) goto fail;
+            }
+            for (original_origin = original->borrow_origins,
+                 copied_origin = copy->borrow_origins;
+                 original_origin && copied_origin;
+                 original_origin = original_origin->next,
+                 copied_origin = copied_origin->next) {
+                if (original_origin->owner) {
+                    copied_origin->owner = semantic_fork_map_slot(
+                        source_head, head, original_origin->owner);
+                    if (!copied_origin->owner) goto fail;
+                }
+            }
+            if (copy->borrow_origins)
+                copy->borrow_path = copy->borrow_origins->path;
+        }
+    }
+    *output = head;
+    return 1;
+fail:
+    semantic_fork_slots_destroy(head);
+    return 0;
+}
+
+static void semantic_fork_thread_blocks_destroy(ThreadBlockEntry* entries) {
+    while (entries) {
+        ThreadBlockEntry* next = entries->next;
+        ThreadBlockCapture* capture = entries->captures;
+        while (capture) {
+            ThreadBlockCapture* capture_next = capture->next;
+            free(capture->name);
+            free(capture->type_name);
+            free(capture);
+            capture = capture_next;
+        }
+        free(entries->name);
+        free(entries);
+        entries = next;
+    }
+}
+
+static int semantic_fork_clone_thread_blocks(
+    SemanticContext* fork, const ThreadBlockEntry* source,
+    ThreadBlockEntry** output, ThreadBlockEntry** tail_output
+) {
+    ThreadBlockEntry* head = NULL;
+    ThreadBlockEntry* tail = NULL;
+    *output = NULL;
+    *tail_output = NULL;
+    for (; source; source = source->next) {
+        ThreadBlockEntry* copy = (ThreadBlockEntry*)semantic_callocate(
+            fork, 1u, sizeof(*copy));
+        const ThreadBlockCapture* source_capture;
+        ThreadBlockCapture** capture_tail;
+        if (!copy) goto fail;
+        copy->name = semantic_fork_strdup(fork, source->name);
+        if (source->name && !copy->name) { free(copy); goto fail; }
+        copy->declaration = source->declaration;
+        copy->capture_base_depth = source->capture_base_depth;
+        copy->capture_count = source->capture_count;
+        capture_tail = &copy->captures;
+        for (source_capture = source->captures; source_capture;
+             source_capture = source_capture->next) {
+            ThreadBlockCapture* capture = (ThreadBlockCapture*)semantic_callocate(
+                fork, 1u, sizeof(*capture));
+            if (!capture) {
+                semantic_fork_thread_blocks_destroy(copy);
+                goto fail;
+            }
+            capture->name = semantic_fork_strdup(fork, source_capture->name);
+            capture->type_name =
+                semantic_fork_strdup(fork, source_capture->type_name);
+            if ((source_capture->name && !capture->name) ||
+                (source_capture->type_name && !capture->type_name)) {
+                free(capture->name);
+                free(capture->type_name);
+                free(capture);
+                semantic_fork_thread_blocks_destroy(copy);
+                goto fail;
+            }
+            capture->symbol_id = source_capture->symbol_id;
+            capture->source_scope_id = source_capture->source_scope_id;
+            capture->source_depth = source_capture->source_depth;
+            capture->first_use = source_capture->first_use;
+            capture->source_declaration = source_capture->source_declaration;
+            *capture_tail = capture;
+            capture_tail = &capture->next;
+            copy->capture_tail = capture;
+        }
+        if (tail) tail->next = copy;
+        else head = copy;
+        tail = copy;
+    }
+    *output = head;
+    *tail_output = tail;
+    return 1;
+fail:
+    semantic_fork_thread_blocks_destroy(head);
+    return 0;
+}
+
+static void semantic_fork_expression_types_destroy(SemanticTypeName* names) {
+    while (names) {
+        SemanticTypeName* next = names->next;
+        free(names->name);
+        free(names);
+        names = next;
+    }
+}
+
+static int semantic_fork_clone_expression_types(
+    SemanticContext* fork, const SemanticTypeName* source,
+    SemanticTypeName** output
+) {
+    SemanticTypeName* head = NULL;
+    SemanticTypeName* tail = NULL;
+    *output = NULL;
+    for (; source; source = source->next) {
+        SemanticTypeName* copy = (SemanticTypeName*)semantic_callocate(
+            fork, 1u, sizeof(*copy));
+        if (!copy) goto fail;
+        copy->name = semantic_fork_strdup(fork, source->name);
+        if (source->name && !copy->name) { free(copy); goto fail; }
+        if (tail) tail->next = copy;
+        else head = copy;
+        tail = copy;
+    }
+    *output = head;
+    return 1;
+fail:
+    semantic_fork_expression_types_destroy(head);
+    return 0;
+}
+
+int semantic_context_fork(SemanticContext* source, SemanticContext* fork) {
+    const ThreadBlockEntry* original_block;
+    ThreadBlockEntry* copied_block;
+    if (!source || !fork) return 0;
+    semantic_init(fork, source->filename, NULL);
+
+    /* Immutable configuration and lexical state are copied; transient stack
+       frames and externally-owned collectors/results are deliberately detached. */
+    fork->current_depth = source->current_depth;
+    fork->halted_function_depth = source->halted_function_depth;
+    fork->loop_depth = source->loop_depth;
+    fork->function_depth = source->function_depth;
+    fork->current_func_return_type = source->current_func_return_type;
+    fork->lang = source->lang;
+    fork->diagnostic_stage_id = source->diagnostic_stage_id;
+    fork->current_scope_id = source->current_scope_id;
+    fork->current_group_owner = source->current_group_owner;
+    fork->current_fast_exec_owner = source->current_fast_exec_owner;
+    fork->current_method_receiver_type = source->current_method_receiver_type;
+    fork->current_method_public_name = source->current_method_public_name;
+    fork->current_method_receiver_type_id = source->current_method_receiver_type_id;
+    fork->current_method_context = source->current_method_context;
+    fork->current_method_is_object = source->current_method_is_object;
+    fork->suppress_group_default_dispatch = source->suppress_group_default_dispatch;
+    fork->thread_block_depth = source->thread_block_depth;
+    fork->borrow_operand_depth = source->borrow_operand_depth;
+    fork->assignment_target_depth = source->assignment_target_depth;
+    fork->relocation_source_depth = source->relocation_source_depth;
+    fork->allocation_write_target_depth = source->allocation_write_target_depth;
+    fork->thread_capture_copy_depth = source->thread_capture_copy_depth;
+    fork->next_borrow_identity = source->next_borrow_identity;
+    fork->next_slot_identity = source->next_slot_identity;
+    fork->next_allocation_identity = source->next_allocation_identity;
+    fork->lambda_depth = source->lambda_depth;
+    fork->lambda_capture_base_depth = source->lambda_capture_base_depth;
+    fork->control_flow_terminated = source->control_flow_terminated;
+    fork->active_lambda = source->active_lambda;
+    fork->direct_lambda_call_target = source->direct_lambda_call_target;
+    fork->ownership_transfer_source = source->ownership_transfer_source;
+    fork->ownership_transfer_call = source->ownership_transfer_call;
+    fork->validating_function_parameters = source->validating_function_parameters;
+    fork->import_environment = source->import_environment;
+    fork->test_allocation_fail_at = source->test_allocation_fail_at;
+
+    if (!semantic_fork_clone_slots(fork, source->head, &fork->head) ||
+        !semantic_allocation_paths_clone(
+            fork, source->allocation_paths, &fork->allocation_paths) ||
+        !semantic_fork_clone_expression_types(
+            fork, source->expression_type_names, &fork->expression_type_names) ||
+        !semantic_fork_clone_thread_blocks(
+            fork, source->thread_blocks, &fork->thread_blocks,
+            &fork->thread_block_tail)) goto fail;
+
+    fork->current_function_slot = semantic_fork_map_slot(
+        source->head, fork->head, source->current_function_slot);
+    if (source->current_function_slot && !fork->current_function_slot) goto fail;
+    fork->assignment_borrow_guard_owner = semantic_fork_map_slot(
+        source->head, fork->head, source->assignment_borrow_guard_owner);
+    if (source->assignment_borrow_guard_owner &&
+        !fork->assignment_borrow_guard_owner) goto fail;
+    fork->initializing_slot = semantic_fork_map_slot(
+        source->head, fork->head, source->initializing_slot);
+    if (source->initializing_slot && !fork->initializing_slot) goto fail;
+
+    for (original_block = source->thread_blocks,
+         copied_block = fork->thread_blocks;
+         original_block && copied_block;
+         original_block = original_block->next,
+         copied_block = copied_block->next) {
+        if (original_block == source->active_thread_block)
+            fork->active_thread_block = copied_block;
+    }
+    if (source->active_thread_block && !fork->active_thread_block) goto fail;
+
+    /* Durable SemanticResult annotations and diagnostics are never speculative. */
+    fork->diagnostics = NULL;
+    fork->node_id_resolver = NULL;
+    fork->node_id_context = NULL;
+    fork->result_enabled = 0u;
+    fork->error_count = 0;
+    fork->error_head = NULL;
+    fork->error_tail = NULL;
+    return 1;
+
+fail:
+    semantic_context_fork_destroy(fork);
+    return 0;
+}
+
+void semantic_context_fork_destroy(SemanticContext* fork) {
+    if (!fork) return;
+    semantic_fork_slots_destroy(fork->head);
+    fork->head = NULL;
+    semantic_allocation_paths_destroy(fork->allocation_paths);
+    fork->allocation_paths = NULL;
+    semantic_fork_expression_types_destroy(fork->expression_type_names);
+    fork->expression_type_names = NULL;
+    semantic_fork_thread_blocks_destroy(fork->thread_blocks);
+    fork->thread_blocks = NULL;
+    fork->thread_block_tail = NULL;
+    fork->active_thread_block = NULL;
+    semantic_result_destroy(&fork->result);
+    fork->result_enabled = 0u;
+    fork->diagnostics = NULL;
+    fork->import_environment = NULL;
+    fork->current_function_slot = NULL;
+    fork->assignment_borrow_guard_owner = NULL;
+    fork->initializing_slot = NULL;
+}
+
 void semantic_destroy(SemanticContext* ctx) {
     if (!ctx) return;
 
