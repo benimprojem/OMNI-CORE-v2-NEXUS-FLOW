@@ -214,3 +214,46 @@ The following issues were found in a focused coordinator review and corrected. T
 
 - No `close()` intrinsic or `AST_CLOSE` semantic operation is currently defined in `semantic.c`, and no corresponding semantic regression exists in `test_semantic.c`.
 - Therefore `release()` is currently the allocation-lifetime operation, not a generic resource/Handler close operation. File/socket/device/OS-handle close semantics must not be inferred from allocation release and remain a separate future contract if Nexus Flow introduces those resource types/APIs.
+
+
+
+## Thread specification inventory and ownership boundary review (2026-12-01)
+
+### Existing specification files
+
+The active `refactor/c-core-roadmap` branch contains three distinct thread design documents:
+
+1. `nexus docs/Thread Sistemi.md` — unversioned early design notes and usage sketches. It describes a fixed Nexus Slot, platform waiting mechanisms, `spawn`/`listen`, and an IPC example.
+2. `nexus docs/Thread System Runtime — Full Formal Specification v1.0.md` — a shorter runtime-focused proposal covering target configuration, slot layout, word-size-adaptive ready maps, priority layers, timeout wheel, and bare-metal context switching.
+3. `nexus docs/NXF Runtime Threading Specification v1.0.md` — the largest evolving draft. It contains the slot/state model, memory-ordering analysis, dual listen model, compiler IR/lowering notes, ready-map and priority proposals, and repeated timing-wheel sections.
+
+### Authority assessment
+
+- The two formal-looking documents both identify themselves as v1.0; the unversioned document has no revision metadata.
+- The largest document contains accumulated sections, duplicated material, and unresolved design alternatives. Its length does not prove that it is the latest approved decision.
+- The documents disagree on API shapes and execution model details. Examples include `send(mailbox, ptr)` versus other IPC sketches, and the evolving `listen`/ `!listen` split.
+- Therefore no existing file is declared the sole normative/latest specification by this review. A later documentation-consolidation task must identify accepted decisions, resolve conflicts, and produce one versioned normative runtime specification. The other files should remain as historical/design inputs until that work is completed.
+
+### Semantic ownership finding A4 — IPC transfer is not yet enforced
+
+- **Severity:** Medium — documented ownership-transfer contract is not represented by current generic call semantics.
+- **Specification claim:** The runtime threading drafts describe `send(mailbox, ptr)` as a zero-copy ownership transfer and state that the sender must no longer access the transferred pointer. `receive(mailbox)` is expected to acquire the message/pointer.
+- **Current implementation:** `semantic.c`, `AST_CALL` handling (around line 13829), invokes the dedicated validator for `spawn`, but does not have equivalent ownership validation for `send` or `receive`. Other call arguments are semantically checked as ordinary expressions. A successful generic `send` call therefore does not consume the allocation identity or invalidate sender aliases.
+- **Reproduction shape from the draft API (not yet a normative language example):`
+  ```nxf
+  f:main() {
+      v:payload = area(64);
+      send(mailbox, payload);
+      free(payload);
+  }
+  ```
+- **Why no immediate code patch:** Mailbox type/identity, receiver ownership result, send failure behavior, queue-full behavior, message lifetime, and synchronization contract are not consistently specified across the existing documents. Implementing a special case now would freeze an uncertain API into Semantic.
+- **Decision:** Keep the thread runtime as a separate module/API boundary. Before enabling ownership transfer in Semantic, define a typed mailbox contract and explicit success/failure ownership rule. At that point add positive/negative regressions for sender invalidation, receive-side acquisition, failed-send retention, alias invalidation, and cross-thread release. Do not infer memory-ordering or runtime synchronization guarantees from the current Semantic layer.
+- **Review status:** Coordinator finding only; no independent reviewer sign-off and no test execution claimed.
+
+### Thread payload boundary confirmed
+
+- Current `copy()` capture validation is limited to `thread_block` lexical captures. It rejects safe references and allocation-derived handles because copying their values would not extend or transfer backing-allocation lifetime.
+- Direct outer-variable access from a thread block is rejected; explicit value capture records source declaration/scope metadata.
+- Existing tests cover payload-local halt cleanup without releasing the caller's outer allocation.
+- These checks do not define IPC ownership transfer and do not establish runtime thread synchronization. Those remain separate contracts.
