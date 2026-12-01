@@ -8239,6 +8239,7 @@ static void semantic_validate_call_arguments(
                     function_slot->declaration_node &&
                     function_slot->declaration_node->type == AST_FUNC_DECL &&
                     ((ASTFuncDecl*)function_slot->declaration_node)->body != NULL &&
+                    parameter && parameter->is_hard_typed &&
                     semantic_is_area_zone_type_name(expected_type) &&
                     expected_domain == actual_domain &&
                     semantic_pipe_source_is_argument(
@@ -10339,6 +10340,7 @@ static void semantic_check_node(
             } else {
                 if (element_type && *element_type) {
                     if (semantic_is_current_function_parameter(ctx, node) &&
+                        decl->is_hard_typed &&
                         semantic_is_area_zone_type_name(element_type))
                         valid_type = 1;
                     else if (is_type_defined(ctx, element_type)) valid_type = 1;
@@ -12719,7 +12721,8 @@ static void semantic_check_node(
                                     "Use a value/raw-pointer parameter, or keep the safe-reference operation inside a typed Nexus Flow wrapper.",
                                     0, 0);
                             }
-                            if (semantic_is_area_zone_type_name(
+                            if (parameter->is_hard_typed &&
+                                semantic_is_area_zone_type_name(
                                     parameter->type_name)) {
                                 report_error(ctx, extern_parameter,
                                     ERR_SEMANTIC_TYPE_MISMATCH,
@@ -12930,6 +12933,7 @@ static void semantic_check_node(
                                     semantic_find_slot_by_declaration(
                                         ctx, owning_parameter);
                                 if (parameter_slot &&
+                                    parameter->is_hard_typed &&
                                     semantic_is_area_zone_type_name(
                                         parameter_slot->type_name) &&
                                     !semantic_register_owned_parameter_allocation(
