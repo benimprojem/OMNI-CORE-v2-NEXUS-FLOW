@@ -7431,6 +7431,63 @@ static int check_nested_loop_release_history_oom(void) {
 }
 
 
+static int check_semantic_context_fork_restores_ast_annotations(void) {
+    static const char source_text[] =
+        "f:main() { enum:State { First, Second } }";
+    ParserContext* parser = parser_init_source(
+        "semantic-fork-ast.nxf",
+        (const uint8_t*)source_text, strlen(source_text));
+    ASTProgram* program;
+    ASTFuncDecl* function;
+    ASTBlock* body;
+    ASTEnumDecl* enumeration;
+    ASTEnumVariant* first;
+    SemanticContext source;
+    SemanticContext fork;
+    int ok = 1;
+    if (!parser) return 0;
+    if (parser_run(parser) != 0 || !parser->ast_root ||
+        parser->ast_root->type != AST_PROGRAM) {
+        parser_destroy(parser);
+        return 0;
+    }
+    program = (ASTProgram*)parser->ast_root;
+    function = program->declarations &&
+        program->declarations->type == AST_FUNC_DECL
+        ? (ASTFuncDecl*)program->declarations : NULL;
+    body = function && function->body &&
+        function->body->type == AST_BLOCK
+        ? (ASTBlock*)function->body : NULL;
+    enumeration = body && body->statements &&
+        body->statements->type == AST_ENUM_DECL
+        ? (ASTEnumDecl*)body->statements : NULL;
+    first = enumeration && enumeration->variants &&
+        enumeration->variants->type == AST_ENUM_VARIANT
+        ? (ASTEnumVariant*)enumeration->variants : NULL;
+    if (!first || first->has_resolved_discriminant) {
+        parser_destroy(parser);
+        return 0;
+    }
+
+    semantic_init(&source, "semantic-fork-ast.nxf", NULL);
+    if (!semantic_context_fork(&source, &fork)) {
+        semantic_destroy(&source);
+        parser_destroy(parser);
+        return 0;
+    }
+    semantic_check(&fork, (ASTNode*)enumeration);
+    if (!first->has_resolved_discriminant) ok = 0;
+    semantic_context_fork_destroy(&fork);
+    if (first->has_resolved_discriminant ||
+        first->discriminant_value != 0) ok = 0;
+
+    semantic_destroy(&source);
+    parser_destroy(parser);
+    if (!ok)
+        fprintf(stderr, "Speculative fork did not restore borrowed AST enum annotations.\n");
+    return ok;
+}
+
 static int check_semantic_context_fork_isolation(void) {
     SemanticContext source;
     SemanticContext fork;
@@ -7633,6 +7690,10 @@ int main(int argc, char** argv) {
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
+    if (!check_semantic_context_fork_restores_ast_annotations()) {
+        fprintf(stderr, "SemanticContext fork AST restoration checks failed.\n");
+        return 1;
+    }
     if (!check_semantic_context_fork_isolation()) {
         fprintf(stderr, "SemanticContext fork isolation checks failed.\n");
         return 1;
