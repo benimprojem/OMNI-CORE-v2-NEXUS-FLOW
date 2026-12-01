@@ -387,12 +387,12 @@ The selected design is a **disposable SemanticContext fork** for recursive alloc
 
 The fixed-point update must be a monotone **union of complete alternatives**, not a union of individual effects. Each alternative remains one correlated set of releases from one feasible exit. Deduplicate equivalent alternatives by stable target Slot identities, retain an explicit empty alternative when a feasible exit releases nothing, and never turn a conditional release into an unconditional one. This gives a finite effect domain for a fixed function body and finite visible outer-allocation set. Add explicit limits for path/alternative growth and iteration count; hitting a limit produces a Semantic failure and must not publish a partial summary.
 
-Diagnostics policy:
+Diagnostics policy (implementation-aligned):
 
-1. If the ordinary body pass already has Semantic errors or the fork cannot be cloned completely, do not run the solver.
-2. Speculative diagnostics remain private while summaries are changing.
-3. Once a stable summary is reached, retain the final speculative diagnostic result once. Transfer only newly discovered recursive ownership errors to the original diagnostic stream; do not duplicate diagnostics already emitted by the ordinary pass.
-4. On allocation failure, clone failure, cycle/non-convergence, or resource-limit exhaustion, fail closed with one clear diagnostic/status and leave the original function summary unpublished.
+1. If return-type/signature/parameter validation has already added errors, or the SemanticResult status is non-OK, do not run the solver. This gate is checked before speculative analysis begins.
+2. Speculative diagnostics remain private and are discarded with each fork; they are never copied into the user-visible diagnostic stream.
+3. The converged summary is published before the ordinary function-body pass. That ordinary pass runs once and remains the sole source of user-visible body diagnostics, including recursive repeated-release errors. This avoids duplicate speculative diagnostics.
+4. On allocation failure, clone failure, invalid fork data, or resource-limit/non-convergence failure, fail closed with one clear diagnostic/status and leave the original function summary unpublished.
 
 Initial scope is direct self-recursion only. The function's Slot/signature already exists when its own body is analyzed, so its recursive call can be resolved. Mutual-recursion SCCs remain excluded until a scope-aware signature predeclaration design is separately justified. Existing non-recursive summary behavior must remain unchanged.
 
@@ -476,7 +476,7 @@ Historical CI finding: the first corrected build passed fork isolation/OOM check
 
 ### A11 direct-self-recursion fixed-point implementation
 
-- Added a conservative AST prefilter for direct identifier calls to the current function. Actual recursion is confirmed during semantic call resolution by comparing the resolved function Slot with `current_function_slot`; name-only matches do not publish a summary. Nested function, lambda, and thread execution bodies are not treated as direct recursion.
+- Added a conservative AST prefilter for direct identifier calls and matching member-call names. Actual recursion is confirmed during semantic call resolution by comparing the resolved function Slot with `current_function_slot`; name-only matches do not publish a summary. Nested function, lambda, and thread execution bodies are not treated as direct recursion.
 - Before the durable body pass, each candidate recursive function is analyzed in a disposable SemanticContext fork. The solver starts with the existing effect summary, analyzes one isolated iteration, captures path-correlated exit alternatives, and monotonically unions new alternatives. It repeats until the alternative set stabilizes.
 - The converged summary is copied to the original function Slot only after successful convergence. The ordinary function-body pass then runs once and remains the sole producer of durable SemanticResult annotations and user-visible diagnostics.
 - The fixed-point process is bounded to 32 iterations, 256 correlated effect alternatives, and 4096 feasible allocation paths per speculative analysis. Limit/OOM failures report a Semantic error and do not publish a partial summary.
