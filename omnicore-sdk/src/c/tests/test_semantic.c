@@ -125,6 +125,36 @@ static int check_source(const char* source, int expected_errors) {
 }
 
 
+static int check_source_error_message(
+    const char* source, const char* expected_fragment
+) {
+    ParserContext* parser = parser_init_source(
+        "semantic-domain-diagnostic.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext semantic;
+    Error* error;
+    int found = 0;
+    int error_count;
+    if (!parser) return 0;
+    if (parser_run(parser) != 0 || !parser->ast_root) {
+        parser_destroy(parser);
+        return 0;
+    }
+    semantic_init(&semantic, "semantic-domain-diagnostic.nxf", NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    error_count = semantic.error_count;
+    for (error = semantic.error_head; error; error = error->next) {
+        if (error->message && expected_fragment &&
+            strstr(error->message, expected_fragment)) {
+            found = 1;
+            break;
+        }
+    }
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return found && error_count == 1;
+}
+
 static int check_relocation_borrow_state_transfer(void) {
     const char* shared_reference_binding_move =
         "f:main() { v:owner!i32 = 1; &reference!i32 = &owner; "
@@ -3316,8 +3346,12 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         check_source(owning_area_parameter_normal_call, 1) &&
         check_source(owning_area_parameter_source_reuse, 1) &&
         check_source(owning_zone_parameter_release, 0) &&
-        check_source(owning_area_to_zone_rejected, 1) &&
-        check_source(owning_zone_to_area_rejected, 1) &&
+        check_source_error_message(
+            owning_area_to_zone_rejected,
+            "requires 'zone', but argument originates from 'area'") &&
+        check_source_error_message(
+            owning_zone_to_area_rejected,
+            "requires 'area', but argument originates from 'zone'") &&
         check_source(area_is_not_a_general_data_type, -1) &&
         check_source(area_is_not_a_return_type, -1) &&
         check_source(zone_is_not_a_return_type, -1) &&
