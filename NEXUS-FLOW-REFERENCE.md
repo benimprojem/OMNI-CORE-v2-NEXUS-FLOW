@@ -3212,6 +3212,47 @@ zone.lock();
 ### 41.2 Reference
 ### 41.3 Borrow
 ### 41.4 Capture ve flow
+
+-> başarılı sahiplik aktarımıdır. Normal bir fonksiyon çağrısı allocation handle'ını ödünç almaz veya sahipliğini kendiliğinden devretmez.
+
+~~~nxf
+f:dispose(memory!area) {
+    release(addr(memory));
+}
+
+f:forward(memory!area) {
+    memory -> dispose(memory);
+}
+
+f:main() {
+    v:memory = area(64);
+    memory -> forward(memory);
+}
+~~~
+
+- area ve zone, fonksiyon parametrelerinde açık sahiplik türü olarak kullanılabilir: value!area veya value!zone.
+- Bu parametreler borrow değil, owning parametredir. Çağrı memory -> consume(memory) biçiminde yapılır.
+- Başarılı aktarımda çağıranın eski memory bağlaması moved olur; aynı eski bağlama tekrar okunamaz veya serbest bırakılamaz.
+- Callee, aldığı allocation'ı her çıkış yolunda release(addr(memory)) ile kapatmalı veya başka bir owning area/zone parametresine yine açık -> ile aktarmalıdır.
+- Hedef çağrı veya argüman doğrulaması başarısızsa caller sahipliği korunur; kaynak moved yapılmaz.
+- consume(memory) biçimindeki sıradan çağrı, any, extern ve variadic sınırları üzerinden allocation handle aktarımı geçersizdir.
+- Allocation handle'ı iç içe bir çağrı argümanında geçirmek, dıştaki -> işleminin doğrudan sahiplik aktarımı sayılmaz.
+- Bu Semantic sözleşmesi, runtime'ın gerçek kaynak temizleme veya çağrı başarısızlığında çalışma zamanı rollback davranışını tek başına garanti etmez.
+
+Şu örnekler geçersizdir:
+
+~~~nxf
+f:consume(memory!area) {
+    release(addr(memory));
+}
+
+f:main() {
+    v:memory = area(64);
+    consume(memory);       // Sahiplik aktarımı için -> gerekir.
+    echo(memory);
+}
+~~~
+
 ### 41.5 Relocate ve Halt
 ### 41.6 Error handler ve retry
 
