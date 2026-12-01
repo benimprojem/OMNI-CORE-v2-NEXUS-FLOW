@@ -78,3 +78,11 @@ Regression coverage includes statement Halt and block-end Halt with resources in
 - Positive/negative/OOM regressions and exact-head Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI for each increment.
 
 No runtime resource destruction, OIR lowering or Codegen behavior is claimed by this Semantic checkpoint.
+
+## Memory-domain clarification (2026-12-01)
+
+- `area(size)` is the default dynamic allocation request and expresses a preference for local/processor-near memory. It does not guarantee a cache level, core, NUMA node, or physical RAM placement; the OS, CPU, allocator, and runtime remain authoritative.
+- `zone(size)` is an explicit shared-memory request. It must not silently degrade to an ordinary private `area` allocation when the target cannot satisfy the shared-memory contract.
+- `area` and `zone` are allocation-domain contracts, not ordinary data types. The existing `value!area` / `value!zone` parameter spelling is retained as an owning-parameter annotation; it must not make either name a general variable, return, aggregate, or NewType target type.
+- Programmer code is not forced to request either domain. Advanced zone synchronization, view, locking, process-sharing, and memory-order semantics may be deferred until a target/runtime ABI is specified.
+- F05 must preserve the logical allocation domain across control-flow alternatives, moves, and direct owning-parameter handoff. Domain mismatch must be rejected before caller ownership is mutated.
