@@ -8198,6 +8198,18 @@ static void semantic_validate_call_arguments(
                 parameter_index<(uint32_t)function_slot->param_count
                     ? function_slot->param_types[parameter_index] : NULL;
 
+            if(declaration) {
+                uint32_t current_index=0u;
+                for(parameter_node=declaration->params;parameter_node;
+                    parameter_node=parameter_node->next) {
+                    if(parameter_node->type==AST_VARIADIC_PARAM) continue;
+                    if(current_index==parameter_index) break;
+                    ++current_index;
+                }
+                if(parameter_node && parameter_node->type==AST_VAR_DECL)
+                    parameter=(ASTVarDecl*)parameter_node;
+            }
+
             if (expected_type && semantic_type_is_any(ctx, expected_type) &&
                 !(function_slot->declaration_node &&
                   function_slot->declaration_node->type == AST_EXTERN_DECL) &&
@@ -8348,18 +8360,6 @@ static void semantic_validate_call_arguments(
                     }
                     free(borrow_path);
                 }
-            }
-
-            if(declaration) {
-                uint32_t current_index=0u;
-                for(parameter_node=declaration->params;parameter_node;
-                    parameter_node=parameter_node->next) {
-                    if(parameter_node->type==AST_VARIADIC_PARAM) continue;
-                    if(current_index==parameter_index) break;
-                    ++current_index;
-                }
-                if(parameter_node && parameter_node->type==AST_VAR_DECL)
-                    parameter=(ASTVarDecl*)parameter_node;
             }
 
             if (argument_type && expected_type) {
