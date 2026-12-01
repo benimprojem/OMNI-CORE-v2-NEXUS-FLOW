@@ -8287,9 +8287,8 @@ static void semantic_validate_call_arguments(
                     ((ASTIdentifier*)ctx->ownership_transfer_source)->name &&
                     strcmp(((ASTIdentifier*)argument_value)->name,
                            ((ASTIdentifier*)ctx->ownership_transfer_source)->name) == 0;
-                /* A known area/zone mismatch is diagnosed by the ordinary
-                   argument type checker below. Avoid emitting a second,
-                   redundant ownership-boundary error for the same mismatch. */
+                /* A known memory-domain mismatch is diagnosed once by
+                   the domain-specific argument diagnostic below. */
                 int known_domain_mismatch =
                     expected_domain != SEMANTIC_MEMORY_DOMAIN_NONE &&
                     actual_domain != SEMANTIC_MEMORY_DOMAIN_NONE &&
@@ -8424,11 +8423,37 @@ static void semantic_validate_call_arguments(
                             "Check the callback against null before passing it, or initialize it from a non-null callback value.",
                             0, 0);
                     }
-                    if (!are_types_compatible(ctx, expected_type, argument_type)) {
-                        char message[256];
-                        snprintf(message, sizeof(message), msg_get(ERR_SEMANTIC_ARG_TYPE),
-                            (int)(parameter_index+1u),expected_type,argument_type);
-                        report_error(ctx,argument,ERR_SEMANTIC_ARG_TYPE,message);
+                    {
+                        uint8_t expected_domain =
+                            semantic_memory_domain_from_type_name(expected_type);
+                        uint8_t actual_domain = semantic_allocation_memory_domain(
+                            ctx, semantic_expression_allocation_identity(
+                                ctx, argument_value));
+                        if (expected_domain != SEMANTIC_MEMORY_DOMAIN_NONE &&
+                            actual_domain != SEMANTIC_MEMORY_DOMAIN_NONE &&
+                            expected_domain != actual_domain) {
+                            const char* expected_name =
+                                expected_domain == SEMANTIC_MEMORY_DOMAIN_AREA
+                                    ? "area" : "zone";
+                            const char* actual_name =
+                                actual_domain == SEMANTIC_MEMORY_DOMAIN_AREA
+                                    ? "area" : "zone";
+                            char message[256];
+                            (void)snprintf(message, sizeof(message),
+                                "Allocation memory-domain mismatch: parameter requires '%s', but argument originates from '%s'.",
+                                expected_name, actual_name);
+                            report_error(ctx, argument,
+                                ERR_SEMANTIC_ARG_TYPE, message);
+                        } else if (!are_types_compatible(
+                                       ctx, expected_type, argument_type)) {
+                            char message[256];
+                            snprintf(message, sizeof(message),
+                                msg_get(ERR_SEMANTIC_ARG_TYPE),
+                                (int)(parameter_index+1u),
+                                expected_type, argument_type);
+                            report_error(ctx, argument,
+                                ERR_SEMANTIC_ARG_TYPE, message);
+                        }
                     }
                 }
             }
