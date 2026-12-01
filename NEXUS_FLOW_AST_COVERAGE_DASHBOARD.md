@@ -2,7 +2,7 @@
 
 - Branch head `324b0f428fdb78db8b3142874ea6c45ab13c0f95`, GitHub Actions [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı.
 - Bu head; tuple ownership transfer, forward relocation scope, execution-frame Halt cleanup ve Zone/Area `<<` / `>>` Semantic kontrollerini içerir.
-- **SEM-009 henüz kapalı değil.** `->` ile allocation handle callee'ye taşınırken caller moved oluyor ancak callee parametresi allocation identity almıyor; typed `area`/`zone` argümanı mevcut çağrı doğrulamasında reddediliyor. Bu açık hata `SEM-009-F05` olarak kaydedildi. Nested tuple/computed source kapsam dışıdır. Zone/Area all-or-nothing runtime aktarımı Semantic aşamasında garanti edilmiş değildir.
+- **SEM-009 henüz kapalı değil.** `SEM-009-F05` için callee ownership identity ve memory-domain handoff ilk dilimi uygulanıp CI'dan geçti; bağımsız adversarial inceleme ve kalan kabul kriterleri açık. Nested tuple/computed source kapsam dışıdır. Zone/Area all-or-nothing runtime aktarımı Semantic aşamasında garanti edilmiş değildir.
 - `m:` MUST sözleşmesi `LANG-MUST-001` olarak Semantic planına kaydedildi; SEM-009 kapandıktan sonra ele alınacak.
 
 ---
@@ -246,7 +246,7 @@ Parser source spans are stored on AST nodes, validated and serialized. Parser st
 | Handler capture `(h)<-expr` | `AST_NEXUS_CAPTURE` | ✓ | ✓ | ✓ | ~ | ? | ? | Occupancy, ownership, move/copy and lifetime |
 | Relocate `_>` | `AST_RELOCATE` (95) | ✓ | ✓ | ✓ | ~ | ? | ? | Source invalidation, destination initialization and explicit move effect |
 | Legacy unpack spelling `...>` | Reserved `AST_UNPACK` (38); no active production | ✓ (legacy token) | X | ✓ (reserved codec tag) | D | D | — | Infix operator is rejected by Core Parser. When needed, expose decoding as an ordinary `coremodule.unpack(data)` function after its input/output and error contract is specified; file I/O and normalization remain separate operations |
-| `area / zone` | `AST_AREA`, `AST_ZONE` | ✓ | ✓ | ✓ | ~ | ? | ? | Size/type checks ✓; region ownership and target mapping open |
+| `area / zone` | `AST_AREA`, `AST_ZONE` | ✓ | ✓ | ✓ | ~ | ? | ? | Size checks and static ownership/domain tracking ✓; physical placement and shared-memory target mapping/runtime contract open |
 | I/O `echo/prnt/prmt/write/fwrite` | Matching intrinsic AST tags | ✓ | ✓ | ✓ | ? | ? | ? | Central intrinsic signature/effect registry and OS module lowering |
 | Port I/O `inb/outb`, interrupt `irq/intr`, register `reg` | Matching intrinsic AST tags | ✓ | ✓ | ✓ | ~ | ? | ? | `inb/outb` + `irq/reg/intr` signature tests ✓; target capability/privilege open |
 | Reflection `typeof/sizeof/is_*` | Matching intrinsic AST tags | ✓ | ✓ | ✓ | ~ | ? | ? | Compile-time/runtime distinction, type result and lowering |
