@@ -1,7 +1,7 @@
 # SEM-009 güncel doğrulama — 2026-12-01
 
-- Son doğrulanmış kod head'i `e42c4dabb24788a6aab1e8d33b0335227f3df670`, exact-head GitHub Actions [46604593142](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46604593142): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı. Bu head'den sonraki değişiklikler dokümantasyon güncellemeleridir.
-- Doğrulanmış kod; tuple ownership transfer, forward relocation scope, execution-frame Halt cleanup, Zone/Area `<<` / `>>` Semantic kontrolleri ve F05 memory-domain handoff düzeltmesini içerir.
+- Son doğrulanmış kod head'i `0d852e4bcf755282aa1189bc617eb7360074454b`, exact-head GitHub Actions [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı.
+- Doğrulanmış kod; tuple ownership transfer, forward relocation scope, execution-frame Halt cleanup, Zone/Area `<<` / `>>` Semantic kontrolleri, F05 domain-preserving ownership handoff, branch-merge ve relocation regresyonlarını içerir.
 - **SEM-009 henüz kapalı değil.** `SEM-009-F05` için callee ownership identity ve memory-domain handoff ilk dilimi uygulanıp CI'dan geçti; bağımsız adversarial inceleme ve kalan kabul kriterleri açık. Nested tuple/computed source kapsam dışıdır. Zone/Area all-or-nothing runtime aktarımı Semantic aşamasında garanti edilmiş değildir.
 - `m:` MUST sözleşmesi `LANG-MUST-001` olarak Semantic planına kaydedildi; SEM-009 kapandıktan sonra ele alınacak.
 
@@ -1653,3 +1653,12 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 
 
 - SemanticResult → OIR SEMANTIC_AST schema 1.5 memory-domain annotation handoff exact code head e42c4dabb24788a6aab1e8d33b0335227f3df670; CI [46604593142](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46604593142) 5/5 passed.
+
+
+### F05 domain path follow-up — exact-head verification
+
+- Unknown domain metadata on any feasible allocation path is treated as ambiguous; loop/path intersections compare the domain as part of allocation identity state.
+- Added positive coverage for zone-to-zone forwarding, area handoff after relocation, and area handoff after a control-flow branch merge.
+- Added negative coverage for area/zone in general return and Struct field type positions.
+- Code head `0d852e4bcf755282aa1189bc617eb7360074454b`; CI [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693) passed 5/5.
+- This is coordinator verification only; independent adversarial review remains open. SEM-009 remains IN_PROGRESS.
