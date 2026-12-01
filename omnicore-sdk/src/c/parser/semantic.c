@@ -7917,6 +7917,7 @@ static int semantic_capture_function_allocation_alternatives(
     const AllocationPathState* exit_path;
     SemanticFunctionAllocationAlternative* head = NULL;
     SemanticFunctionAllocationAlternative* tail = NULL;
+    size_t alternative_count = 0u;
     if (!ctx || !function_slot) return 0;
 
     /* A function with no allocation-tracked exits still has one feasible,
@@ -7965,12 +7966,19 @@ static int semantic_capture_function_allocation_alternatives(
         }
         if (existing) {
             semantic_function_allocation_alternatives_destroy(alternative);
+        } else if (ctx->is_speculative_fork &&
+                   alternative_count >=
+                       SEMANTIC_RECURSIVE_EFFECT_MAX_ALTERNATIVES) {
+            semantic_function_allocation_alternatives_destroy(alternative);
+            semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+            goto capture_failure;
         } else if (tail) {
             tail->next = alternative;
             tail = alternative;
         } else {
             head = tail = alternative;
         }
+        if (!existing) ++alternative_count;
     }
 
     semantic_function_allocation_alternatives_destroy(
@@ -8405,12 +8413,13 @@ static void semantic_apply_function_allocation_effects(
     SemanticContext* ctx, ASTNode* call_node, Slot* function_slot
 ) {
     SemanticFunctionAllocationAlternative* alternative;
-    if (ctx && function_slot &&
-        ctx->current_function_slot == function_slot)
-        ctx->direct_self_call_seen = 1u;
     AllocationPathState* combined_head = NULL;
     AllocationPathState* combined_tail = NULL;
     const AllocationPathState* caller_path;
+    size_t combined_count = 0u;
+    if (ctx && function_slot &&
+        ctx->current_function_slot == function_slot)
+        ctx->direct_self_call_seen = 1u;
     if (!ctx || !function_slot || !function_slot->declaration_node ||
         function_slot->declaration_node->type != AST_FUNC_DECL ||
         !function_slot->allocation_alternatives || !ctx->allocation_paths)
@@ -8447,8 +8456,15 @@ static void semantic_apply_function_allocation_effects(
          caller_path = caller_path->next) {
         for (alternative = function_slot->allocation_alternatives;
              alternative; alternative = alternative->next) {
-            AllocationPathState* copy =
-                (AllocationPathState*)semantic_callocate(ctx, 1u, sizeof(*copy));
+            AllocationPathState* copy;
+            if (ctx->is_speculative_fork &&
+                combined_count >= SEMANTIC_RECURSIVE_EFFECT_MAX_PATHS) {
+                semantic_allocation_paths_destroy(combined_head);
+                semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+                return;
+            }
+            copy = (AllocationPathState*)semantic_callocate(
+                ctx, 1u, sizeof(*copy));
             SemanticFunctionAllocationEffect* effect;
             if (!copy) goto apply_allocation_failure;
             if (!semantic_snapshot_allocations_clone(
@@ -8502,6 +8518,7 @@ static void semantic_apply_function_allocation_effects(
             if (combined_tail) combined_tail->next = copy;
             else combined_head = copy;
             combined_tail = copy;
+            ++combined_count;
         }
     }
 
