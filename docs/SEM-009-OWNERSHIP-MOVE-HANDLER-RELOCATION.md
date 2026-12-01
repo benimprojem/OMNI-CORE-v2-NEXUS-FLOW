@@ -196,3 +196,15 @@ The following issues were found in a focused coordinator review and corrected. T
 - These tests specifically exercise the callee's parameter allocation identity against alternative allocation-path states. They complement the existing straight-line release, leak, and forwarding cases.
 - **Test commit:** `2223ebfe8ee0aa1f85359187d68d27cfc4d74413`.
 - **Verification:** not locally executed; exact-head CI remains required. This review does not claim that the tests passed or that F05 is independently signed off.
+
+
+## Handler replacement and release API contract review (2026-12-01)
+
+- **Capture (`<-`):** creates a new Handler binding at the current source position. A duplicate live name is rejected; capture is not an assignment/replacement operator. A captured allocation handle keeps its allocation identity and remains subject to the same alias, borrow, release, and scope-lifetime checks as an ordinary binding.
+- **Relocation (`_>`):** transfers the source value/identity into a distinct destination binding. A destination that still owns a different active allocation cannot be overwritten. After the destination's previous value has been consumed or released, it may be initialized again by relocation; the source becomes moved and the destination becomes the active binding. This is replacement through relocation, not a second capture.
+- **Flow (`->`):** consumes the source binding after successful validation of the target. A consumed Handler cannot be read or flowed again until it receives a new value through a valid relocation. Invalid targets do not consume the source.
+- **Release:** `release(addr(handle))` is the preferred explicit spelling for releasing an allocation by its base address. `free(handle)` remains accepted as a compatibility spelling. Both are checked against the same allocation identity and provenance rules: base allocation only, definitely active on every feasible path, no conflicting live borrows, and all aliases become stale after release. Releasing the same identity twice is rejected. The Semantic layer does not promise allocator/runtime implementation details.
+- **Regression additions:** `consumed_handler_can_be_reinitialized_by_relocation` checks reuse only after the previous Handler value was consumed; `handler_relocation_cannot_overwrite_live_allocation` checks that relocation cannot silently discard a live allocation; `allocation_release_cannot_be_repeated` checks duplicate release through the preferred `release(addr(...))` spelling.
+- **Code locations:** `semantic.c` `AST_NEXUS_CAPTURE` (new-binding rule), `AST_RELOCATE` (destination overwrite and identity transfer), `AST_NEXUS_PIPE` (source consumption), and `AST_FREE` (release validation).
+- **Test commit:** `3f866bf02ab15ebae7548b14a6c76a800a82ea42`.
+- **Verification:** test source has been committed, but it has not been executed locally. Exact-head CI remains required; this is coordinator review, not independent sign-off.
