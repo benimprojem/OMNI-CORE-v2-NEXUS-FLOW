@@ -123,3 +123,14 @@ The following issues were found in a focused coordinator review and corrected. T
 
 
 - Final code head for the SemanticResult/OIR schema-1.5 handoff: e42c4dabb24788a6aab1e8d33b0335227f3df670. Exact-head CI [46604593142](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46604593142) passed all five jobs (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind).
+
+
+## F05 memory-domain follow-up verification (2026-12-01)
+
+- The domain lookup now treats a missing/unknown domain on any feasible path as ambiguous instead of allowing a later known path to supply a misleading domain.
+- Loop/path intersection now matches allocation identity, function depth, scope depth, and memory domain; cloned path records retain the domain field.
+- Added regressions for zone-to-zone function forwarding, area ownership handoff after relocation, and area handoff after a branch merge. These exercise the domain metadata beyond a straight-line allocation.
+- General-type rejection coverage now includes area/zone variable declarations, function return positions, and Struct field positions. SemanticResult continues to emit mutually exclusive domain annotation flags without primitive area/zone type records.
+- Exact code head: `0d852e4bcf755282aa1189bc617eb7360074454b`.
+- Exact-head GitHub Actions [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan, and Valgrind.
+- This remains a coordinator verification, not an independent reviewer sign-off. F05 and SEM-009 stay IN_PROGRESS until independent adversarial review and remaining acceptance criteria are completed.
