@@ -118,6 +118,7 @@ struct Slot {
     uint32_t type_id;
     SemanticFunctionAllocationAlternative* allocation_alternatives; /* Correlated interprocedural free-effect paths. */
     uint8_t has_borrowed_closure_capture; /* This closure keeps one or more outer shared borrows alive. */
+    uint8_t fork_owned; /* Internal marker: this Slot belongs to a speculative SemanticContext fork. */
     struct Slot* next;
 };
 
@@ -249,6 +250,9 @@ OCC_API SemanticResultStatus semantic_finalize_result(
 OCC_API void semantic_check(SemanticContext* ctx, ASTNode* node);
 OCC_API void semantic_print_errors(SemanticContext* ctx);
 OCC_API void semantic_destroy(SemanticContext* ctx);
+/* Creates an isolated speculative context; AST/import data remains borrowed. */
+OCC_API int semantic_context_fork(SemanticContext* source, SemanticContext* fork);
+OCC_API void semantic_context_fork_destroy(SemanticContext* fork);
 OCC_API void semantic_test_fail_allocation_at(
     SemanticContext* ctx, uint32_t allocation_index
 );
