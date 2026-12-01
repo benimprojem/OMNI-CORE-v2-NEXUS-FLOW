@@ -16760,7 +16760,7 @@ fail:
 int semantic_context_fork(SemanticContext* source, SemanticContext* fork) {
     const ThreadBlockEntry* original_block;
     ThreadBlockEntry* copied_block;
-    if (!source || !fork) return 0;
+    if (!source || !fork || source == fork) return 0;
     semantic_init(fork, source->filename, NULL);
 
     /* Immutable configuration and lexical state are copied; transient stack
