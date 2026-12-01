@@ -1642,3 +1642,11 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - Domain metadata path clone/equality boyunca korunuyor; cross-domain handoff reddediliyor.
 - Bu, koordinatörün adversarial kontrol kaydıdır; bağımsız reviewer onayı değildir. Bağımsız inceleme hâlâ açık.
 - Kod head 488eb6e1cf512c94f39f49e203cd165bd464b9ee; CI [46602382785](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46602382785) 5/5 başarılı.
+
+
+### SemanticResult / OIR memory-domain handoff
+
+- SemanticResult annotation bits 2/3 now identify AREA/ZONE requests; mutually exclusive, not source data types. `resolved_type_id` may remain zero.
+- OIR SEMANTIC_AST schema 1.5 carries the flags; codecs validate them, and artifact readers reject them in schemas 1.0–1.4.
+- Writer transports flags unchanged. This is a narrow interface compatibility extension, not completion of the OIR stage.
+- Actual AREA placement and ZONE shared-memory runtime support remain deferred to target/backend contracts.
