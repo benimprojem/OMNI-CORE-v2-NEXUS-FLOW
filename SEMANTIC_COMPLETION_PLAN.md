@@ -1653,7 +1653,7 @@ Mevcut uygulamayla çakışma:
 The initial F05 implementation accepted `area` and `zone` as built-in Semantic/SemanticResult types. This was the wrong representation. The first correction slice now removes them from the general type registry and retains them only as owning-parameter annotations, with separate allocation-domain metadata. Independent review and remaining acceptance checks are still required before F05 closes.
 
 Normative direction:
-- `area(size)` is the default dynamic allocation request with a local/processor-near placement preference, not a physical locality guarantee. OS/CPU/allocator policy may choose the actual placement.
+- `area(size)` is a malloc-like dynamic allocation request with a local/processor-near placement preference, not a physical locality guarantee. OS/CPU/allocator policy may choose the actual placement.
 - `zone(size)` is an explicit shared-memory request. Unsupported shared-memory targets must not silently treat it as private `area` memory.
 - `area` and `zone` are allocation memory-domain metadata, not general data types. `value!area` / `value!zone` remain owning-parameter annotations only; reject their use as ordinary variable, return, aggregate, or NewType types.
 - Domain identity must be retained on each active allocation and copied/merged with every feasible allocation path. A direct `->` handoff is valid only when the source allocation domain matches the receiving owning-parameter domain. Check the match before mutating caller ownership.
