@@ -3115,7 +3115,8 @@ static int semantic_allocation_paths_compose_backedge_then_exit(
                 for (match = back->allocations; match; match = match->next) {
                     if (match->identity == allocation->identity &&
                         match->function_depth == allocation->function_depth &&
-                        match->scope_depth == allocation->scope_depth)
+                        match->scope_depth == allocation->scope_depth &&
+                        match->memory_domain == allocation->memory_domain)
                         break;
                 }
                 if (!match) continue;
@@ -3186,7 +3187,8 @@ static int semantic_allocation_paths_compose_backedge_then_exit(
                      match = match->next) {
                     if (match->identity == allocation->identity &&
                         match->function_depth == allocation->function_depth &&
-                        match->scope_depth == allocation->scope_depth)
+                        match->scope_depth == allocation->scope_depth &&
+                        match->memory_domain == allocation->memory_domain)
                         break;
                 }
                 if (!match) continue;
@@ -5588,6 +5590,8 @@ static uint8_t semantic_allocation_memory_domain(
              allocation = allocation->next)
             if (allocation->identity == identity) break;
         if (!allocation) return SEMANTIC_MEMORY_DOMAIN_NONE;
+        if (allocation->memory_domain == SEMANTIC_MEMORY_DOMAIN_NONE)
+            return SEMANTIC_MEMORY_DOMAIN_NONE;
         if (domain == SEMANTIC_MEMORY_DOMAIN_NONE)
             domain = allocation->memory_domain;
         else if (domain != allocation->memory_domain)
