@@ -12018,6 +12018,9 @@ static void semantic_check_node(
             int before_captured = 0;
             int merged_captured = 0;
             int all_arms_captured = 1;
+            int all_arms_terminate = 1;
+            const uint8_t prior_control_terminated = ctx->control_flow_terminated;
+            const uint32_t prior_halted_function_depth = ctx->halted_function_depth;
             ASTNode* arm_node;
             const char* subject_type;
             int seen_default=0;
@@ -12032,6 +12035,8 @@ static void semantic_check_node(
                 ctx, &before_arms);
             for(arm_node=select->arms;arm_node;arm_node=arm_node->next) {
                 ASTSelectArm* arm;
+                ctx->control_flow_terminated = prior_control_terminated;
+                ctx->halted_function_depth = prior_halted_function_depth;
                 if (before_captured)
                     semantic_reference_init_snapshot_restore(ctx, &before_arms);
                 if(arm_node->type!=AST_SELECT_ARM) {
@@ -12074,7 +12079,12 @@ static void semantic_check_node(
                 semantic_check_pattern_bindings(ctx,arm->pattern,subject_type);
                 semantic_check(ctx,arm->body);
                 exit_scope(ctx);
-                if (before_captured) {
+                {
+                    int arm_terminates = ctx->control_flow_terminated ||
+                        ctx->halted_function_depth == (uint32_t)ctx->function_depth ||
+                        semantic_branch_terminates_flow(arm->body);
+                    if (!arm_terminates) all_arms_terminate = 0;
+                    if (before_captured && !arm_terminates) {
                     memset(&arm_state, 0, sizeof(arm_state));
                     if (semantic_reference_init_snapshot_capture(ctx, &arm_state)) {
                         if (!merged_captured) {
@@ -12090,6 +12100,7 @@ static void semantic_check_node(
                         all_arms_captured = 0;
                     }
                     semantic_reference_init_snapshot_destroy(&arm_state);
+                    }
                 }
             }
             if (before_captured) {
@@ -12111,6 +12122,9 @@ static void semantic_check_node(
             semantic_reference_init_snapshot_destroy(&before_arms);
             semantic_reference_init_snapshot_destroy(&merged_arms);
             semantic_reference_init_snapshot_destroy(&arm_state);
+            ctx->control_flow_terminated = (uint8_t)(prior_control_terminated ||
+                (seen_default && all_arms_captured && all_arms_terminate));
+            ctx->halted_function_depth = prior_halted_function_depth;
             break;
         }
 
@@ -12122,6 +12136,9 @@ static void semantic_check_node(
             int before_captured = 0;
             int merged_captured = 0;
             int all_arms_captured = 1;
+            int all_arms_terminate = 1;
+            const uint8_t prior_control_terminated = ctx->control_flow_terminated;
+            const uint32_t prior_halted_function_depth = ctx->halted_function_depth;
             ASTNode* arm_node;
             const char* subject_type;
             int seen_else=0;
@@ -12136,6 +12153,8 @@ static void semantic_check_node(
                 ctx, &before_arms);
             for(arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
                 ASTScanArm* arm;
+                ctx->control_flow_terminated = prior_control_terminated;
+                ctx->halted_function_depth = prior_halted_function_depth;
                 if (before_captured)
                     semantic_reference_init_snapshot_restore(ctx, &before_arms);
                 if(arm_node->type!=AST_SCAN_ARM) {
@@ -12168,7 +12187,12 @@ static void semantic_check_node(
                 semantic_check_pattern_bindings(ctx,arm->pattern,subject_type);
                 semantic_check(ctx,arm->body);
                 exit_scope(ctx);
-                if (before_captured) {
+                {
+                    int arm_terminates = ctx->control_flow_terminated ||
+                        ctx->halted_function_depth == (uint32_t)ctx->function_depth ||
+                        semantic_branch_terminates_flow(arm->body);
+                    if (!arm_terminates) all_arms_terminate = 0;
+                    if (before_captured && !arm_terminates) {
                     memset(&arm_state, 0, sizeof(arm_state));
                     if (semantic_reference_init_snapshot_capture(ctx, &arm_state)) {
                         if (!merged_captured) {
@@ -12184,6 +12208,7 @@ static void semantic_check_node(
                         all_arms_captured = 0;
                     }
                     semantic_reference_init_snapshot_destroy(&arm_state);
+                    }
                 }
             }
             if (before_captured) {
@@ -12205,6 +12230,9 @@ static void semantic_check_node(
             semantic_reference_init_snapshot_destroy(&before_arms);
             semantic_reference_init_snapshot_destroy(&merged_arms);
             semantic_reference_init_snapshot_destroy(&arm_state);
+            ctx->control_flow_terminated = (uint8_t)(prior_control_terminated ||
+                (seen_else && all_arms_captured && all_arms_terminate));
+            ctx->halted_function_depth = prior_halted_function_depth;
             semantic_check_enum_scan_coverage(ctx,scan,subject_type);
             break;
         }
