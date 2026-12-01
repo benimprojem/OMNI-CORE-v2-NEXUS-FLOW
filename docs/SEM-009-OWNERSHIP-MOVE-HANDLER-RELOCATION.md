@@ -321,3 +321,14 @@ The active `refactor/c-core-roadmap` branch contains three distinct thread desig
 - **Decision:** no implementation behavior change is needed in Semantic or OIR at this point. Preserve the existing validation and annotation model; finish a backend-neutral access contract before Codegen work. The new integration regression is committed but has not been executed locally; exact-head CI is still required.
 - **Test commit:** `7081466f80fc435cf036d037579dce6363f1872e`.
 - **Review status:** coordinator review only; no independent reviewer sign-off. SEM-009 remains IN_PROGRESS.
+
+
+## Handler allocation alias symmetry review A8 (2026-12-01)
+
+- **Review question:** does a captured allocation Handler and a later direct alias represent one shared allocation identity, so release through either name invalidates every other alias?
+- **Implementation inspected:** `AST_NEXUS_CAPTURE` stores the evaluated allocation identity and base-allocation status on the Handler binding. Direct variable initialization copies that same identity/base status. Release removes the allocation identity from every feasible allocation path; later use through any alias is therefore stale.
+- **Existing regression:** `captured_allocation_alias_becomes_stale` releases the Handler and then uses the alias.
+- **Symmetry regression added:** `captured_allocation_source_becomes_stale_after_alias_release` releases the alias and then attempts to use the original Handler; it expects a Semantic error.
+- **Assessment:** Handler capture is an aliasing binding, not a second allocation or an independent ownership token. One allocation identity remains authoritative; release through any base alias invalidates all names. No implementation change was indicated by this review.
+- **Test commit:** `5856c6988bf77a544a4c63d3d784bbf2c7886e3e`.
+- **Verification:** regression committed but not locally executed; exact-head CI remains required. Coordinator review only; SEM-009 remains IN_PROGRESS.
