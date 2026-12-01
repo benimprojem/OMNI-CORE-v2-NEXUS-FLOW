@@ -332,3 +332,12 @@ The active `refactor/c-core-roadmap` branch contains three distinct thread desig
 - **Assessment:** Handler capture is an aliasing binding, not a second allocation or an independent ownership token. One allocation identity remains authoritative; release through any base alias invalidates all names. No implementation change was indicated by this review.
 - **Test commit:** `5856c6988bf77a544a4c63d3d784bbf2c7886e3e`.
 - **Verification:** regression committed but not locally executed; exact-head CI remains required. Coordinator review only; SEM-009 remains IN_PROGRESS.
+
+
+## A9 — Select/Scan control-flow isolation
+
+The ownership-path review found that `AST_SELECT` and `AST_SCAN` analyzed each arm without restoring the incoming termination state before the next arm. A terminating arm (for example, one ending in `ret`) could therefore leave `control_flow_terminated` set and cause later arm bodies to be skipped. The previous merge also included terminal arms as though they could reach the continuation.
+
+The Semantic analysis now resets the per-arm termination and halted-function state to the incoming state before checking each arm. Only non-terminating arms contribute to the post-construct allocation/reference snapshot. A construct with a final `default`/`else` arm is marked as terminating only when every valid arm terminates; without that final catch-all arm, the unmatched path remains a fallthrough alternative. Function-exit and loop-control paths continue to be recorded by their existing mechanisms.
+
+Regression cases were added for a bad return type in the second `select` arm and the second `scan` arm. The code and tests are committed, but execution and exact-head CI have not yet been verified; this item remains pending validation.
