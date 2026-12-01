@@ -257,3 +257,15 @@ The active `refactor/c-core-roadmap` branch contains three distinct thread desig
 - Direct outer-variable access from a thread block is rejected; explicit value capture records source declaration/scope metadata.
 - Existing tests cover payload-local halt cleanup without releasing the caller's outer allocation.
 - These checks do not define IPC ownership transfer and do not establish runtime thread synchronization. Those remain separate contracts.
+
+
+## Imported and extern ownership ABI boundary review (2026-12-01)
+
+- **Local body-bearing functions:** the explicit `->` allocation handoff path requires a direct `AST_FUNC_DECL` with a body and a hard-typed matching `area`/`zone` parameter. This is intentionally narrower than an ordinary typed call.
+- **Extern functions:** `semantic_validate_call_arguments` rejects allocation-derived handles/addresses across an `AST_EXTERN_DECL` boundary because no allocation-lifetime ABI contract is available. Safe references and callback contracts containing safe references are also rejected at this boundary.
+- **Imported functions:** `semantic_resolve_imported_call` reconstructs a temporary signature from the imported SemanticResult interface and runs the common argument validator. The reconstructed declaration has no body, so it cannot satisfy the current direct owning-parameter handoff rule. Allocation-derived handles are therefore not accepted as ordinary imported parameters.
+- **Returned ownership:** imported safe-reference returns are explicitly rejected when cross-module origin metadata is missing. The current import relation reconstruction does not expose an allocation-ownership return contract or an ownership mode for parameters; a returned pointer-like value must not be assumed to carry a tracked allocation identity.
+- **Assessment:** no bypass was confirmed in the inspected argument paths. The current behavior is conservative: cross-module ownership transfer is unavailable rather than implicitly borrowed or transferred.
+- **Decision:** do not extend `->` to extern/imported functions until the module interface and ABI define parameter ownership mode, returned allocation provenance, failure/partial-transfer behavior, and who releases the resource. This is a future ABI contract, not a reason to weaken current checks.
+- **Code locations:** `semantic.c` `semantic_validate_call_arguments` (around line 8091), `semantic_resolve_imported_call` (around line 8610), and the `AST_NEXUS_PIPE` direct body-bearing target validation.
+- **Review status:** coordinator source review only; no independent sign-off and no new tests or CI claimed.
