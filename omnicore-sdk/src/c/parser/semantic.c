@@ -8530,6 +8530,10 @@ static int semantic_run_function_allocation_effect_iteration(
     frame.parent = previous_exit;
     iteration->active_function_exit = &frame;
     iteration->current_function_slot = function_slot;
+    /* The function body is its own execution frame, not an enclosing lambda
+       or thread payload. Nested lambda/thread nodes establish their own marker. */
+    iteration->active_lambda = NULL;
+    iteration->active_thread_block = NULL;
     iteration->direct_self_call_seen = 0u;
 
     semantic_check(iteration, body);
