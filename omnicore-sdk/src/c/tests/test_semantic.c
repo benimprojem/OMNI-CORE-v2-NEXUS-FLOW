@@ -3237,7 +3237,7 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         check_source(zone_is_not_a_general_data_type, -1) &&
         check_source(owning_parameter_forwarded, 0) &&
         check_source(owning_area_to_any_rejected, 1) &&
-        check_source(owning_area_to_extern_rejected, 1) &&
+        check_source(owning_area_to_extern_rejected, -1) &&
         check_source(nested_call_is_not_ownership_transfer, 1) &&
         check_source(any_parameter_call, 1) &&
         check_source(any_inline_allocation_expression, 1) &&
