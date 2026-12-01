@@ -3103,6 +3103,7 @@ static int semantic_allocation_paths_compose_backedge_then_exit(
                 copy->origin = allocation->origin;
                 copy->function_depth = allocation->function_depth;
                 copy->scope_depth = allocation->scope_depth;
+                copy->memory_domain = allocation->memory_domain;
                 if (allocation_tail) allocation_tail->next = copy;
                 else candidate.allocations = copy;
                 allocation_tail = copy;
@@ -3173,6 +3174,7 @@ static int semantic_allocation_paths_compose_backedge_then_exit(
                 copy->origin = allocation->origin;
                 copy->function_depth = allocation->function_depth;
                 copy->scope_depth = allocation->scope_depth;
+                copy->memory_domain = allocation->memory_domain;
                 if (allocation_tail) allocation_tail->next = copy;
                 else candidate.allocations = copy;
                 allocation_tail = copy;
@@ -3324,6 +3326,7 @@ static int semantic_snapshot_allocations_clone(
         copy->origin = source->origin;
         copy->function_depth = source->function_depth;
         copy->scope_depth = source->scope_depth;
+        copy->memory_domain = source->memory_domain;
         if (tail) tail->next = copy;
         else head = copy;
         tail = copy;
@@ -5527,8 +5530,48 @@ static uint64_t semantic_find_allocation_expression_identity(
     return 0u;
 }
 
+static uint8_t semantic_memory_domain_from_type_name(
+    const char* type_name
+) {
+    while (type_name && type_name[0] == '!') ++type_name;
+    if (!type_name) return SEMANTIC_MEMORY_DOMAIN_NONE;
+    if (strcmp(type_name, "area") == 0) return SEMANTIC_MEMORY_DOMAIN_AREA;
+    if (strcmp(type_name, "zone") == 0) return SEMANTIC_MEMORY_DOMAIN_ZONE;
+    return SEMANTIC_MEMORY_DOMAIN_NONE;
+}
+
+static uint8_t semantic_memory_domain_from_allocation_node(
+    const ASTNode* origin
+) {
+    if (!origin) return SEMANTIC_MEMORY_DOMAIN_NONE;
+    if (origin->type == AST_AREA) return SEMANTIC_MEMORY_DOMAIN_AREA;
+    if (origin->type == AST_ZONE) return SEMANTIC_MEMORY_DOMAIN_ZONE;
+    return SEMANTIC_MEMORY_DOMAIN_NONE;
+}
+
+static uint8_t semantic_allocation_memory_domain(
+    const SemanticContext* ctx, uint64_t identity
+) {
+    const AllocationPathState* path;
+    uint8_t domain = SEMANTIC_MEMORY_DOMAIN_NONE;
+    if (!ctx || identity == 0u || !ctx->allocation_paths)
+        return SEMANTIC_MEMORY_DOMAIN_NONE;
+    for (path = ctx->allocation_paths; path; path = path->next) {
+        const ActiveAllocation* allocation;
+        for (allocation = path->allocations; allocation;
+             allocation = allocation->next)
+            if (allocation->identity == identity) break;
+        if (!allocation) return SEMANTIC_MEMORY_DOMAIN_NONE;
+        if (domain == SEMANTIC_MEMORY_DOMAIN_NONE)
+            domain = allocation->memory_domain;
+        else if (domain != allocation->memory_domain)
+            return SEMANTIC_MEMORY_DOMAIN_NONE;
+    }
+    return domain;
+}
+
 static uint64_t semantic_register_allocation(
-    SemanticContext* ctx, const ASTNode* origin
+    SemanticContext* ctx, const ASTNode* origin, uint8_t memory_domain
 ) {
     AllocationPathState* path;
     uint64_t identity;
@@ -5582,6 +5625,7 @@ static uint64_t semantic_register_allocation(
         entry->function_depth = ctx->function_depth;
         entry->scope_depth = (uint32_t)(
             ctx->current_depth < 0 ? 0 : ctx->current_depth);
+        entry->memory_domain = memory_domain;
         entry->next = path->allocations;
         path->allocations = entry;
     }
@@ -5603,7 +5647,9 @@ static uint64_t semantic_register_owned_parameter_allocation(
     AllocationPathState* path;
     uint64_t identity;
     if (!ctx || !parameter_slot || !parameter_node) return 0u;
-    identity = semantic_register_allocation(ctx, parameter_node);
+    identity = semantic_register_allocation(
+        ctx, parameter_node,
+        semantic_memory_domain_from_type_name(parameter_slot->type_name));
     if (identity == 0u) return 0u;
     parameter_slot->allocation_identity = identity;
     parameter_slot->allocation_is_base = 1u;
@@ -8173,6 +8219,10 @@ static void semantic_validate_call_arguments(
                     function_slot->declaration_node->type == AST_FUNC_DECL &&
                     ((ASTFuncDecl*)function_slot->declaration_node)->body != NULL &&
                     semantic_is_area_zone_type_name(expected_type) &&
+                    semantic_memory_domain_from_type_name(expected_type) ==
+                        semantic_allocation_memory_domain(
+                            ctx, semantic_expression_allocation_identity(
+                                ctx, argument_value)) &&
                     semantic_pipe_source_is_argument(
                         ctx->ownership_transfer_source, call_node) &&
                     argument_value && argument_value->type == AST_IDENTIFIER &&
@@ -8183,7 +8233,12 @@ static void semantic_validate_call_arguments(
                            ((ASTIdentifier*)ctx->ownership_transfer_source)->name) == 0;
                 if (!explicit_owner_transfer) {
                     report_error(ctx, argument, ERR_SEMANTIC_ARG_TYPE,
-                        "An allocation-derived handle/address may cross a typed parameter only through an explicit -> ownership transfer to an area/zone parameter.");
+                        semantic_memory_domain_from_type_name(expected_type) !=
+                            semantic_allocation_memory_domain(
+                                ctx, semantic_expression_allocation_identity(
+                                    ctx, argument_value))
+                            ? "Allocation memory domain does not match the receiving owning parameter (area and zone are distinct requests)."
+                            : "An allocation-derived handle/address may cross a typed parameter only through an explicit -> ownership transfer to an area/zone parameter.");
                 }
             }
             if (expected_type && semantic_type_is_any(ctx, expected_type) &&
@@ -14631,7 +14686,9 @@ static void semantic_check_node(
                 semantic_validate_allocation_intrinsic(ctx, node);
                 if (node->type == AST_AREA || node->type == AST_ZONE) {
                     if (ctx->error_count == allocation_error_baseline)
-                        (void)semantic_register_allocation(ctx, node);
+                        (void)semantic_register_allocation(
+                            ctx, node,
+                            semantic_memory_domain_from_allocation_node(node));
                 } else {
                     ASTNode* value = semantic_intrinsic_argument_value(call->args);
                     uint64_t identity = semantic_expression_allocation_identity(ctx, value);
