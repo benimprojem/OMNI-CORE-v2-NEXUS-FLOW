@@ -229,6 +229,7 @@ typedef struct {
     const ASTLambda* direct_lambda_call_target; /* Only this non-escaping lambda may borrow captures. */
     const ASTNode* ownership_transfer_source; /* Single explicit -> source authorized for an owning area/zone parameter. */
     const ASTNode* ownership_transfer_call; /* Exact direct call node authorized by the current -> flow. */
+    uint8_t validating_function_parameters; /* Allows area/zone only as owning parameter annotations. */
 } SemanticContext;
 
 OCC_API void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_file_path);
