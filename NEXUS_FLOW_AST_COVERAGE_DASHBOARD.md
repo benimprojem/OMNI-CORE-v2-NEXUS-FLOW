@@ -1,6 +1,6 @@
 # SEM-009 güncel doğrulama — 2026-12-01
 
-- Son doğrulanmış kod head'i `488eb6e1cf512c94f39f49e203cd165bd464b9ee`, exact-head GitHub Actions [46602382785](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46602382785): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı. Bu head'den sonraki değişiklikler dokümantasyon güncellemeleridir.
+- Son doğrulanmış kod head'i `e42c4dabb24788a6aab1e8d33b0335227f3df670`, exact-head GitHub Actions [46604593142](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46604593142): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı. Bu head'den sonraki değişiklikler dokümantasyon güncellemeleridir.
 - Doğrulanmış kod; tuple ownership transfer, forward relocation scope, execution-frame Halt cleanup, Zone/Area `<<` / `>>` Semantic kontrolleri ve F05 memory-domain handoff düzeltmesini içerir.
 - **SEM-009 henüz kapalı değil.** `SEM-009-F05` için callee ownership identity ve memory-domain handoff ilk dilimi uygulanıp CI'dan geçti; bağımsız adversarial inceleme ve kalan kabul kriterleri açık. Nested tuple/computed source kapsam dışıdır. Zone/Area all-or-nothing runtime aktarımı Semantic aşamasında garanti edilmiş değildir.
 - `m:` MUST sözleşmesi `LANG-MUST-001` olarak Semantic planına kaydedildi; SEM-009 kapandıktan sonra ele alınacak.
@@ -1650,3 +1650,6 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - OIR SEMANTIC_AST schema 1.5 carries the flags; codecs validate them, and artifact readers reject them in schemas 1.0–1.4.
 - Writer transports flags unchanged. This is a narrow interface compatibility extension, not completion of the OIR stage.
 - Actual AREA placement and ZONE shared-memory runtime support remain deferred to target/backend contracts.
+
+
+- SemanticResult → OIR SEMANTIC_AST schema 1.5 memory-domain annotation handoff exact code head e42c4dabb24788a6aab1e8d33b0335227f3df670; CI [46604593142](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46604593142) 5/5 passed.
