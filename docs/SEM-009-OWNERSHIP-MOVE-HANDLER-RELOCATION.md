@@ -539,4 +539,4 @@ These are coordinator findings and fixes, not independent-review sign-off. Indep
 - Added positive and negative recursive regressions: release through `alias_area` is accepted once, while releasing the original `global_area` again after the recursive call is rejected.
 - The preferred `release(addr(...))` syntax is used in these regressions.
 
-**Verification:** exact commit `04d7b2dfb271e83124939275d94474e379199941` passed all 74 Linux and Windows CTest tests, ASan/UBSan, and Valgrind; macOS remained queued. The duplicate-safe effect-member equality change is in `1e2109d6936668ca21aac46c6b4af10fdb4dc82a`; a fresh exact-head run is required for that final code state. Independent adversarial review remains outstanding, so A11 and SEM-009 remain IN_PROGRESS.
+**Verification:** exact branch head `cfab63c30e241ee8555e0ac8a2f6fb078820c8ee` (workflow run `46735906895`) passed all 74 Linux and Windows CTest tests, ASan/UBSan, and Valgrind. The macOS job remains queued. This head includes the duplicate-safe effect-member equality change and the recursive alias regressions. Independent adversarial review remains outstanding, so A11 and SEM-009 remain IN_PROGRESS.
