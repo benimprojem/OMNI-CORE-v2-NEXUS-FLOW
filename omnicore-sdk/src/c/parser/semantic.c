@@ -16553,7 +16553,10 @@ static int semantic_fork_clone_slots(
         copy->type_name = semantic_fork_strdup(fork, source->type_name);
         if (source->type_name && !copy->type_name) goto node_fail;
 
-        if (source->param_count < 0) goto node_fail;
+        if (source->param_count < 0) {
+            semantic_set_result_error(fork, SEMANTIC_RESULT_INVALID_DATA);
+            goto node_fail;
+        }
         if (source->param_types && source->param_count > 0) {
             copy->param_types = (char**)semantic_callocate(
                 fork, (size_t)source->param_count, sizeof(char*));
@@ -16644,12 +16647,18 @@ node_fail:
             if (original->borrowed_from) {
                 copy->borrowed_from = semantic_fork_map_slot(
                     source_head, head, original->borrowed_from);
-                if (!copy->borrowed_from) goto fail;
+                if (!copy->borrowed_from) {
+                    semantic_set_result_error(fork, SEMANTIC_RESULT_INVALID_DATA);
+                    goto fail;
+                }
             }
             if (original->borrow_origin) {
                 copy->borrow_origin = semantic_fork_map_slot(
                     source_head, head, original->borrow_origin);
-                if (!copy->borrow_origin) goto fail;
+                if (!copy->borrow_origin) {
+                    semantic_set_result_error(fork, SEMANTIC_RESULT_INVALID_DATA);
+                    goto fail;
+                }
             }
             for (original_origin = original->borrow_origins,
                  copied_origin = copy->borrow_origins;
@@ -16659,7 +16668,10 @@ node_fail:
                 if (original_origin->owner) {
                     copied_origin->owner = semantic_fork_map_slot(
                         source_head, head, original_origin->owner);
-                    if (!copied_origin->owner) goto fail;
+                    if (!copied_origin->owner) {
+                        semantic_set_result_error(fork, SEMANTIC_RESULT_INVALID_DATA);
+                        goto fail;
+                    }
                 }
             }
             if (copy->borrow_origins)
@@ -16871,14 +16883,23 @@ int semantic_context_fork(SemanticContext* source, SemanticContext* fork) {
 
     fork->current_function_slot = semantic_fork_map_slot(
         source->head, fork->head, source->current_function_slot);
-    if (source->current_function_slot && !fork->current_function_slot) goto fail;
+    if (source->current_function_slot && !fork->current_function_slot) {
+        semantic_set_result_error(fork, SEMANTIC_RESULT_INVALID_DATA);
+        goto fail;
+    }
     fork->assignment_borrow_guard_owner = semantic_fork_map_slot(
         source->head, fork->head, source->assignment_borrow_guard_owner);
     if (source->assignment_borrow_guard_owner &&
-        !fork->assignment_borrow_guard_owner) goto fail;
+        !fork->assignment_borrow_guard_owner) {
+        semantic_set_result_error(fork, SEMANTIC_RESULT_INVALID_DATA);
+        goto fail;
+    }
     fork->initializing_slot = semantic_fork_map_slot(
         source->head, fork->head, source->initializing_slot);
-    if (source->initializing_slot && !fork->initializing_slot) goto fail;
+    if (source->initializing_slot && !fork->initializing_slot) {
+        semantic_set_result_error(fork, SEMANTIC_RESULT_INVALID_DATA);
+        goto fail;
+    }
 
     for (original_block = source->thread_blocks,
          copied_block = fork->thread_blocks;
@@ -16888,7 +16909,10 @@ int semantic_context_fork(SemanticContext* source, SemanticContext* fork) {
         if (original_block == source->active_thread_block)
             fork->active_thread_block = copied_block;
     }
-    if (source->active_thread_block && !fork->active_thread_block) goto fail;
+    if (source->active_thread_block && !fork->active_thread_block) {
+        semantic_set_result_error(fork, SEMANTIC_RESULT_INVALID_DATA);
+        goto fail;
+    }
 
     /* Durable SemanticResult annotations and diagnostics are never speculative. */
     fork->diagnostics = NULL;
