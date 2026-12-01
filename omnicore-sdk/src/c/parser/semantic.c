@@ -79,6 +79,7 @@ void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_
     ctx->direct_lambda_call_target = NULL;
     ctx->ownership_transfer_source = NULL;
     ctx->ownership_transfer_call = NULL;
+    ctx->validating_function_parameters = 0u;
     ctx->next_borrow_identity = 0u;
     ctx->next_slot_identity = 0u;
     ctx->allocation_paths = NULL;
