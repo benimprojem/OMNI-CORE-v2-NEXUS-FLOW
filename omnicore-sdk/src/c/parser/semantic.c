@@ -7943,6 +7943,373 @@ capture_failure:
     return 0;
 }
 
+/* Cheap conservative prefilter: only direct identifier calls to this function
+   qualify. Nested functions/lambdas/threads are separate execution bodies. */
+static int semantic_ast_may_call_function_directly(
+    const ASTNode* nodes, const char* function_name, unsigned int depth
+) {
+    const ASTNode* node;
+    if (!nodes) return 0;
+    if (depth > 128u) return 1; /* Unknown depth: let the isolated pass decide. */
+    for (node = nodes; node; node = node->next) {
+        switch (node->type) {
+            case AST_FUNC_CALL: {
+                const ASTCall* call = (const ASTCall*)node;
+                if (call->callee && call->callee->type == AST_IDENTIFIER &&
+                    ((const ASTIdentifier*)call->callee)->name &&
+                    function_name &&
+                    strcmp(((const ASTIdentifier*)call->callee)->name,
+                           function_name) == 0) return 1;
+                if (semantic_ast_may_call_function_directly(
+                        call->callee, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        call->args, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_PROGRAM:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTProgram*)node)->declarations,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_BLOCK:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTBlock*)node)->statements,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_VAR_DECL: {
+                const ASTVarDecl* declaration = (const ASTVarDecl*)node;
+                if (semantic_ast_may_call_function_directly(
+                        declaration->initializer, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        declaration->inline_type, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        declaration->type_expr, function_name, depth + 1u))
+                    return 1;
+                break;
+            }
+            case AST_IF: {
+                const ASTIf* conditional = (const ASTIf*)node;
+                if (semantic_ast_may_call_function_directly(
+                        conditional->condition, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        conditional->then_branch, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        conditional->else_branch, function_name, depth + 1u))
+                    return 1;
+                break;
+            }
+            case AST_LOOP: {
+                const ASTLoop* loop = (const ASTLoop*)node;
+                if (semantic_ast_may_call_function_directly(
+                        loop->init, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        loop->condition, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        loop->increment, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        loop->body, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        loop->collection, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        loop->variable, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_BINARY_EXPR:
+            case AST_ASSIGNMENT: {
+                const ASTBinaryExpr* binary = (const ASTBinaryExpr*)node;
+                if (semantic_ast_may_call_function_directly(
+                        binary->left, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        binary->right, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_UNARY_EXPR:
+            case AST_POSTFIX_EXPR:
+            case AST_RETURN:
+            case AST_UNPACK: {
+                const ASTUnaryExpr* unary = (const ASTUnaryExpr*)node;
+                if (semantic_ast_may_call_function_directly(
+                        unary->operand, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_CAST: {
+                const ASTCast* cast = (const ASTCast*)node;
+                if (semantic_ast_may_call_function_directly(
+                        cast->value, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        cast->target_type, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_MEMBER_ACCESS:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTMemberAccess*)node)->object,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_INDEX_ACCESS: {
+                const ASTIndexAccess* access = (const ASTIndexAccess*)node;
+                if (semantic_ast_may_call_function_directly(
+                        access->target, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        access->index, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_TUPLE:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTTuple*)node)->elements,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_ARRAY_LITERAL:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTArrayLiteral*)node)->elements,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_STRUCT_LITERAL:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTStructLiteral*)node)->fields,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_STRUCT_FIELD_INIT:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTStructFieldInit*)node)->value,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_NEXUS_CAPTURE:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTNexusCapture*)node)->expr,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_NEXUS_PIPE:
+            case AST_NEXUS_FLOW: {
+                const ASTNexusFlow* flow = (const ASTNexusFlow*)node;
+                if (semantic_ast_may_call_function_directly(
+                        flow->left, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        flow->right, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        flow->catch_block, function_name, depth + 1u))
+                    return 1;
+                break;
+            }
+            case AST_NEXUS_LABEL:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTNexusLabel*)node)->statement,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_NEXUS_HALT:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTHalt*)node)->expr,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_NEXUS_INTENT:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTIntent*)node)->target,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_SELECT: {
+                const ASTSelect* selection = (const ASTSelect*)node;
+                if (semantic_ast_may_call_function_directly(
+                        selection->selector, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        selection->arms, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_SELECT_ARM: {
+                const ASTSelectArm* arm = (const ASTSelectArm*)node;
+                if (semantic_ast_may_call_function_directly(
+                        arm->pattern, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        arm->body, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_SCAN: {
+                const ASTScan* scan = (const ASTScan*)node;
+                if (semantic_ast_may_call_function_directly(
+                        scan->subject, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        scan->arms, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_SCAN_ARM: {
+                const ASTScanArm* arm = (const ASTScanArm*)node;
+                if (semantic_ast_may_call_function_directly(
+                        arm->pattern, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        arm->body, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_RELOCATE: {
+                const ASTRelocate* relocation = (const ASTRelocate*)node;
+                if (semantic_ast_may_call_function_directly(
+                        relocation->source, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        relocation->target, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_UNROLL: {
+                const ASTUnroll* unroll = (const ASTUnroll*)node;
+                if (semantic_ast_may_call_function_directly(
+                        unroll->count, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        unroll->loop, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_DEFER:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTDefer*)node)->body,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_ON_BLOCK:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTOnBlock*)node)->body,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_APPLY_RULES:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTApplyRules*)node)->args,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_RULESET_DECL:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTRulesetDecl*)node)->rules,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_RULE_BARRIER: {
+                const ASTRuleBarrier* rule = (const ASTRuleBarrier*)node;
+                if (semantic_ast_may_call_function_directly(
+                        rule->condition, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        rule->message, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_RULE_TRIGGER: {
+                const ASTRuleTrigger* rule = (const ASTRuleTrigger*)node;
+                if (semantic_ast_may_call_function_directly(
+                        rule->condition, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        rule->action, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_RULE_ALWAYS:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTRuleAlways*)node)->action,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_RULE_DEFAULT:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTRuleDefault*)node)->action,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_FASTEXEC_BLOCK:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTFastExecBlock*)node)->statements,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_NAMED_ARG:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTNamedArg*)node)->value,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_MUST_DECL:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTMustDecl*)node)->source,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_TYPE_EXPR: {
+                const ASTTypeExpr* type = (const ASTTypeExpr*)node;
+                if (semantic_ast_may_call_function_directly(
+                        type->child, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        type->params, function_name, depth + 1u) ||
+                    semantic_ast_may_call_function_directly(
+                        type->dimensions, function_name, depth + 1u)) return 1;
+                break;
+            }
+            case AST_ARRAY_TYPE:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTArrayType*)node)->dimensions,
+                        function_name, depth + 1u)) return 1;
+                break;
+            case AST_ARRAY_DIMENSION:
+                if (semantic_ast_may_call_function_directly(
+                        ((const ASTArrayDimension*)node)->length,
+                        function_name, depth + 1u)) return 1;
+                break;
+            /* Separate callable/execution scopes are solved when their own
+               declarations are analyzed, not as direct recursion of this body. */
+            case AST_FUNC_DECL:
+            case AST_EXTERN_DECL:
+            case AST_METHOD:
+            case AST_LAMBDA:
+            case AST_THREAD_BLOCK:
+            case AST_GROUP_DECL:
+            case AST_STRUCT_DECL:
+            case AST_ENUM_DECL:
+            case AST_UNION_DECL:
+            case AST_NEWTYPE_DECL:
+                break;
+            /* Intrinsic call-shaped nodes all store their operands in ASTCall. */
+            case AST_ECHO:
+            case AST_AREA:
+            case AST_ADDR:
+            case AST_LEN:
+            case AST_PEEK:
+            case AST_POKE:
+            case AST_INB:
+            case AST_OUTB:
+            case AST_IRQ:
+            case AST_INTR:
+            case AST_REG:
+            case AST_PRNT:
+            case AST_PRMT:
+            case AST_WRITE:
+            case AST_FWRITE:
+            case AST_TYPEOF:
+            case AST_SIZEOF:
+            case AST_IS_OK:
+            case AST_IS_ERR:
+            case AST_IS_SOME:
+            case AST_IS_NONE:
+            case AST_IS_NULL:
+            case AST_EXIT:
+            case AST_SWAP:
+            case AST_ZONE:
+            case AST_FREE:
+            case AST_ZONE_SYNC:
+            case AST_ZONE_VIEW:
+            case AST_ZONE_LOCK: {
+                const ASTCall* call = (const ASTCall*)node;
+                if (semantic_ast_may_call_function_directly(
+                        call->args, function_name, depth + 1u)) return 1;
+                break;
+            }
+            /* Known leaf nodes cannot contain a nested call. */
+            case AST_LITERAL:
+            case AST_IDENTIFIER:
+            case AST_BREAK:
+            case AST_CONTINUE:
+            case AST_NEXUS_JUMP:
+            case AST_NEXUS_HALT:
+            case AST_PATTERN_BINDING:
+            case AST_LAMBDA_CAPTURE:
+            case AST_VARIADIC_PARAM:
+            case AST_USE:
+            case AST_ASM_LABEL:
+            case AST_ASM_BLOCK:
+            case AST_PANIC:
+            case AST_DATE:
+            case AST_DATENOW:
+            case AST_TIME:
+            case AST_CLOCK:
+            case AST_BLOCK_HALT:
+                break;
+            default:
+                /* Unknown AST payload: conservatively run the isolated pass. */
+                return 1;
+        }
+    }
+    return 0;
+}
+
 static int semantic_allocation_has_active_borrows(
     const SemanticContext* ctx, uint64_t identity
 ) {
