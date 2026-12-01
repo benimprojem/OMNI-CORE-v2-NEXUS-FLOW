@@ -7101,13 +7101,13 @@ static int check_intrinsic_semantics(void) {
         "v:global_area = area(64); "
         "f:recursive_cleanup(depth!i32) { "
         "if (depth > 0) { recursive_cleanup(depth - 1); } "
-        "free(global_area); } "
+        "release(addr(global_area)); } "
         "f:main() { recursive_cleanup(1); }";
     const char* recursive_cleanup_releases_once =
         "v:global_area = area(64); "
         "f:recursive_cleanup(depth!i32) { "
         "if (depth > 0) { recursive_cleanup(depth - 1); } "
-        "els { free(global_area); } } "
+        "els { release(addr(global_area)); } } "
         "f:main() { recursive_cleanup(1); }";
     const char* function_analysis_does_not_commit_global_relocation =
         "v:global_a = area(64); v:global_b = area(32); free(global_b); "
