@@ -120,3 +120,6 @@ The following issues were found in a focused coordinator review and corrected. T
 - OIR SEMANTIC_AST schema is extended to 1.5 for these flags. The OIR codec accepts bits 2/3, rejects the combination of both, and the complete artifact reader rejects domain flags in schema 1.0–1.4 artifacts.
 - The OIR writer copies the annotation flags unchanged. This is a narrow cross-module compatibility extension, not completion of the broader OIR stage.
 - Target allocation/runtime implementation remains deferred. AREA is a placement preference; ZONE is an explicit shared-memory request and unsupported targets must not silently degrade it to private AREA.
+
+
+- Final code head for the SemanticResult/OIR schema-1.5 handoff: e42c4dabb24788a6aab1e8d33b0335227f3df670. Exact-head CI [46604593142](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46604593142) passed all five jobs (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind).
