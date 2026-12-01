@@ -107,4 +107,4 @@ Runtime/backend tasarımı şu kararları vermeden `<<` veya `>>` için atomik v
 - Bellek sıralaması (memory ordering) ve görünürlük garantisi.
 - Hedefin bu işlem için gerekli atomiklik seviyesini desteklememesi halinde hata davranışı.
 
-İlk tercih basit ve etkili bir all-or-nothing işlem modeli olmalıdır: işlem başarısızsa hedefte kısmi güncelleme bırakılmamalıdır. Bunun uygulanabilirliği ve maliyeti hedef/runtime katmanında doğrulanmalıdır. Bu karar kesinleşene kadar Semantic aşaması veri boyutu, senkronizasyon veya gerçek runtime atomikliği varmış gibi davranmaz.
+Kullanıcı kararı: Area ve Zone aktarımında all-or-nothing modeli kullanılacaktır. İşlem başarısız olursa hedefin önceki içeriği korunmalı; kısmi güncelleme bırakılmamalıdır. Bu, dil/runtime sözleşmesi için kesin tasarım kararıdır. Uygulama henüz tamamlanmamıştır: hedef/runtime katmanı veri boyutu, staging/commit veya eşdeğer rollback yöntemi, eşzamanlı erişim, memory ordering ve hata yollarını doğrulamalıdır. Semantic aşaması tek başına gerçek çalışma zamanı atomikliğini garanti etmez.
