@@ -11902,6 +11902,13 @@ static void semantic_check_node(
                                 sources_valid = 0;
                                 break;
                             }
+                            if (source_slot->allocation_identity != 0u) {
+                                report_error(ctx, current,
+                                    ERR_SEMANTIC_TYPE_MISMATCH,
+                                    "Allocation-backed handles cannot be moved through tuple success-flow until allocation-provenance tuple handoff is supported.");
+                                sources_valid = 0;
+                                break;
+                            }
                             for (previous = ((ASTTuple*)pipe->left)->elements;
                                  previous != current; previous = previous->next) {
                                 if (previous->type == AST_IDENTIFIER &&
