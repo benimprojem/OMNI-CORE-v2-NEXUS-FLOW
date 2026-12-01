@@ -269,3 +269,23 @@ The active `refactor/c-core-roadmap` branch contains three distinct thread desig
 - **Decision:** do not extend `->` to extern/imported functions until the module interface and ABI define parameter ownership mode, returned allocation provenance, failure/partial-transfer behavior, and who releases the resource. This is a future ABI contract, not a reason to weaken current checks.
 - **Code locations:** `semantic.c` `semantic_validate_call_arguments` (around line 8091), `semantic_resolve_imported_call` (around line 8610), and the `AST_NEXUS_PIPE` direct body-bearing target validation.
 - **Review status:** coordinator source review only; no independent sign-off and no new tests or CI claimed.
+
+
+## Callback/closure escape review A5 — relocation expression return (2026-12-01)
+
+- **Severity:** Medium — borrowed closure could escape its captured owner's lexical lifetime through an explicit relocation expression.
+- **Location:** `omnicore-sdk/src/c/parser/semantic.c`, `semantic_expression_contains_borrowed_closure` (around line 516), variable initializer closure-copy guard (around line 10483), and `AST_RETURN` validation (around line 13274).
+- **Reproduction before the fix:**
+  ```nxf
+  f:make() {
+      v:value!i32 = 1;
+      v:callback = f:[&value]() > value;
+      ret callback _> (escaped);
+  }
+  ```
+- **Finding:** The closure's reference-capture borrow was attached to its local binding. `AST_RELOCATE` transferred that borrow state to the new destination Handler, but the expression-level borrowed-closure detector did not traverse relocation nodes. Consequently the return guard could miss the newly relocated Handler and accept a closure whose captured owner belonged to the returning frame.
+- **Fix:** The detector now examines both source and destination of `AST_RELOCATE`. The ordinary variable-initializer copy guard explicitly exempts a direct relocation initializer so a lifetime-valid local move is not confused with a copy. Return/call/Handler escape checks still reject a relocated borrowed closure.
+- **Regression:** Added `stored_reference_capture_cannot_escape_by_relocation_return` to `omnicore-sdk/src/c/tests/test_semantic.c`; it expects a Semantic error.
+- **Code commit:** `41d17711a50d3d9b79acbfd91e67051cf2898dcb`.
+- **Test commit:** `9baef52b1ba98df625fedee34ecc5da835a2faac`.
+- **Verification:** No local C test execution is claimed. Exact-head CI for the test commit has not yet been verified. This is a coordinator finding/fix, not independent reviewer sign-off; SEM-009 remains IN_PROGRESS.
