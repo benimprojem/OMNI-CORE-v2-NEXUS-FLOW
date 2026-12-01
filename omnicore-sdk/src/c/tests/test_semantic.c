@@ -7109,6 +7109,18 @@ static int check_intrinsic_semantics(void) {
         "if (depth > 0) { recursive_cleanup(depth - 1); } "
         "els { release(addr(global_area)); } } "
         "f:main() { recursive_cleanup(1); }";
+    const char* recursive_alias_cleanup_releases_once =
+        "v:global_area = area(64); v:alias_area = global_area; "
+        "f:recursive_cleanup(depth!i32) { "
+        "if (depth > 0) { recursive_cleanup(depth - 1); } "
+        "els { release(addr(alias_area)); } } "
+        "f:main() { recursive_cleanup(1); }";
+    const char* recursive_alias_cleanup_releases_twice =
+        "v:global_area = area(64); v:alias_area = global_area; "
+        "f:recursive_cleanup(depth!i32) { "
+        "if (depth > 0) { recursive_cleanup(depth - 1); } "
+        "els { release(addr(alias_area)); } } "
+        "f:main() { recursive_cleanup(1); release(addr(global_area)); }";
     const char* function_analysis_does_not_commit_global_relocation =
         "v:global_a = area(64); v:global_b = area(32); free(global_b); "
         "f:move() { v:moved = global_a _> global_b; } "
@@ -7233,6 +7245,8 @@ static int check_intrinsic_semantics(void) {
         check_source(nested_function_return_effect_stays_conditional, -1) &&
         check_source(recursive_cleanup_releases_twice, -1) &&
         check_source(recursive_cleanup_releases_once, 0) &&
+        check_source(recursive_alias_cleanup_releases_once, 0) &&
+        check_source(recursive_alias_cleanup_releases_twice, -1) &&
         check_source(function_analysis_does_not_commit_global_relocation, 0) &&
         check_source(local_allocation_cannot_escape_to_outer_binding, 1) &&
         check_source(function_local_allocation_cannot_escape_to_global, 1) &&
