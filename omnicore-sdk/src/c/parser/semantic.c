@@ -13409,6 +13409,8 @@ static void semantic_check_node(
             int errors_before_return_type = ctx->error_count;
             const ASTNode* previous_validating_function_parameters =
                 ctx->validating_function_parameters;
+            uint8_t previous_direct_self_call_seen =
+                ctx->direct_self_call_seen;
             SemanticReferenceInitSnapshot function_entry_state = {0};
             int function_entry_state_captured = 0;
             if ((!function_name || !*function_name) &&
@@ -13772,7 +13774,18 @@ static void semantic_check_node(
                     function_exit_frame.parent = previous_function_exit;
                     ctx->active_function_exit = &function_exit_frame;
                     ctx->current_function_slot = function_slot;
+                    ctx->direct_self_call_seen = 0u;
+                    if (node->type == AST_FUNC_DECL &&
+                        function_entry_state_captured) {
+                        (void)semantic_solve_direct_recursive_allocation_effects(
+                            ctx, function_slot, node, func->body,
+                            function_entry_state.allocation_paths);
+                    }
+                    /* The durable body pass is still the sole producer of
+                       SemanticResult annotations and user diagnostics. */
+                    ctx->direct_self_call_seen = 0u;
                     semantic_check(ctx, func->body);
+                    ctx->direct_self_call_seen = previous_direct_self_call_seen;
                     if (!ctx->control_flow_terminated)
                         semantic_check_function_allocations_closed(
                             ctx, (uint32_t)ctx->function_depth);
