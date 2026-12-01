@@ -2154,6 +2154,17 @@ static int check_shift_operator_semantics(void) {
     const char* valid_zone_write =
         "f:main() { v:source!u8 = 7; v:shared = zone(8); "
         "source >> shared; release(addr(shared)); }";
+    const char* valid_zone_read =
+        "f:main() { v:source!u8 = 0; v:shared = zone(8); "
+        "source << shared; release(addr(shared)); }";
+    const char* valid_area_write =
+        "f:main() { v:source!u8 = 7; v:memory = area(8); "
+        "source >> memory; release(addr(memory)); }";
+    const char* valid_area_zone_atomic_access_roundtrip =
+        "f:main() { v:area_memory = area(8); v:zone_memory = zone(8); "
+        "v:value!u8 = 0; value << area_memory; value >> zone_memory; "
+        "value << zone_memory; value >> area_memory; "
+        "release(addr(area_memory)); release(addr(zone_memory)); }";
     const char* invalid_read_without_handle =
         "f:main() { v:source!u8 = 0; source << 7; }";
     const char* invalid_write_without_handle =
@@ -2173,7 +2184,10 @@ static int check_shift_operator_semantics(void) {
         check_source(invalid_raw_byte_shift, 1) &&
         check_source(invalid_byte_block_shift, 1) &&
         check_source(valid_area_read, 0) &&
+        check_source(valid_zone_read, 0) &&
+        check_source(valid_area_write, 0) &&
         check_source(valid_zone_write, 0) &&
+        check_source(valid_area_zone_atomic_access_roundtrip, 0) &&
         check_source(invalid_read_without_handle, 1) &&
         check_source(invalid_write_without_handle, 1) &&
         check_source(invalid_read_target, 1) &&
