@@ -8001,12 +8001,41 @@ static int semantic_capture_function_allocation_alternatives(
             goto capture_failure;
         }
         for (target = ctx->head; target; target = target->next) {
+            const Slot* candidate;
             uint64_t identity = target->allocation_identity;
+            int canonical_target = 1;
             if (target->semantic_identity == 0u || identity == 0u ||
+                !target->allocation_is_base ||
                 target->function_depth >= ctx->function_depth ||
                 !semantic_allocation_paths_contain(entry_paths, identity) ||
                 semantic_allocation_path_contains(exit_path, identity))
                 continue;
+
+            /*
+             * Several visible bindings may alias one allocation identity.
+             * A function summary must carry one stable owner Slot per resource,
+             * otherwise applying the same release once per alias would consume
+             * the allocation repeatedly. Prefer the binding with the longest
+             * lifetime, then the oldest stable Slot identity.
+             */
+            for (candidate = ctx->head; candidate; candidate = candidate->next) {
+                if (candidate == target ||
+                    candidate->allocation_identity != identity ||
+                    !candidate->allocation_is_base ||
+                    candidate->semantic_identity == 0u ||
+                    candidate->function_depth >= ctx->function_depth)
+                    continue;
+                if (candidate->function_depth < target->function_depth ||
+                    (candidate->function_depth == target->function_depth &&
+                     candidate->depth < target->depth) ||
+                    (candidate->function_depth == target->function_depth &&
+                     candidate->depth == target->depth &&
+                     candidate->semantic_identity < target->semantic_identity)) {
+                    canonical_target = 0;
+                    break;
+                }
+            }
+            if (!canonical_target) continue;
             if (!semantic_function_allocation_alternative_add_effect(
                     ctx, alternative, target->semantic_identity, NULL)) {
                 semantic_function_allocation_alternatives_destroy(alternative);
