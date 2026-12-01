@@ -1,6 +1,6 @@
 # SEM-009 — Ownership, Move/Copy, Handler and Relocation
 
-**Status:** IN_PROGRESS — first success-flow ownership transfer increment implemented; exact-head CI pending.
+**Status:** IN_PROGRESS — F05 owning-parameter handoff slice implemented and exact code-head CI passed; broader SEM-009 closure remains open.
 **Branch:** `refactor/c-core-roadmap`
 
 ## Existing verified foundations
@@ -64,7 +64,7 @@ Regression coverage includes statement Halt and block-end Halt with resources in
 - A failed target/argument validation leaves the caller's allocation active and usable. -> cannot consume an allocation-backed source unless that same source is passed exactly once as a direct argument to the target call.
 - Regressions cover area and zone release, chained function-to-function forwarding, missing cleanup, ordinary-call rejection, caller use-after-transfer, any/extern rejection, and nested-call rejection.
 - Scope: this increment supports one identifier-backed allocation source per -> target call. Allocation-backed tuple transfer, computed sources, imported/extern ownership contracts, callback retention and runtime destruction remain outside this slice.
-- Exact implementation head: bdb3d7681e6719f8e0f8ca42d7442f95034f0151. CI run 46585738217 was in progress at this checkpoint; do not mark SEM-009-F05 or SEM-009 closed until the exact final documentation head passes all five jobs.
+- Exact implementation head: bdb3d7681e6719f8e0f8ca42d7442f95034f0151. Exact-head CI run [46585738217](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46585738217) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. This verifies the F05 implementation/test head, not the full SEM-009 task.
 
 ## Remaining SEM-009 work
 
