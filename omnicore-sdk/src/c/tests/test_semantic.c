@@ -7430,10 +7430,185 @@ static int check_nested_loop_release_history_oom(void) {
     return ok;
 }
 
+
+static int check_semantic_context_fork_isolation(void) {
+    SemanticContext source;
+    SemanticContext fork;
+    Slot* owner;
+    Slot* borrower;
+    FieldInfo* field;
+    SemanticFunctionAllocationAlternative* alternative;
+    SemanticFunctionAllocationEffect* effect;
+    BorrowOrigin* origin;
+    AllocationPathState* path;
+    ActiveAllocation* active;
+    ReleasedAllocation* released;
+    SemanticTypeName* type_name;
+    ThreadBlockEntry* thread_block;
+    ThreadBlockCapture* capture;
+    uint32_t allocation_count = 0u;
+    uint32_t fail_at;
+    int ok = 1;
+
+    semantic_init(&source, "semantic-context-fork.nxf", NULL);
+    owner = (Slot*)calloc(1u, sizeof(*owner));
+    borrower = (Slot*)calloc(1u, sizeof(*borrower));
+    if (!owner || !borrower) { free(owner); free(borrower); semantic_destroy(&source); return 0; }
+    owner->name = semantic_test_copy_text("owner");
+    owner->type_name = semantic_test_copy_text("i32");
+    owner->semantic_identity = 11u;
+    owner->shared_borrow_count = 1u;
+    owner->param_count = 1;
+    owner->param_types = (char**)calloc(1u, sizeof(char*));
+    if (owner->param_types) owner->param_types[0] = semantic_test_copy_text("i32");
+    field = (FieldInfo*)calloc(1u, sizeof(*field));
+    if (field) {
+        field->name = semantic_test_copy_text("member");
+        field->type_name = semantic_test_copy_text("u32");
+        owner->fields = field;
+    }
+    alternative = (SemanticFunctionAllocationAlternative*)calloc(1u, sizeof(*alternative));
+    effect = (SemanticFunctionAllocationEffect*)calloc(1u, sizeof(*effect));
+    if (alternative && effect) {
+        effect->target_slot_identity = 11u;
+        alternative->effects = effect;
+        owner->allocation_alternatives = alternative;
+    } else {
+        free(alternative);
+        free(effect);
+    }
+
+    borrower->name = semantic_test_copy_text("alias");
+    borrower->type_name = semantic_test_copy_text("&i32");
+    borrower->borrow_identity = 22u;
+    borrower->borrow_kind = 1u;
+    borrower->borrowed_from = owner;
+    borrower->borrow_origin = owner;
+    origin = (BorrowOrigin*)calloc(1u, sizeof(*origin));
+    if (origin) {
+        origin->owner = owner;
+        origin->borrower_identity = 22u;
+        origin->kind = 1u;
+        origin->path = semantic_test_copy_text("member");
+        borrower->borrow_origins = origin;
+        borrower->borrow_path = origin->path;
+    }
+
+    owner->next = borrower;
+    source.head = owner;
+    source.current_function_slot = owner;
+    source.assignment_borrow_guard_owner = owner;
+    source.initializing_slot = borrower;
+
+    path = (AllocationPathState*)calloc(1u, sizeof(*path));
+    active = (ActiveAllocation*)calloc(1u, sizeof(*active));
+    released = (ReleasedAllocation*)calloc(1u, sizeof(*released));
+    if (path && active && released) {
+        active->identity = 44u;
+        active->memory_domain = SEMANTIC_MEMORY_DOMAIN_AREA;
+        path->allocations = active;
+        released->identity = 33u;
+        path->releases = released;
+        source.allocation_paths = path;
+    } else {
+        free(path); free(active); free(released);
+    }
+
+    type_name = (SemanticTypeName*)calloc(1u, sizeof(*type_name));
+    if (type_name) {
+        type_name->name = semantic_test_copy_text("&interned");
+        source.expression_type_names = type_name;
+        source.current_func_return_type = type_name->name;
+        source.current_method_receiver_type = type_name->name;
+    }
+    thread_block = (ThreadBlockEntry*)calloc(1u, sizeof(*thread_block));
+    capture = (ThreadBlockCapture*)calloc(1u, sizeof(*capture));
+    if (thread_block && capture) {
+        thread_block->name = semantic_test_copy_text("payload");
+        capture->name = semantic_test_copy_text("captured");
+        capture->type_name = semantic_test_copy_text("i32");
+        thread_block->captures = capture;
+        thread_block->capture_tail = capture;
+        thread_block->capture_count = 1u;
+        source.thread_blocks = thread_block;
+        source.thread_block_tail = thread_block;
+        source.active_thread_block = thread_block;
+    } else {
+        free(thread_block); free(capture);
+    }
+
+    if (!owner->name || !owner->type_name || !owner->param_types ||
+        !owner->param_types[0] || !field || !field->name || !field->type_name ||
+        !alternative || !effect || !borrower->name || !borrower->type_name ||
+        !origin || !origin->path || !source.allocation_paths ||
+        !source.expression_type_names || !source.thread_blocks ||
+        !source.thread_blocks->captures) {
+        semantic_destroy(&source);
+        return 0;
+    }
+
+    semantic_test_fail_allocation_at(&source, UINT32_MAX);
+    if (!semantic_context_fork(&source, &fork)) {
+        semantic_destroy(&source);
+        return 0;
+    }
+    allocation_count = semantic_test_get_allocation_attempts(&fork);
+    {
+        Slot* copied_owner = fork.head;
+        Slot* copied_borrower = copied_owner ? copied_owner->next : NULL;
+        if (!copied_owner || !copied_borrower ||
+            copied_owner == owner || copied_borrower == borrower ||
+            !copied_owner->fork_owned || !copied_borrower->fork_owned ||
+            strcmp(copied_owner->name, owner->name) != 0 ||
+            copied_owner->param_types == owner->param_types ||
+            copied_owner->fields == owner->fields ||
+            copied_owner->allocation_alternatives == owner->allocation_alternatives ||
+            copied_borrower->borrowed_from != copied_owner ||
+            copied_borrower->borrow_origin != copied_owner ||
+            !copied_borrower->borrow_origins ||
+            copied_borrower->borrow_origins->owner != copied_owner ||
+            copied_borrower->borrow_path != copied_borrower->borrow_origins->path ||
+            fork.current_function_slot != copied_owner ||
+            fork.assignment_borrow_guard_owner != copied_owner ||
+            fork.initializing_slot != copied_borrower ||
+            !fork.allocation_paths ||
+            fork.allocation_paths == source.allocation_paths ||
+            !fork.expression_type_names ||
+            fork.expression_type_names == source.expression_type_names ||
+            fork.current_func_return_type != fork.expression_type_names->name ||
+            fork.current_method_receiver_type != fork.expression_type_names->name ||
+            !fork.thread_blocks || fork.thread_blocks == source.thread_blocks ||
+            fork.active_thread_block != fork.thread_blocks ||
+            !fork.thread_blocks->captures) ok = 0;
+        if (copied_owner && copied_owner->name) copied_owner->name[0] = 'X';
+        if (strcmp(owner->name, "owner") != 0) ok = 0;
+    }
+    semantic_context_fork_destroy(&fork);
+
+    for (fail_at = 1u; ok && fail_at <= allocation_count; ++fail_at) {
+        semantic_test_fail_allocation_at(&source, fail_at);
+        if (semantic_context_fork(&source, &fork)) {
+            semantic_context_fork_destroy(&fork);
+            ok = 0;
+            break;
+        }
+        if (semantic_test_get_allocation_attempts(&fork) < fail_at ||
+            fork.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY) ok = 0;
+    }
+    semantic_test_fail_allocation_at(&source, 0u);
+    if (!ok) fprintf(stderr, "SemanticContext fork isolation/OOM checks failed.\n");
+    semantic_destroy(&source);
+    return ok;
+}
+
 int main(int argc, char** argv) {
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
+    if (!check_semantic_context_fork_isolation()) {
+        fprintf(stderr, "SemanticContext fork isolation checks failed.\n");
+        return 1;
+    }
     if (!check_memory_domain_diagnostic_localization()) {
         fprintf(stderr, "Area/zone diagnostic localization checks failed.\\n");
         return 1;
