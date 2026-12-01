@@ -15715,9 +15715,21 @@ static void semantic_check_node(
                             if (active &&
                                 active->function_depth < ctx->function_depth) {
                                 Slot* freed_binding = NULL;
-                                if (value && value->type == AST_IDENTIFIER) {
+                                ASTNode* freed_binding_expression = value;
+                                /* release(addr(name)) is the preferred spelling
+                                   of a direct base-allocation release. It is
+                                   equivalent here to free(name), but computed
+                                   projections remain unsupported. */
+                                if (freed_binding_expression &&
+                                    freed_binding_expression->type == AST_ADDR) {
+                                    freed_binding_expression =
+                                        semantic_intrinsic_argument_value(
+                                            ((ASTCall*)freed_binding_expression)->args);
+                                }
+                                if (freed_binding_expression &&
+                                    freed_binding_expression->type == AST_IDENTIFIER) {
                                     freed_binding = find_slot(
-                                        ctx, ((ASTIdentifier*)value)->name);
+                                        ctx, ((ASTIdentifier*)freed_binding_expression)->name);
                                 }
                                 if (!ctx->current_function_slot ||
                                     !freed_binding ||
