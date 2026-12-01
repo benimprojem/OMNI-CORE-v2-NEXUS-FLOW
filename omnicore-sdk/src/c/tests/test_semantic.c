@@ -3268,6 +3268,10 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "struct:BadArea { v:memory!area }";
     const char* zone_is_not_a_struct_field_type =
         "struct:BadZone { v:memory!zone }";
+    const char* area_is_not_a_newtype_target =
+        "nt:AreaHandle = area;";
+    const char* zone_is_not_a_newtype_target =
+        "nt:ZoneHandle = zone;";
     const char* soft_area_parameter_is_not_owning =
         "f:consume(value:area) { release(addr(value)); } "
         "f:main() { v:handle = area(16); handle -> consume(handle); free(handle); }";
@@ -3319,6 +3323,8 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         check_source(zone_is_not_a_return_type, -1) &&
         check_source(area_is_not_a_struct_field_type, -1) &&
         check_source(zone_is_not_a_struct_field_type, -1) &&
+        check_source(area_is_not_a_newtype_target, -1) &&
+        check_source(zone_is_not_a_newtype_target, -1) &&
         check_source(zone_is_not_a_general_data_type, -1) &&
         check_source(soft_area_parameter_is_not_owning, -1) &&
         check_source(soft_zone_parameter_is_not_owning, -1) &&
