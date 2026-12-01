@@ -8213,6 +8213,11 @@ static void semantic_validate_call_arguments(
                   parameter_index >= (uint32_t)function_slot->param_count) &&
                 semantic_expression_contains_allocation_handle(
                     ctx, argument_value)) {
+                uint8_t expected_domain =
+                    semantic_memory_domain_from_type_name(expected_type);
+                uint8_t actual_domain = semantic_allocation_memory_domain(
+                    ctx, semantic_expression_allocation_identity(
+                        ctx, argument_value));
                 int explicit_owner_transfer =
                     ctx->ownership_transfer_source != NULL &&
                     ctx->ownership_transfer_call == call_node &&
@@ -8220,10 +8225,7 @@ static void semantic_validate_call_arguments(
                     function_slot->declaration_node->type == AST_FUNC_DECL &&
                     ((ASTFuncDecl*)function_slot->declaration_node)->body != NULL &&
                     semantic_is_area_zone_type_name(expected_type) &&
-                    semantic_memory_domain_from_type_name(expected_type) ==
-                        semantic_allocation_memory_domain(
-                            ctx, semantic_expression_allocation_identity(
-                                ctx, argument_value)) &&
+                    expected_domain == actual_domain &&
                     semantic_pipe_source_is_argument(
                         ctx->ownership_transfer_source, call_node) &&
                     argument_value && argument_value->type == AST_IDENTIFIER &&
@@ -8232,14 +8234,16 @@ static void semantic_validate_call_arguments(
                     ((ASTIdentifier*)ctx->ownership_transfer_source)->name &&
                     strcmp(((ASTIdentifier*)argument_value)->name,
                            ((ASTIdentifier*)ctx->ownership_transfer_source)->name) == 0;
-                if (!explicit_owner_transfer) {
+                /* A known area/zone mismatch is diagnosed by the ordinary
+                   argument type checker below. Avoid emitting a second,
+                   redundant ownership-boundary error for the same mismatch. */
+                int known_domain_mismatch =
+                    expected_domain != SEMANTIC_MEMORY_DOMAIN_NONE &&
+                    actual_domain != SEMANTIC_MEMORY_DOMAIN_NONE &&
+                    expected_domain != actual_domain;
+                if (!explicit_owner_transfer && !known_domain_mismatch) {
                     report_error(ctx, argument, ERR_SEMANTIC_ARG_TYPE,
-                        semantic_memory_domain_from_type_name(expected_type) !=
-                            semantic_allocation_memory_domain(
-                                ctx, semantic_expression_allocation_identity(
-                                    ctx, argument_value))
-                            ? "Allocation memory domain does not match the receiving owning parameter (area and zone are distinct requests)."
-                            : "An allocation-derived handle/address may cross a typed parameter only through an explicit -> ownership transfer to an area/zone parameter.");
+                        "An allocation-derived handle/address may cross a typed parameter only through an explicit -> ownership transfer to a matching area/zone parameter.");
                 }
             }
             if (expected_type && semantic_type_is_any(ctx, expected_type) &&
