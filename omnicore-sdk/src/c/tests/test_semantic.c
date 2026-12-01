@@ -7438,7 +7438,8 @@ static int check_semantic_context_fork_restores_ast_annotations(void) {
         "semantic-fork-ast.nxf",
         (const uint8_t*)source_text, strlen(source_text));
     ASTProgram* program;
-    ASTFuncDecl* function;
+    ASTFuncDecl* function = NULL;
+    ASTNode* declaration;
     ASTBlock* body;
     ASTEnumDecl* enumeration;
     ASTEnumVariant* first;
@@ -7452,9 +7453,13 @@ static int check_semantic_context_fork_restores_ast_annotations(void) {
         return 0;
     }
     program = (ASTProgram*)parser->ast_root;
-    function = program->declarations &&
-        program->declarations->type == AST_FUNC_DECL
-        ? (ASTFuncDecl*)program->declarations : NULL;
+    for (declaration = program->declarations; declaration;
+         declaration = declaration->next) {
+        if (declaration->type == AST_FUNC_DECL) {
+            function = (ASTFuncDecl*)declaration;
+            break;
+        }
+    }
     body = function && function->body &&
         function->body->type == AST_BLOCK
         ? (ASTBlock*)function->body : NULL;
@@ -7476,7 +7481,7 @@ static int check_semantic_context_fork_restores_ast_annotations(void) {
         return 0;
     }
     semantic_check(&fork, (ASTNode*)enumeration);
-    if (!first->has_resolved_discriminant) ok = 0;
+    if (fork.error_count != 0 || !first->has_resolved_discriminant) ok = 0;
     semantic_context_fork_destroy(&fork);
     if (first->has_resolved_discriminant ||
         first->discriminant_value != 0) ok = 0;
