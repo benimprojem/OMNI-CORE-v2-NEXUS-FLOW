@@ -881,6 +881,13 @@ static int check_handler_capture_semantics(void) {
     const char* relocated_handler_can_stream_from_new_owner =
         "f:process(value!i32) {} f:main() { (hand) <- 7; "
         "hand _> (next); (next) -> process(next); }";
+    const char* consumed_handler_can_be_reinitialized_by_relocation =
+        "f:process(value!i32) {} f:main() { (hand) <- 1; "
+        "(hand) -> process(hand); (replacement) <- 2; "
+        "replacement _> hand; hand -> process(hand); }";
+    const char* handler_relocation_cannot_overwrite_live_allocation =
+        "f:main() { (old) <- area(64); (next) <- area(32); "
+        "next _> old; free(next); free(old); }";
     const char* tuple_sources_transfer_together =
         "f:process(left!i32,right!i32) {} "
         "f:main() { v:left!i32 = 1; v:right!i32 = 2; "
@@ -934,6 +941,8 @@ static int check_handler_capture_semantics(void) {
         check_source(alternative_branch_keeps_its_own_source_state, 0) &&
         check_source(flow_move_on_one_path_blocks_use_after_join, 1) &&
         check_source(relocated_handler_can_stream_from_new_owner, 0) &&
+        check_source(consumed_handler_can_be_reinitialized_by_relocation, 0) &&
+        check_source(handler_relocation_cannot_overwrite_live_allocation, 1) &&
         check_source(tuple_sources_transfer_together, 0) &&
         check_source(tuple_sources_cannot_be_reused_after_transfer, 1) &&
         check_source(duplicate_tuple_source_is_rejected, 1) &&
@@ -6876,6 +6885,8 @@ static int check_intrinsic_semantics(void) {
     const char* allocation_release_invalidates_all_aliases =
         "f:main() { v:a = area(64); v:p = addr(a); "
         "release(addr(a)); echo(p); }";
+    const char* allocation_release_cannot_be_repeated =
+        "f:main() { v:a = area(64); release(addr(a)); release(addr(a)); }";
     const char* allocation_return_escape_rejected =
         "f:make() { v:a = area(64); ret addr(a); }";
     const char* allocation_double_free =
@@ -7127,6 +7138,7 @@ static int check_intrinsic_semantics(void) {
         check_source(allocation_release_invalid_interior_address, 1) &&
         check_source(allocation_release_invalid_untracked_address, 1) &&
         check_source(allocation_release_invalidates_all_aliases, 1) &&
+        check_source(allocation_release_cannot_be_repeated, 1) &&
         check_source(allocation_return_escape_rejected, 2) &&
         check_source(allocation_double_free, 1) &&
         check_source(allocation_branch_release_is_not_live_after_join, -1) &&
