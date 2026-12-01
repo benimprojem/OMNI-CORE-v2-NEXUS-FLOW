@@ -1611,3 +1611,12 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - Hedef kullanım: bağlılıkla gelen dosya/kaynak varlığı ve değişkenin gösterdiği zorunlu verinin mevcutluğunu doğrulamak.
 - `use` modül import/dependency graph sorumluluğunu korur; `m:` genel required resource/data kontrolüdür.
 - Mevcut AST/Semantic/OIR kodu `m:` önekini immutable value olarak yorumluyor. LANG-MUST-001 kapsamında kontrollü AST/OIR migration gereklidir; bu özellik henüz uygulanmış değildir.
+
+
+### SEM-009-F05 — owning allocation handoff checkpoint (2026-12-01)
+
+- Added callee-frame symbolic allocation identities for typed area/zone parameters. These identities are separate from the caller snapshot and are checked on both explicit return and normal fallthrough.
+- -> may pass an allocation-backed source only as the exact, single direct argument to a body-bearing function's typed area/zone parameter. Ordinary calls, any, extern, variadic and nested-call paths remain rejected.
+- A successful handoff removes the allocation from all caller feasible paths without recording a free; the old source binding becomes moved. Failed validation preserves caller ownership.
+- Added tests for area/zone, nested function forwarding, missing cleanup, caller use-after-transfer, normal-call rejection, any/extern, and nested-call rejection.
+- Latest code checkpoint bdb3d7681e6719f8e0f8ca42d7442f95034f0151; exact-head CI run [46585738217](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46585738217) was pending when this entry was written. This does not close SEM-009.
