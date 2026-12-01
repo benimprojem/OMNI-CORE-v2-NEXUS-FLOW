@@ -1,7 +1,7 @@
 # SEM-009 güncel doğrulama — 2026-12-01
 
-- Branch head `324b0f428fdb78db8b3142874ea6c45ab13c0f95`, GitHub Actions [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı.
-- Bu head; tuple ownership transfer, forward relocation scope, execution-frame Halt cleanup ve Zone/Area `<<` / `>>` Semantic kontrollerini içerir.
+- Son doğrulanmış kod head'i `c12bef25ab9b873f14820a6c061f2732fbc064ce`, exact-head GitHub Actions [46601177253](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46601177253): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı. Bu head'den sonraki değişiklikler dokümantasyon güncellemeleridir.
+- Doğrulanmış kod; tuple ownership transfer, forward relocation scope, execution-frame Halt cleanup, Zone/Area `<<` / `>>` Semantic kontrolleri ve F05 memory-domain handoff düzeltmesini içerir.
 - **SEM-009 henüz kapalı değil.** `SEM-009-F05` için callee ownership identity ve memory-domain handoff ilk dilimi uygulanıp CI'dan geçti; bağımsız adversarial inceleme ve kalan kabul kriterleri açık. Nested tuple/computed source kapsam dışıdır. Zone/Area all-or-nothing runtime aktarımı Semantic aşamasında garanti edilmiş değildir.
 - `m:` MUST sözleşmesi `LANG-MUST-001` olarak Semantic planına kaydedildi; SEM-009 kapandıktan sonra ele alınacak.
 
