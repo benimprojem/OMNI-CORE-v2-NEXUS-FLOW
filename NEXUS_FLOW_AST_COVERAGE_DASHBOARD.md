@@ -1620,3 +1620,14 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - A successful handoff removes the allocation from all caller feasible paths without recording a free; the old source binding becomes moved. Failed validation preserves caller ownership.
 - Added tests for area/zone, nested function forwarding, missing cleanup, caller use-after-transfer, normal-call rejection, any/extern, and nested-call rejection.
 - Latest code checkpoint bdb3d7681e6719f8e0f8ca42d7442f95034f0151; exact-head CI run [46585738217](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46585738217) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. This verifies the F05 implementation slice only; SEM-009 remains IN_PROGRESS.
+
+
+### SEM-009-F05 — Area/Zone memory-domain correction (2026-12-01)
+
+- `area` and `zone` are allocation memory-domain requests, not general source data types. `value!area` / `value!zone` are owning-parameter annotations only.
+- `area(size)` requests dynamic allocation with a local/processor-near placement preference; actual placement remains subject to CPU, OS, allocator and runtime policy. No cache/NUMA/physical locality guarantee is made.
+- `zone(size)` explicitly requests shared memory. Its real backend/runtime ABI, target support matrix, synchronization, view, lock, process-sharing and memory-order behavior are deferred. Unsupported targets must fail explicitly rather than silently use private area memory.
+- Active allocation records now carry a separate memory-domain field. Snapshots, loop path construction and path equality preserve it. Owning `->` handoff rejects area/zone mismatches before moving caller ownership.
+- Tests cover both mismatch directions and reject area/zone in ordinary type positions. Same-domain owning parameter release/forwarding regressions remain passing.
+- Exact code head: `c12bef25ab9b873f14820a6c061f2732fbc064ce`; CI [46601177253](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46601177253) passed 5/5 (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind).
+- F05 is not closed until independent adversarial review is recorded. SEM-009 remains IN_PROGRESS.
