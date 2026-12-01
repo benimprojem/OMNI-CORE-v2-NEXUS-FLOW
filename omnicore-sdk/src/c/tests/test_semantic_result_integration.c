@@ -1435,7 +1435,7 @@ static int test_immutable_vs_compile_time_constant_flags(void) {
             incoming, node_count, visited, node_count,
             graph_stack, node_count, owner_scope, (size_t)node_count + 1u)
             != OIR_STATUS_OK ||
-        view.envelope.header.payload_schema_minor != 4u)
+        view.envelope.header.payload_schema_minor != OIR_SEMANTIC_AST_SCHEMA_MINOR)
         goto done;
 
     saw_compile_time_const = 0;
