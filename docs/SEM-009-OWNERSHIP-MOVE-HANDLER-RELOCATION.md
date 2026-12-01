@@ -57,7 +57,7 @@ Regression coverage includes statement Halt and block-end Halt with resources in
 
 ## Increment 3 — -> allocation ownership enters owning parameters
 
-- area and zone are now accepted in parameter type positions (value!area, value!zone) and recognized as built-in Semantic / SemanticResult types.
+- area and zone are accepted only as owning-parameter annotations (value!area / value!zone), not as general Semantic/SemanticResult data types. Allocation region is stored separately on ActiveAllocation.
 - A body-bearing Nexus Flow function with an area/zone parameter receives a symbolic allocation identity in the callee execution frame. The identity is created after the caller-state snapshot so declaration analysis cannot leak parameter allocations back into the enclosing scope.
 - Allocation-derived arguments cross a typed parameter boundary only when the argument is the exact source identifier of the direct -> target call and the receiving parameter is area or zone. Ordinary calls, any, extern, variadic and nested-call boundaries remain rejected.
 - On successful flow, the caller allocation identity is removed from every feasible caller allocation path without recording a release event; the source Slot is invalidated/moved. The callee's symbolic parameter allocation must be released or forwarded on every exit path, including normal fallthrough and explicit return.
