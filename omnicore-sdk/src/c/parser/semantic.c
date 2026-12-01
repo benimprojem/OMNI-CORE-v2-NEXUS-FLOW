@@ -8053,6 +8053,12 @@ static int semantic_ast_may_call_function_directly(
                     function_name &&
                     strcmp(((const ASTIdentifier*)call->callee)->name,
                            function_name) == 0) return 1;
+                if (call->callee &&
+                    call->callee->type == AST_MEMBER_ACCESS &&
+                    ((const ASTMemberAccess*)call->callee)->member_name &&
+                    function_name &&
+                    strcmp(((const ASTMemberAccess*)call->callee)->member_name,
+                           function_name) == 0) return 1;
                 if (semantic_ast_may_call_function_directly(
                         call->callee, function_name, depth + 1u) ||
                     semantic_ast_may_call_function_directly(
