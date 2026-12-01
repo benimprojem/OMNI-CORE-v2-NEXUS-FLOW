@@ -38,8 +38,8 @@ typedef struct ActiveAllocation {
     const ASTNode* origin; /* Allocation expression identity; never a numeric address. */
     uint32_t function_depth;
     uint32_t scope_depth;
-    uint8_t memory_domain; /* Logical allocation request; not a physical placement guarantee. */
     struct ActiveAllocation* next;
+    uint8_t memory_domain; /* Appended for layout compatibility; logical request, not physical placement. */
 } ActiveAllocation;
 
 typedef struct ReleasedAllocation {
