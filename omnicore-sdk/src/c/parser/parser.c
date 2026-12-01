@@ -3504,13 +3504,18 @@ static ASTNode* parse_func_decl(Parser* p) {
                 }
                  {
                      Token type_start=has_bang?p->previous:p->current;
+                     const char* normalized_parameter_type;
                      if (!parser_parse_type_name(p, &param->type_name, 1, has_bang)) {
                          ast_destroy((ASTNode*)func);
                          return NULL;
                      }
+                     normalized_parameter_type = param->type_name;
+                     while (normalized_parameter_type &&
+                            normalized_parameter_type[0] == '!')
+                         ++normalized_parameter_type;
                      if(param->type_name &&
-                        strcmp(param->type_name, "area") != 0 &&
-                        strcmp(param->type_name, "zone") != 0 &&
+                        strcmp(normalized_parameter_type, "area") != 0 &&
+                        strcmp(normalized_parameter_type, "zone") != 0 &&
                         (strncmp(param->type_name,"f:(",3u)!=0 || !strchr(param->type_name,'['))) {
                          param->type_expr=parser_build_type_expr(p,param->type_name,&type_start,&p->previous,has_bang);
                          if(!param->type_expr) { ast_destroy((ASTNode*)func); return NULL; }
