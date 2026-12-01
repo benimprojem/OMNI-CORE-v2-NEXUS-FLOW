@@ -452,7 +452,7 @@ These tests were initially added as regression specifications. They are now wire
 - Borrow-origin paths are copied once per origin; cloned `borrow_path` aliases the cloned first origin path. The no-origin case is copied independently.
 - Allocation paths, active identities, release histories, expression-type intern entries, and thread-block/capture registries are cloned. Context-held Slot pointers and `active_thread_block` are rebound to fork-owned records.
 - Immutable AST/import references remain borrowed. Diagnostics and node-ID resolution are detached, durable SemanticResult recording is disabled, and active loop/function-exit frame pointers are not shallow-copied.
-- Fork teardown frees only fork-owned graphs. Clone failure reports `SEMANTIC_RESULT_OUT_OF_MEMORY` and leaves the source context untouched.
+- Fork teardown frees only fork-owned graphs. Allocation failure reports `SEMANTIC_RESULT_OUT_OF_MEMORY`; unmappable internal links report invalid fork data. Both fail closed and leave the source context untouched.
 
 Regression coverage added in `test_semantic.c`:
 
@@ -519,3 +519,14 @@ The recursive positive/negative regression fixtures now use `release(addr(global
 - The alternative-set union now normalizes duplicates on both inputs, and convergence comparison requires one-to-one membership rather than allowing duplicate alternatives to mask a missing path. This preserves the fixed-point contract even if a future producer supplies a non-normalized summary.
 
 **Latest exact-head verification:** commit `217530467f991e683325d4d59adc8ae9dc3b6a51` passed all 74 CTest tests on Linux and Windows, ASan/UBSan, and Valgrind. The macOS job was still queued. The only remaining A11 gates are macOS CI completion and the independent adversarial review; A11 and SEM-009 remain IN_PROGRESS.
+
+
+### A11 coordinator adversarial review log
+
+- **Finding:** cloned Slots were marked fork-owned, but Slots created by semantic analysis inside the fork were not. The AST enum restoration regression exposed a 355-byte leak under ASan. **Fix:** `add_slot()` marks every Slot created while `is_speculative_fork` is active; ASan and Valgrind then passed.
+- **Finding:** speculative enum resolution wrote discriminant annotations into the borrowed AST. **Fix:** snapshot each touched enum variant once and restore it on every fork teardown/failure path; a dedicated regression verifies restoration.
+- **Finding:** convergence equality could let duplicate alternatives mask a missing alternative, and union relied on the producer always being normalized. **Fix:** require one-to-one membership and normalize both union inputs before comparing.
+- **Finding:** the preferred `release(addr(identifier))` spelling was rejected by the outer-allocation function-summary check. **Fix:** unwrap only a direct `addr(identifier)` and validate the same owning Slot/identity as `free(identifier)`; computed projections and local aliases remain rejected.
+- **Finding:** repeated `release(addr(identifier))` could emit both stale-identifier and generic inactive-allocation diagnostics. **Fix:** the inactive branch recognizes the direct address form and avoids duplicate reporting.
+
+These are coordinator findings and fixes, not independent-review sign-off. Independent adversarial review remains outstanding.
