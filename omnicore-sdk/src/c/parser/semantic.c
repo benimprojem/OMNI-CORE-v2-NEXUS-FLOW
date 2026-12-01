@@ -12689,8 +12689,7 @@ static void semantic_check_node(
             if (func->params) {
                 ASTNode* parameter_node;
                 uint32_t parameter_index = 0u;
-                ctx->validating_function_parameters =
-                    (uint8_t)(node->type == AST_FUNC_DECL);
+                ctx->validating_function_parameters = 1u;
                 semantic_check(ctx, func->params);
                 ctx->validating_function_parameters =
                     previous_validating_function_parameters;
@@ -12708,6 +12707,12 @@ static void semantic_check_node(
                                     "Use a value/raw-pointer parameter, or keep the safe-reference operation inside a typed Nexus Flow wrapper.",
                                     "Use a value/raw-pointer parameter, or keep the safe-reference operation inside a typed Nexus Flow wrapper.",
                                     0, 0);
+                            }
+                            if (semantic_is_area_zone_type_name(
+                                    parameter->type_name)) {
+                                report_error(ctx, extern_parameter,
+                                    ERR_SEMANTIC_TYPE_MISMATCH,
+                                    "An extern parameter cannot declare area/zone ownership without an explicit external allocation-lifetime ABI contract.");
                             }
                         }
                     }
