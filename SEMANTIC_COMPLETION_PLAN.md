@@ -1637,7 +1637,7 @@ Mevcut uygulamayla çakışma:
 #### SEM-009-F05 — explicit -> allocation ownership handoff (2026-12-01, IMPLEMENTED SLICE — CI PENDING)
 
 - Original defect: caller-side -> moved the source Slot but the callee's typed area/zone parameter did not receive allocation provenance. release(addr(parameter)) could not be validated.
-- Implementation: Parser accepts area and zone in parameter type positions. Semantic treats these as built-in types and SemanticResult publishes them as primitive type records.
+- Implementation correction: Parser accepts area and zone only as owning-parameter annotations. They are rejected as general variable/return/aggregate/NewType/callback data types and are no longer published as SemanticResult primitive types. Semantic tracks the allocation domain separately from type identity.
 - Callee state: each body-bearing function's owning area/zone parameter receives a fresh symbolic allocation identity in the callee execution frame. Registration occurs after the caller-state snapshot and after the function-depth transition; the symbolic identity is therefore local to the callee and cannot leak into the surrounding declaration-analysis state.
 - Explicit transfer boundary: only a direct -> target call may pass an allocation-derived identifier to a typed area/zone parameter. The exact source must be passed exactly once as a direct call argument. Normal calls, any, extern, variadic parameters, callback signatures without a body, and nested calls are rejected.
 - Caller commit: after the complete target call validates, the caller allocation identity is removed from every feasible allocation path without recording a release event; the old source Slot is marked moved and its allocation identity is cleared. If validation fails, the caller identity remains active and the source remains usable.
@@ -1665,3 +1665,15 @@ Required implementation sequence:
 3. Add positive and negative tests for same-domain and cross-domain handoff, plus rejection of `area/zone` as general data types.
 4. Update the syntax reference and F05 record, then run exact-head CI.
 5. Keep SEM-009 IN_PROGRESS until the independent adversarial review and all acceptance checks pass.
+
+
+#### SEM-009-F05 — memory-domain metadata implementation (2026-12-01, IMPLEMENTED SLICE — EXACT-HEAD CI PASSED)
+
+- Added `SemanticMemoryDomain` values for NONE, AREA and ZONE. Every active allocation stores its logical request domain separately from source data type identity and from physical placement.
+- Domain metadata is preserved by allocation snapshot clones, loop-path candidate construction, path equality/deduplication, and symbolic owning-parameter registration.
+- Direct `->` ownership handoff requires exact domain equality. Cross-domain transfers are rejected; a known domain mismatch relies on the normal argument type diagnostic to avoid duplicate errors. Failed transfer validation does not mutate caller ownership.
+- Parser skips recursive data-type construction for `area`/`zone` owning parameter annotations. Semantic permits them only on direct function parameter declarations; ordinary variable, return, aggregate, NewType, and callback type positions are not general data types. Extern owning-domain declarations receive an explicit unsupported-ABI diagnostic.
+- Added tests for area-to-zone and zone-to-area rejection and for rejecting area/zone as ordinary data types. Existing positive same-domain area/zone handoff tests remain valid.
+- Platform policy: `area` is a placement preference, not a physical locality guarantee. `zone` is an explicit shared-memory request; real backend/runtime support and its target matrix are deferred. Unsupported targets must not silently degrade it to private area memory.
+- Code head `c12bef25ab9b873f14820a6c061f2732fbc064ce`; exact-head CI [46601177253](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46601177253) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
+- Remaining: independent adversarial review, audit of every SemanticResult consumer with domain annotations (type_id intentionally absent), and backend/runtime target contract. Keep SEM-009 IN_PROGRESS.
