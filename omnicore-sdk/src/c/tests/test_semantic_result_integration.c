@@ -580,6 +580,106 @@ done:
     return ok;
 }
 
+static int test_area_zone_flow_domain_annotations(void) {
+    static const char source[] =
+        "f:main() { v:local = area(8); v:shared = zone(8); "
+        "v:value!u8 = 0; value << local; value >> shared; "
+        "release(addr(local)); release(addr(shared)); }";
+    ParserContext* parser = parser_init_source(
+        "area-zone-flow-result.nxf",
+        (const uint8_t*)source, sizeof(source) - 1u);
+    OirAstPointerIndexEntry index[128];
+    ResolverContext resolver;
+    SemanticContext semantic;
+    ASTFuncDecl* function;
+    ASTBlock* body;
+    ASTVarDecl *local, *shared;
+    ASTNexusFlow *read_flow = NULL, *write_flow = NULL;
+    ASTNode* statement;
+    const SemanticResultAnnotation *local_allocation = NULL;
+    const SemanticResultAnnotation *shared_allocation = NULL;
+    const SemanticResultAnnotation *local_use = NULL;
+    const SemanticResultAnnotation *shared_use = NULL;
+    uint32_t node_count = 0u;
+    int semantic_initialized = 0;
+    int ok = 0;
+    if (!parser) return 0;
+    if (parser_run(parser) != PARSER_STATUS_OK ||
+        parser->error_count != 0 || !parser->ast_root) goto done;
+    memset(index, 0, sizeof(index));
+    if (oir_ast_frontend_index_build(
+            (ASTNode*)parser->ast_root, index, 128u, &node_count) != OIR_STATUS_OK)
+        goto done;
+    resolver.entries = index;
+    resolver.capacity = 128u;
+    function = (ASTFuncDecl*)((ASTProgram*)parser->ast_root)->declarations;
+    if (!function || !function->body || function->body->type != AST_BLOCK) goto done;
+    body = (ASTBlock*)function->body;
+    local = find_local(body->statements, "local");
+    shared = find_local(body->statements, "shared");
+    if (!local || !local->initializer || local->initializer->type != AST_AREA ||
+        !shared || !shared->initializer || shared->initializer->type != AST_ZONE)
+        goto done;
+    for (statement = body->statements; statement; statement = statement->next) {
+        if (statement->type == AST_NEXUS_PIPE) {
+            ASTNexusFlow* flow = (ASTNexusFlow*)statement;
+            if (flow->op == TOKEN_LSHIFT) read_flow = flow;
+            else if (flow->op == TOKEN_RSHIFT) write_flow = flow;
+        }
+    }
+    if (!read_flow || !write_flow ||
+        !read_flow->right || read_flow->right->type != AST_IDENTIFIER ||
+        !write_flow->right || write_flow->right->type != AST_IDENTIFIER)
+        goto done;
+
+    semantic_init(&semantic, "area-zone-flow-result.nxf", NULL);
+    semantic_initialized = 1;
+    semantic_attach_node_id_resolver(&semantic, resolve_node_id, &resolver);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    if (semantic.error_count != 0 ||
+        semantic.result_status != SEMANTIC_RESULT_OK ||
+        semantic_finalize_result(&semantic, node_count) != SEMANTIC_RESULT_OK)
+        goto done;
+
+    local_allocation = find_annotation_by_node(
+        &semantic.result, resolve_node_id(&resolver, local->initializer));
+    shared_allocation = find_annotation_by_node(
+        &semantic.result, resolve_node_id(&resolver, shared->initializer));
+    local_use = find_annotation_by_node(
+        &semantic.result, resolve_node_id(&resolver, read_flow->right));
+    shared_use = find_annotation_by_node(
+        &semantic.result, resolve_node_id(&resolver, write_flow->right));
+    ok = local_allocation && shared_allocation && local_use && shared_use &&
+        (local_allocation->flags &
+            SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA) != 0u &&
+        (local_allocation->flags &
+            SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE) == 0u &&
+        (shared_allocation->flags &
+            SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE) != 0u &&
+        (shared_allocation->flags &
+            SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA) == 0u &&
+        (local_use->flags &
+            SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA) != 0u &&
+        (shared_use->flags &
+            SEMANTIC_RESULT_ANNOTATION_FLAG_MEMORY_DOMAIN_ZONE) != 0u;
+done:
+    if (!ok) {
+        fprintf(stderr,
+            "Area/zone annotation mismatch: initialized=%d errors=%d "
+            "status=%d local=%u shared=%u local_use=%u shared_use=%u\\n",
+            semantic_initialized,
+            semantic_initialized ? semantic.error_count : -1,
+            semantic_initialized ? (int)semantic.result_status : -1,
+            local_allocation ? local_allocation->flags : 0u,
+            shared_allocation ? shared_allocation->flags : 0u,
+            local_use ? local_use->flags : 0u,
+            shared_use ? shared_use->flags : 0u);
+    }
+    if (semantic_initialized) semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
 static int test_extended_semantic_scopes(void) {
     static const char source[] =
         "nt:enum: Choice { Range(start!i32, end!i32), Other }"
@@ -1504,6 +1604,10 @@ int main(void) {
     }
     if (!test_explicit_cast_conversion_record()) {
         fprintf(stderr, "Explicit cast SemanticResult conversion record failed.\\n");
+        return 1;
+    }
+    if (!test_area_zone_flow_domain_annotations()) {
+        fprintf(stderr, "Area/zone flow memory-domain annotations failed.\\n");
         return 1;
     }
     if (!test_thread_payload_capture_annotations()) {
