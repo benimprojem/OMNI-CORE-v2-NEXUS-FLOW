@@ -3306,6 +3306,18 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
     const char* owning_area_parameter_leak =
         "f:consume(value!area) { echo(addr(value)); } "
         "f:main() { v:handle = area(16); handle -> consume(handle); }";
+    const char* owning_area_parameter_released_on_every_branch =
+        "f:consume(value!area, cond!bool) { "
+        "if (cond) { release(addr(value)); } "
+        "els { release(addr(value)); } } "
+        "f:main(cond!bool) { v:handle = area(16); "
+        handle -> consume(handle, cond); }";
+    const char* owning_area_parameter_leaks_on_one_branch =
+        "f:consume(value!area, cond!bool) { "
+        "if (cond) { release(addr(value)); } "
+        "els { echo(addr(value)); } } "
+        "f:main(cond!bool) { v:handle = area(16); "
+        handle -> consume(handle, cond); }";
     const char* owning_area_parameter_normal_call =
         "f:consume(value!area) { release(addr(value)); } "
         "f:main() { v:handle = area(16); consume(handle); free(handle); }";
@@ -3387,6 +3399,8 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "handle -> wrap(consume(handle)); free(handle); }";
     return check_source(owning_area_parameter_release, 0) &&
         check_source(owning_area_parameter_leak, 1) &&
+        check_source(owning_area_parameter_released_on_every_branch, 0) &&
+        check_source(owning_area_parameter_leaks_on_one_branch, 1) &&
         check_source(owning_area_parameter_normal_call, 1) &&
         check_source(owning_area_parameter_source_reuse, 1) &&
         check_source(owning_zone_parameter_release, 0) &&
