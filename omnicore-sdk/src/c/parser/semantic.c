@@ -4962,7 +4962,8 @@ static int is_type_defined(SemanticContext* ctx, const char* type_name) {
         strcmp(type_name, "Vec2") == 0 || strcmp(type_name, "Vec3") == 0 ||
         strcmp(type_name, "Vec4") == 0 || strcmp(type_name, "map") == 0 ||
         strcmp(type_name, "Map") == 0 || strcmp(type_name, "void") == 0 ||
-        strcmp(type_name, "any") == 0) {
+        strcmp(type_name, "any") == 0 || strcmp(type_name, "area") == 0 ||
+        strcmp(type_name, "zone") == 0) {
         return 1;
     }
 
@@ -5589,7 +5590,7 @@ static uint64_t semantic_register_allocation(
    belongs to the callee frame even though parameters are declared before the
    function body increments function_depth. */
 static int semantic_is_area_zone_type_name(const char* type_name) {
-    if (type_name && type_name[0] == '!') ++type_name;
+    while (type_name && type_name[0] == '!') ++type_name;
     return type_name &&
         (strcmp(type_name, "area") == 0 || strcmp(type_name, "zone") == 0);
 }
@@ -12813,6 +12814,7 @@ static void semantic_check_node(
                     function_entry_state_captured =
                         semantic_reference_init_snapshot_capture(
                             ctx, &function_entry_state);
+                    ++ctx->function_depth;
                     /* Owning parameters enter the callee allocation state
                        only after the caller-state snapshot, so function
                        analysis cannot leak symbolic parameter identities back
@@ -12842,7 +12844,6 @@ static void semantic_check_node(
                     function_exit_frame.parent = previous_function_exit;
                     ctx->active_function_exit = &function_exit_frame;
                     ctx->current_function_slot = function_slot;
-                    ++ctx->function_depth;
                     semantic_check(ctx, func->body);
                     /* A normal fallthrough is an exit alongside every
                        explicit ret path captured while analyzing the body. */
