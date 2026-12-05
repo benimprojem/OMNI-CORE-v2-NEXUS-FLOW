@@ -1724,3 +1724,11 @@ Required implementation sequence:
 - Coordinator adversarial review covered explicit `->` allocation handoff and the direct SemanticResult/OIR metadata path. The narrow transfer gate and all-path caller commit are consistent; no new defect was found in the reviewed scope. Domain flags are transported as flags, not treated as runtime placement by the reviewed stage/lowering/codegen modules. Detailed review is recorded in `docs/SEM-009-OWNERSHIP-MOVE-HANDLER-RELOCATION.md`.
 - Code exact-head CI: `d7d705aeaa0038cdfaaa16908e1d973577dec095`, run [46736306819](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46736306819), all five jobs passed (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind). The follow-up review is documentation-only commit `9f28dfeac9692c77be6b74d8f833dc1bc4d41f53`.
 - **Status remains IN_PROGRESS.** The required independent adversarial reviewer/sign-off has not been supplied; coordinator review cannot substitute for it. After that sign-off, perform the final SEM-009 acceptance checklist and close only if it has no open critical/major findings. `m:` / LANG-MUST-001 remains out of scope; Zone runtime/shared-memory ABI remains deferred by design.
+
+
+#### SEM-009-F05 — computed-expression handoff boundary (2026-12-06)
+
+- Added negative semantic regressions for computed call arguments and computed pipe sources; tuple-backed allocation transfer remains deliberately rejected with a diagnostic until tuple allocation provenance is implemented.
+- Coordinator audit confirmed direct-identifier matching, all-feasible-path allocation validation before transfer, and two-pass tuple move commit. No new defect was identified in this scope; independent review is still required.
+- Exact code/test head `a0985cac40802036973492a517cfa092c644c5d2`, Actions run [47567099447](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47567099447): all five jobs passed (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind); Ubuntu CTest 74/74.
+- **SEM-009 remains IN_PROGRESS** until independent review and the final acceptance checklist close without open critical/major findings.
