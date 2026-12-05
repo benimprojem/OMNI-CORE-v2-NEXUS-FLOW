@@ -1741,3 +1741,12 @@ Required implementation sequence:
 - `SEM-009-F03` (test expectation mismatch) was fixed in `92edaba42459ed8362b5644f03d579ac7d7028a7`; corrected exact-head CI [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347) passed all five jobs.
 - `<<` / `>>` are distinct from ownership transfer: value `<<` memory reads; value `>>` memory writes. Existing Semantic shape checks are present; width/alignment/capacity/failure and synchronization/memory-order guarantees remain target/runtime work.
 - Independent adversarial review remains required. SEM-009 stays IN_PROGRESS.
+
+
+#### SEM-009 Handler release API cross-check (2026-12-06)
+
+- Existing Handler regressions already cover duplicate-name rejection, source evaluation before binding, allocation identity retention, stale aliases after release, safe-reference borrow tracking, one-shot `->` consumption, branch joins, and relocation into a consumed binding.
+- Added two focused regressions for the preferred `release(addr(handler))` spelling: direct release of an allocation captured by a Handler, and stale-alias rejection after that address-based release. These extend the existing `free(handler)` coverage without changing the language contract.
+- Exact test commit: `35ad7b6ab427dc6a8b156e7ba78dc24f4d80ba26`. No workflow run or combined status is currently reported for this commit; these two new tests remain **CI_PENDING** and must not be treated as verified yet.
+- The preceding documentation head `d92bc667c53ed3acb34aec0d476738eb59b86e34` completed all five CI jobs (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind) in [47580586545](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47580586545). This validates that documentation head only, not the newly added tests.
+- No Handler-table runtime close/destructor semantics are inferred from Semantic capture/flow checks. Runtime Handler storage and destruction remain outside this static Semantic acceptance slice until a normative runtime/API contract is located.
