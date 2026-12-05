@@ -1715,3 +1715,12 @@ Required implementation sequence:
 - Exact code head: `0d852e4bcf755282aa1189bc617eb7360074454b`.
 - Exact-head CI run [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
 - This is a coordinator adversarial pass only, not independent reviewer sign-off. Keep F05 and SEM-009 IN_PROGRESS until an independent review and remaining SEM-009 acceptance checks are complete. The real shared-memory Zone ABI and target support matrix remain deferred.
+
+
+### SEM-009 checkpoint — coordinator ownership/domain audit (2026-12-05)
+
+- Reconciled the current branch against the earlier checkpoint: `SemanticContext` fork/cleanup, two-pass Slot remapping, fork-owned local Slots, AST enum mutation restoration, and exhaustive fork allocation-failure injection are already implemented. Do not duplicate this work.
+- A11 direct-self-recursion fixed-point, correlated alternative normalization, alias-effect deduplication, and the recursive release-positive/negative regressions are present.
+- Coordinator adversarial review covered explicit `->` allocation handoff and the direct SemanticResult/OIR metadata path. The narrow transfer gate and all-path caller commit are consistent; no new defect was found in the reviewed scope. Domain flags are transported as flags, not treated as runtime placement by the reviewed stage/lowering/codegen modules. Detailed review is recorded in `docs/SEM-009-OWNERSHIP-MOVE-HANDLER-RELOCATION.md`.
+- Code exact-head CI: `d7d705aeaa0038cdfaaa16908e1d973577dec095`, run [46736306819](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46736306819), all five jobs passed (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind). The follow-up review is documentation-only commit `9f28dfeac9692c77be6b74d8f833dc1bc4d41f53`.
+- **Status remains IN_PROGRESS.** The required independent adversarial reviewer/sign-off has not been supplied; coordinator review cannot substitute for it. After that sign-off, perform the final SEM-009 acceptance checklist and close only if it has no open critical/major findings. `m:` / LANG-MUST-001 remains out of scope; Zone runtime/shared-memory ABI remains deferred by design.
