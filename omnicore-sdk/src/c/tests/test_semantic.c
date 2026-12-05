@@ -1148,6 +1148,13 @@ static int check_thread_api_is_module_call(void) {
         check_source(
             "f:main() { v:owner!i32 = 1; &outside!i32 = &owner; "
             "(worker)>{ (h) <- copy(outside); } spawn(worker); }", 1) &&
+        check_source(
+            "v:global_value!i32 = 7; f:main() { "
+            "(worker)>{ (h) <- copy(global_value); } spawn(worker); }", 0) &&
+        check_source(
+            "v:global_area = area(16); f:main() { "
+            "(worker)>{ (h) <- copy(global_area); } spawn(worker); "
+            "free(global_area); }", 1) &&
         check_thread_block_value_captures();
 }
 
