@@ -844,6 +844,11 @@ static int check_handler_capture_semantics(void) {
         "f:main() { (h) <- 1; (h) <- 2; }";
     const char* captured_allocation_can_be_released =
         "f:main() { (h) <- area(64); free(h); }";
+    const char* captured_allocation_can_be_released_by_address =
+        "f:main() { (h) <- area(64); release(addr(h)); }";
+    const char* captured_allocation_alias_becomes_stale_after_address_release =
+        "f:main() { (h) <- area(64); v:alias = h; "
+        "release(addr(h)); echo(alias); }";
     const char* captured_allocation_alias_becomes_stale =
         "f:main() { (h) <- area(64); v:alias = h; "
         "free(h); echo(alias); }";
@@ -930,6 +935,8 @@ static int check_handler_capture_semantics(void) {
         check_source(self_capture_is_undefined, 1) &&
         check_source(duplicate_handler_capture, 1) &&
         check_source(captured_allocation_can_be_released, 0) &&
+        check_source(captured_allocation_can_be_released_by_address, 0) &&
+        check_source(captured_allocation_alias_becomes_stale_after_address_release, 1) &&
         check_source(captured_allocation_alias_becomes_stale, 1) &&
         check_source(captured_allocation_source_becomes_stale_after_alias_release, 1) &&
         check_source(captured_safe_reference_can_be_read, 0) &&
