@@ -562,3 +562,12 @@ These are coordinator findings and fixes, not independent-review sign-off. Indep
 - No new defect was found in this narrow audit. This is still a coordinator audit, not an independent reviewer sign-off.
 - Exact code/test commit: `a0985cac40802036973492a517cfa092c644c5d2`; exact-head Actions run [47567099447](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47567099447) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. Ubuntu CTest reported 74/74.
 - SEM-009 remains IN_PROGRESS pending the required independent adversarial review/bug-log disposition and final acceptance checklist. No runtime allocator or Zone ABI is implied by this static ownership contract.
+
+
+### SEM-009 Handler lifetime and Halt integration cross-check (2026-12-06)
+
+- Rechecked `AST_NEXUS_CAPTURE`: the source expression is evaluated before the Handler binding is introduced; captured allocation identity/base status and safe-borrow binding metadata are retained. Captures with untrackable aggregate allocation handles/safe references and closures with reference captures are rejected.
+- Rechecked Halt paths: statement `?;` and block-end `}?;` both release execution-frame allocations and record function-exit effects. Existing `check_allocation_lifetime_semantics()` regressions cover nested lexical scopes/function frames, preservation of global allocations, conditional release remaining conditional, and Halt termination/locality. Captured allocation resources use the same identity registry; no separate runtime Handler-table cleanup is claimed.
+- `SEM-009-F03` was a test expectation mismatch, fixed in `92edaba42459ed8362b5644f03d579ac7d7028a7`; corrected exact-head CI [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347) passed all five jobs. This supersedes the historical note that retest was pending.
+- `<<` / `>>` remain distinct from `->`: their defined direction is value `<<` memory (read) and value `>>` memory (write), with no ownership transfer. Semantic currently checks the Area/Zone handle and writable-lvalue constraints; width, alignment, capacity/failure, synchronization and memory-order guarantees belong to the target/runtime contract and remain deferred.
+- Independent adversarial review remains outstanding; this coordinator cross-check does not satisfy that gate. SEM-009 remains IN_PROGRESS.
