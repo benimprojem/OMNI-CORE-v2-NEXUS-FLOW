@@ -571,3 +571,12 @@ These are coordinator findings and fixes, not independent-review sign-off. Indep
 - `SEM-009-F03` was a test expectation mismatch, fixed in `92edaba42459ed8362b5644f03d579ac7d7028a7`; corrected exact-head CI [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347) passed all five jobs. This supersedes the historical note that retest was pending.
 - `<<` / `>>` remain distinct from `->`: their defined direction is value `<<` memory (read) and value `>>` memory (write), with no ownership transfer. Semantic currently checks the Area/Zone handle and writable-lvalue constraints; width, alignment, capacity/failure, synchronization and memory-order guarantees belong to the target/runtime contract and remain deferred.
 - Independent adversarial review remains outstanding; this coordinator cross-check does not satisfy that gate. SEM-009 remains IN_PROGRESS.
+
+
+## Thread payload global-resource boundary cross-check (2026-12-06)
+
+- The thread capture registry records lexical source identity/scope and deduplicates repeated value captures. The capture validator rejects safe references, allocation-derived handles, and any source carrying a tracked allocation identity; this rejection is not limited to function-local variables.
+- Added paired regressions: a scalar global value may be explicitly copied into a thread payload; a global `area()` handle may not be copied into a thread payload, and remains releasable by the declaring context after the rejected capture.
+- This establishes a Semantic boundary, not a cross-thread ownership-transfer ABI. `copy(value)` creates a value capture; it does not move ownership, extend allocation lifetime, or define shared-memory synchronization.
+- Thread payload `?;` / `}?;` cleanup remains restricted to payload-local scopes. The caller's/global allocation state is not implicitly consumed by payload termination.
+- Exact test commit: `4c212b702a8d64f1263725232605eae13be39d42`. CI status was not yet available when this note was written; do not mark these regressions verified until exact-head CI passes.
