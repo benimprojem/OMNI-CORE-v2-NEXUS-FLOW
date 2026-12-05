@@ -3418,6 +3418,14 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         "f:wrap(value!i32) {} "
         "f:main() { v:handle = area(16); "
         "handle -> wrap(consume(handle)); free(handle); }";
+    const char* computed_argument_is_not_ownership_transfer =
+        "f:consume(value!area) { release(addr(value)); } "
+        "f:main() { v:handle = area(16); "
+        "handle -> consume(addr(handle)); free(handle); }";
+    const char* computed_source_is_not_ownership_transfer =
+        "f:consume(value!area) { release(addr(value)); } "
+        "f:main() { v:handle = area(16); "
+        "addr(handle) -> consume(handle); free(handle); }";
     return check_source(owning_area_parameter_release, 0) &&
         check_source(owning_area_parameter_leak, 1) &&
         check_source(owning_area_parameter_released_on_every_branch, 0) &&
@@ -3451,6 +3459,8 @@ static int check_allocation_handle_call_escape_rejection_semantics(void) {
         check_source(owning_area_to_any_rejected, 1) &&
         check_source(owning_area_to_extern_rejected, -1) &&
         check_source(nested_call_is_not_ownership_transfer, 1) &&
+        check_source(computed_argument_is_not_ownership_transfer, -1) &&
+        check_source(computed_source_is_not_ownership_transfer, -1) &&
         check_source(any_parameter_call, 1) &&
         check_source(any_inline_allocation_expression, 1) &&
         check_source(any_parameter_escape, 1) &&
