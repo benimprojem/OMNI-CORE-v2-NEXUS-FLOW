@@ -1732,3 +1732,12 @@ Required implementation sequence:
 - Coordinator audit confirmed direct-identifier matching, all-feasible-path allocation validation before transfer, and two-pass tuple move commit. No new defect was identified in this scope; independent review is still required.
 - Exact code/test head `a0985cac40802036973492a517cfa092c644c5d2`, Actions run [47567099447](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47567099447): all five jobs passed (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind); Ubuntu CTest 74/74.
 - **SEM-009 remains IN_PROGRESS** until independent review and the final acceptance checklist close without open critical/major findings.
+
+
+#### SEM-009 Handler lifetime / Halt cross-check (2026-12-06)
+
+- Confirmed Handler capture evaluates its source before introducing the binding, preserves allocation identity/base status and borrow-origin accounting, and rejects untrackable aggregate resource/reference captures and reference-capturing closures.
+- Existing allocation-lifetime regressions cover `?;` / `}?;` cleanup across nested lexical scopes and function frames, preservation of globals, conditional-release joins, and Halt termination/locality. Both AST paths release execution-frame allocations and record exit effects. This is static Semantic validation, not a runtime Handler-table implementation claim.
+- `SEM-009-F03` (test expectation mismatch) was fixed in `92edaba42459ed8362b5644f03d579ac7d7028a7`; corrected exact-head CI [46571650347](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46571650347) passed all five jobs.
+- `<<` / `>>` are distinct from ownership transfer: value `<<` memory reads; value `>>` memory writes. Existing Semantic shape checks are present; width/alignment/capacity/failure and synchronization/memory-order guarantees remain target/runtime work.
+- Independent adversarial review remains required. SEM-009 stays IN_PROGRESS.
