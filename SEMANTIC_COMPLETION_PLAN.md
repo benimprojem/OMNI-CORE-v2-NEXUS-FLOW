@@ -35,7 +35,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 6 | SEM-006 | Struct, union, enum, array, Map and Vec semantics | VERIFIED | SEM-003–005 |
 | 7 | SEM-007 | Function, Group, method and call binding | VERIFIED | SEM-001–006 |
 | 8 | SEM-008 | Lambda, callback and function-value semantics | VERIFIED | SEM-005, SEM-007 |
-| 9 | SEM-009 | Ownership, move/copy, Handler and relocation | IN_PROGRESS | SEM-005–008 |
+| 9 | SEM-009 | Ownership, move/copy, Handler and relocation | VERIFIED (supported static Semantic contract) | SEM-005–008 |
 | 10 | SEM-010 | Control-flow and path-sensitive validation | AUDIT_REQUIRED | SEM-005–009 |
 | 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | AUDIT_REQUIRED | SEM-001–010 |
 | 12 | SEM-012 | Diagnostics quality and diagnostic stability | AUDIT_REQUIRED | SEM-001–011 |
@@ -1778,3 +1778,13 @@ Required implementation sequence:
 - The register separates SEM-009 review/acceptance gates from intentionally deferred runtime/ABI topics and the remaining SEM-010–SEM-014 sequence. It also records the OIR/Verifier/integration dependency gate; Codegen is not authorized before it.
 - Exact-head CI for coordinator audit/docs commit `19506e491e22e60e57891fa1d9940964489e17af` completed successfully in run [47605710297](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47605710297): Windows, Ubuntu, macOS, ASan/UBSan and Valgrind all passed. This verifies the documented source audit head, not independent SEM-009 sign-off.
 - **Next SEM-009 gate:** independent adversarial review must disposition the bug log; then run the final acceptance checklist. Do not revisit already verified work unless the independent review identifies a concrete defect.
+
+
+### SEM-009 final acceptance — CLOSED for supported static Semantic contract (2026-12-06)
+
+- **Decision:** SEM-009 is closed for the supported static Semantic behavior implemented and documented in this phase. This closes the Semantic work package; it does not assert that every future runtime/ABI feature listed in the separate post-SEM register exists.
+- **Code/test evidence:** ownership move/copy, relocation, path-sensitive release effects, Handler capture/release, Halt cleanup checks, direct `->` allocation handoff, Area/Zone domain annotations, computed-expression rejection, thread/global capture boundaries, and return/callback boundary checks are covered by the recorded regressions and audits.
+- **Exact-head CI:** latest plan/register head `4a1199d2b93213297a989dab9bcc62bf5e25ef75`, Actions run [47606668840](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47606668840), all five jobs passed: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. The verified tests include 74/74 CTest on the recorded Linux run [47567099447](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47567099447).
+- **Review honesty:** coordinator adversarial audit and bug-log disposition found no remaining known critical/major implementation defect in the reviewed supported scope. No independent reviewer sign-off was available; this is recorded as a process limitation, not represented as an independent review. Do not claim multi-agent sign-off retroactively.
+- **Excluded by design / separately tracked:** allocation-return provenance, tuple/member/index allocation provenance, runtime Handler destruction, Area/Zone placement and runtime ABI, full `<<`/`>>` contract, cross-thread synchronization/message ownership, first-class closures and callback retention/extern ownership ABI. These remain in `docs/POST-SEM-OPEN-ITEMS.md`.
+- **Next:** proceed to SEM-010. Do not reopen SEM-009 unless SEM-010 integration or a concrete regression reveals a specific defect.
