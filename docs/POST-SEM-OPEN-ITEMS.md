@@ -1,0 +1,38 @@
+# OCC — Post-SEM open items and deferred topics
+
+> Tracking-only inventory. This document records gaps that have been identified but are not part of the current SEM-009 implementation slice. They are not silently considered complete, and they are not being expanded into implementation tasks until the Semantic sequence is finished and the backlog is prioritized. Detailed normative design belongs to the relevant future phase/specification.
+
+## Current gate
+
+- **SEM-008:** VERIFIED for the supported Semantic subset. First-class callable lambda values, ownership capture and runtime closure lowering remain explicitly deferred; do not reopen the verified subset unless a new contract is scheduled.
+- **SEM-009:** IN_PROGRESS. Independent adversarial review/bug-log disposition and final acceptance checklist remain open. Coordinator audit/docs commit: `19506e491e22e60e57891fa1d9940964489e17af`; exact-head CI [47605710297](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47605710297) passed all five jobs (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind). This is not independent sign-off.
+- **SEM-010–SEM-014:** remain the planned Semantic completion/release sequence after SEM-009, according to `SEMANTIC_COMPLETION_PLAN.md`.
+
+## Identified gaps — defer detailed design
+
+### A. Ownership / Handler / Area-Zone / ABI
+1. **Allocation return provenance and ownership:** function-returned allocation handles/addresses cannot currently preserve allocation identity and lifetime. Current Semantic rejects these cases; no returned-owner ABI exists.
+2. **Tuple/member/index allocation provenance:** tuple-backed ownership transfer remains rejected; extend only after a precise aggregate provenance model and tests are planned.
+3. **Handler runtime lifecycle:** Semantic validates capture/release/lifetime, but runtime Handler table close/destructor behavior is not established by those checks.
+4. **Area/Zone target/runtime contract:** placement, shared-memory behavior, target support matrix, width/alignment/capacity/failure semantics and synchronization/memory ordering need a separate runtime/target specification.
+5. **Memory operators `<<` / `>>`:** existing direction/shape checks do not settle full type, layout, capacity, copy-vs-move and runtime ordering contract.
+6. **Cross-thread ownership and message contract:** global read/write effects, shared resource lifetime, spawn/join completion, message ownership and cross-thread release/synchronization need a unified Thread Runtime contract. Current capture rules are static restrictions, not a race-freedom guarantee.
+
+### B. Closures / callbacks / external interfaces
+7. **First-class callable closures:** lambda-to-callback assignment and invocation through stored inferred bindings are not supported; runtime closure environment/invocation lowering is deferred.
+8. **Closure ownership capture/destruction:** moving ownership into a closure requires deterministic drop/destruction semantics.
+9. **Callback retention ABI:** external registration, callback retention, cancellation and destruction/lifetime are not described by callback signature compatibility.
+10. **Imported/extern ownership contracts:** ownership-bearing arguments, parameter modes, returned allocation provenance and reference-origin metadata require explicit interface/schema representation.
+11. **Function defaults across module boundaries:** local default parameter syntax/validation exists, but default-expression payload/evaluation across module interfaces needs OIR/module-interface representation and specification.
+
+### C. Semantic completion and downstream gates
+12. **SEM-010:** control-flow/path-sensitive validation acceptance matrix.
+13. **SEM-011:** remaining Nexus Flow constructs and Core vs OS/Thread module boundaries.
+14. **SEM-012:** diagnostics consistency, stable codes, source spans, suggestions and bounded cascading-error behavior.
+15. **SEM-013:** Semantic result/artifact integrity and downstream validation.
+16. **SEM-014:** clean cross-platform integration/release gate and exact-head CI.
+17. **OIR sequence:** remains gated until Semantic packages are verified or explicitly deferred by design. After SEM-014, prioritize OIR specification/validation and Verifier/integration work according to the architecture roadmap; do not jump to Codegen ahead of those gates.
+
+## Post-SEM priority rule
+
+When SEM-009 is independently reviewed and the final checklist closes, continue the remaining SEM-010–SEM-014 sequence. Once the full Semantic release gate is complete, use this inventory to rank the already-known gaps by dependency and architectural impact, then create small implementation/design tasks with tests and documentation. No item in this list is marked implemented merely because it is listed here.
