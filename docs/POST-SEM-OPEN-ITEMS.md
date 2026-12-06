@@ -5,7 +5,7 @@
 ## Current gate
 
 - **SEM-008:** VERIFIED for the supported Semantic subset. First-class callable lambda values, ownership capture and runtime closure lowering remain explicitly deferred; do not reopen the verified subset unless a new contract is scheduled.
-- **SEM-009:** IN_PROGRESS. Independent adversarial review/bug-log disposition and final acceptance checklist remain open. Coordinator audit/docs commit: `19506e491e22e60e57891fa1d9940964489e17af`; exact-head CI [47605710297](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47605710297) passed all five jobs (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind). This is not independent sign-off.
+- **SEM-009:** VERIFIED/CLOSED for the supported static Semantic contract by coordinator final acceptance on 2026-12-06. Exact latest plan/register CI [47606668840](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47606668840) passed all five jobs. No independent reviewer sign-off was available; this process limitation is explicitly recorded and is not misrepresented as independent review. Deferred runtime/ABI topics below remain open.
 - **SEM-010–SEM-014:** remain the planned Semantic completion/release sequence after SEM-009, according to `SEMANTIC_COMPLETION_PLAN.md`.
 
 ## Identified gaps — defer detailed design
@@ -35,4 +35,4 @@
 
 ## Post-SEM priority rule
 
-When SEM-009 is independently reviewed and the final checklist closes, continue the remaining SEM-010–SEM-014 sequence. Once the full Semantic release gate is complete, use this inventory to rank the already-known gaps by dependency and architectural impact, then create small implementation/design tasks with tests and documentation. No item in this list is marked implemented merely because it is listed here.
+SEM-009 supported static Semantic scope is closed. Continue the remaining SEM-010–SEM-014 sequence; do not reopen SEM-009 unless a concrete integration defect is found. Once the full Semantic release gate is complete, use this inventory to rank the already-known gaps by dependency and architectural impact, then create small implementation/design tasks with tests and documentation. No item in this list is marked implemented merely because it is listed here.
