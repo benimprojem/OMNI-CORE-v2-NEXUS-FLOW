@@ -15432,7 +15432,6 @@ static void semantic_check_node(
                             ctx, loop->condition, "Loop");
                     }
                 }
-                if (loop->increment) semantic_check(ctx, loop->increment);
             }
 
             {
@@ -15463,6 +15462,18 @@ static void semantic_check_node(
                     if (!semantic_reference_init_snapshot_merge(
                             ctx, &after_body, &loop_frame.continue_state))
                         after_captured = 0;
+                }
+                /* A for-loop increment runs only on a reachable back-edge:
+                   ordinary body fallthrough or continue. It must never
+                   initialize state visible to the first body execution, and
+                   a break path must not execute it. */
+                if (captured && after_captured && loop->increment &&
+                    (loop_frame.has_continue || !body_terminates)) {
+                    semantic_reference_init_snapshot_restore(ctx, &after_body);
+                    semantic_check(ctx, loop->increment);
+                    semantic_reference_init_snapshot_destroy(&after_body);
+                    after_captured = semantic_reference_init_snapshot_capture(
+                        ctx, &after_body);
                 }
                 /* Diagnose a persistent allocation generation released
                    on a back-edge when a later iteration can execute that release
