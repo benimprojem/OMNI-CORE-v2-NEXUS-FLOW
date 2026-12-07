@@ -3015,8 +3015,11 @@ static int semantic_statement_contains_break(const ASTNode* node) {
     /* A nested loop owns its own break statements. */
     if (node->type == AST_LOOP) return 0;
     if (node->type == AST_BLOCK) {
-        return semantic_statement_contains_break(
-            ((const ASTBlock*)node)->statements);
+        for (current = ((const ASTBlock*)node)->statements; current;
+             current = current->next) {
+            if (semantic_statement_contains_break(current)) return 1;
+        }
+        return 0;
     }
     if (node->type == AST_IF) {
         const ASTIf* branch = (const ASTIf*)node;
