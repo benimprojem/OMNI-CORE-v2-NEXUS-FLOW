@@ -36,3 +36,5 @@
 ## Post-SEM priority rule
 
 SEM-009 supported static Semantic scope is closed. Continue the remaining SEM-010–SEM-014 sequence; do not reopen SEM-009 unless a concrete integration defect is found. Once the full Semantic release gate is complete, use this inventory to rank the already-known gaps by dependency and architectural impact, then create small implementation/design tasks with tests and documentation. No item in this list is marked implemented merely because it is listed here.
+
+- **Nexus label/jump CFG contract (`label:>`, `jump(label)`):** target resolution, predecessor edges, lexical-scope exit cleanup, and prohibited deeper/sibling-scope entry. Syntax reference assigns OIR lifetime semantics/tests to MR-OIR-016; do not approximate in the recursive Semantic walker. Tracked in `docs/SEM-010-CONTROL-FLOW.md` as an explicit phase boundary.
