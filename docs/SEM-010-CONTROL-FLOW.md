@@ -53,6 +53,7 @@ Baseline CI: [47607384493](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLO
 - Verify nested loops and nested functions preserve the active loop frame.
 - Added line/column assertions for invalid `break` and `continue` diagnostics (2:5). Missing-return location remains under audit; it is not yet asserted.
 - Confirmed defect: function return completeness omitted `AST_NEXUS_HALT` (`?;`) and `AST_BLOCK_HALT` (`}?;`) even though both terminate the execution context. Added positive regressions for non-void functions ending in each halt form; the helper now recognizes both as terminating paths.
+- Confirmed defect: `semantic_statement_contains_break()` inspected only the first statement of an AST block. A later `break` inside an otherwise infinite loop could be missed, incorrectly classifying the loop as divergence and allowing a non-void function to omit its return. The helper now walks every statement in the block; a regression requires the function to report missing return when a later `break` makes the loop exit possible.
 - Audit whether unreachable suffixes are intentionally skipped and whether required structural validation is still performed on malformed AST nodes.
 
 ## 5. Explicit boundary discovered during audit
