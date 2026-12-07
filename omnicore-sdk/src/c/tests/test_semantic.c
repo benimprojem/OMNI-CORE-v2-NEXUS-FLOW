@@ -3676,6 +3676,10 @@ static int check_safe_reference_definite_initialization_semantics(void) {
     const char* loop_preserves_prior_initialization =
         "f:main() { v:owner!i32 = 1; &reference!i32 = &owner; "
         "loop(true) { break; } v:value!i32 = *reference; }";
+    const char* for_increment_must_not_initialize_first_body =
+        "f:main() { v:owner!i32 = 1; &reference!i32; "
+        "loop(i=0, i<1, reference=&owner) { "
+        "v:value!i32 = *reference; } }";
     return check_source(uninitialized_dereference, 1) &&
         check_source(uninitialized_call_argument, 1) &&
         check_source(assigned_before_read, 0) &&
@@ -3684,7 +3688,8 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         check_source(invalid_assignment_does_not_initialize, 2) &&
         check_source(parameter_is_initialized, 0) &&
         check_source(loop_body_initialization_not_definite, 1) &&
-        check_source(loop_preserves_prior_initialization, 0);
+        check_source(loop_preserves_prior_initialization, 0) &&
+        check_source(for_increment_must_not_initialize_first_body, 1);
 }
 
 static int check_borrow_expression_semantics(void) {
