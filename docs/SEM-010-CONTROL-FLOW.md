@@ -1,0 +1,59 @@
+# SEM-010 — Control-flow and path-sensitive validation
+
+**Status:** IN_PROGRESS  
+**Branch:** `refactor/c-core-roadmap`  
+**Scope:** C Semantic implementation only. No OIR or Codegen work is authorized by this task.
+
+## 1. Existing baseline
+
+The current Semantic implementation already has meaningful control-flow machinery. The first audit found:
+
+- `if/elsif/els` snapshots and merges reference initialization state, and preserves the non-terminating path when another branch returns.
+- `select/default` and `scan/else` merge branch states; absent a catch-all arm, the unchanged incoming state is retained as a possible path.
+- `loop` tracks break/continue control paths and allocation effects across back-edges. Safe-reference initialization performed only inside a loop is not assumed after the loop, because the body may execute zero times.
+- Function bodies establish their own loop/control scope; nested functions do not inherit an enclosing loop's break/continue authority.
+- Function return completeness, malformed conditional/pattern AST checks, and OOM rollback paths have existing regression coverage.
+
+Baseline source files:
+- `omnicore-sdk/src/c/parser/semantic.c`
+- `omnicore-sdk/src/c/tests/test_semantic.c`
+- `docs/language/syntax-reference.md`
+
+Baseline commit: `756a103c224bc58924a4e5650078d0b16ee87641`  
+Baseline CI: [47607384493](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47607384493) — Windows, Ubuntu, macOS, ASan/UBSan and Valgrind all passed.
+
+## 2. Acceptance matrix
+
+| Area | Existing evidence | Remaining audit / action |
+|---|---|---|
+| if/elsif/els path joins | Reference-init snapshot merge tests | Check nested branch + terminating-path combinations and location assertions |
+| select/default | All-path and missing-default reference initialization tests | Check invalid/duplicate/default ordering and termination combinations |
+| scan/else | All-path and missing-else reference initialization tests | Check enum coverage interaction with terminating arms |
+| loop zero-iteration | Body-only initialization rejected after loop | Verify while-condition false path, collection/range loops and loop-else if supported |
+| break/continue | Outside-loop, nested-loop, nested-function and scope-restoration tests | Verify each path updates loop exit state exactly once |
+| return/halt | Return branch joins and function return completeness tests | Audit nested blocks/loops and unreachable suffixes |
+| allocation/borrow joins | Existing path-state and back-edge allocation tests | Confirm all exit classes (fallthrough, break, continue, return, halt) merge conservatively |
+| diagnostics | Existing Semantic diagnostics | Assert source location for representative control-flow errors |
+| malformed AST / OOM | Existing malformed conditional/pattern and allocation OOM tests | Ensure new paths fail closed and clean up snapshots |
+
+## 3. Rules for this phase
+
+1. Do not add a second control-flow engine; extend existing snapshots and loop state only when a concrete defect is reproduced.
+2. Do not assume ordinary scalar definite-initialization semantics from pointer/reference checks. First reconcile the language reference and current declaration contract.
+3. A loop may execute zero times unless its condition/construct semantics prove otherwise; no body-only assignment or ownership action becomes definite after the loop.
+4. A branch join includes every reachable predecessor. Terminating predecessors do not contribute a post-branch state; a missing default/else contributes the unchanged incoming state.
+5. Any OOM or state-merge failure must fail closed and must not publish partial SemanticResult state.
+6. Every confirmed defect receives a minimal positive/negative regression, focused test, full exact-head CI and a failure record if a run fails.
+
+## 4. Next focused checks
+
+- Trace all AST_LOOP forms (condition, unconditional, range/collection) from parser construction through Semantic exit-state handling.
+- Cross-check loop condition side effects and zero-iteration behavior.
+- Exercise mixed exit paths: break vs fallthrough, continue vs break, return vs fallthrough, halt vs ordinary exit.
+- Verify nested loops and nested functions preserve the active loop frame.
+- Add source line/column assertions for invalid break/continue and missing-return diagnostics.
+- Audit whether unreachable suffixes are intentionally skipped and whether required structural validation is still performed on malformed AST nodes.
+
+## 5. Closure gate
+
+SEM-010 may be marked VERIFIED only after the matrix is dispositioned, confirmed defects are fixed with regressions, focused tests and exact-head CI pass, and the completion plan / syntax reference / dashboard agree. Unsupported or target-runtime behavior must be listed as deferred rather than guessed.
