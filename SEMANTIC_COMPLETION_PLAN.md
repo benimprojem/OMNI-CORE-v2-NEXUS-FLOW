@@ -36,7 +36,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 7 | SEM-007 | Function, Group, method and call binding | VERIFIED | SEM-001–006 |
 | 8 | SEM-008 | Lambda, callback and function-value semantics | VERIFIED | SEM-005, SEM-007 |
 | 9 | SEM-009 | Ownership, move/copy, Handler and relocation | VERIFIED (supported static Semantic contract) | SEM-005–008 |
-| 10 | SEM-010 | Control-flow and path-sensitive validation | AUDIT_REQUIRED | SEM-005–009 |
+| 10 | SEM-010 | Control-flow and path-sensitive validation | IN_PROGRESS | SEM-005–009 |
 | 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | AUDIT_REQUIRED | SEM-001–010 |
 | 12 | SEM-012 | Diagnostics quality and diagnostic stability | AUDIT_REQUIRED | SEM-001–011 |
 | 13 | SEM-013 | Semantic AST/result artifact integrity | AUDIT_REQUIRED | SEM-001–012 |
@@ -1788,3 +1788,13 @@ Required implementation sequence:
 - **Review honesty:** coordinator adversarial audit and bug-log disposition found no remaining known critical/major implementation defect in the reviewed supported scope. No independent reviewer sign-off was available; this is recorded as a process limitation, not represented as an independent review. Do not claim multi-agent sign-off retroactively.
 - **Excluded by design / separately tracked:** allocation-return provenance, tuple/member/index allocation provenance, runtime Handler destruction, Area/Zone placement and runtime ABI, full `<<`/`>>` contract, cross-thread synchronization/message ownership, first-class closures and callback retention/extern ownership ABI. These remain in `docs/POST-SEM-OPEN-ITEMS.md`.
 - **Next:** proceed to SEM-010. Do not reopen SEM-009 unless SEM-010 integration or a concrete regression reveals a specific defect.
+
+
+### SEM-010 initial source/test audit (2026-12-07)
+
+- Active branch head at audit start: `756a103c224bc58924a4e5650078d0b16ee87641`. Exact-head CI [47607384493](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47607384493) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. This is the baseline before SEM-010 changes, not evidence for later commits.
+- Existing implementation is substantial; do not replace it wholesale. `semantic.c` already contains path-state snapshots/merges for safe-reference initialization, branch termination handling for `if`, `select` and `scan`, loop control-path tracking, loop allocation-state back-edge analysis, and function-exit allocation summaries.
+- Existing tests in `test_semantic.c` already cover: invalid and nested `break/continue`; loop-scope restoration; branch definite initialization of safe references; return-terminated alternate paths; select/default and scan/else joins; missing default/else conservative paths; loop-body initialization not being assumed after a possibly zero-iteration loop; allocation effects across multiple continue/break back-edges; malformed conditional/pattern ASTs; and OOM rollback for allocation-path analysis.
+- Syntax contract cross-check: `docs/language/syntax-reference.md` documents loop control scope, nearest-loop behavior, function control-scope isolation, and conservative mutable-borrow graph joins. No language rule is to be invented for ordinary uninitialized scalar reads without first confirming the declaration/initialization contract.
+- Initial audit classification: control-transfer scope and reference/ownership path joins have existing coverage; ordinary scalar definite-initialization policy, all loop exit/back-edge combinations, branch termination with nested constructs, and diagnostic source locations need focused audit. Any newly found gap must be reduced to a minimal regression before changing Semantic code.
+- Detailed findings and next focused checks are tracked in `docs/SEM-010-CONTROL-FLOW.md`. SEM-010 remains IN_PROGRESS; this is not a completion claim.
