@@ -26,7 +26,7 @@
 11. **Function defaults across module boundaries:** local default parameter syntax/validation exists, but default-expression payload/evaluation across module interfaces needs OIR/module-interface representation and specification.
 
 ### C. Semantic completion and downstream gates
-12. **SEM-010:** control-flow/path-sensitive validation acceptance matrix.
+12. **SEM-010:** control-flow/path-sensitive validation — IN_PROGRESS; baseline audit and existing test coverage recorded in `docs/SEM-010-CONTROL-FLOW.md`.
 13. **SEM-011:** remaining Nexus Flow constructs and Core vs OS/Thread module boundaries.
 14. **SEM-012:** diagnostics consistency, stable codes, source spans, suggestions and bounded cascading-error behavior.
 15. **SEM-013:** Semantic result/artifact integrity and downstream validation.
