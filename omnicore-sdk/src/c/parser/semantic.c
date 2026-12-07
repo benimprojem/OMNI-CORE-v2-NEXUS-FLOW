@@ -3047,7 +3047,8 @@ static int semantic_function_statement_terminates(const ASTNode* node) {
     const ASTNode* current;
     if (!node) return 0;
     if (node->type == AST_RETURN || node->type == AST_PANIC ||
-        node->type == AST_EXIT) return 1;
+        node->type == AST_EXIT || node->type == AST_NEXUS_HALT ||
+        node->type == AST_BLOCK_HALT) return 1;
     if (node->type == AST_BLOCK) {
         for (current = ((const ASTBlock*)node)->statements; current;
              current = current->next) {
