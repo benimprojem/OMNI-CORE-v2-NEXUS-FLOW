@@ -2000,6 +2000,13 @@ static int check_function_all_path_return_semantics(void) {
         "f:wait()!i32 { loop { v:value!i32 = 1; } }";
     const char* infinite_loop_with_later_break_can_fall_through =
         "f:wait()!i32 { loop { v:value!i32 = 1; break; } }";
+    const char* break_hidden_in_if_can_fall_through =
+        "f:wait(flag!bool)!i32 { loop { if (flag) { break; } } }";
+    const char* break_hidden_in_select_can_fall_through =
+        "f:wait(flag!bool)!i32 { loop { select(flag) { true -> { break; } "
+        "default -> { continue; } } } }";
+    const char* nested_loop_break_does_not_exit_outer_loop =
+        "f:wait()!i32 { loop { loop { break; } } }";
     const char* statement_halt_terminates_nonvoid =
         "f:stop()!i32 { ?; }";
     const char* block_halt_terminates_nonvoid =
@@ -2016,6 +2023,9 @@ static int check_function_all_path_return_semantics(void) {
         check_source(void_function_may_fall_through, 0) &&
         check_source(infinite_loop_diverges, 0) &&
         check_source(infinite_loop_with_later_break_can_fall_through, 1) &&
+        check_source(break_hidden_in_if_can_fall_through, 1) &&
+        check_source(break_hidden_in_select_can_fall_through, 1) &&
+        check_source(nested_loop_break_does_not_exit_outer_loop, 0) &&
         check_source(statement_halt_terminates_nonvoid, 0) &&
         check_source(block_halt_terminates_nonvoid, 0);
 }
