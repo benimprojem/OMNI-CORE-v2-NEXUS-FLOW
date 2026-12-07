@@ -2004,7 +2004,8 @@ static int check_function_all_path_return_semantics(void) {
         "f:stop()!i32 { ?; }";
     const char* block_halt_terminates_nonvoid =
         "f:stop()!i32 { { v:value!i32 = 1; }?; }";
-    return check_missing_return_diagnostic_location() &&\n        check_source(missing_return, 1) &&
+    return check_missing_return_diagnostic_location() &&
+        check_source(missing_return, 1) &&
         check_source(both_if_paths_return, 0) &&
         check_source(one_if_path_missing, 1) &&
         check_source(select_default_all_return, 0) &&
