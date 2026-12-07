@@ -3685,9 +3685,9 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         "loop(item in data) { reference = &owner; } "
         "v:value!i32 = *reference; }";
     const char* nested_inner_continue_preserves_outer_break_initialization =
-        "f:main(inner!bool, exit!bool) { v:owner!i32 = 1; &reference!i32; "
+        "f:main(inner!bool, should_leave!bool) { v:owner!i32 = 1; &reference!i32; "
         "loop { loop { if (inner) { continue; } els { break; } } "
-        "if (exit) { reference = &owner; break; } els { continue; } } "
+        "if (should_leave) { reference = &owner; break; } els { continue; } } "
         "v:value!i32 = *reference; }";
     const char* for_increment_must_not_initialize_first_body =
         "f:main() { v:owner!i32 = 1; &reference!i32; "
