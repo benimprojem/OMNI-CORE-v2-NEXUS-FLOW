@@ -565,6 +565,35 @@ static int check_control_flow_diagnostic_locations(void) {
     return 1;
 }
 
+static int check_missing_return_diagnostic_location(void) {
+    const char* source = "f:wait()!i32 {\n    v:value!i32 = 1;\n}";
+    ParserContext* parser = parser_init_source(
+        "semantic-missing-return-location.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext semantic;
+    Error* error;
+    int ok;
+    if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
+        if (parser) parser_destroy(parser);
+        return 0;
+    }
+    semantic_init(&semantic, "semantic-missing-return-location.nxf", NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    error = semantic.error_head;
+    ok = semantic.error_count == 1 && error &&
+        error->code == ERR_SEMANTIC_RETURN_MISMATCH &&
+        error->line == 1 && error->col == 1;
+    if (!ok) {
+        fprintf(stderr,
+            "Missing-return diagnostic location mismatch: errors=%d expected=1:1 actual=%d:%d\n",
+            semantic.error_count, error ? error->line : 0,
+            error ? error->col : 0);
+    }
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
 static int check_control_flow_semantics(void) {
     const char* valid_if =
         "f:main() { if (true) { v:x!i32 = 1; } elsif (1 == 1) "
@@ -1975,7 +2004,7 @@ static int check_function_all_path_return_semantics(void) {
         "f:stop()!i32 { ?; }";
     const char* block_halt_terminates_nonvoid =
         "f:stop()!i32 { { v:value!i32 = 1; }?; }";
-    return check_source(missing_return, 1) &&
+    return check_missing_return_diagnostic_location() &&\n        check_source(missing_return, 1) &&
         check_source(both_if_paths_return, 0) &&
         check_source(one_if_path_missing, 1) &&
         check_source(select_default_all_return, 0) &&
