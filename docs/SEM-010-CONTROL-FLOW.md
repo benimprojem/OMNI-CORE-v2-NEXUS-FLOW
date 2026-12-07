@@ -51,7 +51,7 @@ Baseline CI: [47607384493](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLO
 - Cross-check loop condition side effects and zero-iteration behavior.
 - Exercise mixed exit paths: break vs fallthrough, continue vs break, return vs fallthrough, halt vs ordinary exit.
 - Verify nested loops and nested functions preserve the active loop frame.
-- Add source line/column assertions for invalid break/continue and missing-return diagnostics.
+- Added line/column assertions for invalid `break` and `continue` diagnostics (2:5). Missing-return location remains under audit; it is not yet asserted.
 - Audit whether unreachable suffixes are intentionally skipped and whether required structural validation is still performed on malformed AST nodes.
 
 ## 5. Explicit boundary discovered during audit
