@@ -54,6 +54,15 @@ Baseline CI: [47607384493](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLO
 - Add source line/column assertions for invalid break/continue and missing-return diagnostics.
 - Audit whether unreachable suffixes are intentionally skipped and whether required structural validation is still performed on malformed AST nodes.
 
-## 5. Closure gate
+## 5. Explicit boundary discovered during audit
+
+The syntax reference specifies `label:>` and `jump(label)` as general intra-function basic-block transfers, including forward/backward edges, and requires lexical-scope/lifetime validation. It also explicitly points to **MR-OIR-016** for the OIR counterpart and tests. The current Semantic AST handler only checks that the jump target name is non-empty; its comment says a later control-flow validation pass resolves targets, but no such resolver was found in the Semantic source tree during this audit.
+
+Disposition:
+- Do not claim label/jump target or lexical-scope validation is implemented by SEM-010's current branch/loop path-state analysis.
+- Keep CFG edge resolution and jump scope/lifetime enforcement in the OIR/MR-OIR-016 gate, where basic blocks and predecessor edges can be represented correctly.
+- Before OIR work begins, ensure the open-items register explicitly carries this dependency; do not silently broaden SEM-010 into an ad-hoc second CFG implementation.
+
+## 6. Closure gate
 
 SEM-010 may be marked VERIFIED only after the matrix is dispositioned, confirmed defects are fixed with regressions, focused tests and exact-head CI pass, and the completion plan / syntax reference / dashboard agree. Unsupported or target-runtime behavior must be listed as deferred rather than guessed.
