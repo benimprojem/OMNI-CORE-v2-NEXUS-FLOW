@@ -523,6 +523,48 @@ static int check_call_argument_diagnostic_locations(void) {
     return 1;
 }
 
+static int check_control_flow_diagnostic_locations(void) {
+    static const struct {
+        const char* source;
+        int expected_line;
+        int expected_column;
+    } cases[] = {
+        { "f:main() {\n    break;\n}", 2, 5 },
+        { "f:main() {\n    continue;\n}", 2, 5 }
+    };
+    size_t i;
+    for (i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        ParserContext* parser = parser_init_source(
+            "semantic-control-flow-location.nxf",
+            (const uint8_t*)cases[i].source, strlen(cases[i].source));
+        SemanticContext semantic;
+        Error* error;
+        int ok;
+        if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
+            if (parser) parser_destroy(parser);
+            return 0;
+        }
+        semantic_init(&semantic, "semantic-control-flow-location.nxf", NULL);
+        semantic_check(&semantic, (ASTNode*)parser->ast_root);
+        error = semantic.error_head;
+        ok = semantic.error_count == 1 && error &&
+            error->code == ERR_SEMANTIC_TYPE_MISMATCH &&
+            error->line == cases[i].expected_line &&
+            error->col == cases[i].expected_column;
+        if (!ok) {
+            fprintf(stderr,
+                "Control-flow diagnostic location mismatch: case=%zu errors=%d expected=%d:%d actual=%d:%d\n",
+                i, semantic.error_count, cases[i].expected_line,
+                cases[i].expected_column, error ? error->line : 0,
+                error ? error->col : 0);
+        }
+        semantic_destroy(&semantic);
+        parser_destroy(parser);
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
 static int check_control_flow_semantics(void) {
     const char* valid_if =
         "f:main() { if (true) { v:x!i32 = 1; } elsif (1 == 1) "
@@ -8197,6 +8239,10 @@ if (!check_call_temporary_borrow_semantics()) {
     }
     if (!check_extended_ast_semantics()) {
         fprintf(stderr, "Extended AST semantic scope/effect checks failed.\n");
+        return 1;
+    }
+    if (!check_control_flow_diagnostic_locations()) {
+        fprintf(stderr, "Control-flow diagnostic location checks failed.\\n");
         return 1;
     }
     if (!check_control_flow_semantics()) {
