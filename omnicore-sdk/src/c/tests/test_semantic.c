@@ -1969,6 +1969,10 @@ static int check_function_all_path_return_semantics(void) {
         "f:work()!void { v:value!i32 = 1; }";
     const char* infinite_loop_diverges =
         "f:wait()!i32 { loop { v:value!i32 = 1; } }";
+    const char* statement_halt_terminates_nonvoid =
+        "f:stop()!i32 { ?; }";
+    const char* block_halt_terminates_nonvoid =
+        "f:stop()!i32 { { v:value!i32 = 1; }?; }";
     return check_source(missing_return, 1) &&
         check_source(both_if_paths_return, 0) &&
         check_source(one_if_path_missing, 1) &&
@@ -1978,7 +1982,9 @@ static int check_function_all_path_return_semantics(void) {
         check_source(select_second_arm_bad_return_type, 1) &&
         check_source(scan_second_arm_bad_return_type, 1) &&
         check_source(void_function_may_fall_through, 0) &&
-        check_source(infinite_loop_diverges, 0);
+        check_source(infinite_loop_diverges, 0) &&
+        check_source(statement_halt_terminates_nonvoid, 0) &&
+        check_source(block_halt_terminates_nonvoid, 0);
 }
 
 static int check_callback_function_type_semantics(void) {
