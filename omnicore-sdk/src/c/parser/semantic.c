@@ -4225,6 +4225,7 @@ static const char* semantic_foreach_element_type(
     const char* element_start;
     const char* first_dimension;
     const char* dimension_end;
+    int written;
     ASTNode* first_element = NULL;
     if (!ctx || !collection || !output || output_size == 0u) return NULL;
     output[0] = '\\0';
@@ -4238,8 +4239,8 @@ static const char* semantic_foreach_element_type(
         element_start = collection_type + 6u;
         first_dimension = strchr(element_start, '[');
         if (!first_dimension) {
-            if (snprintf(output, output_size, "%s", element_start) < 0 ||
-                strlen(element_start) >= output_size) return NULL;
+            written = snprintf(output, output_size, "%s", element_start);
+            if (written < 0 || (size_t)written >= output_size) return NULL;
             return output;
         }
         dimension_end = strchr(first_dimension, ']');
@@ -4251,10 +4252,10 @@ static const char* semantic_foreach_element_type(
             output[length] = '\\0';
             return output;
         }
-        if (snprintf(output, output_size, "array|%.*s%s",
-                (int)(first_dimension - element_start),
-                element_start, dimension_end + 1) < 0 ||
-            strlen(output) >= output_size) return NULL;
+        written = snprintf(output, output_size, "array|%.*s%s",
+            (int)(first_dimension - element_start),
+            element_start, dimension_end + 1);
+        if (written < 0 || (size_t)written >= output_size) return NULL;
         return output;
     }
     if (collection->type == AST_ARRAY_LITERAL) {
