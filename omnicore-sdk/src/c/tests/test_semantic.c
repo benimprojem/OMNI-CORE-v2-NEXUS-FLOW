@@ -7130,6 +7130,22 @@ static int check_intrinsic_semantics(void) {
     const char* allocation_loop_return_path_does_not_join_exit =
         "f:main(cond!bool) { v:a = area(64); "
         "loop (cond) { free(a); ret; } free(a); }";
+    const char* allocation_loop_return_does_not_join_break_exit =
+        "f:main(loop_cond!bool, release_cond!bool) { v:a = area(64); "
+        "loop (loop_cond) { if (release_cond) { free(a); ret; } "
+        "els { break; } } free(a); }";
+    const char* allocation_loop_halt_does_not_join_break_exit =
+        "f:main(loop_cond!bool, release_cond!bool) { v:a = area(64); "
+        "loop (loop_cond) { if (release_cond) { ?; } "
+        "els { break; } } free(a); }";
+    const char* allocation_loop_return_does_not_join_continue_exit =
+        "f:main(loop_cond!bool, release_cond!bool) { v:a = area(64); "
+        "loop (loop_cond) { if (release_cond) { free(a); ret; } "
+        "els { continue; } } free(a); }";
+    const char* allocation_loop_halt_does_not_join_continue_exit =
+        "f:main(loop_cond!bool, release_cond!bool) { v:a = area(64); "
+        "loop (loop_cond) { if (release_cond) { ?; } "
+        "els { continue; } } free(a); }";
     const char* allocation_loop_continue_may_release_alias =
         "f:main(cond!bool) { v:a = area(64); v:alias = a; "
         "loop (cond) { free(a); continue; } echo(alias); }";
@@ -7383,6 +7399,10 @@ static int check_intrinsic_semantics(void) {
         check_source(allocation_continue_stops_unreachable_free, 0) &&
         check_source(allocation_loop_may_release_alias, -1) &&
         check_source(allocation_loop_return_path_does_not_join_exit, 0) &&
+        check_source(allocation_loop_return_does_not_join_break_exit, 0) &&
+        check_source(allocation_loop_halt_does_not_join_break_exit, 0) &&
+        check_source(allocation_loop_return_does_not_join_continue_exit, 0) &&
+        check_source(allocation_loop_halt_does_not_join_continue_exit, 0) &&
         check_source(allocation_loop_continue_may_release_alias, -1) &&
         check_source(allocation_conditional_break_may_release_alias, -1) &&
         check_source(allocation_nested_loop_may_release_alias, -1) &&
