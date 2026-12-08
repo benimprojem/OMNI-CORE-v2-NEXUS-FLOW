@@ -858,6 +858,7 @@ f:send_packets() {
 - Statik ve dinamik diziler desteklenir. `T[]` türündeki dinamik dizide iterator türü `T` olarak çıkarılır; çok boyutlu dizide bir boyut tüketilir.
 - Dizi literalinden veya doğrudan literal ile başlatılmış değişkenden tür çıkarımı yapılabilir. Element türü bilinmiyorsa Semantic rastgele bir tür uydurmaz.
 - Map koleksiyonunda iterator map değeridir. Map değerleri heterojen olduğundan iterator türü `any` olur; key/value tuple'ı veya key iterator'ı bu sözdiziminin parçası değildir.
+- Açık iterator türü, Map'in `any` değer türünü daraltamaz; çalışma anında tür güvencesi olmadığı için örneğin `i32` iterator bildirimi Semantic hatasıdır.
 - Range iterator'ı mevcut endpoint türünü kullanır.
 - Scalar koleksiyonlar foreach için geçersizdir.
 

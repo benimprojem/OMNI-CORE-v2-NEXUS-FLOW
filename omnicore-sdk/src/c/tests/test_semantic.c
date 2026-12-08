@@ -3758,8 +3758,13 @@ static int check_safe_reference_definite_initialization_semantics(void) {
     const char* foreach_accepts_typed_dynamic_array =
         "f:main() { v:data!i32[] = [1,2]; "
         "loop(v:item!i32 in data) { } }";
+    const char* foreach_rejects_wrong_dynamic_array_iterator =
+        "f:main() { v:data!i32[] = [1,2]; "
+        "loop(v:item!str in data) { } }";
     const char* foreach_accepts_map_values =
         "f:main() { v:items!map; loop(item in items) { } }";
+    const char* foreach_rejects_narrow_map_iterator =
+        "f:main() { v:items!map; loop(v:item!i32 in items) { } }";
     const char* foreach_infers_range_element_type =
         "f:main() { loop(item in 1..3) { v:value!str = item; } }";
     const char* foreach_accepts_multidimensional_element_type =
@@ -3792,7 +3797,9 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         check_source(foreach_rejects_mismatched_iterator_type, 1) &&
         check_source(foreach_infers_array_literal_element_type, 1) &&
         check_source(foreach_accepts_typed_dynamic_array, 0) &&
+        check_source(foreach_rejects_wrong_dynamic_array_iterator, 1) &&
         check_source(foreach_accepts_map_values, 0) &&
+        check_source(foreach_rejects_narrow_map_iterator, 1) &&
         check_source(foreach_infers_range_element_type, 1) &&
         check_source(foreach_accepts_multidimensional_element_type, 0) &&
         check_source(foreach_rejects_wrong_multidimensional_element_type, 1);
@@ -4887,6 +4894,9 @@ static int check_extended_ast_semantics(void) {
         " unroll(3) -> loop(item in data) { v:copy = item; }"
         " v:src!i32 = 1; v:dst!i32 = 2; v:moved = src _> dst;"
         "}";
+    const char* invalid_unroll_fractional_count =
+        "f:main() { v:data = [1]; "
+        "unroll(1.5) -> loop(item in data) { } }";
     const char* leaked_pattern =
         "nt:enum: Choice { Range(start!i32, end!i32), Other }"
         "f:main() { v:choice!Choice = Choice.Range(1, 2); "
@@ -5099,6 +5109,7 @@ static int check_extended_ast_semantics(void) {
         "f:main() { v:src!i32 = 1; v:first = src _> (hand); "
         "v:second = hand _> (next); echo(next); }";
     return check_source(valid,0) &&
+        check_source(invalid_unroll_fractional_count,1) &&
         check_source(leaked_pattern,1) &&
         check_source(unknown_apply,1) &&
         check_source(unknown_handler,1) &&
