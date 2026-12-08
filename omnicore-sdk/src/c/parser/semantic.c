@@ -15594,6 +15594,18 @@ static void semantic_check_node(
                             ctx, &after_body, &loop_frame.continue_state))
                         after_captured = 0;
                 }
+                /* When every body branch terminates, the post-body snapshot
+                   may represent a return/halt branch selected by a generic
+                   branch merge. Such exits are not loop back-edges. Rebuild
+                   the back-edge state from continue paths only. */
+                if (captured && after_captured && body_terminates &&
+                    loop_frame.has_continue) {
+                    semantic_reference_init_snapshot_destroy(&after_body);
+                    semantic_reference_init_snapshot_restore(
+                        ctx, &loop_frame.continue_state);
+                    after_captured = semantic_reference_init_snapshot_capture(
+                        ctx, &after_body);
+                }
                 /* A for-loop increment runs only on a reachable back-edge:
                    ordinary body fallthrough or continue. It must never
                    initialize state visible to the first body execution, and
@@ -15655,13 +15667,26 @@ static void semantic_check_node(
                             ctx->control_flow_terminated = 1u;
                         }
                     } else if (loop_frame.has_break) {
-                        if (semantic_reference_init_snapshot_merge(
+                        if (body_terminates && !loop_frame.has_continue) {
+                            /* With no reachable back-edge, only explicit
+                               break exits and the loop's zero-iteration path
+                               can continue after a conditional loop. Return
+                               and halt snapshots must stay on function exits. */
+                            if (semantic_reference_init_snapshot_merge(
+                                    ctx, &loop_frame.break_state, &before_body))
+                                semantic_reference_init_snapshot_restore(
+                                    ctx, &loop_frame.break_state);
+                            else
+                                semantic_reference_init_snapshot_restore(
+                                    ctx, &before_body);
+                        } else if (semantic_reference_init_snapshot_merge(
                                 ctx, &after_body, &loop_frame.break_state) &&
                             semantic_reference_init_snapshot_merge(
-                                ctx, &after_body, &before_body))
+                                ctx, &after_body, &before_body)) {
                             semantic_reference_init_snapshot_restore(ctx, &after_body);
-                        else
+                        } else {
                             semantic_reference_init_snapshot_restore(ctx, &before_body);
+                        }
                     } else if (body_terminates && !terminal_body_releases_outer) {
                         semantic_reference_init_snapshot_restore(ctx, &before_body);
                     } else if (semantic_reference_init_snapshot_merge(
