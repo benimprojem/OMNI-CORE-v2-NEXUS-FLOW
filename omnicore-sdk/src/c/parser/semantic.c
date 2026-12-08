@@ -13619,17 +13619,24 @@ static void semantic_check_node(
         }
 
         case AST_UNROLL: {
-            ASTUnroll* unroll=(ASTUnroll*)node;
-            semantic_check(ctx,unroll->count);
-            if(!unroll->count || unroll->count->type!=AST_LITERAL ||
-               ((ASTLiteral*)unroll->count)->type!=TOKEN_NUMBER ||
-               ((ASTLiteral*)unroll->count)->int_value<0 ||
-               !((ASTLiteral*)unroll->count)->string_value ||
-               strchr(((ASTLiteral*)unroll->count)->string_value,'.')!=NULL) {
-                report_error(ctx,node,ERR_SEMANTIC_TYPE_MISMATCH,
+            ASTUnroll* unroll = (ASTUnroll*)node;
+            if (unroll->count) semantic_check(ctx, unroll->count);
+            if (!unroll->count || unroll->count->type != AST_LITERAL ||
+                ((ASTLiteral*)unroll->count)->type != TOKEN_NUMBER ||
+                ((ASTLiteral*)unroll->count)->int_value < 0 ||
+                !((ASTLiteral*)unroll->count)->string_value ||
+                strchr(((ASTLiteral*)unroll->count)->string_value, '.') != NULL) {
+                report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
                     "Unroll count must be a non-negative integer literal.");
             }
-            semantic_check(ctx,unroll->loop);
+            /* The parser enforces this shape, but Semantic must also reject
+               malformed or externally constructed AST input. */
+            if (!unroll->loop || unroll->loop->type != AST_LOOP) {
+                report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
+                    "Unroll target must be a loop.");
+                break;
+            }
+            semantic_check(ctx, unroll->loop);
             break;
         }
 
