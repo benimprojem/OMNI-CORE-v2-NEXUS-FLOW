@@ -841,7 +841,35 @@ static int check_malformed_expression_and_loop_ast(void) {
             if (!ok) return 0;
         }
     }
+    {
+        ASTNode* node = ast_create(AST_UNROLL);
+        ASTLiteral* count;
+        SemanticContext semantic;
+        int ok;
+        if (!node) return 0;
+        count = (ASTLiteral*)ast_create(AST_LITERAL);
+        if (!count) { ast_destroy(node); return 0; }
+        count->type = TOKEN_NUMBER;
+        count->lit_type = 0;
+        count->int_value = 1;
+        count->string_value = semantic_test_copy_text("1");
+        ((ASTUnroll*)node)->count = (ASTNode*)count;
+        ((ASTUnroll*)node)->loop = ast_create(AST_LITERAL);
+        if (!count->string_value || !((ASTUnroll*)node)->loop) {
+            ast_destroy(node);
+            return 0;
+        }
+        semantic_init(&semantic, "semantic-malformed-unroll-target.nxf", NULL);
+        semantic_check(&semantic, node);
+        ok = semantic.error_count == 1 && semantic.error_head &&
+            strstr(semantic.error_head->message,
+                "Unroll target must be a loop") != NULL;
+        semantic_destroy(&semantic);
+        ast_destroy(node);
+        if (!ok) return 0;
+    }
     return 1;
+}
 }
 
 static int check_malformed_function_and_control_ast(void) {
