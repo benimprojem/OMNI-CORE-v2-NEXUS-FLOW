@@ -3701,6 +3701,14 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         "f:main() { v:owner!i32 = 1; &reference!i32; "
         "loop(i=0, i<1, reference=&owner) { break; } "
         "v:value!i32 = *reference; }";
+    const char* while_condition_side_effect_is_preserved =
+        "f:main() { v:owner!i32 = 1; &reference!i32; "
+        "loop((reference = &owner) == &owner) { break; } "
+        "v:value!i32 = *reference; }";
+    const char* range_iterator_uses_endpoint_type =
+        "f:main() { loop(1..3) { v:value!i32 = it; break; } }";
+    const char* range_iterator_rejects_incompatible_type =
+        "f:main() { loop(1..3) { v:value!str = it; break; } }";
     return check_source(uninitialized_dereference, 1) &&
         check_source(uninitialized_call_argument, 1) &&
         check_source(assigned_before_read, 0) &&
@@ -3715,7 +3723,10 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         check_source(nested_inner_continue_preserves_outer_break_initialization, 0) &&
         check_source(for_increment_must_not_initialize_first_body, 1) &&
         check_source(for_increment_on_continue_is_not_definite_after_loop, 1) &&
-        check_source(for_increment_on_break_is_not_applied, 1);
+        check_source(for_increment_on_break_is_not_applied, 1) &&
+        check_source(while_condition_side_effect_is_preserved, 0) &&
+        check_source(range_iterator_uses_endpoint_type, 0) &&
+        check_source(range_iterator_rejects_incompatible_type, 1);
 }
 
 static int check_borrow_expression_semantics(void) {
