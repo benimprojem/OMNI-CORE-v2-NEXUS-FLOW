@@ -4228,7 +4228,7 @@ static const char* semantic_foreach_element_type(
     int written;
     ASTNode* first_element = NULL;
     if (!ctx || !collection || !output || output_size == 0u) return NULL;
-    output[0] = '\\0';
+    output[0] = '\0';
     if (collection->type == AST_BINARY_EXPR &&
         ((ASTBinaryExpr*)collection)->op == TOKEN_RANGE) {
         ASTBinaryExpr* range = (ASTBinaryExpr*)collection;
@@ -4245,11 +4245,11 @@ static const char* semantic_foreach_element_type(
         }
         dimension_end = strchr(first_dimension, ']');
         if (!dimension_end) return NULL;
-        if (dimension_end[1] == '\\0') {
+        if (dimension_end[1] == '\0') {
             size_t length = (size_t)(first_dimension - element_start);
             if (length == 0u || length >= output_size) return NULL;
             memcpy(output, element_start, length);
-            output[length] = '\\0';
+            output[length] = '\0';
             return output;
         }
         written = snprintf(output, output_size, "array|%.*s%s",
