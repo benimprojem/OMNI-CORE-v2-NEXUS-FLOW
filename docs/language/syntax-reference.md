@@ -834,8 +834,8 @@ f:fast_process() {
 
     # Normalde (loop) ile dönerdik ama sayı sabitse:
     unroll(3) -> loop(item in data) {
-        # Derleyici burayı 3 kez kopyalar
-        core.io.print(data[item]) 
+        # item her adımda dizinin ilgili eleman değerini alır; derleyici gövdeyi 3 kez açar
+        core.io.print(item) 
     }
 }
 
