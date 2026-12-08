@@ -3711,6 +3711,15 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         "f:main() { loop(1..3) { v:value!i32 = it; break; } }";
     const char* range_iterator_rejects_incompatible_type =
         "f:main() { loop(1..3) { v:value!str = it; break; } }";
+    const char* foreach_infers_array_element_type =
+        "f:main() { v:data!i32[] = [1,2]; "
+        "loop(item in data) { v:value!str = item; } }";
+    const char* foreach_accepts_matching_iterator_type =
+        "f:main() { v:data!i32[] = [1,2]; "
+        "loop(v:item!i32 in data) { v:value!i32 = item; } }";
+    const char* foreach_rejects_mismatched_iterator_type =
+        "f:main() { v:data!i32[] = [1,2]; "
+        "loop(v:item!str in data) { } }";
     return check_source(uninitialized_dereference, 1) &&
         check_source(uninitialized_call_argument, 1) &&
         check_source(assigned_before_read, 0) &&
@@ -3729,7 +3738,10 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         check_source(for_increment_on_break_is_not_applied, 1) &&
         check_source(while_condition_side_effect_is_preserved, 0) &&
         check_source(range_iterator_uses_endpoint_type, 0) &&
-        check_source(range_iterator_rejects_incompatible_type, 1);
+        check_source(range_iterator_rejects_incompatible_type, 1) &&
+        check_source(foreach_infers_array_element_type, 1) &&
+        check_source(foreach_accepts_matching_iterator_type, 0) &&
+        check_source(foreach_rejects_mismatched_iterator_type, 1);
 }
 
 static int check_borrow_expression_semantics(void) {
