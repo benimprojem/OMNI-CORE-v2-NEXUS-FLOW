@@ -15387,7 +15387,20 @@ static void semantic_check_node(
                         semantic_check(ctx, loop->variable);
                     }
                 }
-                if (loop->collection) semantic_check(ctx, loop->collection);
+                if (loop->collection) {
+                    const char* collection_type;
+                    int is_range =
+                        loop->collection->type == AST_BINARY_EXPR &&
+                        ((ASTBinaryExpr*)loop->collection)->op == TOKEN_RANGE;
+                    semantic_check(ctx, loop->collection);
+                    collection_type = get_expr_type(ctx, loop->collection);
+                    if (!is_range &&
+                        !semantic_is_array_type_name(collection_type)) {
+                        report_error(ctx, loop->collection,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "Foreach collection must be an array or range expression.");
+                    }
+                }
             } else {
                 // For/While/Infinite
                 if (loop->init) {
