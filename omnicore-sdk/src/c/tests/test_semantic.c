@@ -3783,10 +3783,10 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         "f:main() { v:data = [1,2]; "
         "loop(item in data) { v:value!str = item; } }";
     const char* foreach_accepts_typed_dynamic_array =
-        "f:main() { v:data!i32[] = [1,2]; "
+        "f:main() { v:data[]!i32 = [1,2]; "
         "loop(v:item!i32 in data) { } }";
     const char* foreach_rejects_wrong_dynamic_array_iterator =
-        "f:main() { v:data!i32[] = [1,2]; "
+        "f:main() { v:data[]!i32 = [1,2]; "
         "loop(v:item!str in data) { } }";
     const char* foreach_accepts_map_values =
         "f:main() { v:items!map; loop(item in items) { } }";
