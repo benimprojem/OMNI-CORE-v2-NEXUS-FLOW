@@ -2871,6 +2871,16 @@ static int semantic_reference_init_snapshot_merge(
         return 0;
 
     merged.count = left->count;
+    /* Snapshot entries are positional copies of the same live Slot chain.
+       Equal counts alone are insufficient: a different Slot at any position
+       means the two control-flow states cannot be merged safely. */
+    for (index = 0u; index < merged.count; ++index) {
+        if (!left->entries[index].slot ||
+            left->entries[index].slot != right->entries[index].slot) {
+            semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+            goto merge_failure;
+        }
+    }
     if (!semantic_allocation_paths_merge(
             ctx, left->allocation_paths, right->allocation_paths,
             &merged.allocation_paths))
