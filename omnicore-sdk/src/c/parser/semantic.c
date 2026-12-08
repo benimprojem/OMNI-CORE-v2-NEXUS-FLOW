@@ -4215,6 +4215,65 @@ static const char* get_expr_type(SemanticContext* ctx, ASTNode* node) {
     }
 }
 
+/* Resolve the value type produced by one foreach iteration. For a
+   multidimensional array, one dimension is consumed by the iterator. */
+static const char* semantic_foreach_element_type(
+    SemanticContext* ctx, ASTNode* collection,
+    char* output, size_t output_size
+) {
+    const char* collection_type;
+    const char* element_start;
+    const char* first_dimension;
+    const char* dimension_end;
+    ASTNode* first_element = NULL;
+    if (!ctx || !collection || !output || output_size == 0u) return NULL;
+    output[0] = '\\0';
+    if (collection->type == AST_BINARY_EXPR &&
+        ((ASTBinaryExpr*)collection)->op == TOKEN_RANGE) {
+        ASTBinaryExpr* range = (ASTBinaryExpr*)collection;
+        return range->left ? get_expr_type(ctx, range->left) : NULL;
+    }
+    collection_type = get_expr_type(ctx, collection);
+    if (collection_type && strncmp(collection_type, "array|", 6u) == 0) {
+        element_start = collection_type + 6u;
+        first_dimension = strchr(element_start, '[');
+        if (!first_dimension) {
+            if (snprintf(output, output_size, "%s", element_start) < 0 ||
+                strlen(element_start) >= output_size) return NULL;
+            return output;
+        }
+        dimension_end = strchr(first_dimension, ']');
+        if (!dimension_end) return NULL;
+        if (dimension_end[1] == '\\0') {
+            size_t length = (size_t)(first_dimension - element_start);
+            if (length == 0u || length >= output_size) return NULL;
+            memcpy(output, element_start, length);
+            output[length] = '\\0';
+            return output;
+        }
+        if (snprintf(output, output_size, "array|%.*s%s",
+                (int)(first_dimension - element_start),
+                element_start, dimension_end + 1) < 0 ||
+            strlen(output) >= output_size) return NULL;
+        return output;
+    }
+    if (collection->type == AST_ARRAY_LITERAL) {
+        first_element = ((ASTArrayLiteral*)collection)->elements;
+    } else if (collection->type == AST_IDENTIFIER) {
+        Slot* slot = find_slot(ctx, ((ASTIdentifier*)collection)->name);
+        if (slot && slot->declaration_node &&
+            slot->declaration_node->type == AST_VAR_DECL) {
+            ASTVarDecl* declaration = (ASTVarDecl*)slot->declaration_node;
+            if (declaration->initializer &&
+                declaration->initializer->type == AST_ARRAY_LITERAL)
+                first_element =
+                    ((ASTArrayLiteral*)declaration->initializer)->elements;
+        }
+    }
+    if (first_element) return get_expr_type(ctx, first_element);
+    return NULL;
+}
+
 
 static int semantic_expression_contains_safe_reference(
     SemanticContext* ctx, const ASTNode* expression, unsigned int depth
@@ -15374,21 +15433,35 @@ static void semantic_check_node(
             ++ctx->loop_depth;
 
             // 1. Init / Variable Handling
-            if (loop->loop_type == 3) { // Foreach: loop(var <-- collection)
+            if (loop->loop_type == 3) { // Foreach: loop(var in collection)
+                int implicit_iterator = 0;
+                Slot* iterator_slot = NULL;
+                const char* iterator_name = NULL;
                 if (loop->variable) {
                     if (loop->variable->type == AST_VAR_DECL) {
+                        ASTVarDecl* declaration = (ASTVarDecl*)loop->variable;
+                        iterator_name = declaration->name;
                         semantic_check(ctx, loop->variable);
                     } else if (loop->variable->type == AST_IDENTIFIER) {
-                        // Implicit declaration: v:name
                         ASTIdentifier* id = (ASTIdentifier*)loop->variable;
+                        iterator_name = id->name;
                         if (!find_slot(ctx, id->name)) {
-                            add_slot(ctx, id->name, SLOT_VAR, 0, "any", (ASTNode*)id, 1, 0, 0, 0u);
+                            iterator_slot = add_slot(
+                                ctx, id->name, SLOT_VAR, 0, "any",
+                                (ASTNode*)id, 1, 0, 0, 0u);
+                            implicit_iterator = iterator_slot != NULL;
                         }
                         semantic_check(ctx, loop->variable);
+                    } else {
+                        report_error(ctx, loop->variable,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "Foreach iterator must be a variable declaration or identifier.");
                     }
                 }
                 if (loop->collection) {
                     const char* collection_type;
+                    char element_type_buffer[256];
+                    const char* element_type;
                     int is_range =
                         loop->collection->type == AST_BINARY_EXPR &&
                         ((ASTBinaryExpr*)loop->collection)->op == TOKEN_RANGE;
@@ -15399,6 +15472,50 @@ static void semantic_check_node(
                         report_error(ctx, loop->collection,
                             ERR_SEMANTIC_TYPE_MISMATCH,
                             "Foreach collection must be an array or range expression.");
+                    } else {
+                        element_type = semantic_foreach_element_type(
+                            ctx, loop->collection, element_type_buffer,
+                            sizeof(element_type_buffer));
+                        if (element_type && *element_type && iterator_name) {
+                            iterator_slot = find_slot(ctx, iterator_name);
+                            if (iterator_slot) {
+                                if (implicit_iterator) {
+                                    char* inferred_type =
+                                        semantic_duplicate(ctx, element_type);
+                                    if (!inferred_type) {
+                                        semantic_set_result_error(
+                                            ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+                                    } else {
+                                        free(iterator_slot->type_name);
+                                        iterator_slot->type_name = inferred_type;
+                                        iterator_slot->type_id =
+                                            semantic_type_id(ctx, element_type, 0);
+                                        if (ctx->result_enabled &&
+                                            ctx->result_status == SEMANTIC_RESULT_OK &&
+                                            iterator_slot->symbol_id != 0u &&
+                                            iterator_slot->type_id != 0u) {
+                                            SemanticResultStatus type_status =
+                                                semantic_result_set_symbol_type(
+                                                    &ctx->result,
+                                                    iterator_slot->symbol_id,
+                                                    iterator_slot->type_id);
+                                            semantic_set_result_error(
+                                                ctx, type_status);
+                                        }
+                                    }
+                                } else if (iterator_slot->type_name &&
+                                    !are_types_compatible(
+                                        ctx, iterator_slot->type_name,
+                                        element_type)) {
+                                    char message[320];
+                                    (void)snprintf(message, sizeof(message),
+                                        "Foreach iterator type '%s' is incompatible with collection element type '%s'.",
+                                        iterator_slot->type_name, element_type);
+                                    report_error(ctx, loop->variable,
+                                        ERR_SEMANTIC_TYPE_MISMATCH, message);
+                                }
+                            }
+                        }
                     }
                 }
             } else {
