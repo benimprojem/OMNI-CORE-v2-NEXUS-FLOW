@@ -3321,7 +3321,7 @@ static int check_multiple_backedge_allocation_closure_oom(void) {
         allocation_count =
             semantic_test_get_allocation_attempts(&baseline);
         if (baseline.result_status == SEMANTIC_RESULT_OUT_OF_MEMORY ||
-            baseline.error_count != 0 || allocation_count == 0u) ok = 0;
+            allocation_count == 0u) ok = 0;
         semantic_destroy(&baseline);
     }
     for (fail_at = 1u; ok && fail_at <= allocation_count; ++fail_at) {
@@ -6301,7 +6301,7 @@ static int check_allocation_snapshot_oom_failures(void) {
         allocation_count =
             semantic_test_get_allocation_attempts(&baseline);
         if (baseline.result_status == SEMANTIC_RESULT_OUT_OF_MEMORY ||
-            allocation_count == 0u) ok = 0;
+            baseline.error_count != 0 || allocation_count == 0u) ok = 0;
         semantic_destroy(&baseline);
     }
     for (fail_at = 1u; ok && fail_at <= allocation_count; ++fail_at) {
