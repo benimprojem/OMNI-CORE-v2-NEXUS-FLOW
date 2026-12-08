@@ -809,6 +809,38 @@ static int check_malformed_expression_and_loop_ast(void) {
         ast_destroy(node);
         if(!ok) return 0;
     }
+    {
+        static const struct {
+            int loop_type;
+            const char* message;
+        } loop_cases[] = {
+            { 4, "Loop contains an unsupported loop kind" },
+            { 1, "Conditional loop is missing its condition expression" }
+        };
+        size_t loop_index;
+        for (loop_index = 0u;
+             loop_index < sizeof(loop_cases) / sizeof(loop_cases[0]);
+             ++loop_index) {
+            ASTNode* node = ast_create(AST_LOOP);
+            SemanticContext semantic;
+            int ok;
+            if (!node) return 0;
+            ((ASTLoop*)node)->loop_type = loop_cases[loop_index].loop_type;
+            ((ASTLoop*)node)->body = ast_create(AST_BLOCK);
+            if (!((ASTLoop*)node)->body) {
+                ast_destroy(node);
+                return 0;
+            }
+            semantic_init(&semantic, "semantic-malformed-loop-kind.nxf", NULL);
+            semantic_check(&semantic, node);
+            ok = semantic.error_count == 1 && semantic.error_head &&
+                strstr(semantic.error_head->message,
+                    loop_cases[loop_index].message) != NULL;
+            semantic_destroy(&semantic);
+            ast_destroy(node);
+            if (!ok) return 0;
+        }
+    }
     return 1;
 }
 
@@ -3289,7 +3321,7 @@ static int check_multiple_backedge_allocation_closure_oom(void) {
         allocation_count =
             semantic_test_get_allocation_attempts(&baseline);
         if (baseline.result_status == SEMANTIC_RESULT_OUT_OF_MEMORY ||
-            allocation_count == 0u) ok = 0;
+            baseline.error_count != 0 || allocation_count == 0u) ok = 0;
         semantic_destroy(&baseline);
     }
     for (fail_at = 1u; ok && fail_at <= allocation_count; ++fail_at) {
@@ -6245,9 +6277,11 @@ static int check_function_allocation_cleanup(void) {
 
 static int check_allocation_snapshot_oom_failures(void) {
     const char* source =
-        "f:main(cond!bool) { v:a = area(64); "
-        "if (cond) { v:left = area(16); } "
-        "els { v:right = area(32); } echo(a); }";
+        "f:main(release_cond!bool) { v:owner!i32 = 1; &reference!i32; "
+        "v:a = area(64); loop { "
+        "if (release_cond) { free(a); ret; } "
+        "els { reference = &owner; break; } } "
+        "free(a); v:value!i32 = *reference; }";
     ParserContext* parser = parser_init_source(
         "allocation-snapshot-oom.nxf",
         (const uint8_t*)source, strlen(source));
