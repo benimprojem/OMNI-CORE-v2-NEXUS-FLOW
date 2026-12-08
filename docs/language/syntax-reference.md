@@ -851,6 +851,19 @@ f:send_packets() {
 
 ```
 
+### Foreach koleksiyon sözleşmesi
+
+`loop(item in collection)` biçiminde iterator her turda koleksiyonun **eleman değerini** temsil eder:
+
+- Statik ve dinamik diziler desteklenir. `T[]` türündeki dinamik dizide iterator türü `T` olarak çıkarılır; çok boyutlu dizide bir boyut tüketilir.
+- Dizi literalinden veya doğrudan literal ile başlatılmış değişkenden tür çıkarımı yapılabilir. Element türü bilinmiyorsa Semantic rastgele bir tür uydurmaz.
+- Map koleksiyonunda iterator map değeridir. Map değerleri heterojen olduğundan iterator türü `any` olur; key/value tuple'ı veya key iterator'ı bu sözdiziminin parçası değildir.
+- Range iterator'ı mevcut endpoint türünü kullanır.
+- Scalar koleksiyonlar foreach için geçersizdir.
+
+Map anahtarlarını veya key/value çiftlerini dolaşmak için ayrı bir dil/AST/runtime sözleşmesi gerekebilir; bu bölüm böyle bir davranış tanımlamaz.
+
+
 ### 5.2 - 6: Dallanma (If / Elsif / Els)
 
 

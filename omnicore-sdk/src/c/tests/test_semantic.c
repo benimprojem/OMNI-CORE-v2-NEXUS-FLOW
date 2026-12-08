@@ -3755,6 +3755,11 @@ static int check_safe_reference_definite_initialization_semantics(void) {
     const char* foreach_infers_array_literal_element_type =
         "f:main() { v:data = [1,2]; "
         "loop(item in data) { v:value!str = item; } }";
+    const char* foreach_accepts_typed_dynamic_array =
+        "f:main() { v:data!i32[] = [1,2]; "
+        "loop(v:item!i32 in data) { } }";
+    const char* foreach_accepts_map_values =
+        "f:main() { v:items!map; loop(item in items) { } }";
     const char* foreach_infers_range_element_type =
         "f:main() { loop(item in 1..3) { v:value!str = item; } }";
     const char* foreach_accepts_multidimensional_element_type =
@@ -3786,6 +3791,8 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         check_source(foreach_accepts_matching_iterator_type, 0) &&
         check_source(foreach_rejects_mismatched_iterator_type, 1) &&
         check_source(foreach_infers_array_literal_element_type, 1) &&
+        check_source(foreach_accepts_typed_dynamic_array, 0) &&
+        check_source(foreach_accepts_map_values, 0) &&
         check_source(foreach_infers_range_element_type, 1) &&
         check_source(foreach_accepts_multidimensional_element_type, 0) &&
         check_source(foreach_rejects_wrong_multidimensional_element_type, 1);

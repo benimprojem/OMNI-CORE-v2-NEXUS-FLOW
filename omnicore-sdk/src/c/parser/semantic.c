@@ -4245,6 +4245,10 @@ static const char* semantic_foreach_element_type(
         return range->left ? get_expr_type(ctx, range->left) : NULL;
     }
     collection_type = get_expr_type(ctx, collection);
+    /* Map values are heterogeneous; the current foreach form iterates values,
+       so Semantic must preserve the dynamic value type rather than infer a
+       key/value pair or reject the collection. */
+    if (semantic_is_map_type_name(collection_type)) return "any";
     if (collection_type && strncmp(collection_type, "array|", 6u) == 0) {
         element_start = collection_type + 6u;
         first_dimension = strchr(element_start, '[');
@@ -15486,10 +15490,11 @@ static void semantic_check_node(
                     semantic_check(ctx, loop->collection);
                     collection_type = get_expr_type(ctx, loop->collection);
                     if (!is_range &&
-                        !semantic_is_array_type_name(collection_type)) {
+                        !semantic_is_array_type_name(collection_type) &&
+                        !semantic_is_map_type_name(collection_type)) {
                         report_error(ctx, loop->collection,
                             ERR_SEMANTIC_TYPE_MISMATCH,
-                            "Foreach collection must be an array or range expression.");
+                            "Foreach collection must be an array, map, or range expression.");
                     } else {
                         element_type = semantic_foreach_element_type(
                             ctx, loop->collection, element_type_buffer,
