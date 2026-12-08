@@ -3720,6 +3720,17 @@ static int check_safe_reference_definite_initialization_semantics(void) {
     const char* foreach_rejects_mismatched_iterator_type =
         "f:main() { v:data[2]!i32 = [1,2]; "
         "loop(v:item!str in data) { } }";
+    const char* foreach_infers_array_literal_element_type =
+        "f:main() { v:data = [1,2]; "
+        "loop(item in data) { v:value!str = item; } }";
+    const char* foreach_infers_range_element_type =
+        "f:main() { loop(item in 1..3) { v:value!str = item; } }";
+    const char* foreach_accepts_multidimensional_element_type =
+        "f:main() { v:data[2][3]!i32 = [[1,2,3],[4,5,6]]; "
+        "loop(v:item[3]!i32 in data) { } }";
+    const char* foreach_rejects_wrong_multidimensional_element_type =
+        "f:main() { v:data[2][3]!i32 = [[1,2,3],[4,5,6]]; "
+        "loop(v:item!i32 in data) { } }";
     return check_source(uninitialized_dereference, 1) &&
         check_source(uninitialized_call_argument, 1) &&
         check_source(assigned_before_read, 0) &&
@@ -3741,7 +3752,11 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         check_source(range_iterator_rejects_incompatible_type, 1) &&
         check_source(foreach_infers_array_element_type, 1) &&
         check_source(foreach_accepts_matching_iterator_type, 0) &&
-        check_source(foreach_rejects_mismatched_iterator_type, 1);
+        check_source(foreach_rejects_mismatched_iterator_type, 1) &&
+        check_source(foreach_infers_array_literal_element_type, 1) &&
+        check_source(foreach_infers_range_element_type, 1) &&
+        check_source(foreach_accepts_multidimensional_element_type, 0) &&
+        check_source(foreach_rejects_wrong_multidimensional_element_type, 1);
 }
 
 static int check_borrow_expression_semantics(void) {
