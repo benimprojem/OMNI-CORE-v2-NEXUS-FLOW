@@ -692,7 +692,7 @@ static int test_extended_semantic_scopes(void) {
         " on PrimeBorders.Success { v:handled = true; }"
         " v:callback = f:(x) > x;"
         " v:callback_block = f:(y) { ret y; };"
-        " v:data = 1;"
+        " v:data = [1];"
         " unroll(3) -> loop(item in data) { v:copy = item; }"
         " v:src!i32 = 1; v:dst!i32 = 2; v:moved = src _> dst;"
         " v:fixed[1+2]!i32 = [1,2,3];"
