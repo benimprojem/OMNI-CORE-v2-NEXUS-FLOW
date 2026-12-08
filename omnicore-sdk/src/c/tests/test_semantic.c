@@ -3681,9 +3681,11 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         "loop(false) { reference = &owner; } "
         "v:value!i32 = *reference; }";
     const char* foreach_body_initialization_is_not_definite =
-        "f:main() { v:owner!i32 = 1; v:data = 1; &reference!i32; "
+        "f:main() { v:owner!i32 = 1; v:data = [1]; &reference!i32; "
         "loop(item in data) { reference = &owner; } "
         "v:value!i32 = *reference; }";
+    const char* foreach_rejects_scalar_collection =
+        "f:main() { v:data = 1; loop(item in data) { } }";
     const char* nested_inner_continue_preserves_outer_break_initialization =
         "f:main(inner!bool, should_leave!bool) { v:owner!i32 = 1; &reference!i32; "
         "loop { loop { if (inner) { continue; } els { break; } } "
@@ -3720,6 +3722,7 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         check_source(loop_preserves_prior_initialization, 0) &&
         check_source(zero_iteration_while_does_not_initialize, 1) &&
         check_source(foreach_body_initialization_is_not_definite, 1) &&
+        check_source(foreach_rejects_scalar_collection, 1) &&
         check_source(nested_inner_continue_preserves_outer_break_initialization, 0) &&
         check_source(for_increment_must_not_initialize_first_body, 1) &&
         check_source(for_increment_on_continue_is_not_definite_after_loop, 1) &&
