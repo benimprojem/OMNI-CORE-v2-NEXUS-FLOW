@@ -870,7 +870,6 @@ static int check_malformed_expression_and_loop_ast(void) {
     }
     return 1;
 }
-}
 
 static int check_malformed_function_and_control_ast(void) {
     static const struct {
