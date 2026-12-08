@@ -1798,3 +1798,11 @@ Required implementation sequence:
 - Syntax contract cross-check: `docs/language/syntax-reference.md` documents loop control scope, nearest-loop behavior, function control-scope isolation, and conservative mutable-borrow graph joins. No language rule is to be invented for ordinary uninitialized scalar reads without first confirming the declaration/initialization contract.
 - Initial audit classification: control-transfer scope and reference/ownership path joins have existing coverage; ordinary scalar definite-initialization policy, all loop exit/back-edge combinations, branch termination with nested constructs, and diagnostic source locations need focused audit. Any newly found gap must be reduced to a minimal regression before changing Semantic code.
 - Detailed findings and next focused checks are tracked in `docs/SEM-010-CONTROL-FLOW.md`. SEM-010 remains IN_PROGRESS; this is not a completion claim.
+
+
+### SEM-010 loop/control-flow progress (2026-12-08)
+
+- Corrected `for` semantic order to `init → condition → body → increment`; the increment runs only on a reachable back-edge (fallthrough or continue), never before the first body execution or on a break-only path. Body-read, continue and break regressions passed all five CI jobs in [47945504196](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47945504196).
+- Added conservative zero-iteration regressions for `while(false)` and foreach body-only reference initialization. Exact-head CI [47946825111](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47946825111) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- Added nested loop-frame isolation coverage: inner `continue`/`break` paths must not become outer-loop exits; only the outer loop's own break path contributes to its post-state. Exact-head CI [47947724934](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47947724934) passed all five jobs.
+- SEM-010 remains IN_PROGRESS. Outstanding: trace range/collection and condition-side-effect semantics, mixed return/halt/break/continue allocation/reference joins, and malformed-AST/OOM fail-closed behavior. `label:>`/`jump(label)` CFG/lifetime validation remains an explicit OIR/MR-OIR-016 dependency, not a Semantic closure claim.
