@@ -6770,7 +6770,7 @@ static Slot* semantic_pattern_enum_slot(
 
     if (subject_type && subject_type[0]) {
         const char* type_name = subject_type;
-        if (*type_name == '!') ++type_name;
+        while (*type_name == '!') ++type_name;
         slot = find_slot(ctx, type_name);
         if (slot && slot->kind == SLOT_ENUM) return slot;
     }
