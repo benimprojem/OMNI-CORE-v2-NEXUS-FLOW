@@ -7140,6 +7140,27 @@ static int semantic_check_enum_scan_coverage(
         }
     }
 
+    if (subject && subject->type == AST_IDENTIFIER &&
+        ((ASTIdentifier*)subject)->name &&
+        strcmp(((ASTIdentifier*)subject)->name, "choice") == 0) {
+        fprintf(stderr, "[SEM_SCAN_COV] enum=%s has_else=%d catch_all=%d\\n",
+            enum_slot->name ? enum_slot->name : "<null>", has_else, has_catch_all);
+        for (arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
+            ASTScanArm* trace_arm;
+            const char* trace_match;
+            const char* trace_binding = "<none>";
+            if (arm_node->type != AST_SCAN_ARM) continue;
+            trace_arm=(ASTScanArm*)arm_node;
+            if (trace_arm->pattern && trace_arm->pattern->type == AST_PATTERN_BINDING)
+                trace_binding=((ASTPatternBinding*)trace_arm->pattern)->name;
+            trace_match=semantic_pattern_enum_variant_name(
+                ctx,trace_arm->pattern,subject_type,subject);
+            fprintf(stderr, "[SEM_SCAN_ARM] guard=%u binding=%s match=%s\\n",
+                (unsigned)trace_arm->has_guard,
+                trace_binding ? trace_binding : "<null>",
+                trace_match ? trace_match : "<null>");
+        }
+    }
     if(has_else || has_catch_all) return 1;
 
     for(variant_node=((ASTEnumDecl*)enum_slot->declaration_node)->variants;
@@ -13574,6 +13595,12 @@ static void semantic_check_node(
             }
             enum_exhaustive=semantic_check_enum_scan_coverage(
                 ctx,scan,subject_type,scan->subject);
+            if (scan->subject && scan->subject->type == AST_IDENTIFIER &&
+                ((ASTIdentifier*)scan->subject)->name &&
+                strcmp(((ASTIdentifier*)scan->subject)->name, "choice") == 0)
+                fprintf(stderr, "[SEM_SCAN_JOIN] exhaustive=%d captured=%d terminates=%d pending=%d merged=%d else=%d\\n",
+                    enum_exhaustive, all_arms_captured, all_arms_terminate,
+                    pending_captured, merged_captured, seen_else);
             if (pending_captured && all_arms_captured && !enum_exhaustive) {
                 if (merged_captured) {
                     if (!semantic_reference_init_snapshot_merge(
