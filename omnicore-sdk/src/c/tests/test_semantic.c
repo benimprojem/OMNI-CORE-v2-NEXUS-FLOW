@@ -3849,8 +3849,8 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         check_source(for_increment_on_continue_is_not_definite_after_loop, 1) &&
         check_source(for_increment_on_break_is_not_applied, 1) &&
         check_source(while_condition_side_effect_is_preserved, 0) &&
-        check_source(range_start_endpoint_side_effect_is_preserved, 0) &&
-        check_source(range_end_endpoint_side_effect_is_preserved, 0) &&
+        check_source(range_start_endpoint_side_effect_is_preserved, 1) &&
+        check_source(range_end_endpoint_side_effect_is_preserved, 1) &&
         check_source(range_iterator_uses_endpoint_type, 0) &&
         check_source(range_iterator_rejects_incompatible_type, 1) &&
         check_source(foreach_infers_array_element_type, 1) &&
