@@ -13172,7 +13172,6 @@ static void semantic_check_node(
             int merged_captured = 0;
             int all_arms_captured = 1;
             int all_arms_terminate = 1;
-            int enum_exhaustive = 0;
             const uint8_t prior_control_terminated = ctx->control_flow_terminated;
             const uint32_t prior_halted_function_depth = ctx->halted_function_depth;
             ASTNode* arm_node;
@@ -13292,6 +13291,7 @@ static void semantic_check_node(
             int merged_captured = 0;
             int all_arms_captured = 1;
             int all_arms_terminate = 1;
+            int enum_exhaustive = 0;
             const uint8_t prior_control_terminated = ctx->control_flow_terminated;
             const uint32_t prior_halted_function_depth = ctx->halted_function_depth;
             ASTNode* arm_node;
