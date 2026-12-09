@@ -6951,17 +6951,18 @@ static int semantic_scan_arm_is_guarded(const ASTScanArm* arm) {
     return arm && arm->has_guard != 0;
 }
 
-static void semantic_check_enum_scan_coverage(
+static int semantic_check_enum_scan_coverage(
     SemanticContext* ctx, ASTScan* scan, const char* subject_type
 ) {
     Slot* enum_slot=semantic_pattern_enum_slot(ctx,subject_type);
+    int exhaustive = 1;
     ASTNode* arm_node;
     ASTNode* prior;
     ASTNode* variant_node;
     int has_else=0;
     if(!enum_slot || !scan ||
        !enum_slot->declaration_node ||
-       enum_slot->declaration_node->type!=AST_ENUM_DECL) return;
+       enum_slot->declaration_node->type!=AST_ENUM_DECL) return 0;
 
     for(arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
         ASTScanArm* arm;
@@ -6993,7 +6994,7 @@ static void semantic_check_enum_scan_coverage(
         }
     }
 
-    if(has_else) return;
+    if(has_else) return 1;
     for(variant_node=((ASTEnumDecl*)enum_slot->declaration_node)->variants;
         variant_node;variant_node=variant_node->next) {
         ASTEnumVariant* variant;
@@ -7020,8 +7021,10 @@ static void semantic_check_enum_scan_coverage(
                 "Non-exhaustive scan for enum '%s': missing variant '%s' or an else arm.",
                 enum_slot->name,variant->name);
             report_error(ctx,(ASTNode*)variant,ERR_SEMANTIC_TYPE_MISMATCH,message);
+            exhaustive = 0;
         }
     }
+    return exhaustive;
 }
 
 static void semantic_check_pattern_bindings(
@@ -13169,6 +13172,7 @@ static void semantic_check_node(
             int merged_captured = 0;
             int all_arms_captured = 1;
             int all_arms_terminate = 1;
+            int enum_exhaustive = 0;
             const uint8_t prior_control_terminated = ctx->control_flow_terminated;
             const uint32_t prior_halted_function_depth = ctx->halted_function_depth;
             ASTNode* arm_node;
@@ -13437,10 +13441,12 @@ static void semantic_check_node(
             semantic_reference_init_snapshot_destroy(&merged_arms);
             semantic_reference_init_snapshot_destroy(&arm_state);
             semantic_reference_init_snapshot_destroy(&false_guard_state);
+            enum_exhaustive = semantic_check_enum_scan_coverage(
+                ctx, scan, subject_type);
             ctx->control_flow_terminated = (uint8_t)(prior_control_terminated ||
-                (seen_else && all_arms_captured && all_arms_terminate));
+                ((seen_else || enum_exhaustive) &&
+                 all_arms_captured && all_arms_terminate));
             ctx->halted_function_depth = prior_halted_function_depth;
-            semantic_check_enum_scan_coverage(ctx,scan,subject_type);
             break;
         }
 
