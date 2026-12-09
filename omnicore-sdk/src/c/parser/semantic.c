@@ -6751,9 +6751,26 @@ static Slot* semantic_pattern_enum_slot(
                 (ASTVarDecl*)value_slot->declaration_node;
             slot = semantic_enum_slot_from_type_expr(
                 ctx, declaration->type_expr, 0u);
+            if (identifier->name && strcmp(identifier->name, "choice") == 0) {
+                ASTTypeExpr* expression = declaration->type_expr &&
+                    declaration->type_expr->type == AST_TYPE_EXPR
+                    ? (ASTTypeExpr*)declaration->type_expr : NULL;
+                fprintf(stderr, "[SEM_ENUM_TRACE] subject=%s subject_type=%s slot_type=%s decl_node=%d expr_node=%d expr_kind=%u expr_name=%s expr_slot=%s\\n",
+                    identifier->name, subject_type ? subject_type : "<null>",
+                    value_slot->type_name ? value_slot->type_name : "<null>",
+                    (int)value_slot->declaration_node->type,
+                    declaration->type_expr ? (int)declaration->type_expr->type : -1,
+                    expression ? expression->kind : 0u,
+                    expression && expression->name ? expression->name : "<null>",
+                    slot && slot->name ? slot->name : "<null>");
+            }
             if (slot) return slot;
             slot = semantic_enum_slot_from_type_name(
                 ctx, declaration->type_name);
+            if (identifier->name && strcmp(identifier->name, "choice") == 0)
+                fprintf(stderr, "[SEM_ENUM_TRACE] declaration_name=%s resolved=%s\\n",
+                    declaration->type_name ? declaration->type_name : "<null>",
+                    slot && slot->name ? slot->name : "<null>");
             if (slot) return slot;
         }
     } else if (subject && subject->type == AST_FUNC_CALL) {
