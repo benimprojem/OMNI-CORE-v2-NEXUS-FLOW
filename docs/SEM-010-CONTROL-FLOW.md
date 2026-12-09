@@ -28,7 +28,7 @@ Baseline CI: [47607384493](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLO
 |---|---|---|
 | if/elsif/els path joins | Reference-init snapshot merge tests | Check nested branch + terminating-path combinations and location assertions |
 | select/default | All-path and missing-default reference initialization tests | Check invalid/duplicate/default ordering and termination combinations |
-| scan/else | All-path and missing-else reference initialization tests | Check enum coverage interaction with terminating arms |
+| scan/else | All-path, missing-else, guarded false-path and terminating-arm joins | Enum exhaustiveness is not yet source-reliable: the scan subject loses nominal enum identity in the active Semantic function context; see the finding below |
 | loop zero-iteration | `while(false)` and foreach body-only initialization are rejected after the loop | Range-loop and condition-side-effect trace remains; loop-else only if supported by syntax |
 | break/continue | Outside-loop, nested-loop, nested-function, nested inner continue/break isolation and scope-restoration tests | Continue mixed allocation/reference exits and verify each path updates loop exit state exactly once |
 | return/halt | Return branch joins and function return completeness tests | Audit nested blocks/loops and unreachable suffixes |
@@ -75,6 +75,7 @@ Baseline CI: [47607384493](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLO
 ## 5. Explicit boundary discovered during audit
 
 - Function-local label existence is now checked by Semantic after the complete function body has been analyzed. Forward and backward references are accepted; labels from another function do not satisfy a jump. This is name existence only, not CFG edge or lexical-scope/lifetime validation.
+- **Open Enum-scan finding:** a parser-produced `enum:State` used as a function parameter (`choice!State`) reaches `AST_SCAN` with `get_expr_type()` reporting `!i32`; the active function Semantic context does not expose a matching `SLOT_ENUM` to `semantic_pattern_enum_slot()`. Consequently the current source-level path cannot reliably establish enum exhaustiveness, and exhaustive enum arms must not be treated as a terminal join without `else`. A prototype that reused the coverage helper's result was reverted after the exact-source regression still reported a missing return. Resolve preservation/lookup of nominal enum identity first, then add source-level positive/negative tests for exhaustive coverage and all-terminal arms.
 
 The syntax reference specifies `label:>` and `jump(label)` as general intra-function basic-block transfers, including forward/backward edges, and requires lexical-scope/lifetime validation. It also explicitly points to **MR-OIR-016** for the OIR counterpart and tests. The current Semantic AST handler only checks that the jump target name is non-empty; its comment says a later control-flow validation pass resolves targets, but no such resolver was found in the Semantic source tree during this audit.
 
