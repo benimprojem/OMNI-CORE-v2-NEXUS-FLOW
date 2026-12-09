@@ -2683,17 +2683,26 @@ static int check_reference_initialization_control_flow_semantics(void) {
         "scan(choice) { Ready -> { reference = &owner; }, "
         "else -> { reference = &owner; } } "
         "v:value!i32 = *reference; }";
-    const char* scan_without_else_does_not_initialize =
+    const char* scan_without_else_initializes_all_paths =
         "enum:State { Ready, Empty } "
         "f:main(choice!State, owner!i32) { &reference!i32; "
         "scan(choice) { Ready -> { reference = &owner; }, "
         "Empty -> { reference = &owner; } } "
         "v:value!i32 = *reference; }";
+    const char* exhaustive_enum_scan_all_arms_return =
+        "enum:State { Ready, Empty } "
+        "f:choose(choice!State)!i32 { "
+        "scan(choice) { Ready -> { ret 1; }, Empty -> { ret 2; } } }";
+    const char* incomplete_enum_scan_keeps_fallthrough =
+        "enum:State { Ready, Empty } "
+        "f:choose(choice!State)!i32 { scan(choice) { Ready -> { ret 1; } } }";
     return check_source(return_branch_does_not_block_other_path, 0) &&
         check_source(select_default_initializes_all_paths, 0) &&
         check_source(select_without_default_does_not_initialize, 1) &&
         check_source(scan_else_initializes_all_paths, 0) &&
-        check_source(scan_without_else_does_not_initialize, 1);
+        check_source(scan_without_else_initializes_all_paths, 0) &&
+        check_source(exhaustive_enum_scan_all_arms_return, 0) &&
+        check_source(incomplete_enum_scan_keeps_fallthrough, 2);
 }
 
 static int check_select_scan_terminal_path_joins(void) {
