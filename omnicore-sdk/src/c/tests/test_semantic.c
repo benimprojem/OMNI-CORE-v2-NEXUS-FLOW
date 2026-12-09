@@ -3767,13 +3767,13 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         "loop((reference = &owner) == &owner) { break; } "
         "v:value!i32 = *reference; }";
     const char* range_start_endpoint_side_effect_is_preserved =
-        "f:main() { v:owner!i32 = 1; &reference!i32; "
-        "loop((reference = &owner)..3) { break; } "
-        "v:value!i32 = *reference; }";
+        "v:global_area = area(64); v:alias = global_area; "
+        "f:release()!i32 { free(global_area); ret 1; } "
+        "f:main() { loop(release()..3) { break; } echo(alias); }";
     const char* range_end_endpoint_side_effect_is_preserved =
-        "f:main() { v:owner!i32 = 1; &reference!i32; "
-        "loop(1..(reference = &owner)) { break; } "
-        "v:value!i32 = *reference; }";
+        "v:global_area = area(64); v:alias = global_area; "
+        "f:release()!i32 { free(global_area); ret 1; } "
+        "f:main() { loop(1..release()) { break; } echo(alias); }";
     const char* range_iterator_uses_endpoint_type =
         "f:main() { loop(1..3) { v:value!i32 = it; break; } }";
     const char* range_iterator_rejects_incompatible_type =
