@@ -3792,6 +3792,30 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         "f:main() { v:items!map; loop(item in items) { } }";
     const char* foreach_rejects_narrow_map_iterator =
         "f:main() { v:items!map; loop(v:item!i32 in items) { } }";
+    const char* loop_continue_initialization_must_not_join_break_exit =
+        "f:main(flag!bool) { v:owner!i32 = 1; &reference!i32; "
+        "loop { if (flag) { reference = &owner; continue; } els { break; } } "
+        "v:value!i32 = *reference; }";
+    const char* loop_break_initialization_isolated_from_continue =
+        "f:main(flag!bool) { v:owner!i32 = 1; &reference!i32; "
+        "loop { if (flag) { continue; } els { reference = &owner; break; } } "
+        "v:value!i32 = *reference; }";
+    const char* loop_return_initialization_must_not_join_break_exit =
+        "f:main(flag!bool) { v:owner!i32 = 1; &reference!i32; "
+        "loop { if (flag) { reference = &owner; return; } els { break; } } "
+        "v:value!i32 = *reference; }";
+    const char* loop_break_initialization_isolated_from_return =
+        "f:main(flag!bool) { v:owner!i32 = 1; &reference!i32; "
+        "loop { if (flag) { return; } els { reference = &owner; break; } } "
+        "v:value!i32 = *reference; }";
+    const char* loop_halt_initialization_must_not_join_break_exit =
+        "f:main(flag!bool) { v:owner!i32 = 1; &reference!i32; "
+        "loop { if (flag) { reference = &owner; ?; } els { break; } } "
+        "v:value!i32 = *reference; }";
+    const char* loop_break_initialization_isolated_from_halt =
+        "f:main(flag!bool) { v:owner!i32 = 1; &reference!i32; "
+        "loop { if (flag) { ?; } els { reference = &owner; break; } } "
+        "v:value!i32 = *reference; }";
     const char* foreach_infers_range_element_type =
         "f:main() { loop(item in 1..3) { v:value!str = item; } }";
     const char* foreach_accepts_multidimensional_element_type =
@@ -3827,6 +3851,12 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         check_source(foreach_rejects_wrong_dynamic_array_iterator, 1) &&
         check_source(foreach_accepts_map_values, 0) &&
         check_source(foreach_rejects_narrow_map_iterator, 1) &&
+        check_source(loop_continue_initialization_must_not_join_break_exit, 1) &&
+        check_source(loop_break_initialization_isolated_from_continue, 0) &&
+        check_source(loop_return_initialization_must_not_join_break_exit, 1) &&
+        check_source(loop_break_initialization_isolated_from_return, 0) &&
+        check_source(loop_halt_initialization_must_not_join_break_exit, 1) &&
+        check_source(loop_break_initialization_isolated_from_halt, 0) &&
         check_source(foreach_infers_range_element_type, 1) &&
         check_source(foreach_accepts_multidimensional_element_type, 0) &&
         check_source(foreach_rejects_wrong_multidimensional_element_type, 1);
