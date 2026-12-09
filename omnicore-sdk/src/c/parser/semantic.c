@@ -2529,8 +2529,9 @@ static void semantic_reference_init_snapshot_destroy(
     SemanticReferenceInitSnapshot* snapshot
 );
 
-static int semantic_reference_init_snapshot_capture(
-    SemanticContext* ctx, SemanticReferenceInitSnapshot* snapshot
+static int semantic_reference_init_snapshot_capture_before_depth(
+    SemanticContext* ctx, SemanticReferenceInitSnapshot* snapshot,
+    uint32_t max_depth_exclusive
 ) {
     Slot* slot;
     size_t count = 0u;
@@ -2545,7 +2546,7 @@ static int semantic_reference_init_snapshot_capture(
             ctx, ctx->allocation_paths, &snapshot->allocation_paths))
         return 0;
     for (slot = ctx->head; slot; slot = slot->next) {
-        if (slot->kind == SLOT_VAR) {
+        if (slot->kind == SLOT_VAR && slot->depth < max_depth_exclusive) {
             if (count == SIZE_MAX) {
                 semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
                 semantic_reference_init_snapshot_destroy(snapshot);
@@ -2593,6 +2594,14 @@ static int semantic_reference_init_snapshot_capture(
         }
     }
     return 1;
+}
+
+
+static int semantic_reference_init_snapshot_capture(
+    SemanticContext* ctx, SemanticReferenceInitSnapshot* snapshot
+) {
+    return semantic_reference_init_snapshot_capture_before_depth(
+        ctx, snapshot, UINT32_MAX);
 }
 
 static void semantic_validate_borrow_relationships(
