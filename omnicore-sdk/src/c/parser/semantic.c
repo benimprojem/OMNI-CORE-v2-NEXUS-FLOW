@@ -96,6 +96,7 @@ void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_
     ctx->direct_self_call_seen = 0u;
     ctx->is_speculative_fork = 0u;
     ctx->ast_enum_variant_snapshots = NULL;
+    ctx->active_jump_references = NULL;
     ctx->next_borrow_identity = 0u;
     ctx->next_slot_identity = 0u;
     ctx->allocation_paths = NULL;
@@ -181,6 +182,64 @@ static void* semantic_callocate(
 ) {
     if (semantic_should_fail_allocation(ctx)) return NULL;
     return calloc(count, size);
+}
+
+static int semantic_record_jump_reference(
+    SemanticContext* ctx, ASTNode* node, const char* label_name,
+    int is_label
+) {
+    SemanticJumpReference* reference;
+    if (!ctx || !node || !label_name || !label_name[0]) return 0;
+    reference = (SemanticJumpReference*)semantic_callocate(
+        ctx, 1u, sizeof(*reference));
+    if (!reference) {
+        semantic_set_result_error(ctx, SEMANTIC_RESULT_OUT_OF_MEMORY);
+        report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
+            "Unable to record function-local label/jump reference.");
+        return 0;
+    }
+    reference->label_name = label_name;
+    reference->node = node;
+    reference->is_label = (uint8_t)(is_label != 0);
+    reference->next = ctx->active_jump_references;
+    ctx->active_jump_references = reference;
+    return 1;
+}
+
+static void semantic_validate_and_clear_jump_references(
+    SemanticContext* ctx
+) {
+    SemanticJumpReference* reference;
+    if (!ctx) return;
+    for (reference = ctx->active_jump_references;
+         reference; reference = reference->next) {
+        SemanticJumpReference* candidate;
+        int found = 0;
+        if (reference->is_label) continue;
+        for (candidate = ctx->active_jump_references;
+             candidate; candidate = candidate->next) {
+            if (candidate->is_label && candidate->label_name &&
+                strcmp(candidate->label_name, reference->label_name) == 0) {
+                found = 1;
+                break;
+            }
+        }
+        if (!found) {
+            char message[320];
+            (void)snprintf(message, sizeof(message),
+                "Nexus jump target label '%s' is not declared in this function.",
+                reference->label_name ? reference->label_name : "<missing>");
+            report_error(ctx, reference->node,
+                ERR_SEMANTIC_UNDEFINED, message);
+        }
+    }
+    reference = ctx->active_jump_references;
+    while (reference) {
+        SemanticJumpReference* next = reference->next;
+        free(reference);
+        reference = next;
+    }
+    ctx->active_jump_references = NULL;
 }
 
 static char indexed_element_type_buffer[64];
@@ -14084,6 +14143,10 @@ static void semantic_check_node(
                     }
                     function_exit_frame.parent = previous_function_exit;
                     ctx->active_function_exit = &function_exit_frame;
+                    {
+                        SemanticJumpReference* previous_jump_references =
+                            ctx->active_jump_references;
+                        ctx->active_jump_references = NULL;
                     ctx->current_function_slot = function_slot;
                     ctx->direct_self_call_seen = 0u;
                     if (node->type == AST_FUNC_DECL &&
@@ -14101,6 +14164,9 @@ static void semantic_check_node(
                        SemanticResult annotations and user diagnostics. */
                     ctx->direct_self_call_seen = 0u;
                     semantic_check(ctx, func->body);
+                    semantic_validate_and_clear_jump_references(ctx);
+                    ctx->active_jump_references = previous_jump_references;
+                    }
                     ctx->direct_self_call_seen = previous_direct_self_call_seen;
                     if (!ctx->control_flow_terminated)
                         semantic_check_function_allocations_closed(
@@ -15803,6 +15869,9 @@ static void semantic_check_node(
                     "Nexus label declaration requires a non-empty label name.");
                 break;
             }
+            if (ctx->function_depth != 0u)
+                (void)semantic_record_jump_reference(
+                    ctx, node, lbl->label_name, 1);
             if (find_slot(ctx, lbl->label_name)) {
                 char buf[256];
                 snprintf(buf, sizeof(buf), "Label '%s' already defined.", lbl->label_name);
@@ -15824,7 +15893,13 @@ static void semantic_check_node(
                     "Nexus jump requires a non-empty target label name.");
                 break;
             }
-            /* Forward targets are resolved by the later control-flow validation pass. */
+            if (ctx->function_depth == 0u) {
+                report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
+                    "Nexus jump must appear inside a function.");
+                break;
+            }
+            (void)semantic_record_jump_reference(
+                ctx, node, jmp->label_name, 0);
             break;
         }
 
@@ -17297,6 +17372,7 @@ void semantic_destroy(SemanticContext* ctx) {
     if (!ctx) return;
 
     semantic_restore_ast_enum_variant_snapshots(ctx);
+    semantic_validate_and_clear_jump_references(ctx);
     Slot* current;
     semantic_release_all_allocations(ctx);
     /* Release all cross-Slot links before destroying any Slot. */
