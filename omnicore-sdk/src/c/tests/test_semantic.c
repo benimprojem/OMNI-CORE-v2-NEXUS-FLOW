@@ -2715,9 +2715,8 @@ static int check_select_scan_terminal_path_joins(void) {
         "scan(choice) { Ready when true -> { reference = &owner; }, "
         "else -> { } } v:value!i32 = *reference; }";
     const char* guarded_scan_without_else_uninitialized =
-        "enum:State { Ready, Empty } "
-        "f:main(choice!State, owner!i32) { &reference!i32; "
-        "scan(choice) { Ready when true -> { reference = &owner; } } "
+        "f:main(choice!i32, owner!i32) { &reference!i32; "
+        "scan(choice) { 1 when true -> { reference = &owner; } } "
         "v:value!i32 = *reference; }";
     const char* guarded_scan_terminal_body_fallthrough =
         "enum:State { Ready, Empty } "
