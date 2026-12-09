@@ -213,6 +213,110 @@ static int semantic_record_jump_reference(
     return 1;
 }
 
+static int semantic_collect_function_labels(
+    SemanticContext* ctx, ASTNode* node, uint32_t depth
+) {
+    ASTNode* current;
+    if (!ctx) return 0;
+    if (depth > 512u) {
+        semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+        return 0;
+    }
+    for (current = node; current; current = current->next) {
+        switch (current->type) {
+            case AST_BLOCK:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTBlock*)current)->statements, depth + 1u))
+                    return 0;
+                break;
+            case AST_NEXUS_LABEL: {
+                ASTNexusLabel* label = (ASTNexusLabel*)current;
+                if (label->label_name && label->label_name[0] &&
+                    !semantic_record_jump_reference(
+                        ctx, current, label->label_name, 1))
+                    return 0;
+                if (!semantic_collect_function_labels(
+                        ctx, label->statement, depth + 1u))
+                    return 0;
+                break;
+            }
+            case AST_IF: {
+                ASTIf* conditional = (ASTIf*)current;
+                if (!semantic_collect_function_labels(
+                        ctx, conditional->then_branch, depth + 1u) ||
+                    !semantic_collect_function_labels(
+                        ctx, conditional->else_branch, depth + 1u))
+                    return 0;
+                break;
+            }
+            case AST_LOOP:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTLoop*)current)->body, depth + 1u))
+                    return 0;
+                break;
+            case AST_SELECT:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTSelect*)current)->arms, depth + 1u))
+                    return 0;
+                break;
+            case AST_SELECT_ARM:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTSelectArm*)current)->body, depth + 1u))
+                    return 0;
+                break;
+            case AST_SCAN:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTScan*)current)->arms, depth + 1u))
+                    return 0;
+                break;
+            case AST_SCAN_ARM:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTScanArm*)current)->body, depth + 1u))
+                    return 0;
+                break;
+            case AST_NEXUS_FLOW: {
+                ASTNexusFlow* flow = (ASTNexusFlow*)current;
+                if (!semantic_collect_function_labels(
+                        ctx, flow->right, depth + 1u) ||
+                    !semantic_collect_function_labels(
+                        ctx, flow->catch_block, depth + 1u))
+                    return 0;
+                break;
+            }
+            case AST_DEFER:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTDefer*)current)->body, depth + 1u))
+                    return 0;
+                break;
+            case AST_ON_BLOCK:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTOnBlock*)current)->body, depth + 1u))
+                    return 0;
+                break;
+            case AST_THREAD_BLOCK:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTThreadBlock*)current)->body, depth + 1u))
+                    return 0;
+                break;
+            case AST_UNROLL:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTUnroll*)current)->loop, depth + 1u))
+                    return 0;
+                break;
+            /* Nested callables own independent label namespaces. */
+            case AST_FUNC_DECL:
+            case AST_EXTERN_DECL:
+            case AST_METHOD:
+            case AST_LAMBDA:
+            case AST_GROUP_DECL:
+                break;
+            default:
+                break;
+        }
+    }
+    return 1;
+}
+
 static void semantic_clear_jump_references(SemanticContext* ctx) {
     SemanticJumpReference* reference;
     if (!ctx) return;
@@ -14160,6 +14264,9 @@ static void semantic_check_node(
                         SemanticJumpReference* previous_jump_references =
                             ctx->active_jump_references;
                         ctx->active_jump_references = NULL;
+                        (void)semantic_collect_function_labels(
+                            ctx, func->body, 0u);
+                    }
                     ctx->current_function_slot = function_slot;
                     ctx->direct_self_call_seen = 0u;
                     if (node->type == AST_FUNC_DECL &&
@@ -14179,7 +14286,6 @@ static void semantic_check_node(
                     semantic_check(ctx, func->body);
                     semantic_validate_and_clear_jump_references(ctx);
                     ctx->active_jump_references = previous_jump_references;
-                    }
                     ctx->direct_self_call_seen = previous_direct_self_call_seen;
                     if (!ctx->control_flow_terminated)
                         semantic_check_function_allocations_closed(
@@ -15882,9 +15988,6 @@ static void semantic_check_node(
                     "Nexus label declaration requires a non-empty label name.");
                 break;
             }
-            if (ctx->function_depth != 0u)
-                (void)semantic_record_jump_reference(
-                    ctx, node, lbl->label_name, 1);
             if (find_slot(ctx, lbl->label_name)) {
                 char buf[256];
                 snprintf(buf, sizeof(buf), "Label '%s' already defined.", lbl->label_name);
