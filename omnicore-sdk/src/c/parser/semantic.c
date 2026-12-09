@@ -13104,10 +13104,11 @@ static void semantic_check_node(
 
         case AST_SCAN: {
             ASTScan* scan=(ASTScan*)node;
-            SemanticReferenceInitSnapshot before_arms = {0};
+            SemanticReferenceInitSnapshot pending_arms = {0};
             SemanticReferenceInitSnapshot merged_arms = {0};
             SemanticReferenceInitSnapshot arm_state = {0};
-            int before_captured = 0;
+            SemanticReferenceInitSnapshot false_guard_state = {0};
+            int pending_captured = 0;
             int merged_captured = 0;
             int all_arms_captured = 1;
             int all_arms_terminate = 1;
@@ -13123,14 +13124,17 @@ static void semantic_check_node(
             }
             semantic_check(ctx,scan->subject);
             subject_type=get_expr_type(ctx,scan->subject);
-            before_captured = semantic_reference_init_snapshot_capture(
-                ctx, &before_arms);
+            pending_captured = semantic_reference_init_snapshot_capture(
+                ctx, &pending_arms);
             for(arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
                 ASTScanArm* arm;
+                ASTNode* effective_body;
+                int arm_terminates;
+                int is_else;
                 ctx->control_flow_terminated = prior_control_terminated;
                 ctx->halted_function_depth = prior_halted_function_depth;
-                if (before_captured)
-                    semantic_reference_init_snapshot_restore(ctx, &before_arms);
+                if (pending_captured)
+                    semantic_reference_init_snapshot_restore(ctx, &pending_arms);
                 if(arm_node->type!=AST_SCAN_ARM) {
                     report_error(ctx,arm_node,ERR_SEMANTIC_TYPE_MISMATCH,
                         "scan contains an invalid arm node.");
@@ -13144,7 +13148,8 @@ static void semantic_check_node(
                     all_arms_captured = 0;
                     continue;
                 }
-                if(!arm->pattern) {
+                is_else = arm->pattern == NULL;
+                if(is_else) {
                     if(seen_else) {
                         report_error(ctx,arm_node,ERR_SEMANTIC_TYPE_MISMATCH,
                             "scan may contain only one else arm.");
@@ -13159,19 +13164,31 @@ static void semantic_check_node(
                 }
                 enter_scope(ctx,arm_node);
                 semantic_check_pattern_bindings(ctx,arm->pattern,subject_type);
+                memset(&false_guard_state, 0, sizeof(false_guard_state));
                 if (arm->has_guard && arm->body->type == AST_IF) {
                     ASTIf* guarded_body = (ASTIf*)arm->body;
-                    /* A false scan guard continues matching later arms;
-                       only its true branch belongs to this arm's body. */
+                    /* Pattern mismatch keeps the incoming pending path.
+                       A false guard adds a second pending path after its
+                       condition side effects have been applied. */
                     if (!guarded_body->condition ||
                         !guarded_body->then_branch) {
                         report_error(ctx, arm->body,
                             ERR_SEMANTIC_TYPE_MISMATCH,
                             "scan guard is missing its condition or body.");
+                        all_arms_captured = 0;
                     } else {
                         semantic_check(ctx, guarded_body->condition);
                         semantic_check_boolean_condition(
                             ctx, guarded_body->condition, "scan when");
+                        semantic_refine_nullable_binding_from_condition(
+                            ctx, guarded_body->condition, 0);
+                        if (pending_captured &&
+                            !semantic_reference_init_snapshot_capture_before_depth(
+                                ctx, &false_guard_state,
+                                (uint32_t)ctx->current_depth))
+                            all_arms_captured = 0;
+                        semantic_refine_nullable_binding_from_condition(
+                            ctx, guarded_body->condition, 1);
                         if (guarded_body->then_branch->type == AST_BLOCK) {
                             semantic_check(ctx, guarded_body->then_branch);
                         } else {
@@ -13180,56 +13197,63 @@ static void semantic_check_node(
                             exit_scope(ctx);
                         }
                     }
+                    effective_body = guarded_body->then_branch;
                 } else {
                     semantic_check(ctx, arm->body);
+                    effective_body = arm->body;
                 }
                 exit_scope(ctx);
-                {
-                    ASTNode* effective_body = arm->body;
-                    if (arm->has_guard && arm->body->type == AST_IF)
-                        effective_body = ((ASTIf*)arm->body)->then_branch;
-                    int arm_terminates = ctx->control_flow_terminated ||
-                        ctx->halted_function_depth == (uint32_t)ctx->function_depth ||
-                        semantic_branch_terminates_flow(arm->body);
-                    if (!arm_terminates) all_arms_terminate = 0;
-                    if (before_captured && !arm_terminates) {
+                arm_terminates = ctx->control_flow_terminated ||
+                    ctx->halted_function_depth == (uint32_t)ctx->function_depth ||
+                    semantic_branch_terminates_flow(effective_body);
+                if (!arm_terminates) all_arms_terminate = 0;
+                if (pending_captured && !arm_terminates) {
                     memset(&arm_state, 0, sizeof(arm_state));
                     if (semantic_reference_init_snapshot_capture(ctx, &arm_state)) {
                         if (!merged_captured) {
                             merged_arms = arm_state;
                             memset(&arm_state, 0, sizeof(arm_state));
                             merged_captured = 1;
-                        } else {
-                            if (!semantic_reference_init_snapshot_merge(
-                                    ctx, &merged_arms, &arm_state))
-                                all_arms_captured = 0;
+                        } else if (!semantic_reference_init_snapshot_merge(
+                                ctx, &merged_arms, &arm_state)) {
+                            all_arms_captured = 0;
                         }
                     } else {
                         all_arms_captured = 0;
                     }
                     semantic_reference_init_snapshot_destroy(&arm_state);
-                    }
                 }
-            }
-            if (before_captured) {
-                if (merged_captured && all_arms_captured) {
-                    /* Without else, a value may match no arm; include the
-                       unchanged incoming state as an additional path. */
-                    if (!seen_else &&
-                        !semantic_reference_init_snapshot_merge(
-                            ctx, &merged_arms, &before_arms))
+                if (pending_captured && arm->has_guard &&
+                    false_guard_state.entries != NULL) {
+                    if (!semantic_reference_init_snapshot_merge(
+                            ctx, &pending_arms, &false_guard_state))
                         all_arms_captured = 0;
-                    if (all_arms_captured)
-                        semantic_reference_init_snapshot_restore(ctx, &merged_arms);
-                    else
-                        semantic_reference_init_snapshot_restore(ctx, &before_arms);
-                } else {
-                    semantic_reference_init_snapshot_restore(ctx, &before_arms);
+                }
+                semantic_reference_init_snapshot_destroy(&false_guard_state);
+                if (is_else) {
+                    semantic_reference_init_snapshot_destroy(&pending_arms);
+                    pending_captured = 0;
                 }
             }
-            semantic_reference_init_snapshot_destroy(&before_arms);
+            if (pending_captured && all_arms_captured) {
+                if (merged_captured) {
+                    if (!semantic_reference_init_snapshot_merge(
+                            ctx, &merged_arms, &pending_arms))
+                        all_arms_captured = 0;
+                } else {
+                    merged_arms = pending_arms;
+                    memset(&pending_arms, 0, sizeof(pending_arms));
+                    merged_captured = 1;
+                }
+            }
+            if (merged_captured && all_arms_captured)
+                semantic_reference_init_snapshot_restore(ctx, &merged_arms);
+            else if (!all_arms_captured && pending_captured)
+                semantic_reference_init_snapshot_restore(ctx, &pending_arms);
+            semantic_reference_init_snapshot_destroy(&pending_arms);
             semantic_reference_init_snapshot_destroy(&merged_arms);
             semantic_reference_init_snapshot_destroy(&arm_state);
+            semantic_reference_init_snapshot_destroy(&false_guard_state);
             ctx->control_flow_terminated = (uint8_t)(prior_control_terminated ||
                 (seen_else && all_arms_captured && all_arms_terminate));
             ctx->halted_function_depth = prior_halted_function_depth;
