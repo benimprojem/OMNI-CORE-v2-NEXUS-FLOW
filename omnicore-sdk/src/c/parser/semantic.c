@@ -13126,6 +13126,7 @@ static void semantic_check_node(
             subject_type=get_expr_type(ctx,scan->subject);
             pending_captured = semantic_reference_init_snapshot_capture(
                 ctx, &pending_arms);
+            if (!pending_captured) all_arms_captured = 0;
             for(arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
                 ASTScanArm* arm;
                 ASTNode* effective_body;
