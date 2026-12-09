@@ -7100,7 +7100,8 @@ static int semantic_check_enum_scan_coverage(
 }
 
 static void semantic_check_pattern_bindings(
-    SemanticContext* ctx, ASTNode* pattern, const char* subject_type
+    SemanticContext* ctx, ASTNode* pattern, const char* subject_type,
+    ASTNode* subject
 ) {
     ASTNode* current;
     const char* binding_type = subject_type && *subject_type
