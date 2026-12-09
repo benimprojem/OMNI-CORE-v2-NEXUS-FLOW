@@ -3241,7 +3241,13 @@ static int semantic_statement_contains_break(const ASTNode* node) {
 
 /* True when every path through a statement either returns a value or
    diverges (panic/exit/infinite loop). */
-static int semantic_function_statement_terminates(const ASTNode* node) {
+static int semantic_scan_has_complete_enum_coverage(
+    SemanticContext* ctx, const ASTScan* scan
+);
+
+static int semantic_function_statement_terminates(
+    SemanticContext* ctx, const ASTNode* node
+) {
     const ASTNode* current;
     if (!node) return 0;
     if (node->type == AST_RETURN || node->type == AST_PANIC ||
@@ -3250,15 +3256,15 @@ static int semantic_function_statement_terminates(const ASTNode* node) {
     if (node->type == AST_BLOCK) {
         for (current = ((const ASTBlock*)node)->statements; current;
              current = current->next) {
-            if (semantic_function_statement_terminates(current)) return 1;
+            if (semantic_function_statement_terminates(ctx,current)) return 1;
         }
         return 0;
     }
     if (node->type == AST_IF) {
         const ASTIf* branch = (const ASTIf*)node;
         return branch->else_branch &&
-            semantic_function_statement_terminates(branch->then_branch) &&
-            semantic_function_statement_terminates(branch->else_branch);
+            semantic_function_statement_terminates(ctx,branch->then_branch) &&
+            semantic_function_statement_terminates(ctx,branch->else_branch);
     }
     if (node->type == AST_SELECT) {
         const ASTSelect* select = (const ASTSelect*)node;
@@ -3269,7 +3275,7 @@ static int semantic_function_statement_terminates(const ASTNode* node) {
             if (current->type != AST_SELECT_ARM) return 0;
             arm = (const ASTSelectArm*)current;
             if (arm->is_default) has_default = 1;
-            if (!semantic_function_statement_terminates(arm->body)) return 0;
+            if (!semantic_function_statement_terminates(ctx,arm->body)) return 0;
         }
         return has_default;
     }
@@ -3282,9 +3288,9 @@ static int semantic_function_statement_terminates(const ASTNode* node) {
             if (current->type != AST_SCAN_ARM) return 0;
             arm = (const ASTScanArm*)current;
             if (!arm->pattern) has_else = 1;
-            if (!semantic_function_statement_terminates(arm->body)) return 0;
+            if (!semantic_function_statement_terminates(ctx,arm->body)) return 0;
         }
-        return has_else;
+        return has_else || semantic_scan_has_complete_enum_coverage(ctx,scan);
     }
     if (node->type == AST_LOOP) {
         const ASTLoop* loop = (const ASTLoop*)node;
@@ -3293,7 +3299,6 @@ static int semantic_function_statement_terminates(const ASTNode* node) {
     }
     return 0;
 }
-
 /* Compose one completed continue iteration with a later break iteration.
    An allocation survives the composed path only when it is active at both
    boundaries: an allocation absent after continue was already released, and
@@ -7065,7 +7070,7 @@ static int semantic_pattern_is_enum_catch_all(
 
 static int semantic_check_enum_scan_coverage(
     SemanticContext* ctx, ASTScan* scan, const char* subject_type,
-    ASTNode* subject
+    ASTNode* subject, int report_diagnostics
 ) {
     Slot* enum_slot=semantic_pattern_enum_slot(ctx,subject_type,subject);
     ASTNode* arm_node;
@@ -7134,7 +7139,8 @@ static int semantic_check_enum_scan_coverage(
                 (void)snprintf(message,sizeof(message),
                     "Enum variant '%s' is matched more than once in this scan.",
                     current_name);
-                report_error(ctx,arm_node,ERR_SEMANTIC_REDEFINED,message);
+                if (report_diagnostics)
+                    report_error(ctx,arm_node,ERR_SEMANTIC_REDEFINED,message);
                 break;
             }
         }
@@ -7190,12 +7196,22 @@ static int semantic_check_enum_scan_coverage(
             (void)snprintf(message,sizeof(message),
                 "Non-exhaustive scan for enum '%s': missing variant '%s' or an else arm.",
                 enum_slot->name,variant->name);
-            report_error(ctx,(ASTNode*)variant,ERR_SEMANTIC_TYPE_MISMATCH,message);
+            if (report_diagnostics)
+                report_error(ctx,(ASTNode*)variant,ERR_SEMANTIC_TYPE_MISMATCH,message);
         }
     }
     return has_variant && exhaustive;
 }
 
+static int semantic_scan_has_complete_enum_coverage(
+    SemanticContext* ctx, const ASTScan* scan
+) {
+    const char* subject_type;
+    if (!ctx || !scan || !scan->subject) return 0;
+    subject_type = get_expr_type(ctx, scan->subject);
+    return semantic_check_enum_scan_coverage(
+        ctx, (ASTScan*)scan, subject_type, scan->subject, 0);
+}
 static void semantic_check_pattern_bindings(
     SemanticContext* ctx, ASTNode* pattern, const char* subject_type,
     ASTNode* subject
@@ -13594,7 +13610,7 @@ static void semantic_check_node(
                 }
             }
             enum_exhaustive=semantic_check_enum_scan_coverage(
-                ctx,scan,subject_type,scan->subject);
+                ctx,scan,subject_type,scan->subject,1);
             if (scan->subject && scan->subject->type == AST_IDENTIFIER &&
                 ((ASTIdentifier*)scan->subject)->name &&
                 strcmp(((ASTIdentifier*)scan->subject)->name, "choice") == 0)
@@ -14535,7 +14551,7 @@ static void semantic_check_node(
                             ++normalized_return;
                         if (normalized_return && *normalized_return &&
                             strcmp(normalized_return, "void") != 0 &&
-                            !semantic_function_statement_terminates(func->body)) {
+                            !semantic_function_statement_terminates(ctx,func->body)) {
                             char message[320];
                             (void)snprintf(message, sizeof(message),
                                 "Function '%s' can reach its end without returning a value of type '%s'.",
