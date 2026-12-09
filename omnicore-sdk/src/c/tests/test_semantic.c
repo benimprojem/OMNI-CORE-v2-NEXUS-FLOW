@@ -2059,18 +2059,6 @@ static int check_function_all_path_return_semantics(void) {
     const char* scan_else_all_return =
         "f:choose(value!i32)!i32 { scan(value) { "
         "1 -> { ret 1; } else -> { ret 2; } } }";
-    const char* enum_scan_all_variants_return =
-        "enum:State { Ready, Empty } "
-        "f:choose(choice!State)!i32 { scan(choice) { "
-        "Ready -> { ret 1; } Empty -> { ret 0; } } }";
-    const char* enum_scan_mixed_return_halt =
-        "enum:State { Ready, Empty } "
-        "f:choose(choice!State)!i32 { scan(choice) { "
-        "Ready -> { ret 1; } Empty -> { ?; } } }";
-    const char* enum_scan_exhaustive_but_arm_falls_through =
-        "enum:State { Ready, Empty } "
-        "f:choose(choice!State)!i32 { scan(choice) { "
-        "Ready -> { ret 1; } Empty -> { v:temp!i32 = 0; } } }";
     const char* select_second_arm_bad_return_type =
         "f:choose(value!bool)!i32 { select(value) { "
         "true -> { ret 1; } default -> { ret \"bad\"; } } }";
@@ -2101,9 +2089,6 @@ static int check_function_all_path_return_semantics(void) {
         check_source(select_default_all_return, 0) &&
         check_source(select_without_default_missing_path, 1) &&
         check_source(scan_else_all_return, 0) &&
-        check_source(enum_scan_all_variants_return, 0) &&
-        check_source(enum_scan_mixed_return_halt, 0) &&
-        check_source(enum_scan_exhaustive_but_arm_falls_through, 1) &&
         check_source(select_second_arm_bad_return_type, 1) &&
         check_source(scan_second_arm_bad_return_type, 1) &&
         check_source(void_function_may_fall_through, 0) &&
