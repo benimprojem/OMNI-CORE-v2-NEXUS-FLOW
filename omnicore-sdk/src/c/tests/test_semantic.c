@@ -2714,13 +2714,26 @@ static int check_select_scan_terminal_path_joins(void) {
         "f:main(choice!State, owner!i32) { &reference!i32; "
         "scan(choice) { Ready when true -> { reference = &owner; }, "
         "else -> { } } v:value!i32 = *reference; }";
+    const char* guarded_scan_without_else_uninitialized =
+        "enum:State { Ready, Empty } "
+        "f:main(choice!State, owner!i32) { &reference!i32; "
+        "scan(choice) { Ready when true -> { reference = &owner; } } "
+        "v:value!i32 = *reference; }";
+    const char* guarded_scan_terminal_body_fallthrough =
+        "enum:State { Ready, Empty } "
+        "f:main(choice!State, owner!i32) { &reference!i32; "
+        "scan(choice) { Ready when true -> { ret; }, "
+        "else -> { reference = &owner; } } "
+        "v:value!i32 = *reference; }";
 
     return check_source(select_initialized_path, 0) &&
         check_source(select_uninitialized_path, 1) &&
         check_source(scan_initialized_path, 0) &&
         check_source(scan_uninitialized_path, 1) &&
         check_source(guarded_scan_fallthrough_initialized, 0) &&
-        check_source(guarded_scan_fallthrough_uninitialized, 1);
+        check_source(guarded_scan_fallthrough_uninitialized, 1) &&
+        check_source(guarded_scan_without_else_uninitialized, 1) &&
+        check_source(guarded_scan_terminal_body_fallthrough, 0);
 }
 
 static int check_raw_pointer_initialization_and_nullability_semantics(void) {
