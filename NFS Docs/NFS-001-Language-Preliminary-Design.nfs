@@ -179,6 +179,44 @@ Extended modules must not inflate the mandatory runtime. Applications should onl
 
 Availability may differ by target. For example, camera or sensor APIs are platform services and cannot be assumed to exist on every desktop or operating system.
 
+### 5.4 Central OCC library collection
+
+NFS libraries should be maintained in one central collection managed by the OCC installation, under the OCC root directory. Projects must not need to download, install or keep a separate physical copy of every standard or extended library.
+
+The intended model is:
+
+- OCC owns and manages the shared library collection.
+- NFS projects declare the libraries and versions or compatible ranges they require.
+- The compiler and linker resolve those requirements against the central collection.
+- Platform- and target-specific implementations may coexist in the collection and are selected for the active build target.
+- Project-local dependency metadata may record the resolved library identities and versions for reproducible builds, but it must not duplicate the library source or binary payload.
+- Library updates are managed centrally; compatibility rules must prevent an update from silently breaking projects that depend on an earlier API or ABI.
+- The central collection should support validation, indexing and diagnostics for missing, incompatible or corrupted library components.
+
+The exact on-disk directory layout, package version policy, cache strategy and offline behavior will be specified separately. The OCC root may be configurable, but a project must not silently create its own competing library collection.
+
+### 5.5 Dependency-aware Micro-Linking
+
+OCC should provide a common **Micro-Linking** capability usable by both NEXUS Flow System and NFS. It must operate at function and method granularity rather than treating an entire library or module as the indivisible linking unit.
+
+The linker should:
+
+1. identify functions, methods and other linkable symbols actually reachable from the program's entry points;
+2. follow direct and transitive dependencies, including dependencies declared by dependent libraries;
+3. include only the required symbols and their required support data or initialization routines;
+4. omit unused functions, methods and their exclusive dependencies from the final linked output;
+5. report unresolved, incompatible or unsupported dependencies clearly.
+
+This rule applies recursively across the complete dependency graph. If an NFS program uses one method from a library, and that method calls a helper in another library, only the reachable required parts of both libraries should be selected—not either library in its entirety.
+
+A library being present in the central OCC collection does not mean it is automatically included in an application. Central storage and application linking are separate concerns: the collection is shared, while each output contains or references only what its selected linking mode requires.
+
+Dynamic calls, reflection, runtime symbol lookup, plugin entry points, registration tables, global initializers and other implicitly reached symbols need an explicit preservation or dependency-declaration mechanism. Micro-Linking must not remove code that is required through such mechanisms.
+
+The linker design must also distinguish link-time inclusion from runtime packaging. A selected component may be statically linked, or remain an explicit shared/runtime dependency where the target and deployment model require it. Micro-Linking should minimize unnecessary code without breaking ABI boundaries or runtime loading rules.
+
+The symbol reachability algorithm, object/library metadata format, dead-code rules, dynamic-symbol preservation and diagnostics belong in a dedicated OCC linker specification.
+
 ## 6. Preliminary memory-management policy
 
 ### 6.1 Core goals
@@ -391,7 +429,7 @@ The following require dedicated specifications and experiments:
 | NFS-011 | ARM64 and Android support |
 | NFS-012 | Benchmarks and conformance tests |
 
-The roadmap is provisional. Work should be prioritized after the existing NEXUS Flow System and OCC milestones permit a separate NFS design track.
+The OCC Micro-Linking implementation is tracked as a separate OCC linker specification, not as an NFS-only feature. The roadmap is provisional. Work should be prioritized after the existing NEXUS Flow System and OCC milestones permit a separate NFS design track.
 
 ---
 
@@ -400,6 +438,6 @@ The roadmap is provisional. Work should be prioritized after the existing NEXUS 
 | Revision | Status | Notes |
 |---|---|---|
 | 0.1 | Preliminary | Initial NFS identity, syntax direction, hybrid memory goals and platform roadmap |
-| 0.2 | Preliminary | Added proposed Core Standard Library, Extended Library Set and library design rules |
+| 0.2 | Preliminary | Added proposed Core Standard Library, Extended Library Set and library design rules |\n| 0.3 | Preliminary | Added the central OCC library collection and dependency-aware Micro-Linking requirements for NFS and transitive library dependencies |
 
 **Current status:** Design only. Implementation decisions remain subject to dedicated specifications, prototypes, verification and benchmarks.
