@@ -2614,7 +2614,7 @@ out:> out();         # Label block biçimi eksik.
 
 Jump, başka fonksiyondaki label'a veya geçersiz bir scope içine atlayamaz.
 
-**Durum:** Label bildirimi, `jump(label)` ve `?>(label)` yazımı tanımlıdır. Hedef çözümleme, aynı fonksiyon sınırı ve lexical-scope/lifetime güvenliği zorunlu semantik kurallardır; ancak mevcut Semantic aşaması bunları henüz doğrulamaz. Bu doğrulama, ikinci bir Semantic CFG'si oluşturulmadan, OIR basic-block/predecessor modeli kapsamında MR-OIR-016 entegrasyon kapısında tamamlanmalıdır. Bu nedenle bu kuralların mevcut derlemede doğrulandığı varsayılmamalıdır.
+**Durum:** Label bildirimi, `jump(label)` ve `?>(label)` yazımı tanımlıdır. Semantic aşaması artık her fonksiyonun tamamı üzerinde label/jump adlarını eşleştirir; ileri ve geri hedefler desteklenir, başka fonksiyondaki label hedef kabul edilmez ve tanımsız hedef `ERR_SEMANTIC_UNDEFINED` ile raporlanır. Bu kontrol yalnızca hedef adının aynı fonksiyonda bulunmasını doğrular. Basic-block edge çözümleme, gerçek kontrol akışı bağlantısı ve lexical-scope/lifetime güvenliği hâlâ OIR basic-block/predecessor modeli kapsamında MR-OIR-016 entegrasyon kapısında tamamlanmalıdır. Semantic aşamasında ikinci bir CFG oluşturulmaz; bu nedenle bu ileri düzey kuralların mevcut derlemede doğrulandığı varsayılmamalıdır.
 
 ---
 
