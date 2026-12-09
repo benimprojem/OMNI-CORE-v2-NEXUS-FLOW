@@ -13042,12 +13042,39 @@ static void semantic_check_node(
                 }
                 enter_scope(ctx,arm_node);
                 semantic_check_pattern_bindings(ctx,arm->pattern,subject_type);
-                semantic_check(ctx,arm->body);
+                if (arm->has_guard && arm->body->type == AST_IF) {
+                    ASTIf* guarded_body = (ASTIf*)arm->body;
+                    /* A scan guard's false path means "try the next arm".
+                       It is not an exit from this arm and must not be merged
+                       with the body path as an ordinary if-without-else. */
+                    if (!guarded_body->condition ||
+                        !guarded_body->then_branch) {
+                        report_error(ctx, arm->body,
+                            ERR_SEMANTIC_TYPE_MISMATCH,
+                            "scan guard is missing its condition or body.");
+                    } else {
+                        semantic_check(ctx, guarded_body->condition);
+                        semantic_check_boolean_condition(
+                            ctx, guarded_body->condition, "scan when");
+                        if (guarded_body->then_branch->type == AST_BLOCK) {
+                            semantic_check(ctx, guarded_body->then_branch);
+                        } else {
+                            enter_scope(ctx, guarded_body->then_branch);
+                            semantic_check(ctx, guarded_body->then_branch);
+                            exit_scope(ctx);
+                        }
+                    }
+                } else {
+                    semantic_check(ctx,arm->body);
+                }
                 exit_scope(ctx);
                 {
+                    ASTNode* effective_body = arm->body;
+                    if (arm->has_guard && arm->body->type == AST_IF)
+                        effective_body = ((ASTIf*)arm->body)->then_branch;
                     int arm_terminates = ctx->control_flow_terminated ||
                         ctx->halted_function_depth == (uint32_t)ctx->function_depth ||
-                        semantic_branch_terminates_flow(arm->body);
+                        semantic_branch_terminates_flow(effective_body);
                     if (!arm_terminates) all_arms_terminate = 0;
                     if (before_captured && !arm_terminates) {
                     memset(&arm_state, 0, sizeof(arm_state));
