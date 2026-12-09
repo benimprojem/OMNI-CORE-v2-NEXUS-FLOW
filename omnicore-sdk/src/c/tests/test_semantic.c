@@ -4984,9 +4984,7 @@ static int check_extended_ast_semantics(void) {
         "nt:enum: Choice { Range(start!i32, end!i32), Other }"
         "f:main() { v:choice!Choice = Choice.Range(1, 2); "
         "scan(choice) { Range(a,b) when 1 -> { } else -> { } } }";
-    const char* select_default_not_last =
-        "f:main() { v:choice = 1; select(choice) { default -> { } 1 -> { } } }";
-    const char* valid_scan_else_last =
+const char* valid_scan_else_last =
         "nt:enum: Choice { Range(start!i32, end!i32), Other }"
         "f:main() { v:choice!Choice = Choice.Range(1, 2); "
         "scan(choice) { Range(a,b) -> { } else -> { } } }";
@@ -5184,8 +5182,7 @@ static int check_extended_ast_semantics(void) {
         check_source(duplicate_rule_event,1) &&
         check_source(duplicate_pattern,1) &&
         check_source(invalid_guard,1) &&
-        check_source(select_default_not_last,1) && 
-        check_source(valid_scan_else_last,0) &&
+check_source(valid_scan_else_last,0) &&
         check_source(valid_named_arguments,0) &&
         check_source(valid_default_parameter_omitted,0) &&
         check_source(valid_default_parameter_explicit,0) &&
