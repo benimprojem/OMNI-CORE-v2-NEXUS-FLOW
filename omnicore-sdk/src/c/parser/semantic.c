@@ -1,4 +1,11 @@
 #include "semantic.h"
+
+static void semantic_set_result_error(
+    SemanticContext* ctx, SemanticResultStatus status
+);
+static void report_error(
+    SemanticContext* ctx, ASTNode* node, ErrorCode code, const char* msg
+);
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -206,6 +213,18 @@ static int semantic_record_jump_reference(
     return 1;
 }
 
+static void semantic_clear_jump_references(SemanticContext* ctx) {
+    SemanticJumpReference* reference;
+    if (!ctx) return;
+    reference = ctx->active_jump_references;
+    while (reference) {
+        SemanticJumpReference* next = reference->next;
+        free(reference);
+        reference = next;
+    }
+    ctx->active_jump_references = NULL;
+}
+
 static void semantic_validate_and_clear_jump_references(
     SemanticContext* ctx
 ) {
@@ -233,13 +252,7 @@ static void semantic_validate_and_clear_jump_references(
                 ERR_SEMANTIC_UNDEFINED, message);
         }
     }
-    reference = ctx->active_jump_references;
-    while (reference) {
-        SemanticJumpReference* next = reference->next;
-        free(reference);
-        reference = next;
-    }
-    ctx->active_jump_references = NULL;
+    semantic_clear_jump_references(ctx);
 }
 
 static char indexed_element_type_buffer[64];
@@ -17372,7 +17385,7 @@ void semantic_destroy(SemanticContext* ctx) {
     if (!ctx) return;
 
     semantic_restore_ast_enum_variant_snapshots(ctx);
-    semantic_validate_and_clear_jump_references(ctx);
+    semantic_clear_jump_references(ctx);
     Slot* current;
     semantic_release_all_allocations(ctx);
     /* Release all cross-Slot links before destroying any Slot. */
