@@ -6705,15 +6705,76 @@ static void semantic_validate_allocation_intrinsic(
     }
 }
 
-static Slot* semantic_pattern_enum_slot(
-    SemanticContext* ctx, const char* subject_type
+static Slot* semantic_enum_slot_from_type_expr(
+    SemanticContext* ctx, ASTNode* type_node, uint32_t depth
 ) {
-    const char* type_name = subject_type;
+    ASTTypeExpr* type;
     Slot* slot;
-    if (!ctx || !type_name || !*type_name) return NULL;
-    if (*type_name == '!') ++type_name;
-    slot = find_slot(ctx, type_name);
+    if (!ctx || !type_node || type_node->type != AST_TYPE_EXPR ||
+        depth > 32u) return NULL;
+    type = (ASTTypeExpr*)type_node;
+    if (type->kind == AST_TYPE_QUALIFIED)
+        return semantic_enum_slot_from_type_expr(ctx, type->child, depth + 1u);
+    if (type->kind != AST_TYPE_NAMED || !type->name || !type->name[0])
+        return NULL;
+    slot = find_slot(ctx, type->name);
     return slot && slot->kind == SLOT_ENUM ? slot : NULL;
+}
+
+static Slot* semantic_pattern_enum_slot(
+    SemanticContext* ctx, const char* subject_type, ASTNode* subject
+) {
+    Slot* slot = NULL;
+    if (!ctx) return NULL;
+
+    /* Preserve nominal enum identity from the source type tree. The lowered
+       representation string may expose only the enum's integer storage type. */
+    if (subject && subject->type == AST_IDENTIFIER) {
+        ASTIdentifier* identifier = (ASTIdentifier*)subject;
+        Slot* value_slot = identifier->name
+            ? find_slot(ctx, identifier->name) : NULL;
+        if (value_slot && value_slot->declaration_node &&
+            value_slot->declaration_node->type == AST_VAR_DECL) {
+            ASTVarDecl* declaration =
+                (ASTVarDecl*)value_slot->declaration_node;
+            slot = semantic_enum_slot_from_type_expr(
+                ctx, declaration->type_expr, 0u);
+            if (slot) return slot;
+        }
+    } else if (subject && subject->type == AST_FUNC_CALL) {
+        ASTCall* call = (ASTCall*)subject;
+        if (call->callee && call->callee->type == AST_IDENTIFIER) {
+            ASTIdentifier* identifier = (ASTIdentifier*)call->callee;
+            Slot* function_slot = identifier->name
+                ? find_slot(ctx, identifier->name) : NULL;
+            if (function_slot && function_slot->declaration_node &&
+                (function_slot->declaration_node->type == AST_FUNC_DECL ||
+                 function_slot->declaration_node->type == AST_EXTERN_DECL)) {
+                ASTFuncDecl* declaration =
+                    (ASTFuncDecl*)function_slot->declaration_node;
+                slot = semantic_enum_slot_from_type_expr(
+                    ctx, declaration->return_type_expr, 0u);
+                if (slot) return slot;
+            }
+        } else if (call->callee &&
+                   call->callee->type == AST_MEMBER_ACCESS) {
+            ASTMemberAccess* access = (ASTMemberAccess*)call->callee;
+            if (access->object &&
+                access->object->type == AST_IDENTIFIER) {
+                ASTIdentifier* identifier = (ASTIdentifier*)access->object;
+                slot = identifier->name ? find_slot(ctx, identifier->name) : NULL;
+                if (slot && slot->kind == SLOT_ENUM) return slot;
+            }
+        }
+    }
+
+    if (subject_type && subject_type[0]) {
+        const char* type_name = subject_type;
+        if (*type_name == '!') ++type_name;
+        slot = find_slot(ctx, type_name);
+        if (slot && slot->kind == SLOT_ENUM) return slot;
+    }
+    return NULL;
 }
 
 static ASTEnumVariant* semantic_find_enum_variant(
@@ -6926,9 +6987,11 @@ static void semantic_add_pattern_binding(
 }
 
 static const char* semantic_pattern_enum_variant_name(
-    SemanticContext* ctx, ASTNode* pattern, const char* subject_type
+    SemanticContext* ctx, ASTNode* pattern, const char* subject_type,
+    ASTNode* subject
 ) {
-    Slot* enum_slot = semantic_pattern_enum_slot(ctx,subject_type);
+    Slot* enum_slot = semantic_pattern_enum_slot(
+        ctx, subject_type, subject);
     ASTNode* current;
     if(!enum_slot) return NULL;
     for(current=pattern;current;current=current->next) {
@@ -6951,27 +7014,36 @@ static int semantic_scan_arm_is_guarded(const ASTScanArm* arm) {
     return arm && arm->has_guard != 0;
 }
 
-static void semantic_check_enum_scan_coverage(
-    SemanticContext* ctx, ASTScan* scan, const char* subject_type
+static int semantic_check_enum_scan_coverage(
+    SemanticContext* ctx, ASTScan* scan, const char* subject_type,
+    ASTNode* subject
 ) {
-    Slot* enum_slot=semantic_pattern_enum_slot(ctx,subject_type);
+    Slot* enum_slot=semantic_pattern_enum_slot(ctx,subject_type,subject);
     ASTNode* arm_node;
     ASTNode* prior;
     ASTNode* variant_node;
     int has_else=0;
-    if(!enum_slot || !scan ||
-       !enum_slot->declaration_node ||
-       enum_slot->declaration_node->type!=AST_ENUM_DECL) return;
+    int exhaustive=1;
+    int has_variant=0;
+    if(!scan) return 0;
+    for(arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
+        ASTScanArm* arm;
+        if(arm_node->type!=AST_SCAN_ARM) continue;
+        arm=(ASTScanArm*)arm_node;
+        if(!arm->pattern) { has_else=1; continue; }
+    }
+    if(has_else) return 1;
+    if(!enum_slot || !enum_slot->declaration_node ||
+       enum_slot->declaration_node->type!=AST_ENUM_DECL) return 0;
 
     for(arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
         ASTScanArm* arm;
         const char* current_name;
         if(arm_node->type!=AST_SCAN_ARM) continue;
         arm=(ASTScanArm*)arm_node;
-        if(!arm->pattern) { has_else=1; continue; }
-        if(semantic_scan_arm_is_guarded(arm)) continue;
+        if(!arm->pattern || semantic_scan_arm_is_guarded(arm)) continue;
         current_name=semantic_pattern_enum_variant_name(
-            ctx,arm->pattern,subject_type);
+            ctx,arm->pattern,subject_type,subject);
         if(!current_name) continue;
         for(prior=scan->arms;prior && prior!=arm_node;prior=prior->next) {
             ASTScanArm* prior_arm;
@@ -6981,7 +7053,7 @@ static void semantic_check_enum_scan_coverage(
             if(!prior_arm->pattern || semantic_scan_arm_is_guarded(prior_arm))
                 continue;
             prior_name=semantic_pattern_enum_variant_name(
-                ctx,prior_arm->pattern,subject_type);
+                ctx,prior_arm->pattern,subject_type,subject);
             if(prior_name && strcmp(prior_name,current_name)==0) {
                 char message[256];
                 (void)snprintf(message,sizeof(message),
@@ -6993,7 +7065,6 @@ static void semantic_check_enum_scan_coverage(
         }
     }
 
-    if(has_else) return;
     for(variant_node=((ASTEnumDecl*)enum_slot->declaration_node)->variants;
         variant_node;variant_node=variant_node->next) {
         ASTEnumVariant* variant;
@@ -7001,6 +7072,7 @@ static void semantic_check_enum_scan_coverage(
         if(variant_node->type!=AST_ENUM_VARIANT) continue;
         variant=(ASTEnumVariant*)variant_node;
         if(!variant->name || !variant->name[0]) continue;
+        has_variant=1;
         for(arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
             ASTScanArm* arm;
             const char* matched;
@@ -7008,7 +7080,7 @@ static void semantic_check_enum_scan_coverage(
             arm=(ASTScanArm*)arm_node;
             if(!arm->pattern || semantic_scan_arm_is_guarded(arm)) continue;
             matched=semantic_pattern_enum_variant_name(
-                ctx,arm->pattern,subject_type);
+                ctx,arm->pattern,subject_type,subject);
             if(matched && strcmp(matched,variant->name)==0) {
                 covered=1;
                 break;
@@ -7016,12 +7088,14 @@ static void semantic_check_enum_scan_coverage(
         }
         if(!covered) {
             char message[256];
+            exhaustive=0;
             (void)snprintf(message,sizeof(message),
                 "Non-exhaustive scan for enum '%s': missing variant '%s' or an else arm.",
                 enum_slot->name,variant->name);
             report_error(ctx,(ASTNode*)variant,ERR_SEMANTIC_TYPE_MISMATCH,message);
         }
     }
+    return has_variant && exhaustive;
 }
 
 static void semantic_check_pattern_bindings(
@@ -7030,7 +7104,7 @@ static void semantic_check_pattern_bindings(
     ASTNode* current;
     const char* binding_type = subject_type && *subject_type
         ? subject_type : "any";
-    Slot* enum_slot = semantic_pattern_enum_slot(ctx,subject_type);
+    Slot* enum_slot = semantic_pattern_enum_slot(ctx,subject_type,subject);
     for (current=pattern; current; current=current->next) {
         if (current->type==AST_PATTERN_BINDING) {
             ASTPatternBinding* binding=(ASTPatternBinding*)current;
@@ -13226,7 +13300,7 @@ static void semantic_check_node(
                     continue;
                 }
                 enter_scope(ctx,arm_node);
-                semantic_check_pattern_bindings(ctx,arm->pattern,subject_type);
+                semantic_check_pattern_bindings(ctx,arm->pattern,subject_type,scan->subject);
                 semantic_check(ctx,arm->body);
                 exit_scope(ctx);
                 {
@@ -13292,7 +13366,7 @@ static void semantic_check_node(
             const uint32_t prior_halted_function_depth = ctx->halted_function_depth;
             ASTNode* arm_node;
             const char* subject_type;
-            int seen_else=0;
+            int seen_else=0;\n            int enum_exhaustive=0;
             if(!scan->subject) {
                 report_error(ctx,node,ERR_SEMANTIC_TYPE_MISMATCH,
                     "scan statement is missing its subject expression.");
@@ -13418,7 +13492,7 @@ static void semantic_check_node(
                     pending_captured = 0;
                 }
             }
-            if (pending_captured && all_arms_captured) {
+            enum_exhaustive=semantic_check_enum_scan_coverage(\n                ctx,scan,subject_type,scan->subject);\n            if (pending_captured && all_arms_captured && !enum_exhaustive) {
                 if (merged_captured) {
                     if (!semantic_reference_init_snapshot_merge(
                             ctx, &merged_arms, &pending_arms))
@@ -13438,7 +13512,7 @@ static void semantic_check_node(
             semantic_reference_init_snapshot_destroy(&arm_state);
             semantic_reference_init_snapshot_destroy(&false_guard_state);
             ctx->control_flow_terminated = (uint8_t)(prior_control_terminated ||
-                (seen_else && all_arms_captured && all_arms_terminate));
+                ((seen_else || enum_exhaustive) && all_arms_captured && all_arms_terminate));
             ctx->halted_function_depth = prior_halted_function_depth;
             semantic_check_enum_scan_coverage(ctx,scan,subject_type);
             break;
@@ -13462,7 +13536,7 @@ static void semantic_check_node(
                 break;
             }
             enter_scope(ctx,node);
-            semantic_check_pattern_bindings(ctx,arm->pattern,NULL);
+            semantic_check_pattern_bindings(ctx,arm->pattern,NULL,NULL);
             semantic_check(ctx,arm->body);
             exit_scope(ctx);
             break;
