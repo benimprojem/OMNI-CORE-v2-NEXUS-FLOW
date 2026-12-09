@@ -974,6 +974,11 @@ static int check_malformed_function_and_control_ast(void) {
             "f:main() { jump(out); ret; out:> { } }", 0)) return 0;
     if (!check_source(
             "f:main() { jump(out); } f:other() { out:> { } }", 1)) return 0;
+    /* Function-local label discovery must traverse nested statement containers. */
+    if (!check_source(
+            "f:main() { jump(out); { out:> { } } }", 0)) return 0;
+    if (!check_source(
+            "f:main() { jump(out); if (true) { out:> { } } }", 0)) return 0;
     return 1;
 }
 
