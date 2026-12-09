@@ -6750,26 +6750,11 @@ static Slot* semantic_pattern_enum_slot(
                 (ASTVarDecl*)value_slot->declaration_node;
             slot = semantic_enum_slot_from_type_expr(
                 ctx, declaration->type_expr, 0u);
-            if (identifier->name && strcmp(identifier->name, "choice") == 0) {
-                ASTTypeExpr* expression = declaration->type_expr &&
-                    declaration->type_expr->type == AST_TYPE_EXPR
-                    ? (ASTTypeExpr*)declaration->type_expr : NULL;
-                fprintf(stderr, "[SEM_ENUM_TRACE] subject=%s subject_type=%s slot_type=%s decl_node=%d expr_node=%d expr_kind=%u expr_name=%s expr_slot=%s\\n",
-                    identifier->name, subject_type ? subject_type : "<null>",
-                    value_slot->type_name ? value_slot->type_name : "<null>",
-                    (int)value_slot->declaration_node->type,
-                    declaration->type_expr ? (int)declaration->type_expr->type : -1,
-                    expression ? expression->kind : 0u,
-                    expression && expression->name ? expression->name : "<null>",
-                    slot && slot->name ? slot->name : "<null>");
-            }
+
             if (slot) return slot;
             slot = semantic_enum_slot_from_type_name(
                 ctx, declaration->type_name);
-            if (identifier->name && strcmp(identifier->name, "choice") == 0)
-                fprintf(stderr, "[SEM_ENUM_TRACE] declaration_name=%s resolved=%s\\n",
-                    declaration->type_name ? declaration->type_name : "<null>",
-                    slot && slot->name ? slot->name : "<null>");
+
             if (slot) return slot;
         }
     } else if (subject && subject->type == AST_FUNC_CALL) {
@@ -7086,29 +7071,6 @@ static int semantic_check_enum_scan_coverage(
     }
     if(!enum_slot || !enum_slot->declaration_node ||
        enum_slot->declaration_node->type!=AST_ENUM_DECL) return 0;
-    if (subject && subject->type == AST_IDENTIFIER &&
-        ((ASTIdentifier*)subject)->name &&
-        strcmp(((ASTIdentifier*)subject)->name, "choice") == 0) {
-        fprintf(stderr, "[SEM_SCAN_COV] enum=%s decl_type=%d has_else=%d\\n",
-            enum_slot->name ? enum_slot->name : "<null>",
-            (int)enum_slot->declaration_node->type, has_else);
-        for (arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
-            ASTScanArm* trace_arm;
-            const char* trace_match;
-            const char* trace_binding = "<none>";
-            if (arm_node->type != AST_SCAN_ARM) continue;
-            trace_arm=(ASTScanArm*)arm_node;
-            if (trace_arm->pattern && trace_arm->pattern->type == AST_PATTERN_BINDING)
-                trace_binding=((ASTPatternBinding*)trace_arm->pattern)->name;
-            trace_match=semantic_pattern_enum_variant_name(
-                ctx,trace_arm->pattern,subject_type,subject);
-            fprintf(stderr, "[SEM_SCAN_ARM] guard=%u pattern_type=%d binding=%s match=%s\\n",
-                (unsigned)trace_arm->has_guard,
-                trace_arm->pattern ? (int)trace_arm->pattern->type : -1,
-                trace_binding ? trace_binding : "<null>",
-                trace_match ? trace_match : "<null>");
-        }
-    }
 
     for(arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
         ASTScanArm* arm;
@@ -7139,27 +7101,6 @@ static int semantic_check_enum_scan_coverage(
         }
     }
 
-    if (subject && subject->type == AST_IDENTIFIER &&
-        ((ASTIdentifier*)subject)->name &&
-        strcmp(((ASTIdentifier*)subject)->name, "choice") == 0) {
-        fprintf(stderr, "[SEM_SCAN_COV] enum=%s has_else=%d catch_all=%d\\n",
-            enum_slot->name ? enum_slot->name : "<null>", has_else, has_catch_all);
-        for (arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
-            ASTScanArm* trace_arm;
-            const char* trace_match;
-            const char* trace_binding = "<none>";
-            if (arm_node->type != AST_SCAN_ARM) continue;
-            trace_arm=(ASTScanArm*)arm_node;
-            if (trace_arm->pattern && trace_arm->pattern->type == AST_PATTERN_BINDING)
-                trace_binding=((ASTPatternBinding*)trace_arm->pattern)->name;
-            trace_match=semantic_pattern_enum_variant_name(
-                ctx,trace_arm->pattern,subject_type,subject);
-            fprintf(stderr, "[SEM_SCAN_ARM] guard=%u binding=%s match=%s\\n",
-                (unsigned)trace_arm->has_guard,
-                trace_binding ? trace_binding : "<null>",
-                trace_match ? trace_match : "<null>");
-        }
-    }
     if(has_else || has_catch_all) return 1;
 
     for(variant_node=((ASTEnumDecl*)enum_slot->declaration_node)->variants;
@@ -13594,12 +13535,7 @@ static void semantic_check_node(
             }
             enum_exhaustive=semantic_check_enum_scan_coverage(
                 ctx,scan,subject_type,scan->subject);
-            if (scan->subject && scan->subject->type == AST_IDENTIFIER &&
-                ((ASTIdentifier*)scan->subject)->name &&
-                strcmp(((ASTIdentifier*)scan->subject)->name, "choice") == 0)
-                fprintf(stderr, "[SEM_SCAN_JOIN] exhaustive=%d captured=%d terminates=%d pending=%d merged=%d else=%d\\n",
-                    enum_exhaustive, all_arms_captured, all_arms_terminate,
-                    pending_captured, merged_captured, seen_else);
+
             if (pending_captured && all_arms_captured && !enum_exhaustive) {
                 if (merged_captured) {
                     if (!semantic_reference_init_snapshot_merge(
