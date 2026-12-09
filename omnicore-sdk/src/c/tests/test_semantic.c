@@ -2722,7 +2722,7 @@ static int check_reference_initialization_control_flow_semantics(void) {
         check_source(incomplete_enum_scan_keeps_fallthrough, 2) &&
         check_source(enum_scan_binding_catch_all_initializes_all_paths, 0) &&
         check_source(enum_scan_binding_catch_all_returns, 0) &&
-        check_source(guarded_enum_scan_keeps_fallthrough, 1) &&
+        check_source(guarded_enum_scan_keeps_fallthrough, 3) &&
         check_source(guarded_enum_scan_else_covers_false_paths, 0);
 }
 
