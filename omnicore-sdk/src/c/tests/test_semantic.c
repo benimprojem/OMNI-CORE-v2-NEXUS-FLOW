@@ -2725,6 +2725,13 @@ static int check_select_scan_terminal_path_joins(void) {
         "scan(choice) { Ready when true -> { ret; }, "
         "else -> { reference = &owner; } } "
         "v:value!i32 = *reference; }";
+    const char* guarded_scan_false_path_preserves_condition_effects =
+        "enum:State { Ready, Empty } "
+        "v:global_area = area(64); v:alias = global_area; "
+        "f:cleanup_global_area()!bool { free(global_area); ret false; } "
+        "f:main(choice!State) { "
+        "scan(choice) { Ready when cleanup_global_area() -> {}, else -> {} } "
+        "echo(alias); }";
 
     return check_source(select_initialized_path, 0) &&
         check_source(select_uninitialized_path, 1) &&
@@ -2733,7 +2740,8 @@ static int check_select_scan_terminal_path_joins(void) {
         check_source(guarded_scan_fallthrough_initialized, 0) &&
         check_source(guarded_scan_fallthrough_uninitialized, 1) &&
         check_source(guarded_scan_without_else_uninitialized, 1) &&
-        check_source(guarded_scan_terminal_body_fallthrough, 0);
+        check_source(guarded_scan_terminal_body_fallthrough, 0) &&
+        check_source(guarded_scan_false_path_preserves_condition_effects, 1);
 }
 
 static int check_raw_pointer_initialization_and_nullability_semantics(void) {
