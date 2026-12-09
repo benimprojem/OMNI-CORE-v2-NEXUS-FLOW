@@ -13045,12 +13045,9 @@ static void semantic_check_node(
                 semantic_check(ctx,arm->body);
                 exit_scope(ctx);
                 {
-                    ASTNode* effective_body = arm->body;
-                    if (arm->has_guard && arm->body->type == AST_IF)
-                        effective_body = ((ASTIf*)arm->body)->then_branch;
                     int arm_terminates = ctx->control_flow_terminated ||
                         ctx->halted_function_depth == (uint32_t)ctx->function_depth ||
-                        semantic_branch_terminates_flow(effective_body);
+                        semantic_branch_terminates_flow(arm->body);
                     if (!arm_terminates) all_arms_terminate = 0;
                     if (before_captured && !arm_terminates) {
                     memset(&arm_state, 0, sizeof(arm_state));
