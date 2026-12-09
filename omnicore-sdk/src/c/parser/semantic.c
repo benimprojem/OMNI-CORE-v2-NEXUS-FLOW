@@ -6721,6 +6721,7 @@ static Slot* semantic_enum_slot_from_type_expr(
     return slot && slot->kind == SLOT_ENUM ? slot : NULL;
 }
 
+/* Normalize the source spelling; hard-typed markers are not nominal identity. */
 static Slot* semantic_enum_slot_from_type_name(
     SemanticContext* ctx, const char* type_name
 ) {
