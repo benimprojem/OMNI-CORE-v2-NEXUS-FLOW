@@ -962,6 +962,16 @@ static int check_malformed_function_and_control_ast(void) {
             "f:main() { v:outer = area(64); "
             "(worker)>{ v:payload = area(32); "
             "{ v:inner = area(16); }?; } free(outer); }", 0)) return 0;
+    /* Jump targets are resolved over the complete function, so forward and
+       backward labels both work while a missing label is diagnosed. */
+    if (!check_source(
+            "f:main() { jump(missing); }", 1)) return 0;
+    if (!check_source(
+            "f:main() { jump(out); out:> { } }", 0)) return 0;
+    if (!check_source(
+            "f:main() { out:> { } jump(out); }", 0)) return 0;
+    if (!check_source(
+            "f:main() { jump(out); } f:other() { out:> { } }", 1)) return 0;
     return 1;
 }
 
