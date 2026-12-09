@@ -464,7 +464,7 @@ Map anahtarı şu tiplerden olabilir:
 - Enum tipleri.
 - Alttaki tipi bu gruptan olan NewType.
 
-Struct/Union gibi aggregate değerler, safe reference değerleri, array/tuple değerleri ve `null` Map anahtarı olarak kabul edilmez. Map literal, generic key/value tip parametresi ve iterasyon sözleşmesi bu sürümde tanımlı değildir. `any` değer alanı ordinary value türleri içindir; safe reference veya allocation kimliği/yaşam süresi izlenen handle değerleri Map içinde saklanamaz. Bu provenance kaybı semantik aşamada reddedilir.
+Struct/Union gibi aggregate değerler, safe reference değerleri, array/tuple değerleri ve `null` Map anahtarı olarak kabul edilmez. Map literal ve generic key/value tip parametresi bu sürümde tanımlı değildir. Map üzerinde `loop(value in map)` biçimiyle değer iterasyonu yapılabilir; iterator tipi `any` olur ve anahtar iterator üzerinden sunulmaz. Map iterasyonunun çalışma zamanı sırası ve iterasyon sırasında Map değiştirilmesinin davranışı bu dil sürümünde garanti edilmez. `any` değer alanı ordinary value türleri içindir; safe reference veya allocation kimliği/yaşam süresi izlenen handle değerleri Map içinde saklanamaz. Bu provenance kaybı semantik aşamada reddedilir.
 
 ## 8.6 Vec2, Vec3 ve Vec4
 
@@ -496,7 +496,7 @@ v:bad = [1, 2;  # ] eksik.
 v:bad = (1, 2;  # ) eksik.
 ~~~
 
-**Durum:** Array, tuple, Map indeksleme ve Vec2/Vec3/Vec4 temel aritmetik semantiği tanımlı; Map generic/literal ve runtime iterasyon davranışı tanımlı değildir.
+**Durum:** Array, tuple, Map indeksleme ve Vec2/Vec3/Vec4 temel aritmetik semantiği tanımlıdır. Collection loop; sabit/dinamik array, array literal, range ve Map değer iterasyonunu kapsar. Map generic/literal desteği, iterasyon sırası ve iterasyon sırasında mutation davranışı tanımlı değildir.
 
 ---
 
@@ -1198,7 +1198,7 @@ loop(item in items) {
 }
 ~~~
 
-in biçimi bir koleksiyonun öğeleri üzerinde yineleme yapar. Döngü değişkeni her adımda ilgili öğeyi temsil eder.
+`in` biçimi sabit boyutlu array, dinamik array, array literal, Map veya range üzerinde yineleme yapar. Array iterator'ı eleman tipini alır; çok boyutlu array'de her iterasyon bir boyut tüketir ve iterator kalan alt array tipini taşır. Map iterator'ı anahtarı değil değeri taşır; Map değerleri heterojen olabildiği için iterator tipi `any` olur. Açık iterator tipi, koleksiyonun çıkarılan eleman tipiyle uyumlu olmalıdır; Map'in `any` değeri otomatik olarak daha dar bir tipe indirgenmez. Range iterator tipi başlangıç ve bitiş uçlarının semantik tipleriyle belirlenir. Map iterasyon sırası ve iterasyon sırasında koleksiyon değiştirme davranışı garanti edilmez.
 
 ## 15.6 Unroll
 
