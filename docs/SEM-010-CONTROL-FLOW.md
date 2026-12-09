@@ -75,7 +75,6 @@ Baseline CI: [47607384493](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLO
 ## 5. Explicit boundary discovered during audit
 
 - Function-local label existence is now checked by Semantic after the complete function body has been analyzed. Forward and backward references are accepted; labels from another function do not satisfy a jump. This is name existence only, not CFG edge or lexical-scope/lifetime validation.
-- Enum `scan` exhaustiveness now participates in control-flow termination: when every declared variant is covered by an unguarded arm, all terminating arms make the `scan` terminal even without `else`. Guarded arms do not count toward coverage; if any exhaustive arm can fall through, the enclosing function still requires a return. Regressions cover all-return, mixed return/halt, and an exhaustive scan with one fallthrough arm.
 
 The syntax reference specifies `label:>` and `jump(label)` as general intra-function basic-block transfers, including forward/backward edges, and requires lexical-scope/lifetime validation. It also explicitly points to **MR-OIR-016** for the OIR counterpart and tests. The current Semantic AST handler only checks that the jump target name is non-empty; its comment says a later control-flow validation pass resolves targets, but no such resolver was found in the Semantic source tree during this audit.
 
