@@ -7087,6 +7087,29 @@ static int semantic_check_enum_scan_coverage(
     }
     if(!enum_slot || !enum_slot->declaration_node ||
        enum_slot->declaration_node->type!=AST_ENUM_DECL) return 0;
+    if (subject && subject->type == AST_IDENTIFIER &&
+        ((ASTIdentifier*)subject)->name &&
+        strcmp(((ASTIdentifier*)subject)->name, "choice") == 0) {
+        fprintf(stderr, "[SEM_SCAN_COV] enum=%s decl_type=%d has_else=%d\\n",
+            enum_slot->name ? enum_slot->name : "<null>",
+            (int)enum_slot->declaration_node->type, has_else);
+        for (arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
+            ASTScanArm* trace_arm;
+            const char* trace_match;
+            const char* trace_binding = "<none>";
+            if (arm_node->type != AST_SCAN_ARM) continue;
+            trace_arm=(ASTScanArm*)arm_node;
+            if (trace_arm->pattern && trace_arm->pattern->type == AST_PATTERN_BINDING)
+                trace_binding=((ASTPatternBinding*)trace_arm->pattern)->name;
+            trace_match=semantic_pattern_enum_variant_name(
+                ctx,trace_arm->pattern,subject_type,subject);
+            fprintf(stderr, "[SEM_SCAN_ARM] guard=%u pattern_type=%d binding=%s match=%s\\n",
+                (unsigned)trace_arm->has_guard,
+                trace_arm->pattern ? (int)trace_arm->pattern->type : -1,
+                trace_binding ? trace_binding : "<null>",
+                trace_match ? trace_match : "<null>");
+        }
+    }
 
     for(arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
         ASTScanArm* arm;
