@@ -6960,8 +6960,18 @@ static int semantic_check_enum_scan_coverage(
     ASTNode* prior;
     ASTNode* variant_node;
     int has_else=0;
-    if(!enum_slot || !scan ||
-       !enum_slot->declaration_node ||
+    if (!enum_slot) {
+        Slot* debug_slot;
+        fprintf(stderr, "SEM_ENUM_SCAN_DEBUG subject='%s' slots:",
+            subject_type ? subject_type : "<null>");
+        for (debug_slot = ctx ? ctx->head : NULL; debug_slot;
+             debug_slot = debug_slot->next)
+            fprintf(stderr, " [%s:%d]", debug_slot->name,
+                (int)debug_slot->kind);
+        fprintf(stderr, "\\n");
+        return 0;
+    }
+    if(!scan || !enum_slot->declaration_node ||
        enum_slot->declaration_node->type!=AST_ENUM_DECL) return 0;
 
     for(arm_node=scan->arms;arm_node;arm_node=arm_node->next) {
