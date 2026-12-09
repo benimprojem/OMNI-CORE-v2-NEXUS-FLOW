@@ -13367,7 +13367,8 @@ static void semantic_check_node(
             const uint32_t prior_halted_function_depth = ctx->halted_function_depth;
             ASTNode* arm_node;
             const char* subject_type;
-            int seen_else=0;\n            int enum_exhaustive=0;
+            int seen_else=0;
+            int enum_exhaustive=0;
             if(!scan->subject) {
                 report_error(ctx,node,ERR_SEMANTIC_TYPE_MISMATCH,
                     "scan statement is missing its subject expression.");
@@ -13493,7 +13494,9 @@ static void semantic_check_node(
                     pending_captured = 0;
                 }
             }
-            enum_exhaustive=semantic_check_enum_scan_coverage(\n                ctx,scan,subject_type,scan->subject);\n            if (pending_captured && all_arms_captured && !enum_exhaustive) {
+            enum_exhaustive=semantic_check_enum_scan_coverage(
+                ctx,scan,subject_type,scan->subject);
+            if (pending_captured && all_arms_captured && !enum_exhaustive) {
                 if (merged_captured) {
                     if (!semantic_reference_init_snapshot_merge(
                             ctx, &merged_arms, &pending_arms))
