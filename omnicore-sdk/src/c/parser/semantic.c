@@ -7032,7 +7032,6 @@ static int semantic_check_enum_scan_coverage(
         arm=(ASTScanArm*)arm_node;
         if(!arm->pattern) { has_else=1; continue; }
     }
-    if(has_else) return 1;
     if(!enum_slot || !enum_slot->declaration_node ||
        enum_slot->declaration_node->type!=AST_ENUM_DECL) return 0;
 
@@ -7064,6 +7063,8 @@ static int semantic_check_enum_scan_coverage(
             }
         }
     }
+
+    if(has_else) return 1;
 
     for(variant_node=((ASTEnumDecl*)enum_slot->declaration_node)->variants;
         variant_node;variant_node=variant_node->next) {
@@ -13300,7 +13301,7 @@ static void semantic_check_node(
                     continue;
                 }
                 enter_scope(ctx,arm_node);
-                semantic_check_pattern_bindings(ctx,arm->pattern,subject_type,scan->subject);
+                semantic_check_pattern_bindings(ctx,arm->pattern,subject_type,select->selector);
                 semantic_check(ctx,arm->body);
                 exit_scope(ctx);
                 {
@@ -13414,7 +13415,7 @@ static void semantic_check_node(
                     }
                 }
                 enter_scope(ctx,arm_node);
-                semantic_check_pattern_bindings(ctx,arm->pattern,subject_type);
+                semantic_check_pattern_bindings(ctx,arm->pattern,subject_type,scan->subject);
                 memset(&false_guard_state, 0, sizeof(false_guard_state));
                 {
                     int false_guard_captured = 0;
@@ -13514,7 +13515,6 @@ static void semantic_check_node(
             ctx->control_flow_terminated = (uint8_t)(prior_control_terminated ||
                 ((seen_else || enum_exhaustive) && all_arms_captured && all_arms_terminate));
             ctx->halted_function_depth = prior_halted_function_depth;
-            semantic_check_enum_scan_coverage(ctx,scan,subject_type);
             break;
         }
 
@@ -13550,7 +13550,7 @@ static void semantic_check_node(
                 break;
             }
             enter_scope(ctx,node);
-            semantic_check_pattern_bindings(ctx,arm->pattern,NULL);
+            semantic_check_pattern_bindings(ctx,arm->pattern,NULL,NULL);
             semantic_check(ctx,arm->body);
             exit_scope(ctx);
             break;
