@@ -7329,6 +7329,16 @@ static int check_intrinsic_semantics(void) {
         "v:a = area(64); v:alias = a; loop (loop_cond) { "
         "if (release_cond) { free(a); break; } "
         "els { free(a); continue; } } echo(alias); }";
+    const char* allocation_select_break_continue_paths =
+        "f:main(loop_cond!bool, choice!i32) { v:a = area(64); "
+        "v:alias = a; loop (loop_cond) { select(choice) { "
+        "0 -> { free(a); break; } default -> { echo(a); continue; } "
+        "} } echo(alias); }";
+    const char* allocation_scan_break_continue_paths =
+        "f:main(loop_cond!bool, choice!i32) { v:a = area(64); "
+        "v:alias = a; loop (loop_cond) { scan(choice) { "
+        "0 -> { free(a); break; }, else -> { echo(a); continue; } "
+        "} } echo(alias); }";
     const char* allocation_relocate_to_outer_scope =
         "f:main() { v:outer = area(32); free(outer); "
         "{ v:inner = area(64); v:moved = inner _> outer; echo(outer); } "
@@ -7538,6 +7548,8 @@ static int check_intrinsic_semantics(void) {
         check_source(allocation_function_return_release_before_nested_loop_continue, -1) &&
         check_source(allocation_inner_break_does_not_exit_outer_loop, 0) &&
         check_source(allocation_conditional_break_continue_paths, -1) &&
+        check_source(allocation_select_break_continue_paths, -1) &&
+        check_source(allocation_scan_break_continue_paths, -1) &&
         check_source(allocation_relocate_to_outer_scope, 0) &&
         check_source(allocation_relocate_into_owned_destination_rejected, 1) &&
         check_source(allocation_relocate_across_function_frame_rejected, 1) &&
