@@ -13165,7 +13165,9 @@ static void semantic_check_node(
                 enter_scope(ctx,arm_node);
                 semantic_check_pattern_bindings(ctx,arm->pattern,subject_type);
                 memset(&false_guard_state, 0, sizeof(false_guard_state));
-                if (arm->has_guard && arm->body->type == AST_IF) {
+                {
+                    int false_guard_captured = 0;
+                    if (arm->has_guard && arm->body->type == AST_IF) {
                     ASTIf* guarded_body = (ASTIf*)arm->body;
                     /* Pattern mismatch keeps the incoming pending path.
                        A false guard adds a second pending path after its
@@ -13182,11 +13184,14 @@ static void semantic_check_node(
                             ctx, guarded_body->condition, "scan when");
                         semantic_refine_nullable_binding_from_condition(
                             ctx, guarded_body->condition, 0);
-                        if (pending_captured &&
-                            !semantic_reference_init_snapshot_capture_before_depth(
-                                ctx, &false_guard_state,
-                                (uint32_t)ctx->current_depth))
-                            all_arms_captured = 0;
+                        if (pending_captured) {
+                            false_guard_captured =
+                                semantic_reference_init_snapshot_capture_before_depth(
+                                    ctx, &false_guard_state,
+                                    (uint32_t)ctx->current_depth);
+                            if (!false_guard_captured)
+                                all_arms_captured = 0;
+                        }
                         semantic_refine_nullable_binding_from_condition(
                             ctx, guarded_body->condition, 1);
                         if (guarded_body->then_branch->type == AST_BLOCK) {
@@ -13197,12 +13202,12 @@ static void semantic_check_node(
                             exit_scope(ctx);
                         }
                     }
-                    effective_body = guarded_body->then_branch;
-                } else {
-                    semantic_check(ctx, arm->body);
-                    effective_body = arm->body;
-                }
-                exit_scope(ctx);
+                        effective_body = guarded_body->then_branch;
+                    } else {
+                        semantic_check(ctx, arm->body);
+                        effective_body = arm->body;
+                    }
+                    exit_scope(ctx);
                 arm_terminates = ctx->control_flow_terminated ||
                     ctx->halted_function_depth == (uint32_t)ctx->function_depth ||
                     semantic_branch_terminates_flow(effective_body);
@@ -13223,13 +13228,14 @@ static void semantic_check_node(
                     }
                     semantic_reference_init_snapshot_destroy(&arm_state);
                 }
-                if (pending_captured && arm->has_guard &&
-                    false_guard_state.entries != NULL) {
-                    if (!semantic_reference_init_snapshot_merge(
-                            ctx, &pending_arms, &false_guard_state))
-                        all_arms_captured = 0;
+                    if (pending_captured && arm->has_guard &&
+                        false_guard_captured) {
+                        if (!semantic_reference_init_snapshot_merge(
+                                ctx, &pending_arms, &false_guard_state))
+                            all_arms_captured = 0;
+                    }
+                    semantic_reference_init_snapshot_destroy(&false_guard_state);
                 }
-                semantic_reference_init_snapshot_destroy(&false_guard_state);
                 if (is_else) {
                     semantic_reference_init_snapshot_destroy(&pending_arms);
                     pending_captured = 0;
