@@ -2570,7 +2570,7 @@ static int semantic_reference_init_snapshot_capture_before_depth(
     }
     snapshot->count = count;
     for (slot = ctx->head; slot; slot = slot->next) {
-        if (slot->kind == SLOT_VAR) {
+        if (slot->kind == SLOT_VAR && slot->depth < max_depth_exclusive) {
             snapshot->entries[index].slot = slot;
             snapshot->entries[index].allocation_identity =
                 slot->allocation_identity;
