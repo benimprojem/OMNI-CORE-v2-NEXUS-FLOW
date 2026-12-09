@@ -2684,6 +2684,32 @@ static int check_reference_initialization_control_flow_semantics(void) {
         check_source(scan_without_else_does_not_initialize, 1);
 }
 
+static int check_select_scan_terminal_path_joins(void) {
+    const char* select_initialized_path =
+        "f:main(choice!i32, owner!i32) { &reference!i32; "
+        "select(choice) { 1 -> { reference = &owner; } "
+        "default -> { ret; } } v:value!i32 = *reference; }";
+    const char* select_uninitialized_path =
+        "f:main(choice!i32, owner!i32) { &reference!i32; "
+        "select(choice) { 1 -> { ret; } default -> { } } "
+        "v:value!i32 = *reference; }";
+    const char* scan_initialized_path =
+        "enum:State { Ready, Empty } "
+        "f:main(choice!State, owner!i32) { &reference!i32; "
+        "scan(choice) { Ready -> { reference = &owner; }, "
+        "else -> { ret; } } v:value!i32 = *reference; }";
+    const char* scan_uninitialized_path =
+        "enum:State { Ready, Empty } "
+        "f:main(choice!State, owner!i32) { &reference!i32; "
+        "scan(choice) { Ready -> { ret; }, else -> { } } "
+        "v:value!i32 = *reference; }";
+
+    return check_source(select_initialized_path, 0) &&
+        check_source(select_uninitialized_path, 1) &&
+        check_source(scan_initialized_path, 0) &&
+        check_source(scan_uninitialized_path, 1);
+}
+
 static int check_raw_pointer_initialization_and_nullability_semantics(void) {
     const char* uninitialized_pointer_read =
         "f:main() { v:pointer!*i32; v:value!i32 = *pointer; }";
@@ -8329,6 +8355,10 @@ int main(int argc, char** argv) {
     }
     if (!check_reference_initialization_control_flow_semantics()) {
         fprintf(stderr, "Reference initialization control-flow checks failed.\\n");
+        return 1;
+    }
+    if (!check_select_scan_terminal_path_joins()) {
+        fprintf(stderr, "Select/scan terminal-path reference joins failed.\\n");
         return 1;
     }
     if (!check_raw_pointer_initialization_and_nullability_semantics()) {
