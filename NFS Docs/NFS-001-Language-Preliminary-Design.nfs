@@ -115,18 +115,67 @@ Low-level operations such as raw address manipulation, explicit release, direct 
 
 NFS should provide high-level alternatives for common tasks. Examples include collection methods, file APIs, strings, maps, tasks and platform services.
 
-The standard library is expected to contain distinct modules, provisionally including:
+NFS libraries are divided into two preliminary groups: a **Core Standard Library** that defines the common baseline and an **Extended Library Set** that provides broader, optional capabilities. These lists are proposals; module names, APIs and exact inclusion rules will be finalized in dedicated library specifications.
 
-- Core;
-- Collections;
-- String;
-- Math;
-- FileSystem;
-- Network;
-- Async;
-- System;
-- GUI;
-- Mobile.
+### 5.1 Core Standard Library
+
+The core library should remain compact, portable and available by default wherever the target supports the required primitive facilities.
+
+| Module | Planned responsibilities |
+|---|---|
+| `Core` | Fundamental types, basic conversions, constants and common language helpers |
+| `Collections` | Array, DynamicArray, Map, Set, Tuple and iteration interfaces |
+| `String` | UTF text, string operations, formatting and parsing |
+| `Math` | Basic numeric operations, common functions and constants |
+| `IO` | Standard input/output and stream abstractions |
+| `FileSystem` | Basic file and directory operations, subject to platform permissions |
+| `Path` | Portable path construction, normalization and path inspection |
+| `JSON` | JSON parsing, generation and value representation |
+| `Time` | Duration, date/time values and monotonic clock interfaces |
+| `Errors` | Common error/result types and error propagation support |
+| `Iterators` | Common iteration protocols and iterator adapters |
+
+Core does not mean that every operation is universally available on every target. For example, filesystem access may be restricted by a mobile sandbox, and standard input may not exist in a GUI-only application. Such differences must be reported through documented capability and error behavior rather than silently emulated.
+
+### 5.2 Extended Library Set
+
+Extended libraries provide optional capabilities for applications that need more than the portable core. They may be shipped with the NFS SDK, installed as separate packages, or supplied by a platform-specific provider.
+
+| Module group | Planned responsibilities |
+|---|---|
+| `Network` | HTTP/HTTPS, TCP, UDP, WebSocket and higher-level network clients |
+| `Async` | Tasks, futures, async/await support and cancellation |
+| `System` | Process information, environment, signals and permitted OS services |
+| `Crypto` | Cryptographic primitives, secure random generation and hashing |
+| `Compression` | Common compression and archive formats |
+| `Regex` | Regular expressions and pattern matching |
+| `Database` | Database interfaces, drivers and transaction helpers |
+| `Serialization` | Binary and structured-data serialization beyond JSON |
+| `Logging` | Structured logging, filtering and log destinations |
+| `Testing` | Unit-test, assertion, mock and test-runner facilities |
+| `Process` | Subprocess creation, pipes and process supervision where supported |
+| `GUI` | Cross-platform windows, controls, events and layout abstractions |
+| `Graphics` | 2D/3D rendering, drawing and GPU-facing abstractions |
+| `Image` | Image loading, encoding and pixel operations |
+| `Audio` | Audio playback, capture and processing |
+| `Mobile` | Mobile lifecycle, permissions, notifications and device integration |
+| `Sensors` | Camera, location, motion and other device sensor interfaces |
+| `Data` | Tabular data, CSV and data transformation helpers |
+| `Scientific` | Numerical computing, statistics and scientific algorithms |
+| `Package` | Package metadata, dependency resolution and library discovery |
+
+Extended modules must not inflate the mandatory runtime. Applications should only need to link or package the capabilities they use, subject to dependency and platform requirements.
+
+### 5.3 Library design rules
+
+- Keep the core library small and stable; prefer optional modules for specialized capabilities.
+- Define consistent naming, error handling, ownership and resource cleanup across modules.
+- Avoid hidden background services or implicit heavyweight runtime dependencies.
+- Expose platform-specific features through explicit capability checks and documented adapters.
+- Keep APIs portable where practical, while allowing native implementations per target.
+- Make optional dependencies and their transitive dependencies visible to the build/package system.
+- Specify security-sensitive APIs, especially filesystem, network, process, cryptography and device access, with explicit permission and failure behavior.
+- Allow NEXUS System modules to provide optimized native implementations through a documented ABI without making those implementations mandatory for every NFS target.
 
 Availability may differ by target. For example, camera or sensor APIs are platform services and cannot be assumed to exist on every desktop or operating system.
 
@@ -351,5 +400,6 @@ The roadmap is provisional. Work should be prioritized after the existing NEXUS 
 | Revision | Status | Notes |
 |---|---|---|
 | 0.1 | Preliminary | Initial NFS identity, syntax direction, hybrid memory goals and platform roadmap |
+| 0.2 | Preliminary | Added proposed Core Standard Library, Extended Library Set and library design rules |
 
 **Current status:** Design only. Implementation decisions remain subject to dedicated specifications, prototypes, verification and benchmarks.
