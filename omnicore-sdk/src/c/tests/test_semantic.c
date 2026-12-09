@@ -2060,17 +2060,17 @@ static int check_function_all_path_return_semantics(void) {
         "f:choose(value!i32)!i32 { scan(value) { "
         "1 -> { ret 1; } else -> { ret 2; } } }";
     const char* enum_scan_all_variants_return =
-        "enum: Result { Ok(value!i32), Empty } "
-        "f:choose(result!Result)!i32 { scan(result) { "
-        "Ok(value) -> { ret value; } Empty -> { ret 0; } } }";
+        "enum:State { Ready, Empty } "
+        "f:choose(choice!State)!i32 { scan(choice) { "
+        "Ready -> { ret 1; } Empty -> { ret 0; } } }";
     const char* enum_scan_mixed_return_halt =
-        "enum: Result { Ok(value!i32), Empty } "
-        "f:choose(result!Result)!i32 { scan(result) { "
-        "Ok(value) -> { ret value; } Empty -> { ?; } } }";
+        "enum:State { Ready, Empty } "
+        "f:choose(choice!State)!i32 { scan(choice) { "
+        "Ready -> { ret 1; } Empty -> { ?; } } }";
     const char* enum_scan_exhaustive_but_arm_falls_through =
-        "enum: Result { Ok(value!i32), Empty } "
-        "f:choose(result!Result)!i32 { scan(result) { "
-        "Ok(value) -> { ret value; } Empty -> { v:temp!i32 = 0; } } }";
+        "enum:State { Ready, Empty } "
+        "f:choose(choice!State)!i32 { scan(choice) { "
+        "Ready -> { ret 1; } Empty -> { v:temp!i32 = 0; } } }";
     const char* select_second_arm_bad_return_type =
         "f:choose(value!bool)!i32 { select(value) { "
         "true -> { ret 1; } default -> { ret \"bad\"; } } }";
