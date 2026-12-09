@@ -1248,6 +1248,9 @@ done:
     if(!parser_source_reports_syntax_error("select-duplicate-default.nxf",
         "f:main() { select(x) { default -> { } default -> { } } }",
         sizeof("f:main() { select(x) { default -> { } default -> { } } }")-1u))return 0;
+    if(!parser_source_reports_syntax_error("select-default-not-final.nxf",
+        "f:main() { select(x) { default -> { } item -> { } } }",
+        sizeof("f:main() { select(x) { default -> { } item -> { } } }")-1u))return 0;
     if(!parser_source_reports_syntax_error("scan-empty-constructor.nxf",
         "f:main() { scan(x) { Range() -> { } } }",
         sizeof("f:main() { scan(x) { Range() -> { } } }")-1u))return 0;
