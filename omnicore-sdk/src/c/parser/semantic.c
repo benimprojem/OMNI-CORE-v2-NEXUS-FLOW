@@ -7143,6 +7143,7 @@ static void semantic_check_pattern_bindings(
     const char* binding_type = subject_type && *subject_type
         ? subject_type : "any";
     Slot* enum_slot = semantic_pattern_enum_slot(ctx,subject_type,subject);
+    if (enum_slot && enum_slot->name) binding_type = enum_slot->name;
     for (current=pattern; current; current=current->next) {
         if (current->type==AST_PATTERN_BINDING) {
             ASTPatternBinding* binding=(ASTPatternBinding*)current;
