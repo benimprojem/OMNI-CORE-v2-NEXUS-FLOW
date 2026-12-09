@@ -13900,6 +13900,8 @@ static void semantic_check_node(
                 ctx->direct_self_call_seen;
             SemanticReferenceInitSnapshot function_entry_state = {0};
             int function_entry_state_captured = 0;
+            SemanticJumpReference* previous_jump_references =
+                ctx->active_jump_references;
             if ((!function_name || !*function_name) &&
                 ctx->current_method_context)
                 function_name = ctx->current_method_public_name;
@@ -14260,13 +14262,9 @@ static void semantic_check_node(
                     }
                     function_exit_frame.parent = previous_function_exit;
                     ctx->active_function_exit = &function_exit_frame;
-                    {
-                        SemanticJumpReference* previous_jump_references =
-                            ctx->active_jump_references;
-                        ctx->active_jump_references = NULL;
-                        (void)semantic_collect_function_labels(
-                            ctx, func->body, 0u);
-                    }
+                    ctx->active_jump_references = NULL;
+                    (void)semantic_collect_function_labels(
+                        ctx, func->body, 0u);
                     ctx->current_function_slot = function_slot;
                     ctx->direct_self_call_seen = 0u;
                     if (node->type == AST_FUNC_DECL &&
