@@ -165,6 +165,12 @@ typedef struct SemanticAstEnumVariantSnapshot {
 
 typedef struct SemanticLoopControlFrame SemanticLoopControlFrame;
 typedef struct SemanticFunctionExitFrame SemanticFunctionExitFrame;
+typedef struct SemanticJumpReference {
+    const char* label_name; /* Borrowed from the current function AST. */
+    ASTNode* node;          /* AST_NEXUS_LABEL or AST_NEXUS_JUMP. */
+    uint8_t is_label;
+    struct SemanticJumpReference* next;
+} SemanticJumpReference;
 
 typedef struct {
     Slot* head;
@@ -244,6 +250,8 @@ typedef struct {
     uint8_t direct_self_call_seen;
     uint8_t is_speculative_fork;
     SemanticAstEnumVariantSnapshot* ast_enum_variant_snapshots;
+    /* Function-local label/jump inventory; nested functions temporarily replace it. */
+    SemanticJumpReference* active_jump_references;
 } SemanticContext;
 
 OCC_API void semantic_init(SemanticContext* ctx, const char* filename, const char* lang_file_path);
