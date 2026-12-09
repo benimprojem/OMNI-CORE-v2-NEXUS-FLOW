@@ -179,23 +179,50 @@ Extended modules must not inflate the mandatory runtime. Applications should onl
 
 Availability may differ by target. For example, camera or sensor APIs are platform services and cannot be assumed to exist on every desktop or operating system.
 
-### 5.4 Central OCC library collection
+### 5.4 Library locations and central dependency collection
 
-NFS libraries should be maintained in one central collection managed by the OCC installation, under the OCC root directory. Projects must not need to download, install or keep a separate physical copy of every standard or extended library.
+The repository and installed SDK distinguish three library locations; they must not be conflated:
 
-The intended model is:
+| Location | Responsibility |
+|---|---|
+| `occ/libs/` | Libraries used internally by OCC itself |
+| `occ/dsplibs/` | Central collection of dependency libraries shared by projects |
+| `project/libs/` | Libraries created or maintained by the user for that specific project |
 
-- OCC owns and manages the shared library collection.
-- NFS projects declare the libraries and versions or compatible ranges they require.
-- The compiler and linker resolve those requirements against the central collection.
-- Platform- and target-specific implementations may coexist in the collection and are selected for the active build target.
-- Project-local dependency metadata may record the resolved library identities and versions for reproducible builds, but it must not duplicate the library source or binary payload.
-- Library updates are managed centrally; compatibility rules must prevent an update from silently breaking projects that depend on an earlier API or ABI.
-- The central collection should support validation, indexing and diagnostics for missing, incompatible or corrupted library components.
+The central dependency collection lives under the OCC root. Projects should not need separate physical copies of centrally managed libraries. Project-specific libraries remain in the project's own `libs/` directory and do not need to be published to the central collection.
 
-The exact on-disk directory layout, package version policy, cache strategy and offline behavior will be specified separately. The OCC root may be configurable, but a project must not silently create its own competing library collection.
+OCM is responsible for project creation and dependency/library management. It resolves project requirements against the central collection and the project's local libraries. OCC consumes the resolved build inputs and performs compilation, symbol analysis and linking; OCC's internal `libs/` remains separate from user dependency libraries.
 
-### 5.5 Dependency-aware Micro-Linking
+Project-local metadata may record resolved library identities, versions or compatible ranges for reproducible builds, without duplicating centrally managed source or binary payloads. Platform-specific variants may coexist in the central collection and be selected for the active target. Compatibility checks must prevent updates from silently breaking projects that depend on earlier APIs or ABIs.
+
+### 5.5 OCM project, dependency and library management
+
+OCM is the user-facing management layer for creating new projects and managing their dependencies and libraries. NFS must integrate with this existing OCM responsibility rather than introducing a separate package or project manager.
+
+The intended division of responsibilities is:
+
+- **OCM:** create and configure projects; declare, resolve, add, remove and update dependencies; select compatible library versions; maintain reproducible dependency metadata; manage project-local libraries and the central dependency collection.
+- **OCC:** compile the selected source languages; analyze symbols and dependency reachability; perform Micro-Linking; produce the requested target output.
+
+A future OCM extension is planned:
+
+**OCM-LIB — Library Development and Publishing**
+
+This planned module should provide a managed lifecycle for collection libraries:
+
+1. Create a library package with identity, metadata and version.
+2. Develop and build the library.
+3. Run tests and validate dependencies, target compatibility, API/ABI compatibility and package integrity.
+4. Package the library and its metadata.
+5. Publish an approved version into the central dependency collection or a configured publication source.
+6. Discover, install, update and verify published versions through OCM.
+7. Deprecate or withdraw versions through controlled procedures, without silently breaking projects already locked to them.
+
+Publishing must be an explicit OCM operation. A project-local library must not become a shared collection library merely because it exists in `project/libs/`. Development or test versions should be distinguishable from validated stable releases. The exact repository/registry transport, trust model, signing, review policy and versioning rules require a later OCM specification.
+
+This is a roadmap item, not an implemented OCM feature.
+
+### 5.6 Dependency-aware Micro-Linking
 
 OCC should provide a common **Micro-Linking** capability usable by both NEXUS Flow System and NFS. It must operate at function and method granularity rather than treating an entire library or module as the indivisible linking unit.
 
@@ -438,6 +465,7 @@ The OCC Micro-Linking implementation is tracked as a separate OCC linker specifi
 | Revision | Status | Notes |
 |---|---|---|
 | 0.1 | Preliminary | Initial NFS identity, syntax direction, hybrid memory goals and platform roadmap |
-| 0.2 | Preliminary | Added proposed Core Standard Library, Extended Library Set and library design rules |\n| 0.3 | Preliminary | Added the central OCC library collection and dependency-aware Micro-Linking requirements for NFS and transitive library dependencies |
+| 0.2 | Preliminary | Added proposed Core Standard Library, Extended Library Set and library design rules |\n| 0.3 | Preliminary | Added central library collection and dependency-aware Micro-Linking requirements for NFS and transitive library dependencies |
+| 0.4 | Preliminary | Clarified OCC/central/project library locations, assigned project and dependency management to OCM, and added the planned OCM-LIB development and publishing module |
 
 **Current status:** Design only. Implementation decisions remain subject to dedicated specifications, prototypes, verification and benchmarks.
