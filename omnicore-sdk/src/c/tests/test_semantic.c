@@ -8044,6 +8044,25 @@ static int check_semantic_context_fork_isolation(void) {
     return ok;
 }
 
+static int check_control_flow_arm_order_validation(void) {
+    const char* select_duplicate_default =
+        "f:main(flag!bool) { select(flag) { true -> {}, "
+        "default -> {}, default -> {} } }";
+    const char* select_default_not_final =
+        "f:main(flag!bool) { select(flag) { default -> {}, "
+        "true -> {} } }";
+    const char* scan_duplicate_else =
+        "f:main(value!i32) { scan(value) { 1 -> {}, "
+        "else -> {}, else -> {} } }";
+    const char* scan_else_not_final =
+        "f:main(value!i32) { scan(value) { 1 -> {}, "
+        "else -> {}, 2 -> {} } }";
+    return check_source(select_duplicate_default, 1) &&
+        check_source(select_default_not_final, 1) &&
+        check_source(scan_duplicate_else, 1) &&
+        check_source(scan_else_not_final, 1);
+}
+
 int main(int argc, char** argv) {
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
@@ -8519,6 +8538,10 @@ if (!check_call_temporary_borrow_semantics()) {
     }
     if (!check_control_flow_semantics()) {
         fprintf(stderr, "Control-flow semantic checks failed.\n");
+        return 1;
+    }
+    if (!check_control_flow_arm_order_validation()) {
+        fprintf(stderr, "Select/scan duplicate and arm-order validation failed.\\n");
         return 1;
     }
     if (argc != 3) return 2;
