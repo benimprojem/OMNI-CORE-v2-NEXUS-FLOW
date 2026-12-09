@@ -2704,6 +2704,15 @@ static int check_reference_initialization_control_flow_semantics(void) {
     const char* enum_scan_binding_catch_all_returns =
         "enum:State { Ready, Empty } "
         "f:choose(choice!State)!i32 { scan(choice) { item -> { ret 1; } } }";
+    const char* guarded_enum_scan_keeps_fallthrough =
+        "enum:State { Ready, Empty } "
+        "f:choose(choice!State)!i32 { scan(choice) { "
+        "Ready when true -> { ret 1; }, Empty when true -> { ret 2; } } }";
+    const char* guarded_enum_scan_else_covers_false_paths =
+        "enum:State { Ready, Empty } "
+        "f:choose(choice!State)!i32 { scan(choice) { "
+        "Ready when true -> { ret 1; }, Empty when true -> { ret 2; }, "
+        "else -> { ret 3; } } }";
     return check_source(return_branch_does_not_block_other_path, 0) &&
         check_source(select_default_initializes_all_paths, 0) &&
         check_source(select_without_default_does_not_initialize, 1) &&
@@ -2712,7 +2721,9 @@ static int check_reference_initialization_control_flow_semantics(void) {
         check_source(exhaustive_enum_scan_all_arms_return, 0) &&
         check_source(incomplete_enum_scan_keeps_fallthrough, 2) &&
         check_source(enum_scan_binding_catch_all_initializes_all_paths, 0) &&
-        check_source(enum_scan_binding_catch_all_returns, 0);
+        check_source(enum_scan_binding_catch_all_returns, 0) &&
+        check_source(guarded_enum_scan_keeps_fallthrough, 1) &&
+        check_source(guarded_enum_scan_else_covers_false_paths, 0);
 }
 
 static int check_select_scan_terminal_path_joins(void) {
