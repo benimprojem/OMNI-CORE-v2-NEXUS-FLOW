@@ -3802,11 +3802,11 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         "v:value!i32 = *reference; }";
     const char* loop_return_initialization_must_not_join_break_exit =
         "f:main(flag!bool) { v:owner!i32 = 1; &reference!i32; "
-        "loop { if (flag) { reference = &owner; return; } els { break; } } "
+        "loop { if (flag) { reference = &owner; ret; } els { break; } } "
         "v:value!i32 = *reference; }";
     const char* loop_break_initialization_isolated_from_return =
         "f:main(flag!bool) { v:owner!i32 = 1; &reference!i32; "
-        "loop { if (flag) { return; } els { reference = &owner; break; } } "
+        "loop { if (flag) { ret; } els { reference = &owner; break; } } "
         "v:value!i32 = *reference; }";
     const char* loop_halt_initialization_must_not_join_break_exit =
         "f:main(flag!bool) { v:owner!i32 = 1; &reference!i32; "
