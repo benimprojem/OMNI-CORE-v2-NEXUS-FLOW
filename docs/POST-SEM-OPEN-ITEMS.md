@@ -33,6 +33,8 @@
 16. **SEM-014:** clean cross-platform integration/release gate and exact-head CI.
 17. **OIR sequence:** remains gated until Semantic packages are verified or explicitly deferred by design. After SEM-014, prioritize OIR specification/validation and Verifier/integration work according to the architecture roadmap; do not jump to Codegen ahead of those gates.
 
+18. **Nexus Flow catch error binding (`?->`):** `NEXUS-FLOW-REFERENCE.md` §26.4 defines `(e)` as the error binding available inside the catch block. The current `AST_NEXUS_FLOW` Semantic path analyzes the right-hand `e` identifier as an ordinary expression and reports it as undefined. Reconcile the implementation with the normative binding/scope contract in the SEM-011 audit; add positive/negative scope and shadowing tests. Do not treat parser acceptance as Semantic support.
+
 ## Post-SEM priority rule
 
 SEM-009 supported static Semantic scope is closed. Continue the remaining SEM-010–SEM-014 sequence; do not reopen SEM-009 unless a concrete integration defect is found. Once the full Semantic release gate is complete, use this inventory to rank the already-known gaps by dependency and architectural impact, then create small implementation/design tasks with tests and documentation. No item in this list is marked implemented merely because it is listed here.
