@@ -1014,8 +1014,8 @@ static int check_malformed_function_and_control_ast(void) {
             "f:process(value!i32) {} f:main() { (hand) <- 7; jump(out); "
             "(hand) -> process(hand) { out:> { } }; }", 0)) return 0;
     if (!check_source(
-            "f:open()!i32 { ret 1; } f:main() { jump(out); "
-            "open() ?-> (e) { out:> { } }; }", 0)) return 0;
+            "f:process(value!i32)!i32 { ret value; } f:main() { jump(out); "
+            "(hand) <- 7 -> process(7) { out:> { } }; }", 0)) return 0;
     /* A nested callable must not leak its label into the enclosing function. */
     if (!check_source(
             "f:main() { jump(inner); f:nested() { inner:> { } } }", 1)) return 0;
