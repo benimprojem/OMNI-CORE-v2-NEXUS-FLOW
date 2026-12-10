@@ -103,3 +103,5 @@ SEM-010 may be marked VERIFIED only after the matrix is dispositioned, confirmed
 
 
 - Select/scan allocation-state joins — fallthrough versus break (2026-12-10): added two regressions where one arm releases an allocation and exits via `break`, while the sibling arm reads the still-live allocation and falls through to the loop back-edge. The post-loop alias must be rejected conservatively. Test-only commit `6539725883245a3fa3488abe3f62ab7de29826ba`; exact-head CI has not yet been observed. This batch covers the previously open normal-fallthrough predecessor for select/scan loop joins; SEM-010 remains IN_PROGRESS.
+
+- Select/scan allocation-state joins — continue versus fallthrough (2026-12-10): added two regressions where one arm releases an allocation and continues the loop, while the sibling arm reads it and falls through to the loop back-edge. The merged next-iteration state must reject unsafe alias use after the loop. Test-only commit `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; exact-head CI pending at checkpoint. SEM-010 remains IN_PROGRESS.
