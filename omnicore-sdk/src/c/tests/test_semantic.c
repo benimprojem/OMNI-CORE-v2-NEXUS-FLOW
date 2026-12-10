@@ -3981,6 +3981,42 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         "f:main(flag!bool) { v:owner!i32 = 1; &reference!i32; "
         "loop { if (flag) { ?; } els { reference = &owner; break; } } "
         "v:value!i32 = *reference; }";
+    const char* select_continue_initialization_must_not_join_break =
+        "f:main(choice!i32) { v:owner!i32 = 1; &reference!i32; "
+        "loop { select(choice) { 0 -> { reference = &owner; continue; } "
+        "default -> { break; } } } v:value!i32 = *reference; }";
+    const char* select_break_initialization_isolated_from_continue =
+        "f:main(choice!i32) { v:owner!i32 = 1; &reference!i32; "
+        "loop { select(choice) { 0 -> { continue; } "
+        "default -> { reference = &owner; break; } } } "
+        "v:value!i32 = *reference; }";
+    const char* select_return_initialization_must_not_join_break =
+        "f:main(choice!i32) { v:owner!i32 = 1; &reference!i32; "
+        "loop { select(choice) { 0 -> { reference = &owner; ret; } "
+        "default -> { break; } } } v:value!i32 = *reference; }";
+    const char* select_break_initialization_isolated_from_return =
+        "f:main(choice!i32) { v:owner!i32 = 1; &reference!i32; "
+        "loop { select(choice) { 0 -> { ret; } "
+        "default -> { reference = &owner; break; } } } "
+        "v:value!i32 = *reference; }";
+    const char* scan_continue_initialization_must_not_join_break =
+        "f:main(choice!i32) { v:owner!i32 = 1; &reference!i32; "
+        "loop { scan(choice) { 0 -> { reference = &owner; continue; }, "
+        "else -> { break; } } } v:value!i32 = *reference; }";
+    const char* scan_break_initialization_isolated_from_continue =
+        "f:main(choice!i32) { v:owner!i32 = 1; &reference!i32; "
+        "loop { scan(choice) { 0 -> { continue; }, "
+        "else -> { reference = &owner; break; } } } "
+        "v:value!i32 = *reference; }";
+    const char* scan_return_initialization_must_not_join_break =
+        "f:main(choice!i32) { v:owner!i32 = 1; &reference!i32; "
+        "loop { scan(choice) { 0 -> { reference = &owner; ret; }, "
+        "else -> { break; } } } v:value!i32 = *reference; }";
+    const char* scan_break_initialization_isolated_from_return =
+        "f:main(choice!i32) { v:owner!i32 = 1; &reference!i32; "
+        "loop { scan(choice) { 0 -> { ret; }, "
+        "else -> { reference = &owner; break; } } } "
+        "v:value!i32 = *reference; }";
     const char* foreach_infers_range_element_type =
         "f:main() { loop(item in 1..3) { v:value!str = item; } }";
     const char* foreach_accepts_multidimensional_element_type =
@@ -4024,6 +4060,14 @@ static int check_safe_reference_definite_initialization_semantics(void) {
         check_source(loop_break_initialization_isolated_from_return, 0) &&
         check_source(loop_halt_initialization_must_not_join_break_exit, 1) &&
         check_source(loop_break_initialization_isolated_from_halt, 0) &&
+        check_source(select_continue_initialization_must_not_join_break, 1) &&
+        check_source(select_break_initialization_isolated_from_continue, 0) &&
+        check_source(select_return_initialization_must_not_join_break, 1) &&
+        check_source(select_break_initialization_isolated_from_return, 0) &&
+        check_source(scan_continue_initialization_must_not_join_break, 1) &&
+        check_source(scan_break_initialization_isolated_from_continue, 0) &&
+        check_source(scan_return_initialization_must_not_join_break, 1) &&
+        check_source(scan_break_initialization_isolated_from_return, 0) &&
         check_source(foreach_infers_range_element_type, 1) &&
         check_source(foreach_accepts_multidimensional_element_type, 0) &&
         check_source(foreach_rejects_wrong_multidimensional_element_type, 1);
