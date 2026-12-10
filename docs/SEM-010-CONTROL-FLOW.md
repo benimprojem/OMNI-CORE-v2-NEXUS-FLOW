@@ -1,6 +1,6 @@
 # SEM-010 — Control-flow and path-sensitive validation
 
-**Status:** IN_PROGRESS  
+**Status:** VERIFIED  
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** C Semantic implementation only. No OIR or Codegen work is authorized by this task.
 
@@ -26,15 +26,15 @@ Baseline CI: [47607384493](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLO
 
 | Area | Existing evidence | Remaining audit / action |
 |---|---|---|
-| if/elsif/els path joins | Reference-init snapshot merge tests | Check nested branch + terminating-path combinations and location assertions |
+| if/elsif/els path joins | Positive/negative reference-init snapshot tests; terminating paths and unreachable suffix handling | CLOSED — existing implementation and regressions satisfy the Semantic contract |
 | select/default | All-path, missing-default, invalid default ordering (Parser), terminating-arm and loop-exit reference/allocation joins | No further select-specific permutation tests planned; covered for this phase |
 | scan/else | All-path, missing-else, guarded false-path, enum variant coverage, catch-all binding, definite initialization, terminating-arm and loop-exit reference/allocation joins | No further scan-specific permutation tests planned; enum source identity and exhaustive return joins validated |
 | loop zero-iteration | `while(false)`, foreach body-only initialization, range endpoint side effects, first condition evaluation and `for` increment ordering are covered | Covered by existing regressions; no loop-else behavior inferred |
-| break/continue | Outside-loop, nested-loop/function isolation, mixed terminal exits, allocation/reference snapshots and break/continue joins are covered | Final matrix pass for any unrepresented path composition; existing mixed-exit batch is closed |
-| return/halt | Return/halt termination, nested blocks/loops, unreachable suffixes and all-terminal exhaustive enum scans are covered | Final matrix pass for remaining cross-construct combinations |
+| break/continue | Outside-loop, nested-loop/function isolation, mixed terminal exits, allocation/reference snapshots and break/continue joins | CLOSED — all reachable exit classes covered; no further permutation tests planned |
+| return/halt | Return/halt termination, nested blocks/loops, unreachable suffixes, all-terminal exhaustive enum scans and allocation-state separation | CLOSED — terminal paths remain isolated from reachable loop exits |
 | allocation/borrow joins | Path-state/back-edge tests plus select/scan break-vs-fallthrough and continue-vs-fallthrough regressions | All exit classes now have regression coverage; stop adding construct permutations absent a reproduced defect |
-| diagnostics | Existing Semantic diagnostics | Exact locations asserted for invalid break/continue and unresolved jump (2:5), plus missing return (1:1) |
-| malformed AST / OOM | Existing malformed conditional/pattern and allocation OOM tests | Ensure new paths fail closed and clean up snapshots |
+| diagnostics | Exact locations asserted for invalid break/continue (2:5), unresolved jump (2:5) and missing return (1:1) | CLOSED for the SEM-010 diagnostic contract |
+| malformed AST / OOM | Malformed loop/conditional/pattern AST tests; snapshot/merge and mixed-loop allocation OOM fault injection | CLOSED — failures reject safely and preserve prior state |
 
 ## 3. Rules for this phase
 
@@ -45,12 +45,12 @@ Baseline CI: [47607384493](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLO
 5. Any OOM or state-merge failure must fail closed and must not publish partial SemanticResult state.
 6. Every confirmed defect receives a minimal positive/negative regression, focused test, full exact-head CI and a failure record if a run fails.
 
-## 4. Next focused checks
+## 4. Audit record and final disposition
 
-- Trace all AST_LOOP forms (condition, unconditional, range/collection) from parser construction through Semantic exit-state handling.
-- Cross-check loop condition side effects and zero-iteration behavior.
-- Exercise mixed exit paths: break vs fallthrough, continue vs break, return vs fallthrough, halt vs ordinary exit.
-- Verify nested loops and nested functions preserve the active loop frame.
+- AST_LOOP condition, unconditional, range and collection forms were traced; zero-iteration behavior, condition side effects, range endpoint typing and `for` increment ordering are covered by existing regressions.
+- Mixed exit paths (`break`, `continue`, `return`, `halt`, fallthrough) and nested loop/function frame isolation are covered by existing focused tests.
+- Select/scan terminal-path reference-state and allocation-state joins are closed by the regression batches recorded below. No further select/scan/control-transfer permutation tests are authorized without a reproduced defect.
+- The acceptance matrix above is fully dispositioned for the current Semantic contract. This phase does not implement a second CFG engine.
 - Added line/column assertions for invalid `break` and `continue` diagnostics (2:5), and a regression asserting missing-return diagnostic location at the function declaration (1:1). An initial test-source formatting error (literal `\\n`) was corrected in `68f3b670b51e82563fedc1a59b1d413d14408575`; its rerun passed all five CI jobs in [47931724592](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47931724592).
 - Confirmed defect: function return completeness omitted `AST_NEXUS_HALT` (`?;`) and `AST_BLOCK_HALT` (`}?;`) even though both terminate the execution context. Added positive regressions for non-void functions ending in each halt form; the helper now recognizes both as terminating paths.
 - Confirmed defect: `semantic_statement_contains_break()` inspected only the first statement of an AST block. A later `break` inside an otherwise infinite loop could be missed, incorrectly classifying the loop as divergence and allowing a non-void function to omit its return. The helper now walks every statement in the block; a regression requires the function to report missing return when a later `break` makes the loop exit possible.
@@ -86,7 +86,7 @@ Disposition:
 
 ## 6. Closure gate
 
-SEM-010 may be marked VERIFIED only after the matrix is dispositioned, confirmed defects are fixed with regressions, focused tests and exact-head CI pass, and the completion plan / syntax reference / dashboard agree. Unsupported or target-runtime behavior must be listed as deferred rather than guessed. Latest validated source/test head: `2d880a970f38d8ceb4b48891dfcf61ca400f7d20`; exact-head CI [48473384825](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48473384825) passed all five jobs (Windows, Ubuntu, macOS, ASan/UBSan and Valgrind). This head includes the select/scan terminal-path reference-state regressions for continue, return and halt against sibling break exits. Documentation checkpoints follow this validated source/test head; SEM-010 remains IN_PROGRESS and the overall closure gate is not met.
+SEM-010 may be marked VERIFIED only after the matrix is dispositioned, confirmed defects are fixed with regressions, focused tests and exact-head CI pass, and the completion plan / syntax reference / dashboard agree. Unsupported or target-runtime behavior must be listed as deferred rather than guessed. Latest validated source/test head: `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; exact-head CI [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645) passed all five jobs (Windows, Ubuntu, macOS, ASan/UBSan and Valgrind). The full acceptance matrix is dispositioned; select/scan permutations are closed; unresolved jump CFG edge/lifetime legality is explicitly assigned to MR-OIR-016. **SEM-010: VERIFIED for the current Semantic contract.**
 - Normative-reference alignment: the Semantic implementation and regression suite already support foreach over fixed arrays, dynamic arrays and Map values. Updated `NEXUS-FLOW-REFERENCE.md` §§8.5 and 15.5 to make that contract explicit: arrays yield their element type (one dimension consumed per iteration), Map yields values as `any` without exposing keys, and ranges derive the iterator type from their endpoints. Map iteration order and mutation-during-iteration behavior remain unspecified; Map literals and generic key/value types remain unsupported. This is a documentation alignment, not a new runtime guarantee.
 - Parser-layer ordering regression: `select default` followed by another arm is rejected in Parser and tested in the Parser suite, not Semantic. The stale Semantic fixture was removed. Exact-head CI run [48338365175](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48338365175) passed all five jobs (Windows, Ubuntu, macOS, ASan/UBSan and Valgrind).
 
@@ -108,3 +108,8 @@ SEM-010 may be marked VERIFIED only after the matrix is dispositioned, confirmed
 
 
 - SEM-010 scope-control decision (2026-12-10): the select/scan terminal-path and allocation-state batches are closed. The latest test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1` passed all five CI jobs in [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645). Do not add more select/scan/break/continue/halt permutations unless a concrete defect is reproduced. Remaining work is a single consolidated disposition of the acceptance matrix and consistency of the completion plan, syntax reference, dashboard and open-items register; then either close SEM-010 or record only genuinely deferred items. CFG edge legality and jump scope/lifetime remain assigned to MR-OIR-016, not Semantic.
+
+
+## 7. Final closure
+
+SEM-010 is VERIFIED for the supported C Semantic contract on `refactor/c-core-roadmap`. The exact source/test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1` passed all five CI jobs in run [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645). No further select/scan/control-transfer test permutations are planned. The remaining `label:>` / `jump(label)` CFG predecessor-edge validation, lexical-scope entry/exit legality and lifetime cleanup are not Semantic omissions in this phase; they are explicitly deferred to OIR/MR-OIR-016. The independent `?->` catch error binding remains SEM-011. This VERIFIED status does not authorize OIR or Codegen before SEM-011–SEM-014 and their release gates are completed.
