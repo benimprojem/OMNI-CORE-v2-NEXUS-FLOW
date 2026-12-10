@@ -274,6 +274,40 @@ static int semantic_collect_function_labels(
                         ctx, ((ASTScanArm*)current)->body, depth + 1u))
                     return 0;
                 break;
+            case AST_VAR_DECL:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTVarDecl*)current)->initializer, depth + 1u))
+                    return 0;
+                break;
+            case AST_MUST_DECL:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTMustDecl*)current)->source, depth + 1u))
+                    return 0;
+                break;
+            case AST_ASSIGNMENT:
+            case AST_BINARY_EXPR: {
+                ASTBinaryExpr* expression = (ASTBinaryExpr*)current;
+                if (!semantic_collect_function_labels(
+                        ctx, expression->left, depth + 1u) ||
+                    !semantic_collect_function_labels(
+                        ctx, expression->right, depth + 1u))
+                    return 0;
+                break;
+            }
+            case AST_FUNC_CALL: {
+                ASTCall* call = (ASTCall*)current;
+                if (!semantic_collect_function_labels(
+                        ctx, call->callee, depth + 1u) ||
+                    !semantic_collect_function_labels(
+                        ctx, call->args, depth + 1u))
+                    return 0;
+                break;
+            }
+            case AST_NAMED_ARG:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTNamedArg*)current)->value, depth + 1u))
+                    return 0;
+                break;
             case AST_NEXUS_CAPTURE:
                 if (!semantic_collect_function_labels(
                         ctx, ((ASTNexusCapture*)current)->expr, depth + 1u))
