@@ -1,3 +1,12 @@
+## Güncel Semantic checkpoint — 2026-12-10
+
+- **SEM-010: VERIFIED** for the current C Semantic contract. Latest exact source/test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; CI [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- Control-flow acceptance matrix and deferred boundaries are recorded in `docs/SEM-010-CONTROL-FLOW.md`. Further select/scan permutations are not planned without a reproduced defect.
+- `label:>` / `jump(label)` CFG edge and lexical-scope/lifetime legality remain assigned to OIR/MR-OIR-016. The `?->` catch error binding remains in SEM-011.
+- This checkpoint closes SEM-010 only; SEM-011–SEM-014 and the overall Semantic release gate remain open. OIR and Codegen are not authorized by this status alone.
+
+---
+
 # SEM-009 güncel doğrulama — 2026-12-01
 
 - Son doğrulanmış kod head'i `0d852e4bcf755282aa1189bc617eb7360074454b`, exact-head GitHub Actions [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı.
