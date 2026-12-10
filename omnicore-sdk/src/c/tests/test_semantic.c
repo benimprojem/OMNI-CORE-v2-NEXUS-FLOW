@@ -979,6 +979,17 @@ static int check_malformed_function_and_control_ast(void) {
             "f:main() { jump(out); { out:> { } } }", 0)) return 0;
     if (!check_source(
             "f:main() { jump(out); if (true) { out:> { } } }", 0)) return 0;
+    if (!check_source(
+            "f:main() { jump(out); loop (true) { out:> { } break; } }", 0)) return 0;
+    if (!check_source(
+            "f:main() { jump(out); select(true) { true -> { out:> { } } default -> { } } }",
+            0)) return 0;
+    if (!check_source(
+            "f:main() { jump(out); scan(1) { 1 -> { out:> { } } else -> { } } }",
+            0)) return 0;
+    /* A nested callable must not leak its label into the enclosing function. */
+    if (!check_source(
+            "f:main() { jump(inner); f:nested() { inner:> { } } }", 1)) return 0;
     return 1;
 }
 
