@@ -511,7 +511,7 @@ static int check_call_argument_diagnostic_locations(void) {
             error->col == cases[i].expected_column;
         if (!ok) {
             fprintf(stderr,
-                "Call diagnostic location mismatch: case=%zu errors=%d expected=%d:%d code=%d actual=%d:%d code=%d\\n",
+                "Call diagnostic location mismatch: case=%zu errors=%d expected=%d:%d code=%d actual=%d:%d code=%d\n",
                 i, semantic.error_count, cases[i].expected_line,
                 cases[i].expected_column, (int)cases[i].expected_code,
                 error ? error->line : 0, error ? error->col : 0,
