@@ -558,8 +558,9 @@ static int check_control_flow_diagnostic_locations(void) {
             fprintf(stderr,
                 "Control-flow diagnostic location mismatch: case=%zu errors=%d expected=%d:%d code=%d actual=%d:%d code=%d\n",
                 i, semantic.error_count, cases[i].expected_line,
-                cases[i].expected_column, error ? error->line : 0,
-                error ? error->col : 0);
+                cases[i].expected_column, (int)cases[i].expected_code,
+                error ? error->line : 0, error ? error->col : 0,
+                error ? (int)error->code : 0);
         }
         semantic_destroy(&semantic);
         parser_destroy(parser);
