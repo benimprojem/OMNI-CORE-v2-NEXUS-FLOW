@@ -991,6 +991,15 @@ static int check_malformed_function_and_control_ast(void) {
     if (!check_source(
             "f:main() { jump(out); scan(1) { 1 -> { out:> { } } else -> { } } }",
             0)) return 0;
+    /* Label discovery must include deferred, thread and unrolled statement bodies. */
+    if (!check_source(
+            "f:main() { jump(out); defer { out:> { } } }", 0)) return 0;
+    if (!check_source(
+            "f:main() { jump(out); (worker)>{ out:> { } } spawn(worker); }",
+            0)) return 0;
+    if (!check_source(
+            "f:main() { v:data = [1]; jump(out); "
+            "unroll(1) -> loop(item in data) { out:> { } } }", 0)) return 0;
     /* A nested callable must not leak its label into the enclosing function. */
     if (!check_source(
             "f:main() { jump(inner); f:nested() { inner:> { } } }", 1)) return 0;
