@@ -1823,3 +1823,6 @@ Required implementation sequence:
 
 
 - Select/scan terminal-path reference-state joins (2026-12-10): added eight regressions covering `continue`/`return` initialization isolation from sibling `break` exits, and the reciprocal initialized-break cases. The tests exercise both `select` and `scan`; this batch changes tests only, not Semantic implementation. Exact-head commit `57909ef31cea9240cc98cc6456ba4f2685d41209`; CI [#6505](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48472795877) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. This closes this focused regression batch only; SEM-010 remains IN_PROGRESS and the broader acceptance matrix is still open.
+
+
+- Select/scan halt-path reference-state joins (2026-12-10): added four regressions covering `halt` initialization isolation from sibling `break` exits and the reciprocal initialized-break cases. Both `select` and `scan` are covered. Test-only change; Semantic implementation unchanged. Exact-head commit `2d880a970f38d8ceb4b48891dfcf61ca400f7d20`; CI [#6509](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48473384825) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. This closes only this focused test batch; SEM-010 remains IN_PROGRESS and the broader acceptance matrix remains open.
