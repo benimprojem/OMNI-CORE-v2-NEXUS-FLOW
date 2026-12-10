@@ -275,6 +275,7 @@ The order below is a dependency order. Audit results may mark an item already im
 - Positive tests: all-path initialization, valid early return, valid range and branch-local resources.
 - Negative tests: missing path initialization, invalid break/continue, use after terminating path, impossible pattern and inconsistent ownership across merges.
 - Accept when: zero-iteration loops and branch joins are conservative; each control-flow construct has positive/negative tests and diagnostic location assertions.
+- Scope checkpoint (2026-12-10): the existing matrix and focused regressions cover if/elsif/els, select/default, scan/else, zero-iteration loops, nested loop frames, break/continue, return/halt, allocation/reference-state joins and malformed-AST/OOM handling. Select/scan terminal-path and allocation-state batches are closed at test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; exact-head CI [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. Do not add further select/scan/control-transfer permutations without a reproduced defect. Remaining closure work is one consolidated matrix disposition and cross-document consistency check. Function-local jump target-name existence is Semantic; CFG edge legality and jump scope/lifetime are deferred to OIR/MR-OIR-016.
 
 ### SEM-011 — Nexus Flow constructs and module boundaries
 - Inspect: rules/apply/on, rolling/unroll, handler forms, thread blocks, intrinsics, OS module and Thread module boundaries.
