@@ -100,3 +100,6 @@ SEM-010 may be marked VERIFIED only after the matrix is dispositioned, confirmed
 
 
 - Select/scan halt-path reference-state joins (2026-12-10): added four regressions covering `halt` initialization isolation from sibling `break` exits and the reciprocal initialized-break cases. Both `select` and `scan` are covered. Test-only change; Semantic implementation unchanged. Exact-head commit `2d880a970f38d8ceb4b48891dfcf61ca400f7d20`; CI [#6509](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48473384825) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. This closes only this focused test batch; SEM-010 remains IN_PROGRESS and the broader acceptance matrix remains open.
+
+
+- Select/scan allocation-state joins — fallthrough versus break (2026-12-10): added two regressions where one arm releases an allocation and exits via `break`, while the sibling arm reads the still-live allocation and falls through to the loop back-edge. The post-loop alias must be rejected conservatively. Test-only commit `6539725883245a3fa3488abe3f62ab7de29826ba`; exact-head CI has not yet been observed. This batch covers the previously open normal-fallthrough predecessor for select/scan loop joins; SEM-010 remains IN_PROGRESS.
