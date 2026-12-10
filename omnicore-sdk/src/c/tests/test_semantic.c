@@ -513,8 +513,9 @@ static int check_call_argument_diagnostic_locations(void) {
             fprintf(stderr,
                 "Call diagnostic location mismatch: case=%zu errors=%d expected=%d:%d actual=%d:%d\n",
                 i, semantic.error_count, cases[i].expected_line,
-                cases[i].expected_column, error ? error->line : 0,
-                error ? error->col : 0);
+                cases[i].expected_column, (int)cases[i].expected_code,
+                error ? error->line : 0, error ? error->col : 0,
+                error ? (int)error->code : 0);
         }
         semantic_destroy(&semantic);
         parser_destroy(parser);
@@ -528,9 +529,11 @@ static int check_control_flow_diagnostic_locations(void) {
         const char* source;
         int expected_line;
         int expected_column;
+        ErrorCode expected_code;
     } cases[] = {
-        { "f:main() {\n    break;\n}", 2, 5 },
-        { "f:main() {\n    continue;\n}", 2, 5 }
+        { "f:main() {\n    break;\n}", 2, 5, ERR_SEMANTIC_TYPE_MISMATCH },
+        { "f:main() {\n    continue;\n}", 2, 5, ERR_SEMANTIC_TYPE_MISMATCH },
+        { "f:main() {\n    jump(missing);\n}", 2, 5, ERR_SEMANTIC_UNDEFINED }
     };
     size_t i;
     for (i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
@@ -548,12 +551,12 @@ static int check_control_flow_diagnostic_locations(void) {
         semantic_check(&semantic, (ASTNode*)parser->ast_root);
         error = semantic.error_head;
         ok = semantic.error_count == 1 && error &&
-            error->code == ERR_SEMANTIC_TYPE_MISMATCH &&
+            error->code == cases[i].expected_code &&
             error->line == cases[i].expected_line &&
             error->col == cases[i].expected_column;
         if (!ok) {
             fprintf(stderr,
-                "Control-flow diagnostic location mismatch: case=%zu errors=%d expected=%d:%d actual=%d:%d\n",
+                "Control-flow diagnostic location mismatch: case=%zu errors=%d expected=%d:%d code=%d actual=%d:%d code=%d\n",
                 i, semantic.error_count, cases[i].expected_line,
                 cases[i].expected_column, error ? error->line : 0,
                 error ? error->col : 0);
