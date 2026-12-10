@@ -36,7 +36,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 7 | SEM-007 | Function, Group, method and call binding | VERIFIED | SEM-001–006 |
 | 8 | SEM-008 | Lambda, callback and function-value semantics | VERIFIED | SEM-005, SEM-007 |
 | 9 | SEM-009 | Ownership, move/copy, Handler and relocation | VERIFIED (supported static Semantic contract) | SEM-005–008 |
-| 10 | SEM-010 | Control-flow and path-sensitive validation | IN_PROGRESS | SEM-005–009 |
+| 10 | SEM-010 | Control-flow and path-sensitive validation | VERIFIED | SEM-005–009 |
 | 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | AUDIT_REQUIRED | SEM-001–010 |
 | 12 | SEM-012 | Diagnostics quality and diagnostic stability | AUDIT_REQUIRED | SEM-001–011 |
 | 13 | SEM-013 | Semantic AST/result artifact integrity | AUDIT_REQUIRED | SEM-001–012 |
@@ -275,6 +275,7 @@ The order below is a dependency order. Audit results may mark an item already im
 - Positive tests: all-path initialization, valid early return, valid range and branch-local resources.
 - Negative tests: missing path initialization, invalid break/continue, use after terminating path, impossible pattern and inconsistent ownership across merges.
 - Accept when: zero-iteration loops and branch joins are conservative; each control-flow construct has positive/negative tests and diagnostic location assertions.
+- **Final acceptance — VERIFIED (2026-12-10):** the consolidated matrix in `docs/SEM-010-CONTROL-FLOW.md` is fully dispositioned. Existing and focused regressions cover if/elsif/els, select/default, scan/else, zero-iteration and range/foreach loops, break/continue, return/halt, nested control frames, definite initialization, allocation/reference-state joins, diagnostic locations, malformed AST and OOM rollback. Latest exact source/test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; CI [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. No further select/scan permutations are planned absent a reproduced defect. Jump CFG edge/scope/lifetime legality is assigned to OIR/MR-OIR-016; `?->` catch error binding remains SEM-011. This closes SEM-010's current Semantic contract only and does not bypass SEM-011–SEM-014.
 - Scope checkpoint (2026-12-10): the existing matrix and focused regressions cover if/elsif/els, select/default, scan/else, zero-iteration loops, nested loop frames, break/continue, return/halt, allocation/reference-state joins and malformed-AST/OOM handling. Select/scan terminal-path and allocation-state batches are closed at test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; exact-head CI [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. Do not add further select/scan/control-transfer permutations without a reproduced defect. Remaining closure work is one consolidated matrix disposition and cross-document consistency check. Function-local jump target-name existence is Semantic; CFG edge legality and jump scope/lifetime are deferred to OIR/MR-OIR-016.
 
 ### SEM-011 — Nexus Flow constructs and module boundaries
