@@ -511,7 +511,7 @@ static int check_call_argument_diagnostic_locations(void) {
             error->col == cases[i].expected_column;
         if (!ok) {
             fprintf(stderr,
-                "Call diagnostic location mismatch: case=%zu errors=%d expected=%d:%d actual=%d:%d\n",
+                "Call diagnostic location mismatch: case=%zu errors=%d expected=%d:%d code=%d actual=%d:%d code=%d\\n",
                 i, semantic.error_count, cases[i].expected_line,
                 cases[i].expected_column, (int)cases[i].expected_code,
                 error ? error->line : 0, error ? error->col : 0,
@@ -1017,6 +1017,16 @@ static int check_malformed_function_and_control_ast(void) {
             "f:process(value!i32)!i32 { ret value; } f:main() { "
             "v:value!i32 = 7; jump(out); "
             "(hand) <- value -> process(value) { out:> { } }; }", 0)) return 0;
+    if (!check_source(
+            "f:process(value!i32)!i32 { ret value; } f:main() { "
+            "v:value!i32 = 7; jump(out); "
+            "v:result = value -> process(value) { out:> { } }; }", 0))
+        return 0;
+    if (!check_source(
+            "f:process(value!i32)!i32 { ret value; } f:main() { "
+            "v:value!i32 = 7; v:result!i32 = 0; jump(out); "
+            "result = value -> process(value) { out:> { } }; }", 0))
+        return 0;
     /* A nested callable must not leak its label into the enclosing function. */
     if (!check_source(
             "f:main() { jump(inner); f:nested() { inner:> { } } }", 1)) return 0;
