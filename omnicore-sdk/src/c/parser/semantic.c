@@ -274,6 +274,11 @@ static int semantic_collect_function_labels(
                         ctx, ((ASTScanArm*)current)->body, depth + 1u))
                     return 0;
                 break;
+            case AST_NEXUS_CAPTURE:
+                if (!semantic_collect_function_labels(
+                        ctx, ((ASTNexusCapture*)current)->expr, depth + 1u))
+                    return 0;
+                break;
             case AST_NEXUS_PIPE: {
                 ASTNexusFlow* pipe = (ASTNexusFlow*)current;
                 if (!semantic_collect_function_labels(
