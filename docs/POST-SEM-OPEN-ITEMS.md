@@ -6,7 +6,8 @@
 
 - **SEM-008:** VERIFIED for the supported Semantic subset. First-class callable lambda values, ownership capture and runtime closure lowering remain explicitly deferred; do not reopen the verified subset unless a new contract is scheduled.
 - **SEM-009:** VERIFIED/CLOSED for the supported static Semantic contract by coordinator final acceptance on 2026-12-06. Exact latest plan/register CI [47606668840](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47606668840) passed all five jobs. No independent reviewer sign-off was available; this process limitation is explicitly recorded and is not misrepresented as independent review. Deferred runtime/ABI topics below remain open.
-- **SEM-010–SEM-014:** remain the planned Semantic completion/release sequence after SEM-009, according to `SEMANTIC_COMPLETION_PLAN.md`.
+- **SEM-010:** VERIFIED for the current C Semantic contract on 2026-12-10. Exact source/test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; CI [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645) passed all five jobs. No further select/scan/control-transfer permutations are planned absent a reproduced defect.
+- **SEM-011–SEM-014:** remain the planned Semantic completion/release sequence. The `?->` catch error binding remains explicitly assigned to SEM-011. Jump CFG edge/scope/lifetime legality remains assigned to OIR/MR-OIR-016.
 
 ## Identified gaps — defer detailed design
 
@@ -26,7 +27,7 @@
 11. **Function defaults across module boundaries:** local default parameter syntax/validation exists, but default-expression payload/evaluation across module interfaces needs OIR/module-interface representation and specification.
 
 ### C. Semantic completion and downstream gates
-12. **SEM-010:** control-flow/path-sensitive validation — IN_PROGRESS; baseline audit and existing test coverage recorded in `docs/SEM-010-CONTROL-FLOW.md`.
+12. **SEM-010:** control-flow/path-sensitive validation — VERIFIED for the current Semantic contract; evidence and phase boundary recorded in `docs/SEM-010-CONTROL-FLOW.md`.
 13. **SEM-011:** remaining Nexus Flow constructs and Core vs OS/Thread module boundaries.
 14. **SEM-012:** diagnostics consistency, stable codes, source spans, suggestions and bounded cascading-error behavior.
 15. **SEM-013:** Semantic result/artifact integrity and downstream validation.
