@@ -749,7 +749,6 @@ target_include_directories(occ_codegen PRIVATE
     "${C_SOURCE_DIR}"
     "${C_PARSER_DIR}"
     "${C_CODEGEN_DIR}"
-    "${C_TARGET_DIR}"
 )
 
 target_compile_definitions(occ_codegen PRIVATE
@@ -761,7 +760,7 @@ target_link_libraries(occ_codegen PRIVATE occ_frontend)
 
 add_executable(occ
     "${C_SOURCE_DIR}/driver/main.c"
-    "${C_CODEGEN_DIR}/target_parser.c"
+    "${C_TARGET_DIR}/target_parser.c"
 )
 
 set_target_properties(occ PROPERTIES
@@ -772,6 +771,7 @@ target_include_directories(occ PRIVATE
     "${C_SOURCE_DIR}"
     "${C_PARSER_DIR}"
     "${C_CODEGEN_DIR}"
+    "${C_TARGET_DIR}"
 )
 
 target_compile_definitions(occ PRIVATE OCC_STATIC)
@@ -912,7 +912,7 @@ if(BUILD_TESTING)
 
     # Validate known target descriptors and reject malformed or unsupported profiles.
     add_executable(test_target_parser
-        "${C_CODEGEN_DIR}/target_parser.c"
+        "${C_TARGET_DIR}/target_parser.c"
         "${C_SOURCE_DIR}/tests/test_target_parser.c"
     )
     target_include_directories(test_target_parser PRIVATE
