@@ -140,7 +140,7 @@ int main(void) {
 
     {
         OccDiagnosticCollector invalid;
-        char invalid_text[] = { 'a', '\\0', 'b' };
+        char invalid_text[] = { 'a', '\0', 'b' };
         occ_diagnostics_init(&invalid);
         input.code = 9004;
         input.severity = OCC_DIAG_ERROR;
