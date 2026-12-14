@@ -96,6 +96,7 @@ typedef struct OccDiagnosticCollector {
     size_t severity_counts[5];
     int allocation_failed;
     int limit_exceeded;
+    int invalid_input;
 } OccDiagnosticCollector;
 
 void occ_diagnostics_init(OccDiagnosticCollector* collector);
