@@ -17,6 +17,7 @@ repository/
 ├── PROPOSED_LAYOUT.md
 ├── TARGET_MODEL.md
 ├── NFS Docs/                 # Korunan alan; bu düzenlemede değiştirilmeyecek
+├── docs/                     # Normatif OCC/Nexus Flow teknik belgeleri
 ├── temp/                     # Doğrulanmış eski/mükerrer/build dosyaları
 └── omnicore-sdk/              # Kanonik OCC C kaynakları, testleri ve SDK belgeleri
 ```
@@ -54,9 +55,15 @@ repository/
     └── build_c.sh
 ```
 
-CMake etkin kaynak kökü olarak omnicore-sdk/src/c/ kullanır. Çalışma dalında yalnızca C derleyici kaynakları ve C build/test belgeleri tutulur.
+CMake etkin kaynak kökü olarak omnicore-sdk/src/c/ kullanır. Çalışma dalında yalnızca C derleyici kaynakları ve C build/test belgeleri tutulur. Normatif teknik belgeler repository kökündeki `docs/` altında; SDK kullanım belgeleri `omnicore-sdk/docs/` altında kalır.
 
-`omnicore-sdk/docs/syntax.md`, Nexus Flow için tek normatif syntax/language reference dosyasıdır. `omnicore-sdk/docs/README.md` bu klasördeki dil ve SDK belgelerine giriş noktasıdır. Kök README yalnızca proje tanımı ve geliştirme takibini tutar; dil referansı burada kopyalanmaz.
+`docs/` normatif OCC/Nexus Flow teknik belgelerinin tek kanonik alanıdır. Nexus Flow için esas alınacak `NEXUS-FLOW-SYNTAX-REFERENCE.md` burada `docs/language/` altında tutulacaktır. `omnicore-sdk/docs/` yalnızca SDK kurulumu, CLI, API ve kullanıcı belgelerini barındırır; kendi `README.md` dosyası bu alanın giriş noktasıdır. Kök README proje tanımı ve geliştirme takibini tutar.
+
+## Dokümantasyon sınırı
+
+- `docs/`: AST, Semantic, OIR, Verifier, compiler architecture, ABI, memory/ownership, language syntax ve teknik kararların normatif kaynakları.
+- `omnicore-sdk/docs/`: SDK kurulumu, OCC/OCM komutları, API, target/configuration, troubleshooting ve pratik kullanım kılavuzları.
+- Aynı konuyu anlatan iki dosya otomatik olarak duplicate sayılmaz. Yalnızca byte-for-byte aynı blob SHA değerine sahip kopyalar duplicate-docs arşivine taşınabilir.
 
 ## Kaynak ağacı ve dağıtım ağacı ayrımı
 
@@ -96,7 +103,7 @@ omnicore-sdk/
 │   │   └── coremodule.nxf
 │   └── dsplibs/                 # OCM merkezi bağımlılık deposu
 ├── tests/                       # İleride modül bazlı test ayrımı
-├── docs/
+├── docs/                     # Normatif teknik dokümantasyon
 └── tools/
 ```
 
