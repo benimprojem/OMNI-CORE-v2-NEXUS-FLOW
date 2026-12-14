@@ -39,7 +39,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 10 | SEM-010 | Control-flow and path-sensitive validation | VERIFIED | SEM-005–009 |
 | 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | VERIFIED | SEM-001–010 |
 | 12 | SEM-012 | Diagnostics quality and diagnostic stability | VERIFIED | SEM-001–011 |
-| 13 | SEM-013 | Semantic AST/result artifact integrity | IN_PROGRESS | SEM-001–012 |
+| 13 | SEM-013 | Semantic AST/result artifact integrity | VERIFIED | SEM-001–012 |
 | 14 | SEM-014 | Cross-platform integration and Semantic release gate | NOT_AUDITED | SEM-001–013 |
 
 ### SEM-001 — Scope, symbols and namespace integrity
@@ -314,15 +314,15 @@ The order below is a dependency order. Audit results may mark an item already im
 - Negative tests: missing/stale annotations, dangling symbol/type references, malformed payload and inconsistent metadata.
 - Accept when: downstream stages receive a validated, deterministic Semantic artifact; internal pointers or transient parser state are not leaked across module boundaries.
 
-### SEM-013 — Semantic result and artifact integrity (active checkpoint, CI pending)
+### SEM-013 — Semantic result and artifact integrity (VERIFIED — 2026-12-15)
 
 - Existing coverage confirmed: `SemanticResult` has deterministic IDs, canonical type/symbol/annotation/relation/conversion tables and `semantic_result_finalize()` cross-reference checks. The OIR `SEMANTIC_AST` reader validates required sections, schema compatibility, AST graph/field schema, scopes, types, symbols, annotations, relations and conversions. `test_oir_semantic_ast_refs.c` already covers dangling scope/type/symbol/node references, sibling-scope visibility, owner/relation consistency and invalid conversion references.
 - Gap found: `SemanticResult` is a public C struct. Finalization previously trusted each table pointer and its `count/capacity` pair before dereferencing it. A corrupted or partially constructed model could therefore reach a null/out-of-capacity table and crash instead of returning `SEMANTIC_RESULT_INVALID_DATA`.
 - Fix: `semantic_result_finalize()` now validates pointer/count/capacity consistency and the global record limit for every table before accessing any table contents.
 - Regression tests: malformed root-scope storage, null type-table storage with a nonzero count, and count exceeding capacity are rejected; restored valid storage still finalizes successfully.
-- Exact code/test head: `e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`. CI [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289) is running; do not mark SEM-013 verified until all five jobs pass.
+- Exact code/test head: `e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`. CI [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. Later closure-record commits are documentation-only; the exact tested source/test head is preserved.
 
-### SEM-014 — Cross-platform integration and release gate
+### SEM-014 — Cross-platform integration and release gate (IN_PROGRESS — final exact-head CI required)
 - Run: clean configure/build/test on Windows, Ubuntu and macOS; ASan/UBSan; Valgrind where supported; full regression suite.
 - Verify: no untracked generated source changes, no accidental C++ scope expansion, no main-branch changes, no duplicate implementation, docs and dashboard agree with code.
 - Accept when: all required CI jobs pass on the exact branch-head commit and all prior work packages are `VERIFIED` or explicitly `DEFERRED_BY_DESIGN` with approved rationale.
