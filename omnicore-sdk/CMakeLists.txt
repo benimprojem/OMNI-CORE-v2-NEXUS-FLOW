@@ -736,7 +736,7 @@ endif()
 # and libcodegen.dylib on macOS.
 add_library(occ_codegen SHARED
     "${C_CODEGEN_DIR}/codegen.c"
-    "${C_CODEGEN_DIR}/target_parser.c"
+    "${C_TARGET_DIR}/target_parser.c"
 )
 
 set_target_properties(occ_codegen PROPERTIES
@@ -749,6 +749,7 @@ target_include_directories(occ_codegen PRIVATE
     "${C_SOURCE_DIR}"
     "${C_PARSER_DIR}"
     "${C_CODEGEN_DIR}"
+    "${C_TARGET_DIR}"
 )
 
 target_compile_definitions(occ_codegen PRIVATE
