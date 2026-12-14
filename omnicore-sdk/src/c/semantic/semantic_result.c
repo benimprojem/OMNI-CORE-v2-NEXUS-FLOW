@@ -692,6 +692,16 @@ SemanticResultStatus semantic_result_add_conversion(
     return SEMANTIC_RESULT_OK;
 }
 
+static int result_storage_state_valid(
+    const void* data,
+    uint32_t count,
+    uint32_t capacity
+) {
+    if (count > capacity) return 0;
+    if (capacity == 0u) return data == NULL;
+    return data != NULL;
+}
+
 SemanticResultStatus semantic_result_finalize(
     SemanticResult* result,
     uint32_t ast_node_count
@@ -700,6 +710,27 @@ SemanticResultStatus semantic_result_finalize(
     uint32_t* owner_nodes = NULL;
 
     if (!result || ast_node_count == 0u) return SEMANTIC_RESULT_INVALID_ARGUMENT;
+    if (!result_storage_state_valid(result->scopes,
+            result->scope_count, result->scope_capacity) ||
+        !result_storage_state_valid(result->types,
+            result->type_count, result->type_capacity) ||
+        !result_storage_state_valid(result->symbols,
+            result->symbol_count, result->symbol_capacity) ||
+        !result_storage_state_valid(result->annotations,
+            result->annotation_count, result->annotation_capacity) ||
+        !result_storage_state_valid(result->relations,
+            result->relation_count, result->relation_capacity) ||
+        !result_storage_state_valid(result->conversions,
+            result->conversion_count, result->conversion_capacity) ||
+        result->scope_count == 0u ||
+        result->scope_count > SEMANTIC_RESULT_MAX_RECORDS ||
+        result->type_count > SEMANTIC_RESULT_MAX_RECORDS ||
+        result->symbol_count > SEMANTIC_RESULT_MAX_RECORDS ||
+        result->annotation_count > SEMANTIC_RESULT_MAX_RECORDS ||
+        result->relation_count > SEMANTIC_RESULT_MAX_RECORDS ||
+        result->conversion_count > SEMANTIC_RESULT_MAX_RECORDS) {
+        return SEMANTIC_RESULT_INVALID_DATA;
+    }
     if (result->scope_count == 0u ||
         result->scopes[0].scope_id != 1u ||
         result->scopes[0].parent_scope_id != 0u ||
