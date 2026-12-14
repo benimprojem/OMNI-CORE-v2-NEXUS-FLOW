@@ -1687,3 +1687,9 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - **SEM-012: VERIFIED** for diagnostic input integrity and Semantic collector-rejection propagation. Exact source/test head `8a25dcfaaae6738c5ce785fb3a4a86584fee4f31`; CI [49405546330](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49405546330) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
 - Invalid collector input is sticky and blocks output; Semantic surfaces rejected appends as `INVALID_DATA`, `LIMIT_EXCEEDED` or `OUT_OF_MEMORY`.
 - **SEM-013 — Semantic AST/result artifact integrity** is next. SEM-013–SEM-014 and the overall Semantic release gate remain open; OIR and Codegen remain gated.
+
+
+## Güncel Semantic checkpoint — 2026-12-15 (SEM-013)
+
+- **SEM-013: IN_PROGRESS.** Existing SemanticResult finalization and OIR SEMANTIC_AST reader already validate most model and artifact cross-references. A focused guard now rejects inconsistent in-memory table pointers/count/capacity before dereference.
+- Regression tests cover null scope/type table storage and count-over-capacity. Exact code/test head `e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`; CI [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289) is pending. SEM-013 is not yet VERIFIED; SEM-014 and the Semantic release gate remain open.
