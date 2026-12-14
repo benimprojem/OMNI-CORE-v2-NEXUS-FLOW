@@ -37,7 +37,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 8 | SEM-008 | Lambda, callback and function-value semantics | VERIFIED | SEM-005, SEM-007 |
 | 9 | SEM-009 | Ownership, move/copy, Handler and relocation | VERIFIED (supported static Semantic contract) | SEM-005–008 |
 | 10 | SEM-010 | Control-flow and path-sensitive validation | VERIFIED | SEM-005–009 |
-| 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | AUDIT_REQUIRED | SEM-001–010 |
+| 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | VERIFIED | SEM-001–010 |
 | 12 | SEM-012 | Diagnostics quality and diagnostic stability | AUDIT_REQUIRED | SEM-001–011 |
 | 13 | SEM-013 | Semantic AST/result artifact integrity | AUDIT_REQUIRED | SEM-001–012 |
 | 14 | SEM-014 | Cross-platform integration and Semantic release gate | NOT_AUDITED | SEM-001–013 |
@@ -283,6 +283,16 @@ The order below is a dependency order. Audit results may mark an item already im
 - Positive tests: accepted core syntax and generic module calls.
 - Negative tests: invalid intrinsic identity/shape, illegal thread capture, invalid handler target and core rules leaking into library-owned behavior.
 - Accept when: Core Semantic validates only core language contracts; OS/Thread/runtime-specific behavior remains in its module boundary.
+
+### SEM-011 — Nexus Flow constructs and module boundaries
+
+- **Status: VERIFIED (2026-12-15).** Closed the documented `?-> (e)` catch-binding gap against `NEXUS-FLOW-REFERENCE.md` §26.4.
+- In `omnicore-sdk/src/c/parser/semantic.c`, the `AST_NEXUS_FLOW` / `TOKEN_ELSE_FLOW` path recognizes the syntax-level identifier `e`, creates a temporary catch-local scope, registers `e` as an implicit `any` value, records its Semantic annotation, checks the catch block, and exits the scope. The AST shape is unchanged.
+- The payload remains `any` intentionally: the language reference defines the binding's availability and use, but does not yet define a concrete error payload type. No runtime error representation or ABI is inferred by this Semantic change.
+- Regression helper `check_nexus_catch_error_binding_scope()` covers: use of `e` inside the catch block; rejection of `e` after the catch; and restoration/visibility of an outer `e` after the catch.
+- Exact source/test head: `1061a6785a646e9a51a4fd53167fa7afc38dd30a` (implementation commit `f83fcf9` precedes the test commit).
+- Exact-head CI #6526: [run 49376883255](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49376883255), attempt 2, passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. The initial macOS job was cancelled; the failed-job rerun completed macOS successfully. No failure remains on the exact source/test head.
+- **Boundary:** this closes the catch binding's Semantic name/scope behavior only. It does not define an error payload type, runtime error ABI, or the runtime behavior of file/OS operations. Core-vs-OS/Thread module contract audit remains tracked separately under SEM-011 as applicable; no unverified runtime behavior is claimed.
 
 ### SEM-012 — Diagnostics
 - Inspect: stable diagnostic codes, severity, source spans, primary/secondary labels, cause context, expected/actual values, suggestions, warning policy and bounded diagnostic collection.
