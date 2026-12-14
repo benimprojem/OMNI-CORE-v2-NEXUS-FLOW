@@ -9,8 +9,8 @@
 - **SEM-010:** VERIFIED for the current C Semantic contract on 2026-12-10. Exact source/test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; CI [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645) passed all five jobs. No further select/scan/control-transfer permutations are planned absent a reproduced defect.
 - **SEM-011:** VERIFIED on 2026-12-15 for the current C Semantic contract. Exact source/test head `1061a6785a646e9a51a4fd53167fa7afc38dd30a`; CI [49376883255](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49376883255), attempt 2 passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. Catch-local `e`, rules/apply/on, unroll/loop, Handler/flow, Thread module calls/blocks, OS/hardware-facing intrinsics and malformed AST paths are audited. Runtime error ABI, Thread race-freedom and OS/hardware runtime guarantees remain explicitly outside the static Semantic claim. See `docs/SEM-011-CATCH-BINDING.md` and `docs/SEM-011-NEXUS-CONSTRUCTS.md`.
 - **SEM-012:** VERIFIED on 2026-12-15 for diagnostic input integrity and Semantic collector-rejection propagation. Exact source/test head `8a25dcfaaae6738c5ce785fb3a4a86584fee4f31`; CI [49405546330](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49405546330) passed all five jobs. Diagnostic collector rejection now fails closed and is surfaced as a Semantic result status.
-- **SEM-013:** IN_PROGRESS. Existing OIR semantic-artifact reader validates schema and cross-table references; a newly found malformed in-memory `SemanticResult` table-storage gap is fixed and has exact-head CI pending (`e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`, run [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289)).
-- **SEM-014:** remains open after SEM-013. Jump CFG edge/scope/lifetime legality remains assigned to OIR/MR-OIR-016.
+- **SEM-013:** VERIFIED on 2026-12-15. Existing OIR semantic-artifact reader validates schema and cross-table references; `semantic_result_finalize()` now also rejects inconsistent table pointers/count/capacity before dereference. Regression tests cover null scope/type storage and count-over-capacity. Exact source/test head `e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`; CI [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289) passed all five jobs.
+- **SEM-014:** IN_PROGRESS — final clean cross-platform integration and exact branch-head CI. Jump CFG edge/scope/lifetime legality remains assigned to OIR/MR-OIR-016.
 
 ## Identified gaps — defer detailed design
 
@@ -33,8 +33,8 @@
 12. **SEM-010:** control-flow/path-sensitive validation — VERIFIED for the current Semantic contract; evidence and phase boundary recorded in `docs/SEM-010-CONTROL-FLOW.md`.
 13. **SEM-011:** VERIFIED for the current static C Semantic contract; runtime/ABI guarantees listed in the SEM-011 audit remain deferred by design.
 14. **SEM-012: VERIFIED.** Diagnostic consistency, stable codes, source spans, suggestions, bounded collection and fail-closed collector rejection; see `SEMANTIC_COMPLETION_PLAN.md`.
-15. **SEM-013: IN_PROGRESS.** Semantic result table-storage integrity and downstream artifact validation; exact-head CI pending.
-16. **SEM-014:** clean cross-platform integration/release gate and exact-head CI.
+15. **SEM-013: VERIFIED.** Semantic result table-storage integrity and downstream artifact validation; exact-head CI 5/5 passed.
+16. **SEM-014: IN_PROGRESS.** Clean cross-platform integration/release gate and exact final branch-head CI.
 17. **OIR sequence:** remains gated until Semantic packages are verified or explicitly deferred by design. After SEM-014, prioritize OIR specification/validation and Verifier/integration work according to the architecture roadmap; do not jump to Codegen ahead of those gates.
 
 18. **Nexus Flow catch error binding (`?->`): VERIFIED — 2026-12-15.** `NEXUS-FLOW-REFERENCE.md` §26.4 defines `(e)` as the error binding available inside the catch block. Semantic now creates a catch-local `e` binding (`any` pending a concrete error payload contract), annotates it, and removes it at catch exit. Tests cover in-block use, no leakage, and outer-name visibility after catch. Exact-head CI #6526 attempt 2 passed all five jobs. See `docs/SEM-011-CATCH-BINDING.md`.
