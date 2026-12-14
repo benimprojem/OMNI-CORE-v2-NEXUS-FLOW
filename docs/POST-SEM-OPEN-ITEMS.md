@@ -7,8 +7,8 @@
 - **SEM-008:** VERIFIED for the supported Semantic subset. First-class callable lambda values, ownership capture and runtime closure lowering remain explicitly deferred; do not reopen the verified subset unless a new contract is scheduled.
 - **SEM-009:** VERIFIED/CLOSED for the supported static Semantic contract by coordinator final acceptance on 2026-12-06. Exact latest plan/register CI [47606668840](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47606668840) passed all five jobs. No independent reviewer sign-off was available; this process limitation is explicitly recorded and is not misrepresented as independent review. Deferred runtime/ABI topics below remain open.
 - **SEM-010:** VERIFIED for the current C Semantic contract on 2026-12-10. Exact source/test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; CI [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645) passed all five jobs. No further select/scan/control-transfer permutations are planned absent a reproduced defect.
-- **SEM-011 catch-binding subtask:** VERIFIED on 2026-12-15 for the `?-> (e)` catch-local binding contract; exact source/test head `1061a6785a646e9a51a4fd53167fa7afc38dd30a`, CI [49376883255](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49376883255), attempt 2 passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. The error payload remains `any` pending a normative payload-type contract. The broader SEM-011 Core vs OS/Thread/module-boundary audit remains open.
-- **SEM-011 (remaining) and SEM-012–SEM-014:** continue in dependency order. Jump CFG edge/scope/lifetime legality remains assigned to OIR/MR-OIR-016.
+- **SEM-011:** VERIFIED on 2026-12-15 for the current C Semantic contract. Exact source/test head `1061a6785a646e9a51a4fd53167fa7afc38dd30a`; CI [49376883255](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49376883255), attempt 2 passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. Catch-local `e`, rules/apply/on, unroll/loop, Handler/flow, Thread module calls/blocks, OS/hardware-facing intrinsics and malformed AST paths are audited. Runtime error ABI, Thread race-freedom and OS/hardware runtime guarantees remain explicitly outside the static Semantic claim. See `docs/SEM-011-CATCH-BINDING.md` and `docs/SEM-011-NEXUS-CONSTRUCTS.md`.
+- **SEM-012–SEM-014:** remain open in sequence. Jump CFG edge/scope/lifetime legality remains assigned to OIR/MR-OIR-016.
 
 ## Identified gaps — defer detailed design
 
@@ -29,7 +29,7 @@
 
 ### C. Semantic completion and downstream gates
 12. **SEM-010:** control-flow/path-sensitive validation — VERIFIED for the current Semantic contract; evidence and phase boundary recorded in `docs/SEM-010-CONTROL-FLOW.md`.
-13. **SEM-011:** remaining Nexus Flow constructs and Core vs OS/Thread module boundaries; the `?-> (e)` catch-binding subtask is closed, with broader package work still open.
+13. **SEM-011:** VERIFIED for the current static C Semantic contract; runtime/ABI guarantees listed in the SEM-011 audit remain deferred by design.
 14. **SEM-012:** diagnostics consistency, stable codes, source spans, suggestions and bounded cascading-error behavior.
 15. **SEM-013:** Semantic result/artifact integrity and downstream validation.
 16. **SEM-014:** clean cross-platform integration/release gate and exact-head CI.
