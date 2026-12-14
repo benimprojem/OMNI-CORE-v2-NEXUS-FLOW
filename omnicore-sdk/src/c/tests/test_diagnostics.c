@@ -114,29 +114,48 @@ int main(void) {
     CHECK(occ_diagnostics_blocks_output(&collector),
         "warning should block output under strict policy");
 
-    input.code = 0;
-    CHECK(!occ_diagnostics_add(&collector, &input),
-        "zero diagnostic code should be rejected");
-    input.code = 9003;
-    input.severity = 99;
-    CHECK(!occ_diagnostics_add(&collector, &input),
-        "unknown severity should be rejected");
+    /* Invalid records poison only their own collector and block publication. */
+    {
+        OccDiagnosticCollector invalid;
+        occ_diagnostics_init(&invalid);
+        input.code = 0;
+        CHECK(!occ_diagnostics_add(&invalid, &input) && invalid.invalid_input &&
+            occ_diagnostics_blocks_output(&invalid),
+            "zero diagnostic code should reject and fail closed");
+        occ_diagnostics_destroy(&invalid);
+    }
+    {
+        OccDiagnosticCollector invalid;
+        occ_diagnostics_init(&invalid);
+        input.code = 9003;
+        input.severity = 99;
+        CHECK(!occ_diagnostics_add(&invalid, &input) && invalid.invalid_input &&
+            occ_diagnostics_blocks_output(&invalid),
+            "unknown severity should reject and fail closed");
+        occ_diagnostics_destroy(&invalid);
+    }
 
     CHECK(!occ_diagnostics_get(&collector, 999, &view),
         "out-of-range diagnostic index should be rejected");
 
     {
-        char invalid_text[] = { 'a', '\0', 'b' };
+        OccDiagnosticCollector invalid;
+        char invalid_text[] = { 'a', '\\0', 'b' };
+        occ_diagnostics_init(&invalid);
         input.code = 9004;
         input.severity = OCC_DIAG_ERROR;
         input.message = invalid_text;
         input.message_length = sizeof(invalid_text);
-        CHECK(!occ_diagnostics_add(&collector, &input),
-            "embedded NUL in diagnostic text should be rejected");
+        CHECK(!occ_diagnostics_add(&invalid, &input) && invalid.invalid_input &&
+            occ_diagnostics_blocks_output(&invalid),
+            "embedded NUL should reject and fail closed");
+        occ_diagnostics_destroy(&invalid);
     }
 
     {
+        OccDiagnosticCollector invalid;
         OccDiagnosticInput invalid_span = input;
+        occ_diagnostics_init(&invalid);
         invalid_span.code = 9005;
         invalid_span.severity = OCC_DIAG_ERROR;
         invalid_span.message = "backwards span";
@@ -148,12 +167,30 @@ int main(void) {
         invalid_span.span.start_column = 4u;
         invalid_span.span.end_line = 2u;
         invalid_span.span.end_column = 9u;
-        CHECK(!occ_diagnostics_add(&collector, &invalid_span),
-            "backwards diagnostic line range should be rejected");
+        CHECK(!occ_diagnostics_add(&invalid, &invalid_span) && invalid.invalid_input &&
+            occ_diagnostics_blocks_output(&invalid),
+            "backwards diagnostic line range should reject and fail closed");
+        occ_diagnostics_destroy(&invalid);
+    }
+    {
+        OccDiagnosticCollector invalid;
+        OccDiagnosticInput invalid_span = input;
+        occ_diagnostics_init(&invalid);
+        invalid_span.code = 9006;
+        invalid_span.severity = OCC_DIAG_ERROR;
+        invalid_span.message = "backwards column span";
+        invalid_span.message_length = strlen(invalid_span.message);
+        invalid_span.span.has_location = 1u;
+        invalid_span.span.start_offset = 8u;
+        invalid_span.span.end_offset = 9u;
+        invalid_span.span.start_line = 3u;
+        invalid_span.span.start_column = 4u;
         invalid_span.span.end_line = 3u;
         invalid_span.span.end_column = 3u;
-        CHECK(!occ_diagnostics_add(&collector, &invalid_span),
-            "backwards diagnostic column range should be rejected");
+        CHECK(!occ_diagnostics_add(&invalid, &invalid_span) && invalid.invalid_input &&
+            occ_diagnostics_blocks_output(&invalid),
+            "backwards diagnostic column range should reject and fail closed");
+        occ_diagnostics_destroy(&invalid);
     }
 
     {
