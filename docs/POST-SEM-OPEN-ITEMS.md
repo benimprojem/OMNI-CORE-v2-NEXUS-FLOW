@@ -34,7 +34,7 @@
 13. **SEM-011:** VERIFIED for the current static C Semantic contract; runtime/ABI guarantees listed in the SEM-011 audit remain deferred by design.
 14. **SEM-012: VERIFIED.** Diagnostic consistency, stable codes, source spans, suggestions, bounded collection and fail-closed collector rejection; see `SEMANTIC_COMPLETION_PLAN.md`.
 15. **SEM-013: VERIFIED.** Semantic result table-storage integrity and downstream artifact validation; exact-head CI 5/5 passed.
-16. **SEM-014: IN_PROGRESS.** Clean cross-platform integration/release gate and exact final branch-head CI.
+16. **SEM-014: VERIFIED.** Exact final branch head `dba17bdc0eb58f9f3e035f38d85970701fa9d0aa`; CI [49411395928](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49411395928) passed 5/5. The immediate next phase is main-branch folder organization and development synchronization, not OIR implementation.
 17. **OIR sequence:** Semantic is verified, but OIR work is deliberately not the immediate next task. First reorganize `main` according to `PROPOSED_LAYOUT.md`, preserve `NFS Docs/` unchanged, move only confirmed obsolete/duplicate/build material under `temp/`, then synchronize the development branch into the reorganized main branch. OIR begins only after this repository-structure phase is complete.
 
 18. **Nexus Flow catch error binding (`?->`): VERIFIED — 2026-12-15.** `NEXUS-FLOW-REFERENCE.md` §26.4 defines `(e)` as the error binding available inside the catch block. Semantic now creates a catch-local `e` binding (`any` pending a concrete error payload contract), annotates it, and removes it at catch exit. Tests cover in-block use, no leakage, and outer-name visibility after catch. Exact-head CI #6526 attempt 2 passed all five jobs. See `docs/SEM-011-CATCH-BINDING.md`.
