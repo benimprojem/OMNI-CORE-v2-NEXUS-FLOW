@@ -1,118 +1,90 @@
 # OMNI-CORE Compiler (OCC) · NEXUS Flow
 
-[![GitHub stars](https://img.shields.io/github/stars/benimprojem/OMNI-CORE-v2-NEXUS-FLOW?style=flat-square)](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/benimprojem/OMNI-CORE-v2-NEXUS-FLOW?style=flat-square)](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/forks)
-[![Open issues](https://img.shields.io/github/issues/benimprojem/OMNI-CORE-v2-NEXUS-FLOW?style=flat-square)](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/issues)
-[![Last commit](https://img.shields.io/github/last-commit/benimprojem/OMNI-CORE-v2-NEXUS-FLOW?style=flat-square)](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/commits/main)
+**OCC** is the C compiler/toolchain for **NEXUS Flow**. This repository contains the language specification, compiler architecture, OIR contracts, C implementation, SDK and engineering records.
 
-**OCC** is the compiler/toolchain project for **NEXUS Flow**. This repository contains the language specifications, compiler architecture, intermediate-representation contracts, implementation sources, SDK materials and engineering notes.
+> **Status:** Active development. A specification or source file is not proof that a complete feature or target backend is production-ready.
 
-> **Project status:** Active development. Specifications and implementation are evolving. A documented feature, source file or checked-in binary is not by itself proof that the complete feature is implemented or production-ready.
-
-## What this project is building
-
-OCC is intended to be a modular compiler rather than one monolithic executable. Compiler stages are designed to have explicit interfaces and independently testable outputs.
-
-Core engineering goals:
-
-- Define NEXUS Flow syntax and semantics precisely.
-- Keep frontend, intermediate representation, verification, optimization and code generation as separate stages.
-- Exchange versioned intermediate artifacts between modules.
-- Reject malformed or unsupported intermediate data before optimization or code generation.
-- Preserve deterministic behavior, source mapping and diagnosable failures.
-- Own the final linking stage and its security/validation layer.
-
-## Compiler pipeline
-
-The target architecture is:
+## Compiler boundaries
 
 ```text
-NEXUS Flow source
-       |
-       v
-Frontend DLL
-(Lexer / Parser / AST)
-       |
-       v
-OIR Builder DLL
-       |
-       v
-OIR Writer DLL
-       |
-       v
-OIR Reader + Verifier DLL
-       |
-       v
-OIR Optimization DLL(s)
-       |
-       v
-Code Generation DLL
-       |
-       v
-OCC Linker (custom, with security validation)
-       |
-       v
-Target executable / artifact
+NEXUS Flow
+   |
+   v
+Lexer -> Parser -> AST
+   |
+   v
+Semantic
+   |
+   v
+OIR
+   |
+   v
+Independent Verifier
+   |
+   v
+Optimizer
+   |
+   v
+Codegen -> Target artifact
 ```
 
-Each stage consumes a defined artifact and produces the next stage's input. The exact binary contracts, version rules and module ABI are specified separately; the diagram describes the intended architecture, not a claim that every stage is already complete.
+Each stage has a separate responsibility and explicit C interface. The implementation order remains AST, Semantic, OIR, Verifier, then Codegen. Repository organization and branch synchronization are being completed before further OIR work.
 
-A system C linker may be used during early experiments. It is **not** the intended final linker.
+## Repository map
 
-## Phase 1 progress — NEXUS Flow AST
-
-The Phase 1 AST coverage dashboard snapshot is available at [NEXUS Flow AST Coverage Dashboard](NEXUS_FLOW_AST_COVERAGE_DASHBOARD.md). It tracks Lexer, Parser, AST/Payload, Semantic, OIR lowering and Verifier coverage, including open work and evidence checkpoints. Status marks are evidence-based; partial or unverified work is not treated as complete.
-
-## Current engineering focus
-
-Recent specification work has concentrated on control flow and reliable scope cleanup:
-
-- Basic blocks, explicit control-flow terminators and CFG verification.
-- Forward and backward `jump(label)` transfers, including cycles and multi-predecessor targets.
-- SSA/block-parameter consistency across control-flow edges.
-- Nested loops, `break`, `continue` and lexical-scope-aware jump cleanup.
-- `defer` registration, live lexical bindings, ownership transfer and LIFO cleanup.
-- Best-effort cleanup when a deferred action fails, including deterministic error collection.
-- OIR 1.1 metadata and Writer/Reader/Verifier/Optimizer invariants for defer-bearing artifacts.
-
-The Multi-Rule Engine specifications also define barrier aggregation, trigger collection, handler ordering and sequential RuleSet application. The numbered MR-OIR tests are documented in the [Multi-Rule Engine specification](docs/language/multi-rule-engine.md).
-
-## Repository guide
-
-| Location | Purpose |
+| Path | Responsibility |
 |---|---|
-| [`docs/language/`](docs/language/README.md) | NEXUS Flow syntax and language semantics |
-| [`docs/oir/`](docs/oir/README.md) | OIR format, CFG/SSA, verification and cleanup contracts |
-| [`docs/compiler/`](docs/compiler/README.md) | Compiler modules, implementation and engineering reports |
-| [`docs/runtime/`](docs/runtime/README.md) | Runtime, scheduling and concurrency |
-| [`docs/abi/`](docs/abi/README.md) | ABI and target calling conventions |
-| [`docs/security/`](docs/security/README.md) | Ownership, safety and validation |
-| [`docs/architecture/`](docs/architecture/README.md) | Cross-cutting architecture documents |
-| [`docs/research/`](docs/research/README.md) | Exploratory research and comparisons |
-| [`omnicore-sdk/docs/`](omnicore-sdk/docs/README.md) | SDK and toolchain usage documentation |
-| [`docs/project/`](docs/project/status.md) | Project status and implementation notes |
-| [`docs/archive/legacy/`](docs/archive/legacy/) | Historical drafts; not the current normative source |
+| `docs/language/` | Normative NEXUS Flow language reference |
+| `docs/semantic/` | Semantic design contracts |
+| `docs/oir/` | OIR format, lowering and validation contracts |
+| `docs/compiler/` | Compiler architecture, modules, build and implementation |
+| `docs/runtime/` | Runtime and concurrency |
+| `docs/abi/` | ABI and calling conventions |
+| `docs/security/` | Ownership, memory safety and error flow |
+| `omnicore-sdk/src/driver/` | OCC command-line entry point and orchestration |
+| `omnicore-sdk/src/lexer/` | Lexer |
+| `omnicore-sdk/src/parser/` | Parser |
+| `omnicore-sdk/src/ast/` | AST model, ownership and serialization |
+| `omnicore-sdk/src/semantic/` | Semantic analysis and semantic result model |
+| `omnicore-sdk/src/oir/` | OIR representation, codecs and lowering |
+| `omnicore-sdk/src/module/` | DLL ABI, loader, resolver and stage adapters |
+| `omnicore-sdk/src/codegen/` | Code-generation implementation |
+| `omnicore-sdk/src/target/` | Target profiles and target parsing |
+| `omnicore-sdk/src/core/` | Compilation context, diagnostics and failure persistence |
+| `omnicore-sdk/src/tests/` | C tests and NEXUS Flow fixtures |
+| `omnicore-sdk/src/lang/` | Diagnostic message catalogs |
+| `omnicore-sdk/occ/libs/` | OCC-internal NEXUS Flow libraries |
+| `omnicore-sdk/occ/dsplibs/` | Central dependency-library collection |
+| `omnicore-sdk/docs/` | SDK usage documentation |
+| `temp/` | Historical sources, duplicate documents and build artifacts |
 
-The `docs/` tree is the canonical engineering reference. SDK guides explain usage and link back to the specifications instead of maintaining competing copies.
+The C source root is directly `omnicore-sdk/src/`. There is intentionally no `src/c/` layer because the compiler implementation is C-only. Every compiler subsystem has its own directory. `omnicore-sdk/src/oce/` remains a separate IDE/editor project and is not part of the compiler pipeline.
 
-## Build system and implementation caution
+The root `docs/` directory is the canonical engineering/specification documentation. `omnicore-sdk/docs/` contains SDK installation, CLI, API and usage guidance; the two documentation areas are not merged.
 
-The old C++ build entry points and their source files have been retained under `temp/legacy-cpp/`; historical DLL/EXE/library/OIR/assembly outputs are under `temp/build-artifacts/`. They are archival material and are not active build inputs.
+## Normative language reference
 
-The canonical compiler implementation is C-only. The current C source tree (`omnicore-sdk/src/c/`), CMake configuration, tests and engineering records from `refactor/c-core-roadmap` have now been integrated into `main`. The post-integration `main` head still requires its own CI result; the earlier Semantic gate CI does not substitute for this exact-head build. Archived binaries and legacy C++ files under `temp/` are not active build inputs.
+Start with [NEXUS-FLOW-SYNTAX-REFERENCE.md](docs/language/NEXUS-FLOW-SYNTAX-REFERENCE.md). This is the authoritative syntax reference.
+
+## Build and verification
+
+The project is C-only and uses CMake. Build and test instructions are in [omnicore-sdk/BUILDING.md](omnicore-sdk/BUILDING.md). The current main-branch source reorganization must pass its own Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI before being treated as verified. Earlier CI runs do not validate later commits.
+
+## Project tracking
+
+- [Project status](PROJECT_STATUS.md)
+- [Roadmap](ROADMAP.md)
+- [Tasks](TASKS.md)
+- [Architecture decisions](ARCHITECTURE_DECISIONS.md)
+- [Repository layout](PROPOSED_LAYOUT.md)
+- [C source index](CODEBASE_INDEX.md)
+- [AST coverage dashboard](NEXUS_FLOW_AST_COVERAGE_DASHBOARD.md)
+- [Semantic completion record](SEMANTIC_COMPLETION_PLAN.md)
+
+## Protected scope
+
+`NFS Docs/` is maintained separately and is not part of this compiler source reorganization.
 
 ## License
 
-The repository includes the custom **NexusFlow Alt Yapı ve Derleyici Lisansı (N-AAL)**. Read [LICENSE](LICENSE) before copying, modifying, redistributing or using any part of the project. Do not assume that public visibility means unrestricted commercial-use permission.
-
-## Documentation principles
-
-1. **Use documented NEXUS Flow syntax.** Examples from other languages must not be presented as NEXUS Flow.
-2. **Make implementation-friendly decisions explicit.** When a semantic choice is needed, select and document a coherent rule; unresolved items must be clearly identified rather than silently guessed.
-3. **Keep module boundaries explicit.** Compiler stages exchange versioned, validated artifacts.
-4. **Verify before transforming.** Malformed OIR must be rejected before optimizer or code-generator processing.
-5. **Separate specification from implementation status.** A design contract is not an implementation claim.
-
----
-
-For the complete NEXUS Flow language rules, start with the [NEXUS Flow Syntax Reference — main snapshot](NEXUS-FLOW-SYNTAX-REFERENCE.md). This root-level copy is synchronized from `refactor/c-core-roadmap/docs/language/syntax-reference.md`; the active development source remains on that branch. For compiler internals, start with the [OIR specification](docs/oir/occ-oir-specification.md) and [compiler documentation](docs/compiler/README.md).
+The repository includes the custom **NexusFlow Alt Yapı ve Derleyici Lisansı (N-AAL)**. Read [LICENSE](LICENSE) before copying, modifying, redistributing or using any part of the project.
