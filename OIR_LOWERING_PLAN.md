@@ -76,29 +76,23 @@ Required OIR capabilities:
 
 This increment depends on semantic analysis reliably recording scopes, declarations, identifier resolutions and condition types inside all control-flow branches. The current checker enters scopes for blocks and loops, but its durable annotations are not yet comprehensive for control-flow nodes. This must be closed before enabling the corresponding lowering.
 
-### Control-flow frontend gate (review 2026-11-01)
+### Control-flow frontend gate (updated 2026-11-02)
 
-The language has three distinct constructs; they must remain separate in parsing, semantics and lowering.
+The active C frontend now distinguishes three forms without merging their source-language meanings:
 
-1. **Structured conditional:** README section 5.2 defines `if (condition) { ... }`, `elsif(condition) { ... }`, and `els { ... }`, including single-statement branches. This is represented by the existing `AST_IF` node with `condition`, `then_branch` and `else_branch` references. It is not a NEXUS Flow operator.
-2. **Conditional action shorthand:** README examples `(a == b) -> break;` and `(a == b) -> continue;` mean: evaluate the condition, and execute the right-hand action only when true. The same pattern is also used with a block/action in the README's rule examples. This is a conditional-action form, not a pipeline carrying the comparison result.
-3. **NEXUS Flow:** `=?>`, `?->`, `?=>`, `!->`, capture, relocation and stream operators retain their separately documented error/data-flow meanings. They must not be reinterpreted as structured `if/else`.
+1. **Structured conditional:** `if (condition) { ... }`, `elsif(condition) { ... }` and `els { ... }` are explicit branching statements. They use the existing `AST_IF` node with condition/then/else references. Lexer, parser and semantic validation are implemented and covered by tests.
+2. **Conditional action shorthand:** `(condition) -> break;`, `(condition) -> continue;` and other unambiguous statement-only right-hand actions are parsed as conditional control flow. The parser recognizes a parenthesized condition followed by `TOKEN_PIPE` and a statement-start token that cannot be an expression pipe target. It normalizes this one-arm branch to `AST_IF`; the source syntax remains distinct from the `if` keyword.
+3. **Nexus Flow pipe:** ordinary expression transfers such as `source -> target;` and `source -> process();` remain `AST_NEXUS_PIPE`. A pipe block `source -> { ... }` is not reclassified as a conditional action. Rule-set trigger syntax is parsed in its own rule context.
 
-Current frontend gap confirmed by source inspection:
+Parser regression tests verify `break`, `continue`, `ret` conditional actions and ensure an ordinary `a == b -> target` expression remains an `AST_NEXUS_PIPE`. Semantic tests verify that conditional `break`/`continue` are accepted inside loops and rejected outside loops. CI run `41364158463` passed on Windows, Ubuntu and macOS, including Ubuntu ASan/UBSan and Valgrind jobs.
 
-- `AST_IF` and its AST writer fields already exist, but the active lexer does not currently classify `if`, `elsif` or `els` as dedicated keywords and the active parser has no structured-if production.
-- `break` and `continue` have lexer tokens, but the active parser/semantic-to-OIR path still needs explicit handling for the conditional-action form.
-- `(condition) -> action` currently reaches the generic `AST_NEXUS_PIPE` path. That is not sufficient to express conditional execution and must be corrected without changing ordinary `->` pipeline behavior.
-- Semantic analysis must validate the condition as boolean, preserve branch scopes, and establish loop context for `break`/`continue`.
-- OIR must lower structured conditionals to explicit CFG blocks and conditional branches. Values assigned on multiple incoming paths will use OIR block parameters, with predecessor-aware validation; do not assume LLVM `phi` semantics without defining the OIR contract.
+**Remaining control-flow gap:** the current OIR lowerer does not yet lower `AST_IF`, loops, conditional branches or loop-control statements into CFG blocks. Semantic annotations/merge information for all control-flow nodes, short-circuit logical operators, block parameters and predecessor-aware verification remain prerequisites. No control-flow construct is advertised as supported by the OIR lowerer until the full parser → semantic artifact → CFG lowering path is tested.
 
 Implementation order:
-1. Add lexer/parser support for README's structured `if/elsif/els` forms and AST regression tests.
-2. Add a distinct AST representation for conditional-action shorthand (or a rigorously distinguished AST form); keep ordinary pipeline nodes unchanged.
-3. Add semantic validation for boolean conditions, branch scopes and loop-only actions.
-4. Define/verify OIR block parameters and CFG edges, then implement lowering and merge tests.
-
-No control-flow construct should be advertised as supported by the OIR lowerer until its full parser-to-semantic-to-OIR path is covered by tests.
+1. Complete semantic annotations and definite-assignment/merge rules for branches and loops.
+2. Freeze OIR basic-block, terminator, successor-edge and block-parameter contracts.
+3. Implement CFG lowering and predecessor-aware merge tests.
+4. Add verifier mutation tests for malformed edges, missing terminators, invalid block parameters and loop back-edges.
 
 ### Increment 3 — aggregates and addressable data
 
@@ -119,6 +113,16 @@ Required OIR capabilities:
 - Layout metadata separated from target-specific physical layout.
 
 No target byte offsets or register assignments are introduced in generic OIR.
+
+### Struct literal aggregate-lowering gate (2026-11-08)
+
+The `AST_STRUCT_LITERAL` / `AST_STRUCT_FIELD_INIT` frontend and Semantic contract are implemented and tested. SemanticResult provides the nominal Struct type and `AGGREGATE_FIELD` relations (field declaration node ID, name, ordinal and type ID). The OIR AST bridge also preserves the nodes, but this is not yet an executable aggregate representation.
+
+OIR_MODULE schema 1.1 currently registers only integer, float, boolean and function types; it has no aggregate type/field table, and opcode registry 1.0 has no aggregate construction/extraction operations. Struct lowering therefore requires a versioned module-schema extension, aggregate field metadata, opcode contracts and matching independent Verifier rules. It must not encode aggregate layout as host offsets or assume allocation behavior.
+
+**Address-oriented Struct contract (language decision, 2026-11-08):** Struct instances are identity-bearing storage objects addressed by location; they are not copied as aggregate SSA values during ordinary assignment, parameter passing, return or instance-method dispatch. A variable/parameter/return carries or resolves an address to the same instance storage. `self` is an address-based receiver alias to that instance, so field writes act on the caller-visible object; it does not materialize a copy. This follows the language's explicit pointer/reference direction (`*T`, `**T`, `&T`), address primitives (`addr`, `area`, `zone`, `free`, `zone.view`) and zero-copy handler handover.
+
+This decision does **not** yet authorize implicit heap allocation or define all pointer safety. The canonical syntax reference explicitly leaves pointer validity, mutability, nullability, aliasing and borrow/lifetime checks for Semantic. Before executable lowering, define (a) the storage origin for a Struct literal (existing destination slot, local frame slot, explicit area/zone or caller-provided address), (b) whether `&T` is the default safe instance handle and how mutability is represented, (c) return/escape lifetime and ownership transfer, (d) null/dangling/alias checks, and (e) how Group visibility interacts with address-based access. Initializer expressions must still be evaluated exactly once in source order, then stored by resolved field identity/declaration ordinal into the destination object's fields. OIR should represent an addressable aggregate object plus explicit field-address/LOAD/STORE operations; it must not create a by-value aggregate SSA blob or perform hidden deep/shallow copies. No aggregate-init opcode is to be emitted until storage/lifetime metadata and Verifier rules are specified.
 
 ### Increment 4 — NEXSUS Flow control and ownership
 
@@ -184,11 +188,11 @@ The AST schema preserves the declared return-type spelling, while the semantic t
 
 The semantic checker performs a deliberately conservative check for arithmetic binary expressions: both operands must resolve to the same primitive numeric type. The current check does not implement the full NEXSUS Flow numeric promotion/conversion lattice, and it does not authorize implicit widening or narrowing.
 
-The expression lowerer recursively walks the validated AST expression tree in left-to-right postorder, preserving parser-established precedence and associativity. Each literal emits a typed constant and each supported binary operation emits a new SSA value. The return terminator consumes the final SSA value. AST token IDs are read using their 16-bit wire width and stable OIR token registry IDs.
+The expression lowerer recursively walks the validated AST expression tree in left-to-right postorder, preserving parser-established precedence and associativity. Each literal emits a typed constant; identifier reads resolve through the current local SSA mapping; each supported binary operation emits a new SSA value. Initialized local declarations and simple reassignment update the symbol-to-value mapping. The return terminator consumes the final SSA value. AST token IDs are read using their 16-bit wire width and stable OIR token registry IDs.
 
-Current supported operators: `+`, `-`, `*` and `/`. The active parser grammar does not currently expose remainder or exponentiation in this expression path, so neither is claimed as supported. The lowerer accepts only one parameterless, non-extern function with one return expression and literal leaves; calls, parameters, compound/forced assignment, non-local lvalues, multiple functions and control flow remain unsupported.
+Current supported operators: `+`, `-`, `*` and `/`. The first executable slice accepts exactly one parameterless, non-extern function, zero or more initialized scalar locals, simple `=` reassignment to earlier mutable locals, and one final return. Calls, parameters, compound/forced assignment, non-local lvalues, multiple functions and control flow remain unsupported.
 
-The legacy literal-only API remains available as a compatibility entry point. The new `oir_lower_semantic_ast_return()` API handles both literal and arithmetic return expressions. Integration tests now include `ret 10 + 20 * 3;` and assert the generated SSA references and `mul`-before-`add` order. These tests have been registered but have not yet been executed in a local build or CI run.
+The legacy literal-only API remains available as a compatibility entry point. The `oir_lower_semantic_ast_return()` API handles literals, recursive arithmetic, initialized scalar locals, identifier reads and straight-line reassignment. Integration tests include `ret 10 + 20 * 3;`, `v:x!i32 = 40; x = x + 2; ret x;`, and assert SSA references plus multiplication-before-addition order. CI run `41325592201` passed on Windows/Ubuntu/macOS and Ubuntu ASan/UBSan/Valgrind. The implementation is still a static library/test path, not an independent lowering DLL or OCC stage handoff.
 
 ## 4. Fail-closed lowering behavior
 
@@ -241,17 +245,19 @@ The legacy AST-walking code generator may remain temporarily available for compa
 - [x] Initial scalar IR lowering pass: one parameterless function with one typed integer/float/bool literal return; caller-owned workspace; validated OIR_MODULE writer round-trip.
 - [x] Real frontend-to-lowering integration test: Lexer/Parser AST -> semantic analysis -> validated SEMANTIC_AST artifact -> OIR_MODULE payload. Stable OIR token IDs are used at the artifact boundary, and hard return qualifiers are checked against the function's semantic type annotation.
 - [x] Semantic arithmetic operand validation: arithmetic binary expressions now require matching primitive numeric operand types; mixed types and nonnumeric operands are rejected before lowering. Covered by `test_semantic_arithmetic`.
-- [x] Initial structured conditional semantics: `if / elsif / els` branches are checked with branch-local scopes; conditions accept boolean literals, boolean expressions and comparison expressions, while non-boolean conditions are rejected. Comparison expressions are annotated as `bool`; comparison operands must be compatible, and ordered comparisons currently require numeric operands.
-- [x] Initial loop-control semantics: `break` and `continue` are parsed as dedicated AST statements and rejected outside loop bodies. Function bodies reset inherited loop context so nested functions cannot break or continue an enclosing function's loop.
+- [x] Initial structured conditional semantics: `if / elsif / els` branches are checked with branch-local scopes; conditions accept boolean literals, boolean expressions and comparison expressions, while non-boolean conditions are rejected. Comparison expressions are annotated as `bool`; comparison operands must be compatible, and ordered comparisons currently require numeric operands. Statement-level `(condition) -> break/continue/ret;` is separately recognized as conditional control flow; ordinary expression `->` pipes remain `AST_NEXUS_PIPE`.
+- [x] Initial loop-control semantics: `break` and `continue` are parsed as dedicated AST statements and rejected outside loop bodies. Function bodies reset inherited loop context so nested functions cannot break or continue an enclosing function's loop. Conditional-action shorthand uses the same semantic checks.
 - [ ] Control-flow semantic completion: logical short-circuit operators are not yet part of the active expression parser; branch definite-assignment/merge analysis and loop control-flow annotations remain pending.
 - [x] Initializer-based local type inference in semantic results: an untyped variable initialized from a typed expression now receives a canonical type ID, and its declaration annotation is emitted after inference. `test_semantic_result_integration` covers inference from a resolved identifier. This is semantic groundwork only; local-variable OIR lowering is not enabled yet.
 - [x] Initial local-variable OIR lowering: initialized scalar declarations are matched to their semantic variable symbols, their initializer expressions are lowered, and later identifier reads resolve through a caller-owned `symbol_id → SSA value_id` table. The end-to-end case is `v:x!i32 = 42; ret x;`. This is SSA promotion for straight-line locals, not memory `load/store` lowering.
 - [x] Straight-line local reassignment SSA versioning: a simple `=` assignment to an existing mutable local lowers the right-hand side against the previous mapping and then updates the symbol's current SSA value. The integration fixture `v:x!i32 = 40; x = x + 2; ret x;` checks the new value reference. Forced assignment, const reassignment, compound assignment, non-local lvalues and control-flow merges are not enabled.
-- [x] Recursive arithmetic expression lowering for the first bounded function slice: literals, local identifier reads, initialized scalar locals, simple reassignment and + / - / * / /. CI run `41325592201` passed on Windows/Ubuntu/macOS plus Ubuntu ASan/UBSan and Valgrind.
+- [x] Recursive arithmetic expression lowering for the first bounded scalar slice: literals, arithmetic precedence, initialized scalar locals, identifier reads and straight-line reassignment.
 - [ ] Broader scalar function coverage: parameters, calls, multiple functions, compound assignments and control-flow merges.
-- [ ] Independent IR Lowering DLL and OCC handoff.
+- [x] Independent `occ_oir_lowering_stage` shared module: accepts validated SEMANTIC_AST OIR, uses caller-local workspace, enforces a 65,536-node stage limit, and emits a complete OIR container with an OIR_MODULE payload. Stage ID is `OCC_STAGE_OIR_LOWERING = 7`; module ID is `0x00010004`.
+- [x] Module-loader regression path: `test_oir_lowering` loads the shared library, forces the NEED_OUTPUT_BUFFER retry with a 64-byte initial buffer, validates the returned OIR_MODULE artifact and verifies malformed input is rejected.
+- [ ] OCC CLI handoff and Codegen migration: invoke the lowering stage after Semantic DLL, then migrate Codegen to consume OIR_MODULE instead of the temporary host-materialized AST bridge.
 
-The first scalar lowering slice now includes recursive arithmetic, initialized scalar locals, local identifier reads and simple reassignment. The frontend integration path parses source, builds the AST OIR payload, runs semantic analysis, writes and re-opens a validated SEMANTIC_AST artifact, then lowers it and checks the resulting OIR_MODULE. It checks forced `!i32` return typing and arithmetic precedence (multiplication before addition). CI run `41325592201` passed the registered test suite on Windows/Ubuntu/macOS, with Ubuntu ASan/UBSan and Valgrind. This is still a static-library/test integration, not yet an independent IR Lowering DLL or OCC handoff. Parameters, calls, conversions, source maps and the module verifier remain pending.
+The scalar lowering slice is exercised through both the static lowering API and the independent `occ_oir_lowering_stage` module. The integration test builds a real frontend AST, runs semantic analysis, writes and reopens a validated SEMANTIC_AST artifact, invokes the DLL through `occ_module_loader_invoke()`, and validates the returned OIR_MODULE container and payload. It covers literal return, arithmetic precedence, initialized local reads, reassignment and multiple local SSA versions. A 64-byte initial host buffer exercises the module's output-capacity retry. The module rejects malformed input without publishing output. CI run `41365084763` passed on Windows, Ubuntu and macOS, including Ubuntu ASan/UBSan and Valgrind. The remaining gaps are OCC CLI handoff, Codegen's OIR_MODULE consumption, parameters/calls/multiple functions, conversions, source maps and the full module verifier.
 
 ## 7. Decisions still required
 
@@ -265,3 +271,21 @@ The first scalar lowering slice now includes recursive arithmetic, initialized s
 - Memory and ownership operations required by the first NEXSUS Flow subset.
 
 These decisions must be made explicitly before the corresponding feature is implemented. Do not copy C semantics by default.
+
+
+## Array indexing follow-up
+
+AST indexing is implemented as `AST_INDEX_ACCESS`; semantic analysis requires an array-valued target and an integer index and records the indexed expression as an lvalue. OIR lowering does **not** yet emit indexed memory operations. Before enabling it, define the bounds policy (runtime trap vs. proven-safe/elided check), row-major multidimensional offset calculation, index evaluation order, and canonical typed load/store representation. Until these are specified and verified, indexed reads/writes remain outside the executable lowering subset.
+
+### Array indexing lowering contract (design decision)
+
+The first executable indexed-memory slice uses **checked indexing by default**; the frontend does not silently assume an index is in range.
+
+- **Bounds:** every dimension is checked before memory access. A statically known constant index/extent pair may be diagnosed at compile time; dynamic indexes retain a runtime check. Out-of-range access traps and cannot continue with a wrapped address. Bounds-check elision is a later optimization and requires a verifier-recognized proof.
+- **Evaluation:** evaluate the base expression once, then each index expression exactly once, from left to right. Reuse those SSA values for checks and address calculation; never duplicate side effects.
+- **Layout:** multidimensional arrays use row-major layout. For dimensions d0,...,dn-1, linear element index = i0*(d1*...*dn-1) + i1*(d2*...*dn-1) + ... + in-1. Every multiply/add in offset construction is overflow-checked. Byte offset is linear index × element size, also checked.
+- **Memory:** indexed read is an explicit typed LOAD; indexed assignment is an explicit typed STORE. The resulting element type comes from the semantic array element type. No implicit pointer arithmetic or unchecked load/store is permitted.
+- **OIR prerequisite:** the current registry has generic LOAD/STORE but no canonical typed address-offset or bounds-check opcode. Before lowering implementation, append stable opcodes for checked bounds and address offset (tentative IDs 100 and 101; confirm unused IDs in code first), specify operand/result schemas and trap/memory effects, and add verifier rules. This document decision does not assign wire IDs by itself.
+- **Partial indexing:** matrix[i] yields a subarray view/address with remaining rank; matrix[i][j] checks each dimension independently. A view's lifetime/ownership representation is still unresolved, so initial lowering may support only full-rank indexing until that representation is explicit.
+
+This contract is shared by OIR lowering, OIR verifier, and future Codegen; target-specific instruction selection must not weaken its safety semantics.

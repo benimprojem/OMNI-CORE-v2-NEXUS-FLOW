@@ -9,12 +9,11 @@ date 	= "12-01-2026"
 info 	= "Omni Core Nexus Flow"
 
 # Derleyicinin modülleri arayacağı ek dizinler.
-# coremodule otomatik yüklenir no:coremodule; kullanılarak iptal edilebilir. 
+# osmodule otomatik yüklenir no: osmodule; kullanılarak iptal edilebilir. 
 # Baremetal, kernel yazıyorsanız iptal edebilirsiniz.
 [include]
 ./lib
 
-# dpslib/  Eğer ekleyeceğiniz bağımlıklar o.c.sdk içerisinde var ise yüklenmez. 
-# Yok ise o.c.sdk/dpslib/ yüklenir, bir başka projede gerekli olur ise tekrar yüklemekten kurtarır.
+# OCM merkezi bağımlılıkları OCC paket kökündeki occ/dsplibs/ deposundan yönetir.
 [dependencies]
 

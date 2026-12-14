@@ -46,8 +46,12 @@ foreach(config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
 endforeach()
 
 file(MAKE_DIRECTORY "${C_RUNTIME_DIR}")
-file(COPY "${C_SOURCE_DIR}/occ.ocf" DESTINATION "${C_RUNTIME_DIR}")
-file(COPY "${C_SOURCE_DIR}/lang" DESTINATION "${C_RUNTIME_DIR}")
+# CMAKE_BINARY_DIR mirrors the future release package root (occ/).
+# Executables and stage DLLs live in bin/; package assets live beside bin/.
+file(COPY "${C_SOURCE_DIR}/occ.ocf" DESTINATION "${CMAKE_BINARY_DIR}")
+file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/occ/libs" DESTINATION "${CMAKE_BINARY_DIR}")
+file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/occ/dsplibs" DESTINATION "${CMAKE_BINARY_DIR}")
+file(COPY "${C_SOURCE_DIR}/lang" DESTINATION "${CMAKE_BINARY_DIR}")
 file(COPY "${C_SOURCE_DIR}/tests" DESTINATION "${C_RUNTIME_DIR}")
 configure_file("${C_SOURCE_DIR}/tests/test1.nxf" "${C_RUNTIME_DIR}/tests/test1_alt.nxf" COPYONLY)
 file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/targets" DESTINATION "${CMAKE_BINARY_DIR}")
@@ -110,6 +114,23 @@ target_include_directories(occ_module_loader PUBLIC
 )
 target_link_libraries(occ_module_loader PUBLIC occ_module_abi ${CMAKE_DL_LIBS})
 set_target_properties(occ_module_loader PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Portable module identity/dependency graph core; source lookup remains host-owned.
+add_library(occ_module_resolver STATIC
+    "${C_SOURCE_DIR}/module/module_resolver.c"
+)
+target_include_directories(occ_module_resolver PUBLIC
+    "${C_SOURCE_DIR}/module"
+    "${C_SOURCE_DIR}/core"
+)
+set_target_properties(occ_module_resolver PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Bounded OCF project-config reader. Dependency package declarations remain OCM-owned.
+add_library(occ_project_config STATIC
+    "${C_SOURCE_DIR}/module/occ_project_config.c"
+)
+target_include_directories(occ_project_config PUBLIC "${C_SOURCE_DIR}/module")
+set_target_properties(occ_project_config PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(BUILD_TESTING)
 # A tiny pass-through stage proves the shared-library ABI and ownership rules.
@@ -318,6 +339,23 @@ target_link_libraries(occ_oir_ast_frontend_writer PUBLIC
 )
 set_target_properties(occ_oir_ast_frontend_writer PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Read-only Semantic import catalog over verified OIR import/interface bundles.
+add_library(occ_semantic_import_environment STATIC
+    "${C_SOURCE_DIR}/semantic/semantic_import_environment.c"
+)
+target_include_directories(occ_semantic_import_environment PUBLIC
+    "${C_SOURCE_DIR}/semantic"
+    "${C_SOURCE_DIR}/module"
+    "${C_SOURCE_DIR}/oir"
+    "${C_SOURCE_DIR}/core"
+)
+# This catalog only reads the verified bundle's public data structures;
+# it does not call bundle functions. Avoid a scheduler/frontend link cycle.
+set_target_properties(occ_semantic_import_environment PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
+
 # The C frontend is the canonical compiler frontend.
 # parser/main.c is intentionally excluded: it is an obsolete standalone entry point.
 add_library(occ_frontend STATIC
@@ -338,7 +376,103 @@ target_include_directories(occ_frontend PUBLIC
 )
 
 target_compile_definitions(occ_frontend PUBLIC OCC_STATIC)
-target_link_libraries(occ_frontend PUBLIC occ_diagnostics occ_semantic_result)
+target_link_libraries(occ_frontend PUBLIC
+    occ_diagnostics
+    occ_semantic_result
+    occ_semantic_import_environment
+)
+
+# Host-side module scheduler coordinates source resolution, recursive parsing,
+# and dependency-first Semantic invocation without coupling the resolver to AST.
+add_library(occ_module_scheduler STATIC
+    "${C_SOURCE_DIR}/module/module_scheduler.c"
+)
+target_include_directories(occ_module_scheduler PUBLIC
+    "${C_SOURCE_DIR}/module"
+    "${C_SOURCE_DIR}/core"
+    "${C_PARSER_DIR}"
+)
+target_link_libraries(occ_module_scheduler PUBLIC occ_module_resolver occ_frontend)
+set_target_properties(occ_module_scheduler PROPERTIES POSITION_INDEPENDENT_CODE ON)
+ 
+# Immutable public/exported semantic interface snapshot for dependent modules.
+add_library(occ_module_interface STATIC
+    "${C_SOURCE_DIR}/module/module_interface.c"
+    "${C_SOURCE_DIR}/module/module_interface_from_oir.c"
+)
+add_library(occ_oir_module_interface_artifact STATIC
+    "${C_SOURCE_DIR}/oir/oir_module_interface_artifact.c"
+)
+
+# OIR transport manifest for resolved top-level USE bindings.
+add_library(occ_oir_module_imports_artifact STATIC
+    "${C_SOURCE_DIR}/oir/oir_module_imports_artifact.c"
+)
+target_include_directories(occ_oir_module_imports_artifact PUBLIC
+    "${C_SOURCE_DIR}/oir"
+    "${C_SOURCE_DIR}/module"
+    "${C_SOURCE_DIR}/core"
+)
+target_link_libraries(occ_oir_module_imports_artifact PUBLIC
+    occ_oir
+    occ_module_scheduler
+)
+set_target_properties(occ_oir_module_imports_artifact PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
+# Validate the one-importer manifest against its exact dependency interfaces.
+add_library(occ_module_import_bundle STATIC
+    "${C_SOURCE_DIR}/module/module_import_bundle.c"
+)
+target_include_directories(occ_module_import_bundle PUBLIC
+    "${C_SOURCE_DIR}/module"
+    "${C_SOURCE_DIR}/oir"
+    "${C_SOURCE_DIR}/core"
+)
+target_link_libraries(occ_module_import_bundle PUBLIC
+    occ_oir_module_imports_artifact
+    occ_oir_module_interface_artifact
+)
+set_target_properties(occ_module_import_bundle PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
+target_include_directories(occ_oir_module_interface_artifact PUBLIC
+    "${C_SOURCE_DIR}/oir"
+    "${C_SOURCE_DIR}/module"
+)
+target_link_libraries(occ_oir_module_interface_artifact PUBLIC
+    occ_oir
+    occ_module_interface
+)
+set_target_properties(occ_oir_module_interface_artifact PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+target_include_directories(occ_module_interface PUBLIC
+    "${C_SOURCE_DIR}/module"
+    "${C_SOURCE_DIR}/semantic"
+    "${C_SOURCE_DIR}/oir"
+)
+target_link_libraries(occ_module_interface PUBLIC
+    occ_semantic_result
+    occ_oir_semantic_ast_artifact
+)
+set_target_properties(occ_module_interface PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Filesystem source provider: single-file .nxf mapping and ordered search policy.
+add_library(occ_filesystem_module_provider STATIC
+    "${C_SOURCE_DIR}/module/filesystem_module_provider.c"
+)
+target_include_directories(occ_filesystem_module_provider PUBLIC
+    "${C_SOURCE_DIR}/module"
+)
+target_link_libraries(occ_filesystem_module_provider PUBLIC
+    occ_module_resolver occ_project_config
+)
+set_target_properties(occ_filesystem_module_provider PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
 
 # Validate-first AST materializer. It depends on the canonical frontend allocator
 # only after payload/schema/graph validation has completed.
@@ -395,6 +529,8 @@ target_link_libraries(occ_parser_stage PRIVATE
     occ_oir_token_stream
     occ_oir_diagnostics
     occ_oir_ast_artifact
+    Threads::Threads
+    ${CMAKE_DL_LIBS}
 )
 set_target_properties(occ_parser_stage PROPERTIES
     OUTPUT_NAME "occ_parser_stage"
@@ -424,6 +560,10 @@ target_link_libraries(occ_semantic_stage PRIVATE
     occ_oir_ast_frontend_reader
     occ_oir_ast_frontend_index
     occ_oir_semantic_ast_artifact
+    occ_module_import_bundle
+    occ_semantic_import_environment
+    occ_oir_module_imports_artifact
+    occ_oir_module_interface_artifact
     Threads::Threads
 )
 set_target_properties(occ_semantic_stage PROPERTIES
@@ -450,10 +590,99 @@ target_link_libraries(occ_oir_lowering_stage PRIVATE
     occ_oir_lowering
     occ_oir_semantic_ast_artifact
     occ_oir
-    occ_diagnostics
 )
 set_target_properties(occ_oir_lowering_stage PROPERTIES
     OUTPUT_NAME "occ_oir_lowering_stage"
+    RUNTIME_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
+    POSITION_INDEPENDENT_CODE ON
+)
+
+# Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
+add_library(occ_oir_verify_stage SHARED
+    "${C_SOURCE_DIR}/module/oir_verify_stage_module.c"
+)
+target_compile_definitions(occ_oir_verify_stage PRIVATE OCC_BUILD_MODULE)
+target_include_directories(occ_oir_verify_stage PRIVATE
+    "${C_SOURCE_DIR}/module"
+    "${C_SOURCE_DIR}/oir"
+    "${C_SOURCE_DIR}/core"
+)
+target_link_libraries(occ_oir_verify_stage PRIVATE
+    occ_module_abi
+    occ_oir
+    occ_oir_module
+)
+set_target_properties(occ_oir_verify_stage PROPERTIES
+    OUTPUT_NAME "occ_oir_verify_stage"
+    RUNTIME_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
+    POSITION_INDEPENDENT_CODE ON
+)
+
+# Independent verifier for serialized Semantic Module Interface artifacts.
+add_library(occ_module_interface_verify_stage SHARED
+    "${C_SOURCE_DIR}/module/module_interface_verify_stage_module.c"
+)
+target_compile_definitions(occ_module_interface_verify_stage PRIVATE OCC_BUILD_MODULE)
+target_include_directories(occ_module_interface_verify_stage PRIVATE
+    "${C_SOURCE_DIR}/module"
+    "${C_SOURCE_DIR}/oir"
+    "${C_SOURCE_DIR}/core"
+)
+target_link_libraries(occ_module_interface_verify_stage PRIVATE
+    occ_module_abi
+    occ_oir
+    occ_oir_module_interface_artifact
+)
+set_target_properties(occ_module_interface_verify_stage PROPERTIES
+    OUTPUT_NAME "occ_module_interface_verify_stage"
+    RUNTIME_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
+    POSITION_INDEPENDENT_CODE ON
+)
+
+# Independent verifier for the host-produced Module Imports manifest.
+add_library(occ_module_imports_verify_stage SHARED
+    "${C_SOURCE_DIR}/module/module_imports_verify_stage_module.c"
+)
+target_compile_definitions(occ_module_imports_verify_stage PRIVATE OCC_BUILD_MODULE)
+target_include_directories(occ_module_imports_verify_stage PRIVATE
+    "${C_SOURCE_DIR}/module"
+    "${C_SOURCE_DIR}/oir"
+    "${C_SOURCE_DIR}/core"
+)
+target_link_libraries(occ_module_imports_verify_stage PRIVATE
+    occ_module_abi
+    occ_oir
+    occ_oir_module_imports_artifact
+)
+set_target_properties(occ_module_imports_verify_stage PROPERTIES
+    OUTPUT_NAME "occ_module_imports_verify_stage"
+    RUNTIME_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
+    POSITION_INDEPENDENT_CODE ON
+)
+
+
+
+# Independent Codegen DLL: verified OIR_MODULE -> OIR_ASSEMBLY (x86-64 NASM bare-metal).
+add_library(occ_codegen_stage SHARED
+    "${C_SOURCE_DIR}/module/codegen_stage_module.c"
+)
+target_compile_definitions(occ_codegen_stage PRIVATE OCC_BUILD_MODULE)
+target_include_directories(occ_codegen_stage PRIVATE
+    "${C_SOURCE_DIR}/module"
+    "${C_SOURCE_DIR}/oir"
+    "${C_SOURCE_DIR}/core"
+)
+target_link_libraries(occ_codegen_stage PRIVATE
+    occ_module_abi
+    occ_oir
+    occ_oir_module
+)
+set_target_properties(occ_codegen_stage PROPERTIES
+    OUTPUT_NAME "occ_codegen_stage"
     RUNTIME_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
     LIBRARY_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
     POSITION_INDEPENDENT_CODE ON
@@ -524,7 +753,10 @@ target_compile_definitions(occ_codegen PRIVATE
 
 target_link_libraries(occ_codegen PRIVATE occ_frontend)
 
-add_executable(occ "${C_SOURCE_DIR}/main.c")
+add_executable(occ
+    "${C_SOURCE_DIR}/main.c"
+    "${C_CODEGEN_DIR}/target_parser.c"
+)
 
 set_target_properties(occ PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${C_RUNTIME_DIR}"
@@ -533,6 +765,7 @@ set_target_properties(occ PROPERTIES
 target_include_directories(occ PRIVATE
     "${C_SOURCE_DIR}"
     "${C_PARSER_DIR}"
+    "${C_CODEGEN_DIR}"
 )
 
 target_compile_definitions(occ PRIVATE OCC_STATIC)
@@ -545,13 +778,21 @@ target_link_libraries(occ PRIVATE
     occ_failure_store
     occ_module_loader
     occ_oir
+    occ_oir_module
     occ_oir_token_stream
     occ_oir_diagnostics
     occ_oir_ast_artifact
     occ_oir_ast_node_table
     ${CMAKE_DL_LIBS}
 )
-add_dependencies(occ occ_parser_stage occ_lexer_stage occ_semantic_stage)
+add_dependencies(occ
+    occ_parser_stage
+    occ_lexer_stage
+    occ_semantic_stage
+    occ_oir_lowering_stage
+    occ_oir_verify_stage
+    occ_codegen_stage
+)
 
 if(MSVC)
     target_compile_options(occ_module_abi PRIVATE /W4)
@@ -603,10 +844,14 @@ else()
 endif()
 
 if(BUILD_TESTING)
-    # A second executable copy proves that config and language assets are
-    # resolved beside the executable and that language is read after sections.
+    add_test(NAME occ_predefined_standard_libraries_staged_for_runtime
+        COMMAND ${CMAKE_COMMAND}
+            -DOCC_PACKAGE_DIR=${CMAKE_BINARY_DIR}
+            -P "${C_SOURCE_DIR}/tests/verify_occ_standard_library_staging.cmake")
+    # A second executable copy proves that package-root config/language assets
+    # are resolved from the parent of bin/ and language is read after sections.
     set(C_LOCALE_TEST_DIR "${CMAKE_BINARY_DIR}/locale-tr")
-    file(MAKE_DIRECTORY "${C_LOCALE_TEST_DIR}")
+    file(MAKE_DIRECTORY "${C_LOCALE_TEST_DIR}/bin")
     file(WRITE "${C_LOCALE_TEST_DIR}/occ.ocf"
         "[package]\n[package.metadata]\nlanguage = \"tr\"\n"
     )
@@ -614,25 +859,25 @@ if(BUILD_TESTING)
     add_custom_command(TARGET occ POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:occ>"
-            "${C_LOCALE_TEST_DIR}/occ${CMAKE_EXECUTABLE_SUFFIX}"
+            "${C_LOCALE_TEST_DIR}/bin/occ${CMAKE_EXECUTABLE_SUFFIX}"
         VERBATIM
     )
     add_custom_command(TARGET occ POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:occ_parser_stage>"
-            "${C_LOCALE_TEST_DIR}/$<TARGET_FILE_NAME:occ_parser_stage>"
+            "${C_LOCALE_TEST_DIR}/bin/$<TARGET_FILE_NAME:occ_parser_stage>"
         VERBATIM
     )
     add_custom_command(TARGET occ POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:occ_lexer_stage>"
-            "${C_LOCALE_TEST_DIR}/$<TARGET_FILE_NAME:occ_lexer_stage>"
+            "${C_LOCALE_TEST_DIR}/bin/$<TARGET_FILE_NAME:occ_lexer_stage>"
         VERBATIM
     )
     add_custom_command(TARGET occ POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:occ_semantic_stage>"
-            "${C_LOCALE_TEST_DIR}/$<TARGET_FILE_NAME:occ_semantic_stage>"
+            "${C_LOCALE_TEST_DIR}/bin/$<TARGET_FILE_NAME:occ_semantic_stage>"
         VERBATIM
     )
 
@@ -646,6 +891,18 @@ if(BUILD_TESTING)
     add_test(NAME ast_rejects_malformed_streams
         COMMAND test_ast_deserialize "${AST_INVALID_OUTPUT_DIR}/output.oir"
     )
+
+    add_executable(test_ast_use_visit
+        "${C_SOURCE_DIR}/tests/test_ast_use_visit.c"
+    )
+    target_include_directories(test_ast_use_visit PRIVATE "${C_PARSER_DIR}")
+    target_link_libraries(test_ast_use_visit PRIVATE occ_frontend)
+    if(MSVC)
+        target_compile_options(test_ast_use_visit PRIVATE /W4)
+    else()
+        target_compile_options(test_ast_use_visit PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME ast_top_level_use_visitor COMMAND test_ast_use_visit)
 
     # Validate known target descriptors and reject malformed or unsupported profiles.
     add_executable(test_target_parser
@@ -692,7 +949,7 @@ if(BUILD_TESTING)
     )
 
     add_test(NAME occ_accepts_target_before_source
-        COMMAND occ --target BareMetal64 "${C_RUNTIME_DIR}/tests/test1_alt.nxf"
+        COMMAND occ --target BareMetal64 "${C_RUNTIME_DIR}/tests/test_oir_lowering_cli.nxf"
     )
     set_tests_properties(occ_accepts_target_before_source PROPERTIES
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
@@ -712,13 +969,60 @@ if(BUILD_TESTING)
         WILL_FAIL TRUE
     )
 
-    # Exercises the complete C path: lexer, parser, semantic analysis,
-    # AST serialization/deserialization, shared-library loading and codegen.
+    # Exercises the complete C path and keeps the legacy Codegen bridge active.
     add_test(NAME occ_compiles_basic_source
-        COMMAND occ "${C_RUNTIME_DIR}/tests/test1.nxf" --target BareMetal64
+        COMMAND occ "${C_RUNTIME_DIR}/tests/test_oir_lowering_cli.nxf" --target BareMetal64
     )
     set_tests_properties(occ_compiles_basic_source PROPERTIES
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+    )
+
+    # Run the CLI in an isolated directory and verify that the host persisted
+    # the validated SEMANTIC_AST -> OIR_MODULE lowering-stage artifact.
+    add_test(NAME occ_cli_persists_validated_oir_module
+        COMMAND ${CMAKE_COMMAND}
+            "-DOCC_EXE=$<TARGET_FILE:occ>"
+            "-DSOURCE_FILE=${C_SOURCE_DIR}/tests/test_oir_lowering_cli.nxf"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/occ_lowering_pipeline_test"
+            -P "${C_SOURCE_DIR}/tests/verify_occ_lowering_pipeline.cmake"
+    )
+    # Exercise the host's mandatory verifier gate with a deliberately rejecting
+    # verifier DLL in an isolated runtime package. Codegen outputs must stay absent.
+    add_library(occ_test_rejecting_verifier SHARED
+        "${C_SOURCE_DIR}/tests/rejecting_oir_verifier_stage.c"
+    )
+    target_compile_definitions(occ_test_rejecting_verifier PRIVATE OCC_BUILD_MODULE)
+    target_include_directories(occ_test_rejecting_verifier PRIVATE
+        "${C_SOURCE_DIR}/module"
+        "${C_SOURCE_DIR}/oir"
+        "${C_SOURCE_DIR}/core"
+    )
+    target_link_libraries(occ_test_rejecting_verifier PRIVATE occ_module_abi)
+    set_target_properties(occ_test_rejecting_verifier PROPERTIES
+        OUTPUT_NAME "occ_rejecting_verifier_fixture"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/test_modules"
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/test_modules"
+    )
+    if(MSVC)
+        target_compile_options(occ_test_rejecting_verifier PRIVATE /W4)
+        set(OCC_TEST_VERIFIER_FILENAME "occ_oir_verify_stage.dll")
+    elseif(APPLE)
+        target_compile_options(occ_test_rejecting_verifier PRIVATE -Wall -Wextra)
+        set(OCC_TEST_VERIFIER_FILENAME "libocc_oir_verify_stage.dylib")
+    else()
+        target_compile_options(occ_test_rejecting_verifier PRIVATE -Wall -Wextra)
+        set(OCC_TEST_VERIFIER_FILENAME "libocc_oir_verify_stage.so")
+    endif()
+    add_dependencies(occ_test_rejecting_verifier occ_oir_verify_stage)
+    add_test(NAME occ_host_verifier_failure_blocks_codegen
+        COMMAND ${CMAKE_COMMAND}
+            "-DOCC_EXE=$<TARGET_FILE:occ>"
+            "-DOCC_RUNTIME_DIR=${C_RUNTIME_DIR}"
+            "-DREJECTING_VERIFIER=$<TARGET_FILE:occ_test_rejecting_verifier>"
+            "-DVERIFIER_FILENAME=${OCC_TEST_VERIFIER_FILENAME}"
+            "-DSOURCE_FILE=${C_SOURCE_DIR}/tests/test_oir_lowering_cli.nxf"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/occ_verifier_gate_test"
+            -P "${C_SOURCE_DIR}/tests/verify_occ_verifier_gate.cmake"
     )
 
     set(OCC_INVALID_PARSER_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/occ_invalid_parser_stage.nxf")
@@ -732,7 +1036,7 @@ if(BUILD_TESTING)
     )
 
     add_test(NAME occ_uses_configured_language
-        COMMAND "${C_LOCALE_TEST_DIR}/occ${CMAKE_EXECUTABLE_SUFFIX}"
+        COMMAND "${C_LOCALE_TEST_DIR}/bin/occ${CMAKE_EXECUTABLE_SUFFIX}"
             "${C_SOURCE_DIR}/tests/test_undefined_variable.nxf"
     )
     set_tests_properties(occ_uses_configured_language PROPERTIES
@@ -772,6 +1076,139 @@ if(BUILD_TESTING)
         target_compile_options(test_compilation PRIVATE -Wall -Wextra)
     endif()
     add_test(NAME compilation_context_state_and_output_gate COMMAND test_compilation)
+
+    add_executable(test_module_resolver
+        "${C_SOURCE_DIR}/tests/test_module_resolver.c"
+    )
+    target_link_libraries(test_module_resolver PRIVATE occ_module_resolver)
+    if(MSVC)
+        target_compile_options(test_module_resolver PRIVATE /W4)
+        target_compile_options(occ_module_resolver PRIVATE /W4)
+    else()
+        target_compile_options(test_module_resolver PRIVATE -Wall -Wextra)
+        target_compile_options(occ_module_resolver PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME module_resolver_dependency_graph_identity_and_cycles
+        COMMAND test_module_resolver)
+
+    add_executable(test_module_scheduler
+        "${C_SOURCE_DIR}/tests/test_module_scheduler.c"
+    )
+    target_link_libraries(test_module_scheduler PRIVATE
+        occ_module_scheduler
+        occ_oir_module_imports_artifact
+    )
+    if(MSVC)
+        target_compile_options(test_module_scheduler PRIVATE /W4)
+        target_compile_options(occ_module_scheduler PRIVATE /W4)
+    else()
+        target_compile_options(test_module_scheduler PRIVATE -Wall -Wextra)
+        target_compile_options(occ_module_scheduler PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME module_scheduler_dependency_first_semantic_order
+        COMMAND test_module_scheduler)
+
+    add_executable(test_semantic_import_environment
+        "${C_SOURCE_DIR}/tests/test_semantic_import_environment.c"
+    )
+    target_link_libraries(test_semantic_import_environment PRIVATE
+        occ_semantic_import_environment
+    )
+    if(MSVC)
+        target_compile_options(test_semantic_import_environment PRIVATE /W4)
+    else()
+        target_compile_options(test_semantic_import_environment PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME semantic_import_environment_binding_and_source_local_lookup
+        COMMAND test_semantic_import_environment
+    )
+
+    add_executable(test_module_import_bundle
+        "${C_SOURCE_DIR}/tests/test_module_import_bundle.c"
+    )
+    target_link_libraries(test_module_import_bundle PRIVATE
+        occ_module_import_bundle
+    )
+    target_include_directories(test_module_import_bundle PRIVATE
+        "${C_SOURCE_DIR}/module"
+        "${C_SOURCE_DIR}/oir"
+        "${C_SOURCE_DIR}/core"
+    )
+    if(MSVC)
+        target_compile_options(test_module_import_bundle PRIVATE /W4)
+    else()
+        target_compile_options(test_module_import_bundle PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME semantic_import_bundle_identity_matching
+        COMMAND test_module_import_bundle
+    )
+
+    add_executable(test_module_imports_artifact
+        "${C_SOURCE_DIR}/tests/test_module_imports_artifact.c"
+    )
+    target_link_libraries(test_module_imports_artifact PRIVATE
+        occ_oir_module_imports_artifact
+    )
+    target_include_directories(test_module_imports_artifact PRIVATE
+        "${C_SOURCE_DIR}/oir"
+        "${C_SOURCE_DIR}/module"
+        "${C_SOURCE_DIR}/core"
+    )
+    if(MSVC)
+        target_compile_options(test_module_imports_artifact PRIVATE /W4)
+    else()
+        target_compile_options(test_module_imports_artifact PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME module_imports_manifest_roundtrip
+        COMMAND test_module_imports_artifact
+    )
+
+    add_executable(test_module_interface
+        "${C_SOURCE_DIR}/tests/test_module_interface.c"
+    )
+    target_link_libraries(test_module_interface PRIVATE occ_module_interface occ_oir_module_interface_artifact)
+    if(MSVC)
+        target_compile_options(test_module_interface PRIVATE /W4)
+        target_compile_options(occ_module_interface PRIVATE /W4)
+    else()
+        target_compile_options(test_module_interface PRIVATE -Wall -Wextra)
+        target_compile_options(occ_module_interface PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME module_interface_public_export_snapshot
+        COMMAND test_module_interface)
+
+    add_executable(test_filesystem_module_provider
+        "${C_SOURCE_DIR}/tests/test_filesystem_module_provider.c"
+    )
+    target_compile_definitions(test_filesystem_module_provider PRIVATE
+        OCC_MODULE_PROVIDER_FIXTURE_DIR="${C_SOURCE_DIR}/tests/fixtures/module_provider"
+    )
+    target_link_libraries(test_filesystem_module_provider PRIVATE
+        occ_filesystem_module_provider
+    )
+    if(MSVC)
+        target_compile_options(test_filesystem_module_provider PRIVATE /W4)
+        target_compile_options(occ_filesystem_module_provider PRIVATE /W4)
+    else()
+        target_compile_options(test_filesystem_module_provider PRIVATE -Wall -Wextra)
+        target_compile_options(occ_filesystem_module_provider PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME filesystem_module_provider_single_file_mapping_and_search_order
+        COMMAND test_filesystem_module_provider)
+
+    add_executable(test_occ_project_config
+        "${C_SOURCE_DIR}/tests/test_occ_project_config.c"
+    )
+    target_link_libraries(test_occ_project_config PRIVATE occ_project_config)
+    if(MSVC)
+        target_compile_options(test_occ_project_config PRIVATE /W4)
+    else()
+        target_compile_options(test_occ_project_config PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME occ_project_config_bounded_include_parsing
+        COMMAND test_occ_project_config
+            "${CMAKE_CURRENT_BINARY_DIR}/occ_project_config_test.ocf"
+    )
 
     add_executable(test_oir_module "${C_SOURCE_DIR}/tests/test_oir_module.c")
     target_link_libraries(test_oir_module PRIVATE occ_oir_module)
@@ -943,6 +1380,116 @@ if(BUILD_TESTING)
     add_test(NAME oir_ast_frontend_reader_all_kinds_validate_before_materialize
         COMMAND test_oir_ast_frontend_reader)
 
+    add_executable(test_module_imports_verify_stage
+        "${C_SOURCE_DIR}/tests/test_module_imports_verify_stage.c"
+    )
+    target_link_libraries(test_module_imports_verify_stage PRIVATE
+        occ_module_loader
+        occ_module_abi
+        occ_oir_module_imports_artifact
+        ${CMAKE_DL_LIBS}
+    )
+    target_include_directories(test_module_imports_verify_stage PRIVATE
+        "${C_SOURCE_DIR}/core"
+        "${C_SOURCE_DIR}/module"
+        "${C_SOURCE_DIR}/oir"
+    )
+    add_dependencies(test_module_imports_verify_stage
+        occ_module_imports_verify_stage
+    )
+    if(MSVC)
+        target_compile_options(test_module_imports_verify_stage PRIVATE /W4)
+        target_compile_options(occ_module_imports_verify_stage PRIVATE /W4)
+    else()
+        target_compile_options(test_module_imports_verify_stage PRIVATE -Wall -Wextra)
+        target_compile_options(occ_module_imports_verify_stage PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME independent_module_imports_verifier_stage
+        COMMAND test_module_imports_verify_stage
+            "$<TARGET_FILE:occ_module_imports_verify_stage>"
+    )
+
+    add_executable(test_module_interface_verify_stage
+        "${C_SOURCE_DIR}/tests/test_module_interface_verify_stage.c"
+    )
+    target_link_libraries(test_module_interface_verify_stage PRIVATE
+        occ_module_loader
+        occ_module_abi
+        occ_oir_module_interface_artifact
+        ${CMAKE_DL_LIBS}
+    )
+    target_include_directories(test_module_interface_verify_stage PRIVATE
+        "${C_SOURCE_DIR}/core"
+        "${C_SOURCE_DIR}/module"
+        "${C_SOURCE_DIR}/oir"
+    )
+    add_dependencies(test_module_interface_verify_stage
+        occ_module_interface_verify_stage
+    )
+    if(MSVC)
+        target_compile_options(test_module_interface_verify_stage PRIVATE /W4)
+        target_compile_options(occ_module_interface_verify_stage PRIVATE /W4)
+    else()
+        target_compile_options(test_module_interface_verify_stage PRIVATE -Wall -Wextra)
+        target_compile_options(occ_module_interface_verify_stage PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME independent_module_interface_verifier_stage
+        COMMAND test_module_interface_verify_stage
+            "$<TARGET_FILE:occ_module_interface_verify_stage>"
+    )
+
+    add_executable(test_oir_verify_stage_module
+        "${C_SOURCE_DIR}/tests/test_oir_verify_stage_module.c"
+    )
+    target_link_libraries(test_oir_verify_stage_module PRIVATE
+        occ_module_loader
+        occ_oir
+        occ_oir_module
+        occ_diagnostics
+        ${CMAKE_DL_LIBS}
+    )
+    target_include_directories(test_oir_verify_stage_module PRIVATE
+        "${C_SOURCE_DIR}/module"
+        "${C_SOURCE_DIR}/oir"
+        "${C_SOURCE_DIR}/core"
+    )
+    add_dependencies(test_oir_verify_stage_module occ_oir_verify_stage)
+    if(MSVC)
+        target_compile_options(test_oir_verify_stage_module PRIVATE /W4)
+        target_compile_options(occ_oir_verify_stage PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_verify_stage_module PRIVATE -Wall -Wextra)
+        target_compile_options(occ_oir_verify_stage PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME independent_oir_module_verifier_stage
+        COMMAND test_oir_verify_stage_module "$<TARGET_FILE:occ_oir_verify_stage>"
+    )
+
+    add_executable(test_codegen_stage_module "${C_SOURCE_DIR}/tests/test_codegen_stage_module.c")
+    target_link_libraries(test_codegen_stage_module PRIVATE
+        occ_module_loader
+        occ_oir
+        occ_oir_module
+        occ_diagnostics
+        ${CMAKE_DL_LIBS}
+    )
+    target_include_directories(test_codegen_stage_module PRIVATE
+        "${C_SOURCE_DIR}/module"
+        "${C_SOURCE_DIR}/oir"
+        "${C_SOURCE_DIR}/core"
+    )
+    add_dependencies(test_codegen_stage_module occ_codegen_stage)
+    if(MSVC)
+        target_compile_options(test_codegen_stage_module PRIVATE /W4)
+        target_compile_options(occ_codegen_stage PRIVATE /W4)
+    else()
+        target_compile_options(test_codegen_stage_module PRIVATE -Wall -Wextra)
+        target_compile_options(occ_codegen_stage PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_module_codegen_stage_assembly_emission
+        COMMAND test_codegen_stage_module "$<TARGET_FILE:occ_codegen_stage>"
+    )
+
     add_executable(test_dynamic_stage_module "${C_SOURCE_DIR}/tests/test_dynamic_stage_module.c")
     target_link_libraries(test_dynamic_stage_module PRIVATE occ_module_abi ${CMAKE_DL_LIBS})
     target_include_directories(test_dynamic_stage_module PRIVATE "${C_SOURCE_DIR}/core")
@@ -977,6 +1524,12 @@ if(BUILD_TESTING)
     add_dependencies(test_parser_stage_module occ_parser_stage)
     add_test(NAME real_parser_stage_source_token_to_ast_module
         COMMAND test_parser_stage_module "$<TARGET_FILE:occ_parser_stage>")
+    add_test(NAME real_parser_stage_uses_package_turkish_catalog
+        COMMAND test_parser_stage_module
+            "${C_LOCALE_TEST_DIR}/bin/$<TARGET_FILE_NAME:occ_parser_stage>"
+            "konumunda:")
+    set_tests_properties(real_parser_stage_uses_package_turkish_catalog PROPERTIES
+        WORKING_DIRECTORY "${C_LOCALE_TEST_DIR}/bin")
 
     add_executable(test_semantic_stage_module
         "${C_SOURCE_DIR}/tests/test_semantic_stage_module.c"
@@ -988,6 +1541,9 @@ if(BUILD_TESTING)
         occ_oir_ast_artifact
         occ_oir_ast_frontend_writer
         occ_oir_semantic_ast_artifact
+        occ_oir_module_imports_artifact
+        occ_oir_module_interface_artifact
+        occ_module_interface
         occ_diagnostics
         Threads::Threads
     )
@@ -1171,6 +1727,16 @@ if(BUILD_TESTING)
     add_test(NAME parser_ast_oir_ast_roundtrip_canonical_bytes
         COMMAND test_parser_ast_oir_roundtrip "${C_SOURCE_DIR}/tests/test1.nxf")
 
+    add_executable(test_ast_validator "${C_SOURCE_DIR}/tests/test_ast_validator.c")
+    target_link_libraries(test_ast_validator PRIVATE occ_frontend)
+    if(MSVC)
+        target_compile_options(test_ast_validator PRIVATE /W4)
+    else()
+        target_compile_options(test_ast_validator PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME ast_graph_ownership_cycle_and_required_field_validation
+        COMMAND test_ast_validator)
+
     add_executable(test_parser "${C_SOURCE_DIR}/tests/test_parser.c")
     target_include_directories(test_parser PRIVATE "${C_PARSER_DIR}")
     target_link_libraries(test_parser PRIVATE occ_frontend)
@@ -1216,6 +1782,9 @@ if(BUILD_TESTING)
             "${C_SOURCE_DIR}/tests/test1.nxf"
             "${C_SOURCE_DIR}/tests/test3.nxf"
             "${C_SOURCE_DIR}/tests/test_undefined_variable.nxf"
+            "${C_SOURCE_DIR}/tests/test_mutable_reborrow_oom.nxf"
+            "${C_SOURCE_DIR}/tests/test_mutable_reborrow_snapshot_oom.nxf"
+            "${C_SOURCE_DIR}/tests/test_semantic_lambda_capture_oom.nxf"
     )
 
     add_executable(test_semantic_result

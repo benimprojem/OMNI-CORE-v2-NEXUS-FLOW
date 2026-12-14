@@ -1,7 +1,55 @@
+## Güncel Semantic checkpoint — 2026-12-10
+
+- **SEM-010: VERIFIED** for the current C Semantic contract. Latest exact source/test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; CI [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- Control-flow acceptance matrix and deferred boundaries are recorded in `docs/SEM-010-CONTROL-FLOW.md`. Further select/scan permutations are not planned without a reproduced defect.
+- `label:>` / `jump(label)` CFG edge and lexical-scope/lifetime legality remain assigned to OIR/MR-OIR-016. The `?->` catch error binding remains in SEM-011.
+- This checkpoint closes SEM-010 only; SEM-011–SEM-014 and the overall Semantic release gate remain open. OIR and Codegen are not authorized by this status alone.
+
+---
+
+## Güncel Semantic checkpoint — 2026-12-15
+
+- **SEM-011: VERIFIED** for the current C Semantic contract: `?-> (e)`, rules/apply/on, unroll/loop, Handler/flow, Thread module boundaries, OS/hardware-facing intrinsic shape rules and malformed Nexus AST checks. Full matrix: `docs/SEM-011-NEXUS-CONSTRUCTS.md`. Exact source/test head `1061a6785a646e9a51a4fd53167fa7afc38dd30a`; CI [49376883255](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49376883255), attempt 2 passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- Semantic creates an implicit `e: any` binding only within the catch block, records its annotation, and restores any outer `e` after the catch. Regression cases cover in-block use, no leakage and outer binding visibility.
+- `any` is a provisional Semantic payload type; the normative runtime error payload/ABI is not defined by this change.
+- SEM-008–SEM-011 are VERIFIED for their documented supported contracts. Runtime error ABI, Thread race-freedom and OS/hardware runtime guarantees remain deferred by design. **SEM-012 — Diagnostics** is next. SEM-012–SEM-014 and the overall Semantic release gate remain open; OIR and Codegen remain gated.
+
+---
+
+# SEM-009 güncel doğrulama — 2026-12-01
+
+- Son doğrulanmış kod head'i `0d852e4bcf755282aa1189bc617eb7360074454b`, exact-head GitHub Actions [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı.
+- Doğrulanmış kod; tuple ownership transfer, forward relocation scope, execution-frame Halt cleanup, Zone/Area `<<` / `>>` Semantic kontrolleri, F05 domain-preserving ownership handoff, branch-merge ve relocation regresyonlarını içerir.
+- **SEM-009 henüz kapalı değil.** `SEM-009-F05` için callee ownership identity ve memory-domain handoff ilk dilimi uygulanıp CI'dan geçti; bağımsız adversarial inceleme ve kalan kabul kriterleri açık. Nested tuple/computed source kapsam dışıdır. Zone/Area all-or-nothing runtime aktarımı Semantic aşamasında garanti edilmiş değildir.
+- `m:` MUST sözleşmesi `LANG-MUST-001` olarak Semantic planına kaydedildi; SEM-009 kapandıktan sonra ele alınacak.
+
+---
+
+# NEXUS Flow — 8 Başlıkta Syntax → AST → Verifier Durum Tablosu
+
+
+### Imported library symbol lookup — SEM-001 closure (2026-11-20)
+
+- Semantic consumes the attached `OccSemanticImportEnvironment` for qualified function calls through import aliases and namespace selectors.
+- The resolver enforces PUBLIC/EXPORTED visibility, rejects missing/ambiguous/non-function symbols, validates imported return/parameter type metadata and parameter ordinal integrity, and reuses the local call-argument validator without inserting imported symbols into local Slot storage.
+- Direct Semantic regressions cover alias and namespace calls, named arguments, wrong argument types/counts, missing and non-public exports, local selector collisions, unsafe reference returns, duplicate aliases, duplicate namespaces and alias/namespace cross-collisions.
+- A real Semantic Stage DLL regression now passes a Parser-produced AST containing `m.add(10, 20)` together with verified OIR import-manifest and Module Interface artifacts. The DLL must emit a valid Semantic AST artifact with no diagnostics.
+- Exact-head CI for commit `0b4c699ffdca4ba80ac11327800e1de7d1b681a8`, run [44654022127](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44654022127), passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind; platform CTest suites passed 74/74.
+- Imported value/nominal-type closure remains assigned to SEM-003; imported default/variadic signature metadata remains assigned to SEM-007. Semantic import lookup exposes declarations only through resolved alias/namespace selectors; no implicit unqualified symbol injection is performed.
+- Status: **SEM-001 VERIFIED**. Next package: **SEM-002 — Declarations and binding rules**. OIR and Verifier remain gated by the full Semantic plan.
+## Semantic audit note — `exf` declaration order (2026-11-19)
+
+- `exf` semicolon declarations parse as `AST_EXTERN_DECL`; legacy body form remains supported.
+- Semantic processes extern/function declarations in the shared declaration path; call lookup uses `find_slot()`.
+- Top-level declarations are traversed sequentially; no general top-level callable predeclare pass was identified in this source review. Therefore declaration-before-use is likely required, but still awaits test execution.
+- Regression added: call an extern symbol before its later `exf` declaration and expect a Semantic error. Commit `b564e10f2faf36488d5beb52fa585da43e428532`.
+- Validation state: **CI/runtime pending**; not marked complete.
+
 # NEXUS Flow — 8 Başlıkta Syntax → AST → Verifier Durum Tablosu
 
 **Dal:** `refactor/c-core-roadmap`  
-**Güncelleme:** 2026-11-15  
+**Semantic görev planı:** [SEMANTIC_COMPLETION_PLAN.md](SEMANTIC_COMPLETION_PLAN.md)  
+**Güncelleme:** 2026-11-20  
 **Amaç:** Dil referansında kayıtlı syntax yapılarını sekiz başlıkta görünür kılmak; her yapının Lexer, Parser, AST/Codec, Semantic, OIR Lowering ve bağımsız Verifier aşamalarında nerede olduğunu göstermek.
 
 > Bu belge bir tamamlanma ilanı değildir. Durumlar aktif C dalındaki syntax referansı, syntax/AST matrisi, AST düğüm envanteri, OIR kayıtları, ilerleme kaydı ve mevcut test kanıtları birlikte değerlendirilerek verilmiştir. Bir aşamanın tamamlanması sonraki aşamaları otomatik olarak tamamlamaz.
@@ -20,14 +68,22 @@
 **Sütunlar:** L = Lexer, P = Parser, A = AST payload + lifecycle + codec, S = Semantic, O = OIR lowering, V = bağımsız OIR Verifier.  
 **Önemli:** Verifier ham AST almaz. AST'den Semantic AST'ye, oradan OIR'a indirgenen yürütülebilir davranışı doğrular. Bu nedenle O sütunu kapanmadan V sütunu da o syntax özelliği için kapanmış sayılamaz.
 
-## CI verification checkpoint — 2026-11-12
+## Semantic CI triage — nullable inferred type name — 2026-11-19
+
+- Historical green checkpoint below remains valid only for commit `3e15b23cef36fccb713b629738a48bd7138c77d6` / run `44415847403`; it is not the current branch-head status.
+- Later run `44426912953` failed all five jobs. The concrete crash was `strcmp(declared_slot->type_name, "tuple")` with a null `type_name` at `semantic.c:6341`; it was not an initializer-pointer dereference. The failure appeared in Semantic OOM fault injection and persistent SemanticResult integration, with six Ubuntu CTest failures.
+- Fix commits on `refactor/c-core-roadmap`: `5feba0fe9436333c2463a18f613ca87a7220e5ac` adds the null guard; `22c5ec7930461ab6e3dbcfdc87817c4f19761f7d` includes inferred `AST_TUPLE` initializers in safe-reference container checks; `650097083aae1ebf567316f4d7c84ee3e3abea90` adds a regression for `v:items = (&owner, 1)`.
+- Existing regression coverage remains: `test_semantic_result_integration.c::test_immutable_vs_compile_time_constant_flags` and `test_semantic_oom.c::check_allocation_failures`.
+- **Verification state: pending.** The new exact-head CI result has not yet been confirmed. No Semantic completion status is advanced based on these commits alone.
+
+## CI verification checkpoint — 2026-11-19
 
 - Branch: `refactor/c-core-roadmap`
-- Verified commit: `2c7f11b652919c71a2811b65928e1ceda91a8649`
-- GitHub Actions run: `43287142976`
+- Verified commit: `3e15b23cef36fccb713b629738a48bd7138c77d6`
+- GitHub Actions run: `44415847403`
 - Result: all five jobs passed — Ubuntu build/tests, Windows build/tests, macOS build/tests, ASan/UBSan and Valgrind.
-- CTest result: 73/73 passed on the Ubuntu test job. The sanitizer and Valgrind jobs also completed successfully.
-- This green result supersedes earlier checkpoint notes in this document that say CI is pending for the same committed fixtures. It does not close any remaining design, OIR or Verifier work.
+- CTest result: 73/73 passed on the Ubuntu test job.
+- This checkpoint verifies the current pointer/reference, callback nullability, container-storage rejection and control-flow initialization regressions. It does not close the remaining Semantic rows, OIR or Verifier work.
 
 ## Group / method Semantic closure — 2026-11-12
 
@@ -110,31 +166,31 @@ Parser source spans are stored on AST nodes, validated and serialized. Parser st
 | Syntax / özellik | AST temsili | L | P | A | S | O | V | Kalan ana iş |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|---|
 | Program ve blok | `AST_PROGRAM`, `AST_BLOCK` | ✓ | ✓ | ✓ | ✓ | ~ | ~ | Program declaration chain için AST graph/codec doğrulaması, `no:osmodule` policy/span ve ortak node source-span codec round-trip; OIR span metadata ayrı aşamada |
-| Değişken `v:`, sabit `c:` | `AST_VAR_DECL` | ✓ | ✓ | ✓ | ✓ | ~ | ~ | `c:` compile-time initializer; `v:` inference, declared-type compatibility, inline array/vector and recursive type validation Semantic ✓; inline_type/type_expr payload round-trip ve ortak source-span codec açık |
+| Değişken `v:`, sabit `c:` | `AST_VAR_DECL` | ✓ | ✓ | ✓ | ✓ | ~ | ~ | `c:` compile-time initializer; `v:` inference, declared-type compatibility, inline array/vector, recursive type validation and extended numeric primitive recognition Semantic ✓; inline_type/type_expr payload round-trip ve ortak source-span codec açık |
 | Immutable `m:` | `AST_MUST_DECL` (103) | ✓ | ✓ | ✓ | ✓ | D | — | Derleme zamanı/sabit değer sınırları; runtime lowering gerektirmeyen karar korunmalı |
 | NewType `nt:` | `AST_NEWTYPE_DECL` | ✓ | ✓ | ✓ | ✓ | ? | ? | Nominal type identity, alias-chain target validation, assignment/call/return compatibility ve recursive target validation Semantic ✓; target_type_expr payload round-trip ve OIR/Verifier açık |
 | Struct / packed Struct | `AST_STRUCT_DECL` | ✓ | ✓ | ✓ | ✓ | ? | ? | Name/duplicate field/type/visibility/export/packed metadata Semantic ✓; ordered field payload round-trip, physical layout and lowering açık |
 | Struct literal | `AST_STRUCT_LITERAL`, `AST_STRUCT_FIELD_INIT` (106–107) | ✓ | ✓ | ✓ | ✓ | ~ | ~ | Instance initialization/layout lowering ve Verifier invariant'ları |
 | Enum / variant / payload | `AST_ENUM_DECL`, `AST_ENUM_VARIANT` | ✓ | ✓ | ✓ | ✓ | ? | ? | Variant/payload validation, recursive payload type checks, constructor resolution/argument binding, scan payload binding/exhaustiveness and signed-i64 discriminants covered by Semantic regressions; full CI verified; OIR/Verifier enum representation remains open |
 | Union | `AST_UNION_DECL` | ✓ | ✓ | ✓ | ✓ | ? | ? | C-like shared-storage contract: no active-member tracking; cross-member reads are permitted as target-ABI-dependent reinterpretation; field/type/member diagnostics and regression fixtures pass full CI; union layout/ABI and OIR lowering remain open |
-| Group / method | `AST_GROUP_DECL`, `AST_METHOD` | ✓ | ✓ | ✓ | ~ | ? | ? | Public alias/implementation symbol uniqueness; Group-bound nominal type visibility; inferred/explicit `self`; static/instance dispatch; implicit receiver exclusion; positional/named argument binding and malformed AST validation have regression coverage. Semantic remains partial: receiver visibility and remaining signature contract still open; overload desteklenmiyor (public ad benzersiz). OIR/Verifier ayrı aşamalar |
-| Pointer / reference `*T`, `**T`, `&T`, `&mut T` | Type-name string + SemanticResult type layers | ✓ | ✓ | ✓ | ~ | ? | ? | Approved: single owner, explicit move, `copy()`, lexical lifetime, `&T` shared borrow and `&mut T` exclusive borrow construction (`&value`, `&mut value`) as design; raw dereference (`*p`, `**p`), reference dereference (`*r`), immutable-reference write rejection (plain and compound assignment) and pointee type mismatch implemented with regression tests; expanded compound operators `+=`, `-=`, `*=`, `/=`, `&=` are covered for `&T`, with raw-pointer `+=` and `&=` positive cases; CI run [43649444956](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/43649444956) passed 5/5. Parser emits `&value`, `&mut value` and `&mut T`; AST regression covers shared/mutable operator identity and mutable-reference flags. Semantic validates lvalue-only borrow, rejects mutable borrow from const, tracks direct/member/index borrow roots conservatively at aggregate-root granularity, blocks owner reads/writes during exclusive borrow, supports reference reassignment/shared-copy provenance and lexical owner lifetime, and rejects raw-pointer/computed lvalues without known provenance. Call-scoped temporary argument borrows are checked for conflicts, named arguments and mutability. Direct named-function and Group instance-method calls now propagate a returned reference parameter's owner/borrow provenance into the caller's reference binding when supported return paths consistently return that same parameter; implicit `self` is excluded from explicit argument mapping, and positional/named argument mapping plus shared/exclusive results have regressions. Unknown, opaque, computed or inconsistent return origins remain fail-closed. CI run [43699775775](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/43699775775) passed all five jobs; Ubuntu CTest 73/73 and Valgrind 0 errors. Remaining: field/element-granular provenance, raw-pointer alias analysis, explicit lifetime annotations, aggregate-contained reference origins, nullability and target ABI |
-| Implicit type variable `t` | Type-name string / `AST_TYPE_EXPR` | ✓ | ✓ | ✓ | ~ | D | — | Repeated standalone `t` parameters unify per call; return `t` is inferred from the argument mapped to the first `t` parameter (positional/named); incompatible arguments are rejected and covered by CI run [43650163515](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/43650163515). Nested forms (`*t`, `&t`, generic aggregate elements), broader type-variable scopes and constraints remain open |
-| Map | Adlandırılmış type-name | ✓ | ✓ | ✓ | ~ | ? | ? | Static Semantic contract verified: indexed read yields `any`, heterogeneous values are accepted, string/numeric keys and Map parameters are tested, and writes through a constant Map binding are rejected; CI run [43650535595](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/43650535595) passed 5/5. Key-type whitelist/hashability, generic `map<...>`, runtime storage/ownership/copy remain open |
+| Group / method | `AST_GROUP_DECL`, `AST_METHOD` | ✓ | ✓ | ✓ | ✓ | ? | ? | Public alias/implementation uniqueness, Group-bound nominal type visibility, inferred/explicit `self`, static/instance dispatch, implicit receiver exclusion, positional/named/default/variadic binding, receiver visibility/type/order and malformed AST validation have positive/negative regressions. Required named parameters are checked by binding, not argument count alone. Overload is unsupported by unique-public-name contract. OIR/Verifier remain separate. |
+| Pointer / reference `*T`, `**T`, `&T`, `&mut T` | Type-name string + SemanticResult type layers | ✓ | ✓ | ✓ | ✓ | ? | ? | Semantic contract complete with conservative boundaries: projection-aware struct/index/union borrow, call-temporary borrow, direct function/Group and known named-callback parameter-origin returns, parameter/global lifetime anchors, longer-lived escape rejection, definite initialization and control-flow merges. Local alias/computed/unknown callback return origins and aggregate/Map/Vec/tuple/any safe-reference storage and any/raw-pointer-to-safe-reference casts are rejected fail-closed. No explicit lifetime-extension syntax exists. Raw pointers are explicitly unsafe and provide no alias/bounds/non-null guarantee. Target ABI and OIR remain later stages. |
+| Implicit type variable `t` | Type-name string / `AST_TYPE_EXPR` | ✓ | ✓ | ✓ | ✓ | D | — | Per-call repeated `t` inference and consistent return substitution work for standalone, raw-pointer `*t`, safe-reference `&t`, array element and nested callback signatures; conflicting nested arguments are rejected. Generic Map/Vec element types and trait/constraint syntax are not part of the current language contract; broader generic scopes remain deferred. |
+| Map | Adlandırılmış type-name | ✓ | ✓ | ✓ | ✓ | ? | ? | Static Semantic contract: indexed read yields `any`, heterogeneous values accepted, string/numeric keys and Map parameters tested, writes through constant Map binding rejected; safe references cannot be stored through Map/Vec/any member/index targets without element-level provenance. Key whitelist is explicit: numeric scalar, str, char, bool, enum and scalar NewType keys; aggregate, pointer/reference, null and any keys are rejected. Generic `map<K,V>` is not part of the language contract; heterogeneous values remain `any`. Runtime storage/ownership/copy and OIR/Verifier remain open |
 | Vec / SIMD `Vec2`, `Vec3`, `Vec4` | Adlandırılmış type-name | ✓ | ✓ | ✓ | ✓ | ? | ? | Fixed dimensions, numeric initializer components, component-wise `+`, `-`, `*`, `/`, `%`, `^^`, unary `-`, and same-dimension `+=`, `-=`, `*=`, `/=` are covered; scalar mixing, dimension mismatch and invalid compound combinations are rejected. CI run [43650721958](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/43650721958) passed 5/5. OIR/SIMD backend representation and lowering remain open |
 
 ## 2. Fonksiyonlar, callback'ler ve modüller
 
 | Syntax / özellik | AST temsili | L | P | A | S | O | V | Kalan ana iş |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|---|
-| Fonksiyon `f:name(...)` | `AST_FUNC_DECL` | ✓ | ✓ | ✓ | ~ | ~ | ~ | params/body, return array, recursive return type, EXF linkname ve source-span payload round-trip; Semantic/ABI açık |
-| Extern `exf:` | `AST_EXTERN_DECL` | ✓ | ✓ | ✓ | ~ | ? | ? | External signature, symbol/linkname ve calling convention |
-| Lambda / anonymous function | `AST_LAMBDA` (94) | ✓ | ✓ | ✓ | ~ | ~ | ? | Capture, closure conversion, return inference ve ABI |
-| Callback/function type `f:(...)!R` | `AST_TYPE_EXPR` (108) ve recursive type payload | ✓ | ✓ | ✓ | ~ | ? | ? | Callback compatibility, function value call ve function-pointer ABI |
-| Variadic parameter `...` | `AST_VARIADIC_PARAM` (101) | ✓ | ✓ | ✓ | ~ | D | — | Variadic ABI ve call validation; OIR bridge tek başına yeterli değil |
-| Named argument | `AST_NAMED_ARG` (102) | ✓ | ✓ | ✓ | ~ | D | — | name/value payload ve source-span round-trip; Semantic parameter binding açık |
-| Default parameter | `AST_VAR_DECL.initializer` | ✓ | ✓ | ✓ | ~ | ? | ? | Default expression evaluation ve çağrı argümanı üretimi |
-| Fonksiyon çağrısı | `AST_FUNC_CALL` | ✓ | ✓ | ✓ | ~ | ? | ? | Target resolution, overload/arity/type ve call lowering |
+| Fonksiyon `f:name(...)` | `AST_FUNC_DECL` | ✓ | ✓ | ✓ | ✓ | ~ | ~ | Function parameters, inferred default parameter types, variadic tail, exact call signatures, return type checks and all-path return analysis are Semantic-complete. All-path termination covers blocks, if/else, select/default, scan/else and proven infinite loops. Calling-convention, target ABI and OIR lowering remain open. |
+| Extern `exf:` | `AST_EXTERN_DECL` | ✓ | ✓ | ✓ | ✓ | ? | ? | External signature, symbol/linkname ve calling convention |
+| Lambda / anonymous function | `AST_LAMBDA` (94) | ✓ | ✓ | ✓ | ✓ | ~ | ? | Direct invocation, explicit value/reference capture, capture lifetime/escape checks and argument/default validation are Semantic-complete. First-class callable closure values, ownership capture and runtime closure conversion are explicitly deferred; OIR/Codegen closure ABI remains open. |
+| Callback/function type `f:(...)!R` | `AST_TYPE_EXPR` (108) ve recursive type payload | ✓ | ✓ | ✓ | ✓ | ? | ? | Direct callback parameter and NewType alias arity/named/type/variadic/return validation; nullability and flow refinement; exact named-function assignment/reassignment signature matching; recursive nested callback type-variable unification; named-function reference-return origin propagation across copies and conservative if/loop/select/scan merges. Unknown/rebound callback targets and lambda/closure assignment are fail-closed; target function-pointer ABI/OIR remains open. |
+| Variadic parameter `...` | `AST_VARIADIC_PARAM` (101) | ✓ | ✓ | ✓ | ✓ | D | — | Final-position/arity and call validation complete. Safe references and values containing them are rejected in untyped variadic tails; explicitly managed raw pointers remain permitted. Positive/negative direct-function and Group-method regressions pass. Default promotions/calling convention/ABI lowering belong to OIR/Codegen. |
+| Named argument | `AST_NAMED_ARG` (102) | ✓ | ✓ | ✓ | ✓ | D | — | Parameter-name binding, required-parameter presence, positional/named collisions, callback and Group method dispatch, type validation covered. Duplicate named labels and positional-after-named are rejected by Parser. Default/variadic interaction tested. OIR argument materialization remains open. |
+| Default parameter | `AST_VAR_DECL.initializer` | ✓ | ✓ | ✓ | ✓ | ? | ? | Default initializer determines inferred parameter type; call-site positional/named values are checked against that inferred type. Required parameters cannot be skipped by supplying only a later named optional parameter. Explicit type plus default initializer is not currently grammar; default injection/lowering remains OIR/Codegen. |
+| Fonksiyon çağrısı | `AST_FUNC_CALL` | ✓ | ✓ | ✓ | ✓ | ? | ? | Direct function, Group method and callback target resolution; exact arity/required named binding; argument type and variadic safety; return type substitution and reference-origin propagation validated. Overload resolution is not part of the current unique-name contract. OIR call ABI/lowering and Verifier call invariants remain open. |
 | Module import `use` / alias / dotted path | `AST_USE` | ✓ | ✓ | ✓ | ~ | D | — | Arama sırası, module resolution, import graph ve diagnostics |
 | Link directive / external symbol metadata | Mevcut directive/extern alanları | ✓ | ✓ | ✓ | ~ | ? | ? | EXTERN linkname string ve AST payload round-trip; build/link integration AST dışı sorumluluk |
 
@@ -142,7 +198,7 @@ Parser source spans are stored on AST nodes, validated and serialized. Parser st
 
 | Syntax / özellik | AST temsili | L | P | A | S | O | V | Kalan ana iş |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|---|
-| Sayı/string/char/bool/null literal | `AST_LITERAL` | ✓ | ✓ | ✓ | ~ | ~ | ~ | Numeric overflow/conversion, null compatibility ve literal type inference |
+| Sayı/string/char/bool/null literal | `AST_LITERAL` | ✓ | ✓ | ✓ | ~ | ~ | ~ | Numeric primitive type set now includes i128/u128/f128/d128; overflow/conversion, null compatibility and literal suffix/inference edge cases remain |
 | Identifier / symbol reference | `AST_IDENTIFIER` | ✓ | ✓ | ✓ | ~ | ~ | ~ | Symbol resolution ve Semantic use-site ilişkileri |
 | Unary / postfix (`!`, `~`, `++`, `--`) | `AST_UNARY_EXPR`, `AST_POSTFIX_EXPR` | ✓ | ✓ | ✓ | ~ | ? | ? | Parser fixture verifies postfix `++` / `--`, exact spans and rejects non-normative prefix forms; lvalue, operand type, side effect ve lowering remain later-stage work |
 | Arithmetic `+ - * / % ^^ ` | `AST_BINARY_EXPR` | ✓ | ✓ | ✓ | ~ | ~ | ~ | Promotion, overflow, divide-by-zero ve power opcode/lowering |
@@ -168,7 +224,7 @@ Parser source spans are stored on AST nodes, validated and serialized. Parser st
 | Struct field initialization/access | Struct literal + Semantic field relation | ✓ | ✓ | ✓ | ✓ | ~ | ~ | Aggregate instance layout, field address/value ve Verifier checks |
 | Address/length `addr`, `len` | `AST_ADDR`, `AST_LEN` | ✓ | ✓ | ✓ | ~ | ? | ? | Signature checks/tests ✓; pointer lifetime ve lowering açık |
 | Memory access `peek`, `poke` | `AST_PEEK`, `AST_POKE` | ✓ | ✓ | ✓ | ~ | ? | ? | Arity/type tests ✓; width, alignment, bounds ve target effects açık |
-| Map / Vec indexing and operations | Generic member/index representation | ✓ | ✓ | ✓ | ~ | ? | ? | Map index-read and capture-write Parser forms are covered; Vec/container-specific typing and Semantic constraints remain open |
+| Map / Vec indexing and operations | Generic member/index representation | ✓ | ✓ | ✓ | ✓ | ? | ? | Map key whitelist/read/write typing and Vec2/Vec3/Vec4 scalar index typing, integer-index checks and constant bounds are Semantic-tested; dynamic vector bounds checks and storage/lowering remain OIR/runtime responsibilities |
 | Packed bit storage `bit`, width-qualified bit/byte types | Scalar/array type payloads | ✓ | ✓ | ✓ | ~ | ~ | ~ | bit/byte width type strings round-trip; packed indexing, LSB-first bounds/read-modify-write ve OIR contract açık |
 
 ## 5. Kontrol akışı, döngüler ve fonksiyon çıkışı
@@ -208,7 +264,7 @@ Parser source spans are stored on AST nodes, validated and serialized. Parser st
 | Handler capture `(h)<-expr` | `AST_NEXUS_CAPTURE` | ✓ | ✓ | ✓ | ~ | ? | ? | Occupancy, ownership, move/copy and lifetime |
 | Relocate `_>` | `AST_RELOCATE` (95) | ✓ | ✓ | ✓ | ~ | ? | ? | Source invalidation, destination initialization and explicit move effect |
 | Legacy unpack spelling `...>` | Reserved `AST_UNPACK` (38); no active production | ✓ (legacy token) | X | ✓ (reserved codec tag) | D | D | — | Infix operator is rejected by Core Parser. When needed, expose decoding as an ordinary `coremodule.unpack(data)` function after its input/output and error contract is specified; file I/O and normalization remain separate operations |
-| `area / zone` | `AST_AREA`, `AST_ZONE` | ✓ | ✓ | ✓ | ~ | ? | ? | Size/type checks ✓; region ownership and target mapping open |
+| `area / zone` | `AST_AREA`, `AST_ZONE` | ✓ | ✓ | ✓ | ~ | ? | ? | Size checks and static ownership/domain tracking ✓; physical placement and shared-memory target mapping/runtime contract open |
 | I/O `echo/prnt/prmt/write/fwrite` | Matching intrinsic AST tags | ✓ | ✓ | ✓ | ? | ? | ? | Central intrinsic signature/effect registry and OS module lowering |
 | Port I/O `inb/outb`, interrupt `irq/intr`, register `reg` | Matching intrinsic AST tags | ✓ | ✓ | ✓ | ~ | ? | ? | `inb/outb` + `irq/reg/intr` signature tests ✓; target capability/privilege open |
 | Reflection `typeof/sizeof/is_*` | Matching intrinsic AST tags | ✓ | ✓ | ✓ | ~ | ? | ? | Compile-time/runtime distinction, type result and lowering |
@@ -943,3 +999,705 @@ Bu iş yalnızca AST tag/callee bütünlüğünü doğrular; Thread modülünün
 - GitHub Actions run [43699775775](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/43699775775) passed all five jobs: Ubuntu, Windows, macOS, ASan/UBSan and Valgrind. Ubuntu CTest passed 73/73; Valgrind reported 0 errors.
 - Pointer/reference Semantic remains partial (~): field/element-granular provenance, raw-pointer alias analysis, explicit lifetime annotations, aggregate-contained reference origins, nullability and target ABI remain open. This checkpoint does not close the full pointer/reference row.
 - Group instance-method extension CI run [43700236363](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/43700236363) passed all five jobs; Ubuntu CTest passed 73/73 and Valgrind reported 0 errors.
+
+
+## Pointer/reference Semantic checkpoint — projection-aware borrow paths — 2026-11-15
+
+- Borrow conflict tracking now records a projection path relative to the root owner: struct member steps (.field), constant array indexes ([N]), dynamic-index wildcard ([*]) and union storage projection (.*).
+- Different struct fields and different known constant indexes are independent. The same field/index, a root or common ancestor path, and any overlapping descendant conflict according to shared/exclusive borrow rules.
+- Dynamic indexes conservatively overlap every index. Raw-pointer dereferences and computed lvalues have unknown provenance; they are not accepted as safe borrow sources. Unknown paths are treated as overlapping when checked against active borrows.
+- Every member projection of a union is normalized to the same .* storage path, including nested union members. This preserves the independent sibling-struct-field case while correctly rejecting borrows through distinct members of the same union.
+- Function-call temporary borrows use the same path-overlap rules against persistent borrows and earlier arguments in the same call. Conflict diagnostics report the requested path, active borrow name/path and a scope/reassignment suggestion.
+- Regression coverage includes independent struct fields and constant indexes, same-field/same-index conflicts, dynamic-index conservatism, nested union-member conflicts, independent outer sibling fields, disjoint temporary call borrows and overlapping temporary call borrows.
+- Implementation commits: 5f48abe81934105e4e21a9ad40689bc7da2dff12, c540d89fb886f88f9644b7c97ce80bd555c30303, 230cd2ee6e3a3bcd1057f7d83ecd614a1ba4bb0e, 814fad46aedd50a13b75b14ef5d3bfd6352ffc76, 440519552fef42841e870bbfe60d797109c5d035.
+- GitHub Actions run [43711392134](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/43711392134) passed all five jobs: Ubuntu, Windows, macOS, ASan/UBSan and Valgrind.
+- This closes the field/element projection precision slice only. Pointer/reference Semantic remains partial (~): raw-pointer alias analysis, explicit lifetime annotations, aggregate-contained reference origins, function-value call provenance, nullability and target ABI remain open.
+
+
+## Pointer/reference Semantic checkpoint — aggregate-contained reference fail-closed boundary — 2026-11-15
+
+- Struct and union fields whose type is a safe reference (&T or &mut T) are rejected because the current Semantic model does not store per-field borrow owner, projection and lifetime metadata.
+- The rejection follows NewType aliases and recursively checks nested named structs/unions, preventing a reference field from being hidden inside another aggregate.
+- Diagnostics identify the aggregate and field and suggest keeping the reference in a local reference binding until aggregate provenance/lifetime tracking is implemented. The check is applied to both Struct and Union declarations.
+- Regression coverage includes shared and mutable reference fields, a NewType alias to a reference, a union containing a reference nested inside a struct, a struct containing a reference nested inside another struct, and the existing stored-reference member-assignment rejection.
+- Implementation commits: a6c0a6ef8180a29bea686adad470d7316d6a2fbe, df34a678ea1877d2ee0e37852cc376f4143540af, 4da722ecb138d096feeda09102f64ca2b161cf98, 63168869b883e0fcca24aea34a4d9e0deb0c29dd, eb49ad428890cd808d5ee5a7aa713aeaafa2bb92.
+- GitHub Actions run [43712781704](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/43712781704) passed all five jobs: Ubuntu, Windows, macOS, ASan/UBSan and Valgrind.
+- This is a fail-closed safety boundary, not aggregate reference support. Aggregate-contained reference provenance remains open. Raw pointers intentionally have no automatic alias/lifetime/null/bounds guarantees; explicit unsafe-region syntax, pointer arithmetic, nullability contract and target ABI remain separate design items.
+
+
+## Pointer/reference Semantic checkpoint — reference parameter origin and scope escape — 2026-11-15
+
+- Reference parameters and global reference bindings now act as non-owning lifetime-origin anchors for reference aliases whose concrete local owner is not available to the current function.
+- Shared-reference local initialization/reassignment preserves the origin anchor. A supported direct-function or Group-method call that returns the same reference parameter propagates the caller argument's owner/projection or parameter/global origin into the result binding.
+- A reference derived from a function parameter cannot be stored in a global or other binding whose scope outlives that origin. The failed reassignment preserves the target's previous binding; the diagnostic identifies source, target and origin scope and includes a corrective suggestion.
+- Return-origin analysis remains deliberately conservative: direct return of the same reference parameter and global/static reference origins are supported; return through a local alias is not yet recognized by call-return mapping and is rejected. Unknown mutable-reference aliases are not copied.
+- Regression coverage includes local shared aliases of reference parameters, forwarding a parameter through a supported call, direct parameter-to-global escape, local-alias-to-global escape, call-return alias-to-global escape, rejection of local-alias return and source-location/suggestion assertions for the escape diagnostic.
+- Implementation commits: 1d10681d1a046c565305454d6dea5926a24a7beb, 4e1555162d3a38eff18ff295c820435c06aa776a, 2463b2909606ae504e9aaeb376cde9209cb63730.
+- GitHub Actions run [43713558032](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/43713558032) passed all five jobs: Ubuntu, Windows, macOS, ASan/UBSan and Valgrind.
+- Pointer/reference Semantic remains partial (~). Aggregate-contained reference storage, function-value return-origin mapping, local-alias return-origin inference, explicit lifetime extensions, nullability and target ABI remain open. Raw-pointer alias/lifetime/null/bounds guarantees are intentionally outside the safe-reference contract; explicit unsafe-region syntax and pointer arithmetic remain separate design items.
+
+
+### EXF / imported external symbol contract — 2026-11-19
+
+- Normative rule clarified: symbols must be known to Semantic before use, either through a preceding explicit `exf:` declaration or a verified imported Module Interface publishing the symbol as PUBLIC/EXPORTED. Imported public symbols do not need duplicate EXF declarations.
+- Linker-only symbol discovery is not Semantic validation. Private symbols stay hidden; alias/namespace qualification, collisions, ambiguity and call signatures are Semantic responsibilities.
+- Current state remains **~ / integration gap**: import bundle is built in the Semantic stage but the Semantic import environment is not attached to the resolver. End-to-end imported-call behavior is not verified.
+- Detailed contract and implementation order: [SEMANTIC_COMPLETION_PLAN.md](SEMANTIC_COMPLETION_PLAN.md), normative syntax: [docs/language/syntax-reference.md](docs/language/syntax-reference.md#15-exf--external-function-declarations-ve-linkage).
+
+
+### SEM-001 — import environment attachment checkpoint (2026-11-19)
+
+- [x] Borrowed read-only import-environment pointer/API added to SemanticContext.
+- [x] Semantic stage initializes and attaches the job-local environment from the verified import bundle.
+- [x] Cleanup order preserves environment and backing bundle/interface lifetimes.
+- [x] Semantic stage links the import-environment library.
+- [ ] Alias/namespace symbol resolution in AST_MEMBER_ACCESS calls.
+- [ ] PUBLIC/EXPORTED access enforcement and local/import ambiguity policy.
+- [~] Bounded imported function-relation enumeration API and unit test added; exact-head CI pending. Full signature validation is not connected.
+- [ ] End-to-end positive/negative import-call tests and exact-head CI.
+- **Status:** environment attachment and relation-enumeration groundwork implemented; resolver integration and imported calls are not yet supported/verified.
+
+
+- CI checkpoint `2a63c5c7` built and linked the Semantic import environment; import-environment unit test (23) and Semantic stage DLL test (51) passed on Ubuntu. Overall CI is **not green**: CTest/ASan report unrelated test 68 callback/NewType safe-reference merge failure; Windows/Valgrind final state still requires inspection. Imported symbol resolution remains unimplemented.
+
+
+### Correction / latest Semantic checkpoint — 2026-11-19
+
+- The earlier 'import environment not attached' note is historical. Attachment, job-owned initialization/cleanup and DLL linkage are now implemented and were compiled in CI run 44444419211; tests 23 and 51 passed on Ubuntu.
+- Added bounded read-only imported interface relation enumeration for function-parameter metadata. This is groundwork only; no qualified imported function call is yet resolved by Semantic.
+- Run 44444419211 finished with all five jobs failed at the CTest phase. The four platform/sanitizer runs identify test 68 (semantic_checks_valid_and_undefined_symbols) as the callback/NewType safe-reference classifier regression. Valgrind Memcheck log entries show zero reported memory errors, but its CTest step failed and the job is not green.
+- Root cause: callback function signatures containing safe-reference parameters/results were misclassified as aggregate storage. Commit 4b27cc6bed4c44a7416385a45a1eb3bfe5bb92d4 changes the classifier so a function signature is not treated as reference storage. Existing callback control-flow test covers the failure.
+- Relation API commits: 92e153a3423b9af16990e419375ae08594d472d3, 5ae53c9e6c610529c7b932ef369cfd7c0d606d69, 48617e2883487053ec42cb867ef02ca9bd45a11a.
+- Latest exact-head CI is still pending. Keep Semantic/SEM-001 open; no completion checkbox is advanced.
+
+
+### Callback type safety refinement — 2026-11-19
+
+- Callback function signatures are no longer misclassified as stored safe references, so a local RefGetter NewType binding can be analyzed by callback target/control-flow rules.
+- Safe-reference callback contracts are still rejected where the contract is erased or crosses an unverified ABI: EXF/extern declarations and calls, variadic arguments, and any-typed arguments. The any check still traverses aggregate/tuple expressions.
+- Added a regression that rejects passing a reference-bearing callback contract through any. Existing tests cover the local callback control-flow case and extern callback boundary.
+- Commits: 4b27cc6bed4c44a7416385a45a1eb3bfe5bb92d4, b83088b8a5224b043810796128ee4df78bdf2e74, c927e06f76a12a064df5b84441e8580aeb92a57b, 6f3f1358a6a7715fb6aa957722e08e0f384b382d.
+- This correction is awaiting exact-head CI; Semantic and SEM-001 remain open.
+
+
+### Callback ABI boundary recursion — 2026-11-19
+
+- ABI boundary detection now recursively inspects NewType aliases and aggregate/array members for either safe-reference storage or callback signatures containing safe references. Storage classification remains separate, so a local callback type is not rejected merely because its signature contains &.
+- any arguments retain AST expression traversal (including tuple/aggregate contents) and additionally reject reference-bearing callback contracts.
+- Added aggregate extern regression: a struct containing a callback NewType with a safe-reference parameter cannot cross an extern boundary.
+- Commits: ab83d6a97eadc69e8dd838662855c8835c1c128c; 83fa8fdda04200a24f674e0c42a1b17b43b88158.
+- Exact-head CI remains pending; SEM-001 and Semantic are open.
+
+
+### SEM-001 progress — qualified imported function calls — 2026-11-19
+
+- [x] Semantic resolver path for `alias.function(...)` and `namespace.function(...)` attached to the verified import environment.
+- [x] PUBLIC/EXPORTED flag enforcement and explicit diagnostics for missing/ambiguous/non-function exports.
+- [x] Imported return/parameter type metadata read from interface type/relation records; parameter ordinals checked for uniqueness and contiguous ordering.
+- [x] Reuse of normal local function argument validator through temporary borrowed signature views; no imported symbol is inserted into local Slot storage.
+- [x] Direct Semantic test cases added for alias, namespace, named args, wrong type, missing symbol, wrong count and non-public/exported symbol.
+- [x] Execute direct Semantic tests and all platform/sanitizer CI on exact branch head; run `44652106466` passed all five jobs and 74/74 CTests.
+- [ ] Add real Semantic Stage DLL end-to-end tests with actual OIR import/interface artifacts.
+- [ ] Import default-argument/variadic metadata; current interface relation schema does not preserve these declaration properties, so imported calls currently require all fixed parameters.
+- [ ] Resolve imported values and nominal types; implement unqualified-import collision policy and imported type closure checks.
+
+**Current status:** qualified imported function-call resolver and direct fixtures are CI-verified. SEM-001 remains open; do not advance to OIR.
+
+
+### Import selector collision guard — 2026-11-19
+
+- [x] Reject a qualified import alias/namespace that collides with a local declaration in the active scope chain; added a regression for local `m` versus `use math as m`.
+- [ ] Broader unqualified import injection and imported type/value collision policy remain pending.
+- Latest resolver/test commits: `78c92db949baf68a9040e1e59150d03d9fa07082`, `1fe4d59be79650064861c778116fe4fc9feeff64`.
+- CI was later recovered through the public Actions API: run `44448590891` exists for the current checkpoint and failed at CTest (test 68). See the CI correction section below; code/test additions are not verified.
+
+
+### Imported reference-return safety — 2026-11-19
+
+- [x] Reject imported functions whose return type is a safe reference or callback contract containing safe references when cross-module return-origin metadata is absent.
+- [x] Recursively inspect imported type base chains and aggregate-field relation metadata; fail closed for missing/unpublished nominal return-type metadata and malformed symbol tables.
+- [x] Added direct regression for an imported `&i32` return.
+- [ ] Run the direct Semantic tests, full platform/sanitizer CI and real Semantic Stage DLL import integration tests. No CI run/status is available for the current branch head; these checkboxes record implementation/test additions only.
+
+
+### CI verification correction and current failure — 2026-11-19
+
+- The prior claim that no CI run existed was incorrect: the available workflow-run connector only surfaced PR-triggered runs, while this commit was validated through a push-triggered run.
+- Run **44448590891** for head `abe7fc6a5a8924109304be0bec7a4bde751edb11` (push) completed with failure.
+- Build/configure steps succeeded on Ubuntu, macOS, and Windows; the CTest step failed on all three platforms.
+- ASan/UBSan build succeeded, but its CTest step failed with the same failing test.
+- Valgrind build succeeded; CTest under Valgrind also failed because the same semantic test fails.
+- Failing test: **68 — semantic_checks_valid_and_undefined_symbols**. Summary: **72/73 passed (99%)**, 1 failed.
+- Root diagnostic in the failure: `check_safe_reference_type_erasure_semantics()` expected one error for `f:main(owner!i32) { v:dynamic!any = &owner; }` but received two. Expected diagnostic at 1:37: safe reference cannot be stored in `any`; extra diagnostic at 1:21 is `Unknown Message`. This needs investigation; do not mark CI green or Semantic complete.
+- Valgrind summaries showed no memory errors in sampled individual test logs, but the CTest job itself failed; do not treat the Valgrind job as passing.
+- The imported-call resolver fixtures are included in test 68, so they cannot be considered verified while this aggregate Semantic test fails.
+- **Action-query issue:** use the public Actions API run listing by branch (push event included) rather than the PR-filtered workflow-runs connector for CI status checks. The workflow is triggering normally.
+- Next: isolate the second diagnostic at line 1:21, fix only after source inspection, then rerun CI and review the complete platform/sanitizer results.
+
+
+### CI diagnostic refinement — 2026-11-20
+
+- Extra error located at function parameter `owner` (1:21), not the safe-reference assignment. Expected type-erasure diagnostic remains at 1:37; both use semantic error code `3002`.
+- Root cause still unconfirmed: parameter validation or diagnostic message lookup/catalog needs source inspection. Repeated `Unknown Message` output is noisy but only the two-vs-one mismatch currently blocks test 68.
+- No code change; SEM-001 remains pending and OIR is still gated.
+
+
+### Exact-head verification — imported selector collision regressions (2026-11-20)
+
+- Added direct Semantic negative regressions for duplicate import aliases, duplicate namespaces, and alias/namespace cross-collisions. Each malformed selector configuration must produce one actionable Semantic error rather than selecting an arbitrary dependency.
+- Commit: `c58592567af8b40e99cb6d56f1be32d43886684e`.
+- CI run [44652106466](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44652106466) completed successfully: Ubuntu, Windows, macOS, ASan/UBSan and Valgrind all green; 74/74 CTests passed.
+- This verifies direct resolver behavior only. Real Stage DLL imported-call artifact integration and the remaining SEM-001 items stay open.
+
+
+### Semantic declaration binding — SEM-002 in progress (2026-11-20)
+
+- Fixed initializer name lookup for `v:` declarations: the declaration under construction is hidden while its initializer is resolved and type-checked, so an inner shadow can read the outer binding and a declaration cannot resolve itself accidentally.
+- Added positive/negative regressions for valid shadow initialization, self-reference without an outer binding, and an initializer whose type must be resolved from the outer binding.
+- `SemanticContext.initializing_slot` is initialized and its lifetime is restored after the complete initializer validation path.
+- Exact-head code/test commit `580a0b461a333c938981847972a8b8fedc495b40`; CI [44655165110](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44655165110) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind; 74/74 platform CTests passed; Valgrind error summary is zero.
+- SEM-002 remains **IN_PROGRESS** while inferred/global/local declaration cases and immutable/compile-time binding edge cases are audited. General path-sensitive definite initialization remains in SEM-010.
+
+
+### SEM-002 declaration initializer regression update (2026-11-20)
+
+- Additional negative cases now cover explicit and inferred `v:` self-reference, immutable `m:` self-reference and compile-time `c:` self-reference.
+- Invalid initializers retain the specific underlying diagnostic without an additional redundant “type cannot be determined” message.
+- Valid nested shadowing resolves the outer binding during initializer type checking; the new declaration becomes visible only after initializer validation.
+- Exact-head commit `f707fb87b044a5a7ecf2607f359ffc04f5bec236`; regression matrix `771c2d5080c0a2b7902a0057a8b4d4eb86a9b976`. CI [44656105229](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44656105229) passed all five jobs and 74/74 CTests on Windows, Ubuntu and macOS; ASan/UBSan and Valgrind were clean.
+- SEM-002 remains **IN_PROGRESS** pending the remaining declaration/binding audit; no OIR progression is authorized.
+
+
+### SEM-002 diagnostic cascade correction (2026-11-20)
+
+- A regression for an unknown declared type exposed a second, redundant initializer mismatch after the primary unknown-type error. Semantic now records errors from type-expression validation and suppresses the generic initializer mismatch when the declared type is already invalid.
+- The final declaration matrix covers inferred and explicit variables, same-scope redeclaration, unknown types, compile-time constant redeclaration, and invalid self-initializers for `v:`, `m:`, and `c:`.
+- Exact-head CI [44656105229](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44656105229) passed all five jobs; 74/74 CTests passed and Valgrind reported zero errors.
+
+
+### SEM-002 malformed declaration and initialization gate update (2026-11-20)
+
+- Added malformed-AST coverage for an `m:` declaration whose initializer is missing; the Semantic checker must report the required-initializer error.
+- Final declaration matrix includes inferred/explicit `v:`, nested shadowing, self-reference, same-scope redeclaration, unknown types, immutable `m:`, compile-time `c:` and malformed AST.
+- Read-before-initialization is separated by responsibility: safe-reference/raw-pointer state belongs to SEM-005; path-sensitive ordinary-variable flow belongs to SEM-010. SEM-002 remains focused on declaration legality and binding.
+- Exact test commit `32177ebfe069c3dc6dfd3aff2be05d2ddf3434eb`; CI [44656453773](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44656453773) passed all five jobs, 74/74 CTests and Valgrind with zero errors.
+- SEM-002 is now **VERIFIED** after the normative syntax cross-check and malformed-AST coverage. SEM-003 — primitive, named and composite type system — is the next active package.
+
+
+### Semantic phase gate — SEM-002 verified (2026-11-20)
+
+- Declaration forms `v:`, `m:` and `c:` are cross-checked against the normative syntax reference, including global/local visibility, nested shadowing, initializer binding, required initializers, immutability and compile-time-only constraints.
+- Added malformed-AST coverage for missing `m:` initializer and unnamed declarations; source-level coverage includes global/local constants, inference, duplicate bindings, unknown type, invalid self-reference and initializer mismatch.
+- Exact test commit `4aa4401fad8a23e77c5b0980d8b959a3eee803e1`; CI [44656744444](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44656744444) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind; 74/74 CTests passed, Valgrind zero errors.
+- **SEM-002 VERIFIED. SEM-003 IN_PROGRESS.** OIR remains gated by the remaining Semantic work packages.
+
+
+### SEM-003 recursive type validation — in progress (2026-11-20)
+
+- Semantic now rejects by-value recursive struct/union fields and fixed-array recursive fields, preventing infinite inline type layouts.
+- Raw pointer indirection and dynamic-array storage break the inline cycle and are accepted.
+- Added tests for self-referential NewType, direct recursive struct/union, fixed-array recursion, and valid pointer/dynamic-array recursion.
+- Exact-head code commit `def6d50612a78af44918f3295625ec38166fd06e`; CI [44658186976](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44658186976) passed all five jobs and 74/74 CTests; Valgrind reported zero errors.
+- SEM-003 remains **IN_PROGRESS** pending primitive spelling/result mapping, nested type expressions, NewType chain metadata and malformed type-expression audit.
+
+
+### SEM-003 primitive type matrix cross-check (2026-11-20)
+
+- Normative type list now matches C Semantic support: signed/unsigned integers through 128-bit, `f32/f64/f128`, `d32/d64/d128`, `bit`, `byte`, `Nbit/Nbyte`, `char`, `bool` and `str`.
+- Corrected stale documentation: 128-bit types are implemented; hexadecimal values use `0x` literals and `hex` is not a storage type.
+- Added tests for valid `char` and rejected `hex` storage type. Existing tests cover 128-bit and decimal arithmetic plus fixed bit/byte representations.
+- CI [44658543349](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44658543349) passed all five jobs and 74/74 CTests; Valgrind reported zero errors.
+- SEM-003 remains **IN_PROGRESS** for nested type expressions, NewType identity/base metadata and malformed type-expression validation.
+
+
+### SEM-003 NewType identity and nested generic types (2026-11-20)
+
+- Added chained NewType identity regressions: same-chain assignment succeeds; base/derived assignment in either direction fails.
+- Nested `*t`, `&t`, repeated `t` unification and nested callback parameter/return type-variable cases are covered and reflected in the normative reference.
+- Exact test commit `7484b6323f0c74843874c2d492c1a05774165a42`; CI [44658892345](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44658892345) passed all five jobs and 74/74 CTests; Valgrind zero errors/zero lost bytes.
+- SEM-003 remains **IN_PROGRESS** for persistent NewType `base_type_id` metadata assertions and malformed nested type-expression coverage.
+
+
+### SEM-003 malformed type-expression validation — verified checkpoint (2026-11-20)
+
+- Direct malformed-AST tests now cover missing pointer/reference targets, non-type child nodes, missing function return type, invalid qualifier combinations and per-kind flag validation.
+- Mutable-reference flag is accepted only on reference type expressions; hard-typed flag is accepted only on qualified type expressions. All other nonzero type-expression flags are rejected.
+- Exact final code/test head: `bd588a5fb673a2981713d3005927133ddcd38ece`.
+- CI [44674844504](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44674844504): Windows, Ubuntu, macOS, ASan/UBSan and Valgrind passed; 74/74 CTests on all three platforms; Valgrind zero errors and zero lost bytes.
+- SEM-003 remains **IN_PROGRESS** pending final type spelling/result mapping and NewType target/metadata cross-check. OIR remains gated.
+
+
+### SEM-003 NewType base-type graph verification (2026-11-20)
+
+- Persistent SemanticResult tests now verify NewType base links for primitive aliases, chained nominal aliases, pointer targets, safe-reference targets and callback signatures.
+- Each NewType retains a unique referenced symbol ID; chained aliases preserve immediate nominal identity.
+- Exact code/test head: `803c22f8a92ce01259515fe7942ff7baaefecedc`.
+- CI [44675153773](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44675153773) passed all five jobs and 74/74 CTests on Windows, Ubuntu and macOS; ASan/UBSan and Valgrind clean.
+- Primitive type lookup and SemanticResult primitive registry use matching exact-name sets; structured prefix checks are limited to explicit array/function type encodings.
+- SEM-003 remains **IN_PROGRESS** pending formal acceptance checklist closure and normative-reference sign-off.
+
+
+### SEM-003 encoded array type-result mapping (2026-11-20)
+
+- Fixed SemanticResult classification for internal `array|Element[dimensions]` type spellings; they now produce aggregate type records instead of unknown records.
+- Added direct AST regression for encoded array type result classification.
+- Exact final code/test head: `1220aa71934aa1ead091b5e141e43f0ad4e16c13`.
+- CI [44675632586](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44675632586): all five jobs passed; 74/74 CTests on Windows, Ubuntu and macOS; ASan/UBSan and Valgrind clean with zero lost bytes.
+- SEM-003 remains **IN_PROGRESS** pending formal checklist closure and normative-reference sign-off.
+
+
+### SEM-003 closure — VERIFIED; SEM-004 started (2026-11-20)
+
+- Full supported primitive spelling matrix is covered by Semantic source tests, including signed/unsigned widths, float/decimal widths, bit/byte representations, char, bool, str, vectors, maps and any.
+- Nested pointer/reference/function type expressions, arrays, tuples, callback signatures, NewType identity/target validation, recursive aggregate layout checks and malformed type-expression AST payloads have regression coverage.
+- Persistent SemanticResult tests verify NewType symbol/base-type links and encoded array aggregate classification.
+- Exact code/test head: `977a1d42e07c7674b2e4d318cb412e7efadc1d6a`; CI [44675909159](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44675909159) passed all five jobs. Windows, Ubuntu and macOS each passed 74/74 CTests; ASan/UBSan and Valgrind passed with zero errors and zero lost bytes.
+- **SEM-003: VERIFIED.** Next active package: **SEM-004 — inference, conversions, numeric promotion and forced types**. SEM-005 and later remain gated by the ordered plan; OIR remains blocked until all Semantic packages close.
+
+
+### SEM-003 NewType SemanticResult metadata — additional verified evidence (2026-11-20)
+
+- Direct test verifies base-type metadata links for primitive, chained, raw-pointer, safe-reference and callback NewTypes; nominal symbol IDs are nonzero and distinct.
+- Exact test commit `69ecb4a4a96b73f64925cff0e16dd922e7c6a557`; CI [44659320679](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/44659320679) passed all five jobs and 74/74 CTests on Windows/Ubuntu/macOS; ASan/UBSan and Valgrind green (zero errors, zero lost bytes).
+- SEM-003 stays **VERIFIED**. No stage advancement beyond the approved Semantic work-package sequence.
+
+
+## SEM-005 — Reference declaration parser and CI verification checkpoint (2026-11-22)
+
+- Canonical local safe-reference declaration spelling is `&name!T`; mutable references use `&mut name!T`. The older local declaration form `v:name!&T` is rejected, while parameter type spelling and aggregate/array reference element types remain separately parsed for Semantic validation.
+- Parser statement dispatch was corrected so a `loop` expression does not consume the leading `&` of the following reference declaration as a bitwise-AND continuation. The bitwise parser now uses declaration lookahead.
+- Regression coverage verifies shared/mutable reference declarations, rejection of the legacy local form, post-loop mutable declaration parsing, and array-of-safe-reference storage reaching Semantic rejection rather than being rejected prematurely by Parser.
+- Exact-head commit `3a3ac16ce7cd3e119fe1dbfed508a8b2875f1407`; workflow run [45054907884](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/45054907884) passed Ubuntu, Windows, macOS, ASan/UBSan and Valgrind. All five jobs are green.
+- This checkpoint stabilizes the declaration grammar slice only. **SEM-005 remains IN_PROGRESS**: mutable-parent reborrow suspension/resumption, broader lifetime/escape and flow-merge auditing remain unfinished. No downstream stage advancement is authorized.
+
+
+### SEM-005 — Mutable reborrow state-model checkpoint (2026-11-23)
+
+- New design contract: `docs/semantic/mutable-reborrow-design.md`. It defines explicit relationship-token state, parent-child suspension/resume, owner reservation, atomic lifecycle, scope cleanup, and flow snapshot/merge invariants.
+- Implementation and behavioral tests remain pending; current mutable-parent reborrow is still rejected. No Semantic completion tick or downstream OIR progression is recorded.
+- Design commit: `e519e545968466cf81a4c6aeb1b5aa9c194508bf`.
+
+
+### SEM-005 — Mutable projection reborrow regression guard (2026-11-23)
+
+- Added a fail-closed regression in `src/c/tests/test_semantic.c` for mutable member projection reborrow (`&mut child!i32 = &mut parent.x`).
+- This asserts current rejection and does not claim parent suspension/resumption support.
+- Commit: `7f81d4b786e8cb856bd9d3c8fbbe3e7626bad2dc`; CI/test result pending.
+- SEM-005 remains in progress; no OIR work is unlocked.
+
+
+### SEM-005 — Mutable dereference reborrow diagnostic and regression (2026-11-23)
+
+- Added a dedicated Semantic diagnostic for `&mut *parent` from a mutable reference binding; it no longer falls through to ordinary lvalue handling.
+- Tests cover both dereference and member-projection mutable reborrow rejection.
+- Implementation: `06fb96f`; tests: `c631025`. CI pending; SEM-005 remains in progress.
+
+### SEM-005 — mutable reborrow lifecycle audit (2026-11-23)
+
+- [x] Audited current C borrow-origin install/release and scope cleanup.
+- [x] Audited branch snapshot clone/restore/merge behavior.
+- [x] Confirmed immediate mutable-parent identity/resumption is not represented.
+- [ ] Stable relationship identity and lifecycle integration.
+- [ ] Snapshot/branch-merge relationship preservation and regression tests.
+- [ ] Enable mutable dereference/projection reborrow syntax only after the above pass.
+
+Status: **IN_PROGRESS**. No feature-completion checkbox or OIR gate is advanced. Details: `docs/semantic/mutable-reborrow-design.md`.
+
+### SEM-005 — stable borrow identity foundation (2026-11-23)
+
+- [x] Add monotonic SemanticContext-local identity to tracked reference-binding Slots.
+- [x] Record borrower and reserved immediate-parent identity in BorrowOrigin.
+- [x] Preserve identity through snapshot clone and branch-origin union.
+- [x] Initialize destination identity for shared-copy and projection-origin construction.
+- [ ] Add parent-child registration, suspension/resumption, and lifecycle-safe release.
+- [ ] Extend snapshot restore/merge semantics and regression tests for relationship graphs.
+
+Status: **IN_PROGRESS**. This foundation does not enable mutable reborrows; both mutable dereference and projection reborrows remain rejected.
+
+
+### SEM-005 — borrow identity initialization audit correction (2026-11-23)
+
+- [x] Reset the monotonic identity counter in semantic_init().
+- [x] Preserve borrower identity in legacy scalar snapshot capture.
+- [x] Assign projection borrower identity before constructing origin records.
+- [x] Add a C regression for counter initialization from a poisoned nonzero value.
+- [ ] Confirm the new regression on the full CI matrix.
+- [ ] Implement parent-child registration, suspension/resumption and lifecycle-safe release.
+- [ ] Preserve relationship graphs through snapshot restore and branch joins.
+
+Implementation: 7619c4f; tests: 67d55e7, 356035e. Status remains IN_PROGRESS; mutable reborrow is still rejected and OIR remains gated.
+
+- Additional regression: two tracked shared-reference bindings receive distinct nonzero identities and their BorrowOrigin records identify the correct borrower. Test commit: 4d32fd6. CI remains pending.
+
+
+### SEM-005 CI regression correction — 2026-11-23
+
+- [x] Restore explicit rejection of `&mut parent.x` when the projection root is a mutable safe-reference binding.
+- [x] Keep `&mut *parent` rejection covered by the same negative test group.
+- [x] Verify all five CI jobs (Ubuntu, macOS, Windows, ASan/UBSan, Valgrind) on fix commit `4d00ef2` — workflow run `45085185651` succeeded.
+
+Root cause: mutable member/index borrows were falling through the generic lvalue path because only shared `TOKEN_BIT_AND` projections were specially handled. Fix commit: `4d00ef2`. First new run: `45085185651`; Ubuntu passed, remaining jobs were pending at documentation time. SEM-005 remains **IN_PROGRESS**; mutable reborrow remains unsupported and OIR remains gated.
+
+
+CI confirmation: run `45085185651` for fix commit `4d00ef2` completed successfully across all five jobs: Ubuntu, macOS, Windows, ASan/UBSan and Valgrind. Earlier red runs are historical failed attempts before this fix; they remain red in GitHub history and are not retroactively rewritten. New pushes should be evaluated independently.
+
+
+### SEM-005 — scoped mutable reborrow parent/child slice (2026-11-23)
+
+- [x] Register a mutable child origin with immediate parent identity and ultimate owner/path provenance.
+- [x] Suspend the parent by child identity while the child is active.
+- [x] Reject direct identifier and member/index access through a suspended parent, including rebinding.
+- [x] Resume the immediate parent when its child ends without releasing the ultimate owner reservation.
+- [x] Recursively release descendants before parent/root cleanup; support nested reverse-order resumption.
+- [x] Enable direct dereference and member/index mutable reborrow paths only through tracked parent-child registration.
+- [x] Add positive/negative tests for child writes, parent suspension/resumption, nested reborrows and parent rebinding.
+- [x] Verify workflow run 45090068185: Ubuntu, Windows, macOS, ASan/UBSan and Valgrind all passed; Ubuntu CTest 74/74, ASan/UBSan 74/74, Valgrind zero errors.
+- [ ] Add branch snapshot/restore/join tests for full relationship graphs and incompatible control-flow paths.
+- [ ] Add child-registration allocation-failure atomicity, early-exit/loop cleanup and dangling-origin tests.
+- [ ] Complete call argument, move/relocate, nested projection and overlapping/disjoint path regression matrix.
+
+Commits: implementation `f68585c`, `ee81654`, `4f44554`, `b3e1612`, `abd51da`; tests `0541025`, `f1a616f`; design `6dc3fa7`; plan `9eb151a`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — mutable borrow graph branch joins (2026-11-23)
+
+- [x] Preserve immediate parent identity and parent suspension identity through branch snapshot clone/restore.
+- [x] Require mutable origin sets to match exactly at if/els joins (owner, borrower, parent, kind and path); do not union divergent mutable graphs.
+- [x] Diagnose divergent mutable child projection paths at the control-flow join.
+- [x] Test equal parent/child relationships on both branches and rejection of differing field projections.
+- [x] Verify workflow run 45090600776: all five jobs passed; Ubuntu and ASan/UBSan 74/74; Valgrind zero errors.
+- [x] Extend graph-join tests to nested parent/child chains and verify post-join child writes plus reverse-order scope resumption.
+- [x] Test equal mutable parent/child graphs across select/default and scan/else joins.
+- [x] Test per-iteration child release, break cleanup, and rejection of a persistent mutable graph change at the loop back-edge.
+- [ ] Add allocation-failure atomicity tests for child registration and snapshot restoration.
+
+Implementation: `ceb70cc`; final tests: `6ae2372`; design: `26b4fcb`; plan: `63240df`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — nested graph-safe snapshot restoration (2026-11-23)
+
+- [x] Restore borrow graphs in two passes: release all current bindings, then install all snapshot clones.
+- [x] Validate restored parent → child and child → parent links, including the shared exclusive storage owner.
+- [x] Test root → child → grandchild across identical if/els paths, post-join grandchild mutation and reverse-order scope resumption.
+- [x] Verify workflow run 45090990756: Ubuntu, Windows, macOS, ASan/UBSan and Valgrind all passed; Ubuntu/ASan 74/74.
+- [ ] Add select/scan graph-join regressions.
+- [ ] Add loop back-edge and early-termination cleanup regressions.
+- [x] Sweep child-registration OOM sites and verify failed reborrow preserves the prior child origin and parent/owner reservations.
+- [x] Inject OOM across mutable borrow branch snapshot/restore allocations and require OOM status propagation.
+- [x] Check parent/child graph integrity after every injected snapshot OOM failure.
+- [ ] Assert failed snapshot clone/restore leaves the exact pre-restore relationship graph unchanged.
+
+Implementation: `e2cc0ae`; regression: `462f528`; design: `89d69ec`; plan: `c1e328d`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — select/scan and loop lifecycle (2026-11-23)
+
+- [x] Verify equal parent/child relations survive select/default joins and child writes remain valid afterward.
+- [x] Verify equal parent/child relations survive scan/else joins and child writes remain valid afterward.
+- [x] Verify nested loop-body child borrows are released on each iteration and parent access resumes after the loop.
+- [x] Verify break exits release child borrows before parent use.
+- [x] Reject outer mutable child relationship changes across loop back-edges.
+- [x] Verify workflow run 45091574297: all five jobs passed; Ubuntu/ASan 74/74; Valgrind zero errors.
+- [ ] Add allocation-failure atomicity tests for child registration and snapshot restore.
+- [x] Test nested member path composition, disjoint sibling access, and rejection of an overlapping mutable alias.
+- [x] Cover early cleanup via ret, break and continue while a mutable child is active.
+- [ ] Expand index/member combinations, dynamic indices, deeper projection overlap/disjointness, and dangling-origin lifecycle tests.
+
+Tests: `1ea2581`; design: `9fd8b4c`; plan: `d0b0570`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — mutable reborrow OOM atomicity (2026-11-23)
+
+- [x] Add a fixture that rebinds an existing mutable child from a spare owner to a parent reborrow.
+- [x] Inject failure at each Semantic allocation site in the fixture.
+- [x] Verify child metadata allocation failure preserves the previous child origin, leaves parent unsuspended, and retains both exclusive owner reservations.
+- [x] Propagate OOM status from mutable child metadata and direct borrow-origin allocation paths.
+- [x] Verify workflow run 45092219887: all five jobs passed; Ubuntu/ASan 74/74; Valgrind zero errors.
+- [ ] Add snapshot clone/restore OOM atomicity tests.
+- [ ] Expand early-return, projection overlap/disjointness, and dangling-origin lifecycle tests.
+
+Implementation: `731d773`, `a1a39ef`; fixture/CMake: `11bdcaf`, `0a3c6ca`, `8e56a75`; atomicity test: `acd599e`, `b9504e2`; design: `1f2959e`; plan: `a50e4e8`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — snapshot OOM propagation (2026-11-23)
+
+- [x] Add a mutable parent/child if/els snapshot fixture to the Semantic OOM fault-injection sweep.
+- [x] Require every injected Semantic allocation failure in that fixture to report `SEMANTIC_RESULT_OUT_OF_MEMORY`.
+- [x] Verify workflow run 45092521356: all five jobs passed; Ubuntu/ASan 74/74; Valgrind zero errors.
+- [ ] Verify exact graph-state atomicity when snapshot cloning/restoration fails partway through.
+
+Fixture: `875e910`; CMake: `a2d799f`; design: `17ac609`; plan: `0f44883`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — snapshot OOM graph integrity (2026-11-23)
+
+- [x] Keep reference Slots inspectable while injecting OOM through branch snapshot operations.
+- [x] Verify parent suspension ↔ child identity and child parent identity ↔ suspended parent after every failure.
+- [x] Verify child and parent retain the same exclusive storage owner; direct child origins do not leave a suspended parent.
+- [x] Verify workflow run 45092909275: all five jobs passed; Ubuntu/ASan 74/74; Valgrind zero errors.
+- [ ] Compare the full graph with the exact pre-restore snapshot after each failed clone/restore (rollback equivalence).
+
+Test: `fed89d5`; design: `53cee06`; plan: `5c581af`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — nested projection overlap/disjointness (2026-11-23)
+
+- [x] Compose parent path `outer.inner` with child path `.left`.
+- [x] Allow disjoint sibling access to `outer.other` while the child is active.
+- [x] Reject a second mutable borrow of overlapping `outer.inner.left`.
+- [x] Verify workflow run 45093228358: all five jobs passed; Ubuntu/ASan 74/74; Valgrind zero errors.
+- [ ] Extend to index/member mixtures, dynamic indices and deeper projection trees.
+
+Test: `922fade`; design: `55916fd`; plan: `d991d42`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — early termination cleanup (2026-11-23)
+
+- [x] Verify `ret` while child is active unwinds the child borrow.
+- [x] Verify `break` inside child scope releases the child before parent access.
+- [x] Verify `continue` inside child scope releases the child before the next iteration.
+- [x] Verify workflow run 45093659006: all five jobs passed; Ubuntu/ASan 74/74; Valgrind zero errors.
+- [ ] Extend to panic/defer and all supported nonlocal exit paths; add dangling-origin stress.
+
+Tests: `755ec7f`; design: `558a27e`; plan: `e0ff3fc`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — suspended parent transfer rejection (2026-11-23)
+
+- [x] Reject passing a suspended parent reference as an `&mut T` call argument.
+- [x] Reject relocating a suspended parent with `_>`.
+- [x] Verify workflow run 45093904144: all five jobs passed; Ubuntu/ASan 74/74; Valgrind zero errors.
+- [ ] Expand to callback/closure/thread capture and all call/transfer forms.
+
+Tests: `11c8302`; design: `503da37`; plan: `029eb6d`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — indexed parent-origin reborrow paths (2026-11-23)
+
+- [x] Reborrow a fixed-index parent origin through `&mut *parent`.
+- [x] Allow a disjoint fixed sibling index while the child is active.
+- [x] Reject an overlapping alias to the same fixed index.
+- [x] Treat a dynamic parent index as potentially overlapping a fixed index.
+- [x] Verify workflow run 45094328449: all five jobs passed; Ubuntu/ASan 74/74; Valgrind zero errors.
+- [ ] Extend to mixed member/index chains, array fields inside aggregates, deeper projection trees and dynamic-index combinations.
+
+Test: `689707c`; design: `9a9d427`; plan: `301efaf`. Status: **IN_PROGRESS**. OIR remains gated.
+
+
+### SEM-005 — mixed aggregate/index projection gap (2026-11-23)
+
+- [ ] Support and test mutable reborrow through an array member inside an aggregate (`container.items[0]`); current Semantic rejects array indexing on aggregate fields.
+- [x] Remove the unsupported fixture after CI exposed the current boundary; keep existing standalone array index tests intact.
+- [ ] Implement aggregate-member array indexing and mixed member/index path composition with positive, overlap, disjoint, and dynamic-index cases.
+
+Status: **IN_PROGRESS**. This is an implementation gap; syntax is not being changed. OIR remains gated.
+
+
+### SEM-005 — relocation destination consumption warning (2026-11-25)
+
+- [x] Track the original relocation AST node on the destination Slot and preserve it through relocation chains.
+- [x] Mark a relocated value as consumed only on a successful value read; assignment-target writes do not count as consumption.
+- [x] Warn when the destination leaves scope without being read.
+- [x] Warn when an unused relocated destination is overwritten before consumption.
+- [x] Keep warnings separate from Semantic errors: warning diagnostics do not increment `error_count`.
+- [x] Add regressions for unused destination warning, consumed destination without warning, and warning/error severity separation.
+- [x] Verify exact-head commit `9280def87b1ba463cd4317446982e0a1a4a108a4`, workflow run [45539357697](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/45539357697): all five jobs passed — Ubuntu, Windows, macOS, ASan/UBSan and Valgrind.
+- [x] Handler destination is introduced by Semantic at the `_>` site; later reads are tracked against the new owner. A destination never consumed before scope exit produces a warning (not an error). No pending-forward activation records or Parser/AST parenthesis metadata are required by the current contract.
+
+Status: **VERIFIED — narrow warning slice only**. SEM-005 and OIR remain gated.
+
+
+### Handler relocation — address ownership handoff (2026-11-25)
+
+Normative model clarified:
+- `(h) <- expression` creates a Handler and stores the content's address.
+- `(h) _> (hand)` creates the destination Handler at the relocation site and transfers ownership of the same address to it.
+- The data and physical address never move. `_>` is not a memory copy and does not create a second content instance.
+- After the handoff, the source Handler is invalid and cannot access the allocation through its old identity.
+- `(hand) -> process(hand)` uses the already-created Handler's content as the input to a function or block. `->` is not a second ownership transfer and does not create a Handler.
+- An actual duplicate is explicit: `copy` must be requested; neither `_>` nor `->` performs implicit copying.
+- Pending forward-activation records and branch/loop snapshot integration are not part of this model.
+
+Implementation slice committed and exact-head CI verified:
+- [x] Semantic creates a destination Slot when the relocation target identifier does not yet exist, using the source type.
+- [x] Existing allocation identity/base ownership metadata is handed to the destination Slot; the allocation storage itself is not copied.
+- [x] Existing source invalidation, alias/lifetime checks and unused-destination tracking remain in the relocation path.
+- [x] Added regressions for a newly-created destination and a relocation chain to another newly-created destination.
+- [x] Updated the normative Handler lifecycle text to remove deferred forward activation semantics.
+- [x] Keep Parser/AST unchanged for this slice; Semantic resolves the destination identifier and tracks its subsequent use.
+- [x] Existing relocation tests cover source invalidation, destination type compatibility, active allocation identity transfer, base-handle restrictions, lifetime depth and alias escape checks.
+- [x] Add new-destination and chained-destination regressions; both are included in the verified exact-head run.
+- [x] Exact-head workflow run [45547753194](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/45547753194) passed all five jobs: Ubuntu, Windows, macOS, ASan/UBSan and Valgrind.
+
+Commits:
+- Semantic implementation: `bf839ad5418d3da3a1aee5255c44bd5f9d7404ae`
+- Semantic regressions: `7cc1fc997c087bbb9d0a24a993ac8e86b1019cf7`
+- Initial syntax clarification: `623b09f1fdc1b08741d286805168c67769cc0088`
+- Removal of obsolete forward-activation text: `3548c717677faa135a5f8e763ff58f90a9071b3d`
+
+Status: **VERIFIED — Handler relocation slice**. This does not close the remaining SEM-005 pointer/reference/lifetime audit; OIR remains gated.
+
+
+### SEM-005 — Borrow snapshot and returned-reference OOM safety (2026-11-25)
+
+- Borrow-origin snapshot capture/restore and branch merge prepare cloned state before publishing it. Allocation failures set `SEMANTIC_RESULT_OUT_OF_MEMORY`; partial borrow-graph replacement is avoided.
+- Returned-reference origin analysis now uses the SemanticContext allocator for alias records and copied borrow paths. Lvalue projection-path construction and temporary call-borrow tracking also use the controlled allocator and report OOM explicitly.
+- Added deterministic allocation-failure injection regressions for branch borrow snapshots (including member projections and call temporaries) and returned-reference alias-origin analysis.
+- Exact-head commit `e6982ba55706beef08d0c3231b28efb357f94951`, workflow run [45556265200](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/45556265200): all five jobs passed — Ubuntu, Windows, macOS, ASan/UBSan and Valgrind.
+- This closes the snapshot/borrow-metadata OOM verification slice only. SEM-005 remains open for the remaining pointer provenance and interprocedural escape/effect audit; OIR remains gated.
+
+
+### SEM-005 — Allocation-handle storage, thread capture and free-through-reference audit (2026-11-25)
+
+- Allocation-derived `area`/`zone` identities are now detected recursively through array/tuple/struct initializer expressions and pointer casts. Where per-field/per-element provenance is not represented, Semantic rejects storing those handles in aggregate/container fields, arrays, tuples, Maps, Vecs and `any`, rather than assigning the containing allocation's identity to the nested value.
+- Direct assignments into aggregate/container bindings and member/index/pointer storage targets are checked after RHS semantic analysis, so the provenance is available before the storage decision.
+- Thread-block `copy(...)` capture rejects safe references and allocation-backed handles: copying the handle value alone does not extend or transfer the backing allocation lifetime. Ordinary value captures remain supported and deduplicated.
+- Corrected the `free(*p)` regression narrowly: release is allowed through the sole shared reference to the allocation-handle variable itself; another live alias/reborrow still blocks release. Added a paired negative test for the extra alias case.
+- Earlier CI failure: run [45560964429](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/45560964429), test `semantic_checks_valid_and_undefined_symbols`, showed the valid `free(*p)` case was rejected because the handle-variable borrow was counted as a borrow of the allocated region. Fixed without weakening the general active-borrow gate.
+- Exact-head commit `2abeaedd551d33ed82c9b4ac218cf8bd8e2e4a6b`, run [45574152654](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/45574152654): all five jobs passed — Ubuntu, Windows, macOS, ASan/UBSan and Valgrind.
+- Status: this pointer/handle storage and thread-capture slice is VERIFIED. SEM-005 remains IN_PROGRESS pending the remaining pointer expression/projection audit, interprocedural handle escape/effect contracts, control-flow lifetime joins and diagnostic coverage. OIR remains gated.
+
+### SEM-005 — Explicit allocation release and scope-exit leak diagnostics (2026-11-26)
+
+- Added the ownership-oriented intrinsic spelling `release(addr(value))`; it shares the existing `AST_FREE` semantic path. Legacy `free(value)` remains supported.
+- Release requires a tracked allocation base address. Interior/offset and untracked addresses are rejected; releasing an allocation invalidates all aliases carrying its identity.
+- A normal lexical scope close now diagnoses active allocations owned by that scope instead of silently treating scope exit as an implicit release.
+- `?;` releases allocations owned by the current scope. The block-closing `}?;` form explicitly closes the immediately preceding block's allocations without releasing outer-scope owners.
+- Added regressions for normal/nested local-scope leaks, both halt forms, pointer-cast release, interior/untracked addresses and alias invalidation. Global allocation completion is intentionally deferred to the interprocedural function-effect/call-graph audit; a declaration-only pass cannot safely infer that a function body executes.
+- Existing fixtures were adjusted to explicitly close allocations where the test was not intended to exercise a leak.
+- Implementation commits: `8ad9d720` (release token), `8eafc62b` (local-scope lifetime diagnostics). Regression/documentation commits include `96bbb01f`, `9558ab63`, `8930bd8f`, `79e966d0`.
+- Draft CI validation PR: [#4](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/pull/4). No workflow run/status has been reported for the current head yet.
+- Global allocations are not yet diagnosed at program end: the function body is analyzed as a declaration, so applying its effects requires the existing interprocedural summary/call-flow model rather than assuming that `main` executes. This remains open.
+- Status: **IN_PROGRESS — NOT VERIFIED**. Do not mark SEM-005 complete; return-path and control-flow join audits, interprocedural effects and exact-head CI remain open. OIR remains gated.
+
+### SEM-005 — Path-sensitive allocation liveness and return edges (2026-11-26)
+
+- Extended allocation snapshots with a maybe-released state. Branch joins now retain the union of allocation identities instead of dropping an identity released on only one path.
+- A maybe-released allocation is not considered definitely live: reads/dereferences and a second release are rejected, while scope exit still diagnoses the path on which ownership remains live.
+- `ret` now checks all allocations owned by the current function before discarding that return path's state. A later statement cannot retroactively close the return edge.
+- Added regressions for release on one versus all branches, release after a path-dependent release, and cleanup after `ret`.
+- Commits: `6537b5c4` (allocation state), `5ef44ddf` (branch merge), `247a88bb` (terminal branch state), `86649154` (return edge), `ac1ab0c1` (reject maybe-live release), `e1898237` (break/continue path merge); tests `158b5402`, `46364374`, `45e8a134`, `678ab7ab`, `0a009f09` (expanded OOM sweep), `71b44c9c` (conditional break).
+- Exact-head CI is still unavailable: draft validation PR [#4](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/pull/4) currently reports no workflow run/status for its head.
+- Status: **IN_PROGRESS — NOT VERIFIED**. Full loop back-edge/break/continue state validation, global interprocedural effect closure, remaining return/branch joins and exact-head CI remain open. OIR remains gated.
+
+
+### SEM-005 — Allocation control-flow model correction (2026-11-26)
+
+- Design correction: the current `may_be_released` flag is not the intended final semantic model. A runtime condition selects one concrete branch; a `free()` executed on that path is a definite release on that path, never a probabilistic or ambiguous release.
+- The Semantic analyzer must preserve distinct feasible allocation states across control-flow alternatives. At a branch join, it must retain the alternative states (including path-specific released/live states) rather than collapsing them into a single maybe-live allocation record.
+- A later operation is valid only if it is valid in every feasible incoming state. If every branch releases an allocation, all joined states are released. If one branch releases and another does not, the states remain distinct; subsequent use/release must be checked against each path, and scope-exit diagnostics must identify the still-live path.
+- Different statements and side effects inside the branches do not alter this rule. Both branches may release the same allocation after performing different work; each branch's own state is authoritative.
+- This supersedes the preceding checkpoint's `may_be_released` representation as a design decision. Existing tests that merely expect a blanket rejection after a one-sided release must be revisited and rewritten to assert path-by-path behavior and correct diagnostics.
+- Implementation is not yet changed by this design note. SEM-005 remains **IN_PROGRESS — NOT VERIFIED**; OIR remains gated. Next implementation unit: introduce explicit allocation-state alternatives in Semantic snapshots and propagate them through if/elsif, loop back-edge, break/continue, return and interprocedural function-effect summaries.
+
+
+#### Implementation checkpoint — feasible allocation path states (2026-11-26)
+
+- Replaced the single merged allocation list and its `may_be_released` flag with `AllocationPathState`: each list node owns an independent set of live allocation identities.
+- Snapshot capture/restore now clones the complete set of feasible allocation paths. Branch merge appends distinct path states instead of combining allocation records; identical allocation states are deduplicated.
+- Allocation release validates every feasible incoming path before mutating any path. A handle is considered definitely live only when its identity exists on every feasible path.
+- Scope and function exit checks inspect each path and report an allocation that remains live on any feasible path.
+- Corrected the implicit false arm of an `if` without `els`: it now restores the pre-branch allocation state before joining, rather than accidentally inheriting the true arm's release.
+- Added regression fixtures for both branches releasing the same allocation despite different surrounding work, one-sided release followed by access, and one-sided release leaving a scope leak.
+- **Not yet verified:** no successful build or CI result is available for these commits. Loop fixed-point/iteration behavior and interprocedural function allocation-effect alternatives still require dedicated path-sensitive treatment. SEM-005 remains IN_PROGRESS; OIR remains gated.
+
+
+## SEM-009 — Success-flow ownership transfer checkpoint (2026-11-30)
+
+- `AST_NEXUS_PIPE` with `TOKEN_PIPE` (`->`) validates the complete source expression, target call and attached processing block before changing ownership.
+- A single identifier source transfers only after the whole flow is valid. Flat tuple sources such as `(left, right) -> consume(left, right)` are validated as a complete set: every item must be a distinct, available identifier-backed variable. A second pass marks all sources moved together.
+- Empty tuples, duplicate names, non-identifier members, already-moved/unavailable sources and target/signature failures reject the flow without partially consuming earlier tuple members.
+- Regression cases cover valid two-source transfer, use-after-transfer, duplicate and non-identifier sources, and a failed target followed by reads of both original sources.
+- Ordinary local values and `<-` captures are both valid sources; this preserves the normative `(value) -> consume(value)` form. No special Handler-only type restriction was added.
+- Branch-join regressions: a source moved in one branch remains readable in the alternative branch, but post-join use is rejected conservatively.
+- **Not verified yet:** exact-head CI/build is pending for the atomic tuple increment. Nested tuples/computed sources, forward target binding across lexical scopes, `<<`/`>>` effects, Halt cleanup integration and interprocedural ownership contracts remain open.
+
+- SEM-009 Halt cleanup checkpoint: `?;` and `}?;` now release allocations across the complete current function frame; named thread payload cleanup is isolated from the declaring function. Regression tests cover nested scopes and caller-resource preservation. Exact-head cross-platform CI is pending.
+
+
+### SEM-009 — Zone/Area read-write operators (2026-11-30)
+
+- Added Semantic checks for `source << zone_or_area` (read into a writable target) and `source >> zone_or_area` (write the source value into the handle).
+- The right operand must be an `area` or `zone` handle. The left operand of `<<` must be an identifier, member access, or index access.
+- These operations do not transfer handle ownership. Runtime-level atomic copy/rollback is not yet guaranteed; data layout, transfer size/capacity and synchronization remain runtime/backend contract work.
+- Regression tests added; exact-head CI pending.
+
+
+### Dil sözleşmesi düzeltmesi — `m:` MUST (2026-12-01)
+
+- `m:` kullanıcı kararıyla "must" / zorunluluk bildirimi anlamındadır; immutable değer değildir.
+- Hedef kullanım: bağlılıkla gelen dosya/kaynak varlığı ve değişkenin gösterdiği zorunlu verinin mevcutluğunu doğrulamak.
+- `use` modül import/dependency graph sorumluluğunu korur; `m:` genel required resource/data kontrolüdür.
+- Mevcut AST/Semantic/OIR kodu `m:` önekini immutable value olarak yorumluyor. LANG-MUST-001 kapsamında kontrollü AST/OIR migration gereklidir; bu özellik henüz uygulanmış değildir.
+
+
+### SEM-009-F05 — owning allocation handoff checkpoint (2026-12-01)
+
+- Added callee-frame symbolic allocation identities for typed area/zone parameters. These identities are separate from the caller snapshot and are checked on both explicit return and normal fallthrough.
+- -> may pass an allocation-backed source only as the exact, single direct argument to a body-bearing function's typed area/zone parameter. Ordinary calls, any, extern, variadic and nested-call paths remain rejected.
+- A successful handoff removes the allocation from all caller feasible paths without recording a free; the old source binding becomes moved. Failed validation preserves caller ownership.
+- Added tests for area/zone, nested function forwarding, missing cleanup, caller use-after-transfer, normal-call rejection, any/extern, and nested-call rejection.
+- Latest code checkpoint bdb3d7681e6719f8e0f8ca42d7442f95034f0151; exact-head CI run [46585738217](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46585738217) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. This verifies the F05 implementation slice only; SEM-009 remains IN_PROGRESS.
+
+
+### SEM-009-F05 — Area/Zone memory-domain correction (2026-12-01)
+
+- `area` and `zone` are allocation memory-domain requests, not general source data types. `value!area` / `value!zone` are owning-parameter annotations only.
+- `area(size)` requests dynamic allocation with a local/processor-near placement preference; actual placement remains subject to CPU, OS, allocator and runtime policy. No cache/NUMA/physical locality guarantee is made.
+- `zone(size)` explicitly requests shared memory. Its real backend/runtime ABI, target support matrix, synchronization, view, lock, process-sharing and memory-order behavior are deferred. Unsupported targets must fail explicitly rather than silently use private area memory.
+- Active allocation records now carry a separate memory-domain field. Snapshots, loop path construction and path equality preserve it. Owning `->` handoff rejects area/zone mismatches before moving caller ownership.
+- Tests cover both mismatch directions and reject area/zone in ordinary type positions. Same-domain owning parameter release/forwarding regressions remain passing.
+- Exact code head: `c12bef25ab9b873f14820a6c061f2732fbc064ce`; CI [46601177253](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46601177253) passed 5/5 (Windows, Ubuntu, macOS, ASan/UBSan, Valgrind).
+- F05 is not closed until independent adversarial review is recorded. SEM-009 remains IN_PROGRESS.
+
+
+### F05 coordinator review findings — 2026-12-01
+
+- value!area / value!zone için explicit ! zorunluluğu eklendi; soft :area / :zone negatif testleri var.
+- SemanticResult artık area / zone primitive type kayıtları üretmiyor; dedicated result regression eklendi.
+- ActiveAllocation memory-domain alanı mevcut alan offset'lerini korumak için next sonuna eklendi.
+- Parameter AST eşlemesi ownership gate öncesine taşındı; aynı-domain handoff pozitif testleri geçiyor.
+- Domain metadata path clone/equality boyunca korunuyor; cross-domain handoff reddediliyor.
+- Bu, koordinatörün adversarial kontrol kaydıdır; bağımsız reviewer onayı değildir. Bağımsız inceleme hâlâ açık.
+- Kod head 488eb6e1cf512c94f39f49e203cd165bd464b9ee; CI [46602382785](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46602382785) 5/5 başarılı.
+
+
+### SemanticResult / OIR memory-domain handoff
+
+- SemanticResult annotation bits 2/3 now identify AREA/ZONE requests; mutually exclusive, not source data types. `resolved_type_id` may remain zero.
+- OIR SEMANTIC_AST schema 1.5 carries the flags; codecs validate them, and artifact readers reject them in schemas 1.0–1.4.
+- Writer transports flags unchanged. This is a narrow interface compatibility extension, not completion of the OIR stage.
+- Actual AREA placement and ZONE shared-memory runtime support remain deferred to target/backend contracts.
+
+
+- SemanticResult → OIR SEMANTIC_AST schema 1.5 memory-domain annotation handoff exact code head e42c4dabb24788a6aab1e8d33b0335227f3df670; CI [46604593142](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46604593142) 5/5 passed.
+
+
+### F05 domain path follow-up — exact-head verification
+
+- Unknown domain metadata on any feasible allocation path is treated as ambiguous; loop/path intersections compare the domain as part of allocation identity state.
+- Added positive coverage for zone-to-zone forwarding, area handoff after relocation, and area handoff after a control-flow branch merge.
+- Added negative coverage for area/zone in general return and Struct field type positions.
+- Code head `0d852e4bcf755282aa1189bc617eb7360074454b`; CI [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693) passed 5/5.
+- This is coordinator verification only; independent adversarial review remains open. SEM-009 remains IN_PROGRESS.
+
+
+## Güncel Semantic checkpoint — 2026-12-15 (SEM-012)
+
+- **SEM-012: VERIFIED** for diagnostic input integrity and Semantic collector-rejection propagation. Exact source/test head `8a25dcfaaae6738c5ce785fb3a4a86584fee4f31`; CI [49405546330](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49405546330) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- Invalid collector input is sticky and blocks output; Semantic surfaces rejected appends as `INVALID_DATA`, `LIMIT_EXCEEDED` or `OUT_OF_MEMORY`.
+- **SEM-013 — Semantic AST/result artifact integrity** is next. SEM-013–SEM-014 and the overall Semantic release gate remain open; OIR and Codegen remain gated.
+
+
+## Güncel Semantic checkpoint — 2026-12-15 (SEM-013)
+
+- **SEM-013: IN_PROGRESS.** Existing SemanticResult finalization and OIR SEMANTIC_AST reader already validate most model and artifact cross-references. A focused guard now rejects inconsistent in-memory table pointers/count/capacity before dereference.
+- Regression tests cover null scope/type table storage and count-over-capacity. Exact code/test head `e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`; CI [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289) is pending. SEM-013 is not yet VERIFIED; SEM-014 and the Semantic release gate remain open.
+
+
+## Güncel Semantic checkpoint — 2026-12-15 (SEMANTIC RELEASE GATE VERIFIED)
+
+- **SEM-013: VERIFIED.** `semantic_result_finalize()` rejects inconsistent table pointers/count/capacity before dereference. Existing OIR SEMANTIC_AST reader validates schema, AST graph/field schema and semantic cross-table references. Regression coverage includes null scope/type storage and count-over-capacity. Exact source/test head `e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`; CI [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289) passed all five jobs.
+- **SEM-014: VERIFIED.** Final exact branch head `dba17bdc0eb58f9f3e035f38d85970701fa9d0aa`; CI [49411395928](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49411395928) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
+- **Semantic release gate: CLOSED.** Jump CFG predecessor-edge validation, lexical-scope entry/exit legality and jump lifetime cleanup remain assigned to OIR/MR-OIR-016.
+- **Next task:** reorganize `main` using `PROPOSED_LAYOUT.md`; leave `NFS Docs/` unchanged; archive only confirmed obsolete/duplicate/build material under `temp/`; then synchronize development work into the reorganized main branch. OIR implementation is intentionally deferred until this is complete.
