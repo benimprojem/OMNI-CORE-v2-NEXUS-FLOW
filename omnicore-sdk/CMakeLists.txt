@@ -750,6 +750,7 @@ target_include_directories(occ_codegen PRIVATE
     "${C_SOURCE_DIR}"
     "${C_PARSER_DIR}"
     "${C_CODEGEN_DIR}"
+    "${C_TARGET_DIR}"
 )
 
 target_compile_definitions(occ_codegen PRIVATE
