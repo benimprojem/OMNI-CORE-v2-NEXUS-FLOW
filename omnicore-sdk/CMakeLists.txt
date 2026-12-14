@@ -25,7 +25,7 @@ if(OCC_ENABLE_SANITIZERS)
     add_link_options(-fsanitize=address,undefined)
 endif()
 
-set(C_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/c")
+set(C_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(C_PARSER_DIR "${C_SOURCE_DIR}/parser")
 set(C_CODEGEN_DIR "${C_SOURCE_DIR}/codegen")
 set(C_TARGET_DIR "${C_SOURCE_DIR}/target")
@@ -754,7 +754,7 @@ target_compile_definitions(occ_codegen PRIVATE
 target_link_libraries(occ_codegen PRIVATE occ_frontend)
 
 add_executable(occ
-    "${C_SOURCE_DIR}/main.c"
+    "${C_SOURCE_DIR}/driver/main.c"
     "${C_CODEGEN_DIR}/target_parser.c"
 )
 
