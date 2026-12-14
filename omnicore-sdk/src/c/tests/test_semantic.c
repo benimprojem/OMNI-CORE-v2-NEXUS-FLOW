@@ -88,6 +88,45 @@ static int check_semantic_diagnostic_rejection_fails_closed(void) {
     return ok;
 }
 
+static int check_semantic_diagnostic_span_forwarding(void) {
+    const char* source = "f:main() { v:value = missing; }";
+    const char* token = strstr(source, "missing");
+    ParserContext* parser;
+    OccDiagnosticCollector diagnostics;
+    SemanticContext semantic;
+    OccDiagnosticView view;
+    int ok;
+    if (!token) return 0;
+    parser = parser_init_source("semantic-diagnostic-span.nxf",
+        (const uint8_t*)source, strlen(source));
+    if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
+        if (parser) parser_destroy(parser);
+        return 0;
+    }
+    occ_diagnostics_init(&diagnostics);
+    semantic_init(&semantic, "semantic-diagnostic-span.nxf", NULL);
+    semantic_attach_diagnostics(&semantic, &diagnostics, OCC_STAGE_SEMANTIC);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    ok = semantic.error_count == 1 && occ_diagnostics_count(&diagnostics) == 1u &&
+        occ_diagnostics_get(&diagnostics, 0u, &view) &&
+        view.record->code == (uint32_t)semantic.error_head->code &&
+        view.record->stage_id == OCC_STAGE_SEMANTIC &&
+        view.record->severity == OCC_DIAG_ERROR && view.record->span.has_location &&
+        view.record->span.start_offset == (uint64_t)(token - source) &&
+        view.record->span.end_offset == (uint64_t)(token - source) + strlen("missing") &&
+        view.record->span.start_line == 1u &&
+        view.record->span.start_column == (uint32_t)(token - source) + 1u;
+    if (!ok) {
+        fprintf(stderr,
+            "Semantic diagnostic span forwarding mismatch: errors=%d records=%zu\\n",
+            semantic.error_count, occ_diagnostics_count(&diagnostics));
+    }
+    semantic_destroy(&semantic);
+    occ_diagnostics_destroy(&diagnostics);
+    parser_destroy(parser);
+    return ok;
+}
+
 static int check_source_warning_expectation(
     const char* source, int expect_warning
 ) {
@@ -8374,6 +8413,10 @@ int main(int argc, char** argv) {
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
+    if (!check_semantic_diagnostic_span_forwarding()) {
+        fprintf(stderr, "Semantic diagnostic source-span forwarding checks failed.\\n");
+        return 1;
+    }
     if (!check_semantic_diagnostic_rejection_fails_closed()) {
         fprintf(stderr, "Semantic diagnostic rejection fail-closed checks failed.\\n");
         return 1;
