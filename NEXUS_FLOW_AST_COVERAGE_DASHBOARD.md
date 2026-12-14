@@ -1680,3 +1680,10 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - Added negative coverage for area/zone in general return and Struct field type positions.
 - Code head `0d852e4bcf755282aa1189bc617eb7360074454b`; CI [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693) passed 5/5.
 - This is coordinator verification only; independent adversarial review remains open. SEM-009 remains IN_PROGRESS.
+
+
+## Güncel Semantic checkpoint — 2026-12-15 (SEM-012)
+
+- **SEM-012: VERIFIED** for diagnostic input integrity and Semantic collector-rejection propagation. Exact source/test head `8a25dcfaaae6738c5ce785fb3a4a86584fee4f31`; CI [49405546330](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49405546330) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- Invalid collector input is sticky and blocks output; Semantic surfaces rejected appends as `INVALID_DATA`, `LIMIT_EXCEEDED` or `OUT_OF_MEMORY`.
+- **SEM-013 — Semantic AST/result artifact integrity** is next. SEM-013–SEM-014 and the overall Semantic release gate remain open; OIR and Codegen remain gated.
