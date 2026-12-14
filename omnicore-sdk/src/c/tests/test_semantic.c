@@ -8289,10 +8289,62 @@ static int check_semantic_context_fork_isolation(void) {
 }
 
 
+
+static int check_nexus_catch_error_binding_scope(void) {
+    static const struct {
+        const char* source;
+        int expect_error;
+    } cases[] = {
+        {
+            "f:main() { 1 ?-> (e) { echo(e); }; }",
+            0
+        },
+        {
+            "f:main() { 1 ?-> (e) { echo(e); }; echo(e); }",
+            1
+        },
+        {
+            "f:main() { v:e!i32 = 7; 1 ?-> (e) { echo(e); }; echo(e); }",
+            0
+        }
+    };
+    size_t i;
+    for (i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        ParserContext* parser = parser_init_source(
+            "semantic-nexus-catch-error-binding.nxf",
+            (const uint8_t*)cases[i].source, strlen(cases[i].source));
+        SemanticContext semantic;
+        int ok;
+        if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
+            if (parser) parser_destroy(parser);
+            fprintf(stderr, "Nexus catch binding parser failed: case=%zu\\n", i);
+            return 0;
+        }
+        semantic_init(&semantic, "semantic-nexus-catch-error-binding.nxf", NULL);
+        semantic_check(&semantic, (ASTNode*)parser->ast_root);
+        ok = cases[i].expect_error
+            ? semantic.error_count > 0
+            : semantic.error_count == 0;
+        if (!ok) {
+            fprintf(stderr,
+                "Nexus catch binding scope mismatch: case=%zu expected_error=%d actual_errors=%d\\n",
+                i, cases[i].expect_error, semantic.error_count);
+        }
+        semantic_destroy(&semantic);
+        parser_destroy(parser);
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
 int main(int argc, char** argv) {
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
+    if (!check_nexus_catch_error_binding_scope()) {
+        fprintf(stderr, "Nexus catch error binding scope checks failed.\\n");
+        return 1;
+    }
     if (!check_semantic_context_fork_restores_ast_annotations()) {
         fprintf(stderr, "SemanticContext fork AST restoration checks failed.\n");
         return 1;
