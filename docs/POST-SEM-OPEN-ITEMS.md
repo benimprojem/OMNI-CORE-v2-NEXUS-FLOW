@@ -7,7 +7,8 @@
 - **SEM-008:** VERIFIED for the supported Semantic subset. First-class callable lambda values, ownership capture and runtime closure lowering remain explicitly deferred; do not reopen the verified subset unless a new contract is scheduled.
 - **SEM-009:** VERIFIED/CLOSED for the supported static Semantic contract by coordinator final acceptance on 2026-12-06. Exact latest plan/register CI [47606668840](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47606668840) passed all five jobs. No independent reviewer sign-off was available; this process limitation is explicitly recorded and is not misrepresented as independent review. Deferred runtime/ABI topics below remain open.
 - **SEM-010:** VERIFIED for the current C Semantic contract on 2026-12-10. Exact source/test head `1f0d629e2aefd94d63c23e410b51b83a75a519d1`; CI [48482008645](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48482008645) passed all five jobs. No further select/scan/control-transfer permutations are planned absent a reproduced defect.
-- **SEM-011–SEM-014:** remain the planned Semantic completion/release sequence. The `?->` catch error binding remains explicitly assigned to SEM-011. Jump CFG edge/scope/lifetime legality remains assigned to OIR/MR-OIR-016.
+- **SEM-011:** VERIFIED on 2026-12-15 for the `?-> (e)` catch-local binding contract; exact source/test head `1061a6785a646e9a51a4fd53167fa7afc38dd30a`, CI [49376883255](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49376883255), attempt 2 passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. The error payload remains `any` pending a normative payload-type contract.
+- **SEM-012–SEM-014:** remain open in sequence. Jump CFG edge/scope/lifetime legality remains assigned to OIR/MR-OIR-016.
 
 ## Identified gaps — defer detailed design
 
@@ -34,7 +35,7 @@
 16. **SEM-014:** clean cross-platform integration/release gate and exact-head CI.
 17. **OIR sequence:** remains gated until Semantic packages are verified or explicitly deferred by design. After SEM-014, prioritize OIR specification/validation and Verifier/integration work according to the architecture roadmap; do not jump to Codegen ahead of those gates.
 
-18. **Nexus Flow catch error binding (`?->`):** `NEXUS-FLOW-REFERENCE.md` §26.4 defines `(e)` as the error binding available inside the catch block. The current `AST_NEXUS_FLOW` Semantic path analyzes the right-hand `e` identifier as an ordinary expression and reports it as undefined. Reconcile the implementation with the normative binding/scope contract in the SEM-011 audit; add positive/negative scope and shadowing tests. Do not treat parser acceptance as Semantic support.
+18. **Nexus Flow catch error binding (`?->`): VERIFIED — 2026-12-15.** `NEXUS-FLOW-REFERENCE.md` §26.4 defines `(e)` as the error binding available inside the catch block. Semantic now creates a catch-local `e` binding (`any` pending a concrete error payload contract), annotates it, and removes it at catch exit. Tests cover in-block use, no leakage, and outer-name visibility after catch. Exact-head CI #6526 attempt 2 passed all five jobs. See `docs/SEM-011-CATCH-BINDING.md`.
 
 ## Post-SEM priority rule
 
