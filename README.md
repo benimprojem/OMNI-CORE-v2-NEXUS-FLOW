@@ -95,15 +95,11 @@ The Multi-Rule Engine specifications also define barrier aggregation, trigger co
 
 The `docs/` tree is the canonical engineering reference. SDK guides explain usage and link back to the specifications instead of maintaining competing copies.
 
-## Build scripts and implementation caution
+## Build system and implementation caution
 
-The SDK currently contains separate Windows batch scripts for the OCC executable, parser DLL and Analyzer DLL:
+The old C++ build entry points and their source files have been retained under `temp/legacy-cpp/`; historical DLL/EXE/library/OIR/assembly outputs are under `temp/build-artifacts/`. They are archival material and are not active build inputs.
 
-- `omnicore-sdk/build_occ.bat`
-- `omnicore-sdk/parser_build.bat`
-- `omnicore-sdk/analyzer_build.bat`
-
-These are component-level build entry points, not a declaration that a complete, unified end-to-end compiler build is available. Check each script and the implementation-status documents before relying on a particular stage.
+The canonical compiler implementation is C-only. `omnicore-sdk/CMakeLists.txt` is configured for the `omnicore-sdk/src/c/` source root, which will be synchronized from the development branch after the `main` folder reorganization. Until that source tree is present, this `main` snapshot is not yet a complete C compiler checkout. Archived binaries must not be treated as current build results.
 
 ## License
 

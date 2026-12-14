@@ -120,7 +120,7 @@ Bu modül ayrımı henüz uygulanmadı. Mevcut src/c/parser/ içinde lexer, pars
 
 ## Doğrulama kontrol listesi
 
-Aşağıdaki tamamlanma işaretleri geliştirme dalında daha önce doğrulanan taşıma/build adımlarını ifade eder; `main` dalının düzenlendiği anlamına gelmez. Main taşıması ayrıca doğrulanacaktır.
+Bu liste `main` dalındaki fiziksel düzenleme durumunu gösterir.
 
 - [x] C kaynak kökü src/c/ konumuna taşındı ve CMake yolu güncellendi.
 - [x] C-only çalışma alanı temizliği yapıldı; C dışı compiler kaynakları ve arşivleri bu daldan kaldırıldı.
@@ -128,7 +128,14 @@ Aşağıdaki tamamlanma işaretleri geliştirme dalında daha önce doğrulanan 
 - [x] Aynı belge kopyaları içerik SHA değerleriyle tespit edilip arşivlendi.
 - [x] Windows, Linux ve macOS temiz checkout build/test doğrulandı; üçünde de 10/10 CTest geçti.
 - [x] Valgrind CI işi definite/indirect leak denetimiyle doğrulandı; 10/10 test geçti.
-- [ ] C modüllerinin ayrı klasörlere bölünmesi sonraki aşamada yapılmalı.
+- [x] Eski C++ kaynakları, bunları derleyen eski `.bat` betikleri ve C++ test dosyası `temp/legacy-cpp/` altına taşındı.
+- [x] Tarihli `src - c - 28-01-26/` C snapshot'ı etkin kaynak ağacından çıkarılıp `temp/legacy-c-snapshot/` altına taşındı.
+- [x] Tarihsel DLL/EXE/A/OBJ/OIR/ASM çıktıları `temp/build-artifacts/` altına taşındı.
+- [x] Eski `stdlib/` ve `dpslib/` yolları `temp/legacy-stdlib/` ve `temp/legacy-dependencies/` altında korundu.
+- [x] `NFS Docs/` içeriğinin SHA değeri taşıma öncesi ve sonrası aynı kaldı.
+- [ ] Geliştirme dalındaki kanonik `omnicore-sdk/src/c/` kaynak ağacını main'e eşitle ve CMake/CTest doğrulamasını çalıştır.
+- [ ] Kök `docs/` ile `omnicore-sdk/docs/` bağlantılarını ve göreli linkleri taşıma/senkronizasyon sonrası doğrula.
+- [ ] C modüllerinin `occ/`, `lexer/`, `parser/`, `semantic/`, `ir/`, `optimizer/`, `codegen/` ve `support/` olarak fiziksel ayrımını CMake/include geçişiyle birlikte yap.
 
 ## Target descriptor alanları
 
