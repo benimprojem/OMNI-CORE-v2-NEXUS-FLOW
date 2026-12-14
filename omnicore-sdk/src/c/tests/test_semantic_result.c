@@ -312,6 +312,45 @@ int main(void) {
         semantic_result_destroy(&group_result);
     }
 
+    /* Finalization rejects inconsistent public table storage without dereferencing it. */
+    {
+        SemanticResult malformed;
+        SemanticResultScope* saved_scopes;
+        uint32_t saved_scope_capacity;
+        assert(semantic_result_init(&malformed) == SEMANTIC_RESULT_OK);
+        saved_scopes = malformed.scopes;
+        saved_scope_capacity = malformed.scope_capacity;
+        malformed.scopes = NULL;
+        assert(semantic_result_finalize(&malformed, 1u) ==
+            SEMANTIC_RESULT_INVALID_DATA);
+        malformed.scopes = saved_scopes;
+        malformed.scope_capacity = saved_scope_capacity;
+        malformed.type_count = 1u;
+        malformed.type_capacity = 1u;
+        malformed.types = NULL;
+        assert(semantic_result_finalize(&malformed, 1u) ==
+            SEMANTIC_RESULT_INVALID_DATA);
+        malformed.type_count = 0u;
+        malformed.type_capacity = 0u;
+        assert(semantic_result_finalize(&malformed, 1u) ==
+            SEMANTIC_RESULT_OK);
+        semantic_result_destroy(&malformed);
+    }
+
+    {
+        SemanticResult malformed;
+        uint32_t saved_scope_count;
+        assert(semantic_result_init(&malformed) == SEMANTIC_RESULT_OK);
+        saved_scope_count = malformed.scope_count;
+        malformed.scope_count = malformed.scope_capacity + 1u;
+        assert(semantic_result_finalize(&malformed, 1u) ==
+            SEMANTIC_RESULT_INVALID_DATA);
+        malformed.scope_count = saved_scope_count;
+        assert(semantic_result_finalize(&malformed, 1u) ==
+            SEMANTIC_RESULT_OK);
+        semantic_result_destroy(&malformed);
+    }
+
     puts("Persistent semantic result model tests passed.");
     return 0;
 }
