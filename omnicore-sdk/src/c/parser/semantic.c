@@ -640,14 +640,17 @@ static void report_issue(SemanticContext* ctx, ASTNode* node, ErrorCode code, co
         input.message_length = strlen(input.message);
         input.hint = hint ? hint : suggestion;
         input.hint_length = input.hint ? strlen(input.hint) : 0u;
-        if (!occ_diagnostics_add(ctx->diagnostics, &input) &&
-            ctx->result_status == SEMANTIC_RESULT_OK) {
-            if (ctx->diagnostics->allocation_failed)
-                ctx->result_status = SEMANTIC_RESULT_OUT_OF_MEMORY;
-            else if (ctx->diagnostics->limit_exceeded)
-                ctx->result_status = SEMANTIC_RESULT_LIMIT_EXCEEDED;
-            else
-                ctx->result_status = SEMANTIC_RESULT_INVALID_DATA;
+        if (!occ_diagnostics_add(ctx->diagnostics, &input)) {
+            if (ctx->result_status == SEMANTIC_RESULT_OK) {
+                if (ctx->diagnostics->allocation_failed)
+                    ctx->result_status = SEMANTIC_RESULT_OUT_OF_MEMORY;
+                else if (ctx->diagnostics->limit_exceeded)
+                    ctx->result_status = SEMANTIC_RESULT_LIMIT_EXCEEDED;
+                else
+                    ctx->result_status = SEMANTIC_RESULT_INVALID_DATA;
+            }
+            if (!is_warning && ctx->error_count < INT_MAX) ++ctx->error_count;
+            return;
         }
     }
     Error* err = (Error*)semantic_callocate(ctx, 1u, sizeof(Error));
