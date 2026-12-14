@@ -9,10 +9,10 @@
 
 ## Güncel Semantic checkpoint — 2026-12-15
 
-- **SEM-011 catch-binding subtask: VERIFIED** for the `?-> (e)` catch-local binding contract. Exact source/test head `1061a6785a646e9a51a4fd53167fa7afc38dd30a`; CI [49376883255](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49376883255), attempt 2 passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- **SEM-011: VERIFIED** for the current C Semantic contract: `?-> (e)`, rules/apply/on, unroll/loop, Handler/flow, Thread module boundaries, OS/hardware-facing intrinsic shape rules and malformed Nexus AST checks. Full matrix: `docs/SEM-011-NEXUS-CONSTRUCTS.md`. Exact source/test head `1061a6785a646e9a51a4fd53167fa7afc38dd30a`; CI [49376883255](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49376883255), attempt 2 passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
 - Semantic creates an implicit `e: any` binding only within the catch block, records its annotation, and restores any outer `e` after the catch. Regression cases cover in-block use, no leakage and outer binding visibility.
 - `any` is a provisional Semantic payload type; the normative runtime error payload/ABI is not defined by this change.
-- SEM-008–SEM-010 are VERIFIED for their documented supported contracts. The broader SEM-011 package remains in progress for the remaining Core vs OS/Thread/module-boundary and Nexus-construct audit. SEM-012 follows only after SEM-011 closes. SEM-012–SEM-014 and the overall Semantic release gate remain open; OIR and Codegen remain gated.
+- SEM-008–SEM-011 are VERIFIED for their documented supported contracts. Runtime error ABI, Thread race-freedom and OS/hardware runtime guarantees remain deferred by design. **SEM-012 — Diagnostics** is next. SEM-012–SEM-014 and the overall Semantic release gate remain open; OIR and Codegen remain gated.
 
 ---
 
