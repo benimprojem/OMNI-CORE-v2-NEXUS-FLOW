@@ -1695,7 +1695,9 @@ Status: **VERIFIED — Handler relocation slice**. This does not close the remai
 - Regression tests cover null scope/type table storage and count-over-capacity. Exact code/test head `e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`; CI [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289) is pending. SEM-013 is not yet VERIFIED; SEM-014 and the Semantic release gate remain open.
 
 
-## Güncel Semantic checkpoint — 2026-12-15 (SEM-013 VERIFIED / SEM-014 ACTIVE)
+## Güncel Semantic checkpoint — 2026-12-15 (SEMANTIC RELEASE GATE VERIFIED)
 
-- **SEM-013: VERIFIED.** `semantic_result_finalize()` rejects inconsistent table pointers/count/capacity before dereference. Existing OIR SEMANTIC_AST reader validates schema, AST graph/field schema and semantic cross-table references. Regression coverage includes null scope/type storage and count-over-capacity. Exact source/test head `e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`; CI [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
-- **SEM-014: IN_PROGRESS.** Final clean integration/release gate requires a full CI matrix on the exact final branch head. OIR remains gated until this passes.
+- **SEM-013: VERIFIED.** `semantic_result_finalize()` rejects inconsistent table pointers/count/capacity before dereference. Existing OIR SEMANTIC_AST reader validates schema, AST graph/field schema and semantic cross-table references. Regression coverage includes null scope/type storage and count-over-capacity. Exact source/test head `e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`; CI [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289) passed all five jobs.
+- **SEM-014: VERIFIED.** Final exact branch head `dba17bdc0eb58f9f3e035f38d85970701fa9d0aa`; CI [49411395928](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49411395928) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
+- **Semantic release gate: CLOSED.** Jump CFG predecessor-edge validation, lexical-scope entry/exit legality and jump lifetime cleanup remain assigned to OIR/MR-OIR-016.
+- **Next task:** reorganize `main` using `PROPOSED_LAYOUT.md`; leave `NFS Docs/` unchanged; archive only confirmed obsolete/duplicate/build material under `temp/`; then synchronize development work into the reorganized main branch. OIR implementation is intentionally deferred until this is complete.

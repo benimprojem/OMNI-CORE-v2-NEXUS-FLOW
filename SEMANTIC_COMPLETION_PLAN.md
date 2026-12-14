@@ -5,7 +5,7 @@
 **Scope:** C implementation of Nexus Flow Semantic analysis only  
 **Status:** Active plan; individual task states require source and CI evidence.
 
-> This is a traceability and closure plan, not a claim that every listed feature is missing. Existing implementation and test coverage must be audited first. Extend existing code where possible; do not duplicate working implementations. OIR work remains gated until every required Semantic task is verified.
+> This is a traceability and closure plan, not a claim that every listed feature is missing. Existing implementation and test coverage must be audited first. Extend existing code where possible; do not duplicate working implementations. OIR work remains gated until Semantic closure and the planned main-branch repository reorganization/synchronization are complete.
 
 ## 1. Status model
 
@@ -40,7 +40,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | VERIFIED | SEM-001–010 |
 | 12 | SEM-012 | Diagnostics quality and diagnostic stability | VERIFIED | SEM-001–011 |
 | 13 | SEM-013 | Semantic AST/result artifact integrity | VERIFIED | SEM-001–012 |
-| 14 | SEM-014 | Cross-platform integration and Semantic release gate | NOT_AUDITED | SEM-001–013 |
+| 14 | SEM-014 | Cross-platform integration and Semantic release gate | VERIFIED | SEM-001–013 |
 
 ### SEM-001 — Scope, symbols and namespace integrity
 - Inspect: scope creation/destruction, symbol registration/lookup, module imports, aliases, namespace qualification, visibility/export, shadowing and duplicate detection.
@@ -1854,3 +1854,11 @@ Required implementation sequence:
 
 
 - Select/scan halt-path reference-state joins (2026-12-10): added four regressions covering `halt` initialization isolation from sibling `break` exits and the reciprocal initialized-break cases. Both `select` and `scan` are covered. Test-only change; Semantic implementation unchanged. Exact-head commit `2d880a970f38d8ceb4b48891dfcf61ca400f7d20`; CI [#6509](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/48473384825) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. This closes only this focused test batch; SEM-010 remains IN_PROGRESS and the broader acceptance matrix remains open.
+
+
+## Güncel Semantic checkpoint — 2026-12-15 (SEMANTIC RELEASE GATE VERIFIED)
+
+- **SEM-013: VERIFIED.** `semantic_result_finalize()` rejects inconsistent table pointers/count/capacity before dereference. Existing OIR SEMANTIC_AST reader validates schema, AST graph/field schema and semantic cross-table references. Regression coverage includes null scope/type storage and count-over-capacity. Exact source/test head `e9f6ca6e9c83d4bb1b05f2386fb103b8fa259e34`; CI [49408632289](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49408632289) passed all five jobs.
+- **SEM-014: VERIFIED.** Final exact branch head `dba17bdc0eb58f9f3e035f38d85970701fa9d0aa`; CI [49411395928](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49411395928) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
+- **Semantic release gate: CLOSED.** No additional Semantic package is planned in this phase. Jump CFG predecessor-edge validation, lexical-scope entry/exit legality and jump lifetime cleanup remain assigned to OIR/MR-OIR-016.
+- **Next repository task: main-branch organization.** Reorganize `main` according to `PROPOSED_LAYOUT.md`, preserve `NFS Docs/` unchanged, move confirmed obsolete/duplicate/build material under `temp/`, then synchronize the development work into the reorganized main branch. OIR implementation does not start during this repository-organization phase.
