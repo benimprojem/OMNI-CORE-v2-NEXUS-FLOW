@@ -13322,8 +13322,35 @@ static void semantic_check_node(
                 break;
             }
             semantic_check(ctx, flow->left);
-            semantic_check(ctx, flow->right);
-            if (flow->catch_block) semantic_check(ctx, flow->catch_block);
+            if (flow->op == TOKEN_ELSE_FLOW && flow->catch_block &&
+                flow->right->type == AST_IDENTIFIER &&
+                ((ASTIdentifier*)flow->right)->name &&
+                strcmp(((ASTIdentifier*)flow->right)->name, "e") == 0) {
+                Slot* error_binding;
+                /*
+                 * The syntax-level (e) marker is not a value expression.
+                 * It introduces an implicit, catch-local error handle. Keep
+                 * its scope outside the catch AST_BLOCK so the binding is
+                 * visible throughout that block and disappears immediately
+                 * after it. "any" is intentional until the language defines
+                 * a concrete error payload type.
+                 */
+                enter_scope(ctx, node);
+                error_binding = add_slot(
+                    ctx, "e", SLOT_VAR, 0, "any",
+                    flow->right, 1, 0, 0, 0u);
+                if (error_binding) {
+                    semantic_record_annotation(
+                        ctx, flow->right, error_binding,
+                        error_binding->type_name,
+                        SEMANTIC_RESULT_VALUE_LVALUE);
+                }
+                semantic_check(ctx, flow->catch_block);
+                exit_scope(ctx);
+            } else {
+                semantic_check(ctx, flow->right);
+                if (flow->catch_block) semantic_check(ctx, flow->catch_block);
+            }
             break;
         }
         case AST_SELECT: {
