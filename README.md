@@ -99,7 +99,7 @@ The `docs/` tree is the canonical engineering reference. SDK guides explain usag
 
 The old C++ build entry points and their source files have been retained under `temp/legacy-cpp/`; historical DLL/EXE/library/OIR/assembly outputs are under `temp/build-artifacts/`. They are archival material and are not active build inputs.
 
-The canonical compiler implementation is C-only. `omnicore-sdk/CMakeLists.txt` is configured for the `omnicore-sdk/src/c/` source root, which will be synchronized from the development branch after the `main` folder reorganization. Until that source tree is present, this `main` snapshot is not yet a complete C compiler checkout. Archived binaries must not be treated as current build results.
+The canonical compiler implementation is C-only. The current C source tree (`omnicore-sdk/src/c/`), CMake configuration, tests and engineering records from `refactor/c-core-roadmap` have now been integrated into `main`. The post-integration `main` head still requires its own CI result; the earlier Semantic gate CI does not substitute for this exact-head build. Archived binaries and legacy C++ files under `temp/` are not active build inputs.
 
 ## License
 

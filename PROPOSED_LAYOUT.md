@@ -133,7 +133,8 @@ Bu liste `main` dalındaki fiziksel düzenleme durumunu gösterir.
 - [x] Tarihsel DLL/EXE/A/OBJ/OIR/ASM çıktıları `temp/build-artifacts/` altına taşındı.
 - [x] Eski `stdlib/` ve `dpslib/` yolları `temp/legacy-stdlib/` ve `temp/legacy-dependencies/` altında korundu.
 - [x] `NFS Docs/` içeriğinin SHA değeri taşıma öncesi ve sonrası aynı kaldı.
-- [ ] Geliştirme dalındaki kanonik `omnicore-sdk/src/c/` kaynak ağacını main'e eşitle ve CMake/CTest doğrulamasını çalıştır.
+- [x] Geliştirme dalındaki kanonik `omnicore-sdk/src/c/` kaynak ağacı, CMake, testler ve mühendislik belgeleri main'e senkronize edildi.
+- [ ] Senkronizasyon sonrası main'in tam dal başında Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind CI doğrulamasını tamamla.
 - [ ] Kök `docs/` ile `omnicore-sdk/docs/` bağlantılarını ve göreli linkleri taşıma/senkronizasyon sonrası doğrula.
 - [ ] C modüllerinin `occ/`, `lexer/`, `parser/`, `semantic/`, `ir/`, `optimizer/`, `codegen/` ve `support/` olarak fiziksel ayrımını CMake/include geçişiyle birlikte yap.
 
