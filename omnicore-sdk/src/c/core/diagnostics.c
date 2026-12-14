@@ -102,18 +102,25 @@ void occ_diagnostics_destroy(OccDiagnosticCollector* collector) {
 int occ_diagnostics_add(OccDiagnosticCollector* collector, const OccDiagnosticInput* input) {
     size_t message_length, hint_length, required_text, extra_text;
     OccDiagnosticRecord record;
-    if (!collector || !input) return 0;
-    if (collector->allocation_failed || collector->limit_exceeded) return 0;
+    if (!collector) return 0;
+    if (!input) { collector->invalid_input = 1; return 0; }
+    if (collector->allocation_failed || collector->limit_exceeded || collector->invalid_input) return 0;
     if (input->code == 0 || input->severity < OCC_DIAG_NOTE || input->severity > OCC_DIAG_FATAL ||
         (!input->message && input->message_length != 0) || (!input->hint && input->hint_length != 0) ||
         input->message_length == 0 || memchr(input->message, '\0', input->message_length) != NULL ||
-        (input->hint_length && memchr(input->hint, '\0', input->hint_length) != NULL)) return 0;
+        (input->hint_length && memchr(input->hint, '\0', input->hint_length) != NULL)) {
+        collector->invalid_input = 1;
+        return 0;
+    }
     if (input->span.has_location &&
         (input->span.end_offset < input->span.start_offset || input->span.start_line == 0 ||
          input->span.start_column == 0 || input->span.end_line == 0 || input->span.end_column == 0 ||
          input->span.end_line < input->span.start_line ||
          (input->span.end_line == input->span.start_line &&
-          input->span.end_column < input->span.start_column))) return 0;
+          input->span.end_column < input->span.start_column))) {
+        collector->invalid_input = 1;
+        return 0;
+    }
 
     message_length = input->message_length;
     hint_length = input->hint_length;
@@ -126,12 +133,21 @@ int occ_diagnostics_add(OccDiagnosticCollector* collector, const OccDiagnosticIn
     if (message_length > UINT32_MAX || hint_length > UINT32_MAX ||
         collector->text_length > UINT32_MAX || collector->count == SIZE_MAX ||
         collector->severity_counts[input->severity] == SIZE_MAX ||
-        collector->text_length > SIZE_MAX - 1u) return 0;
-    if (message_length > SIZE_MAX - collector->text_length - 1u) return 0;
+        collector->text_length > SIZE_MAX - 1u) {
+        collector->limit_exceeded = 1;
+        return 0;
+    }
+    if (message_length > SIZE_MAX - collector->text_length - 1u) {
+        collector->limit_exceeded = 1;
+        return 0;
+    }
     extra_text = message_length + 1u;
     if (hint_length) {
         if (extra_text > SIZE_MAX - collector->text_length - 1u ||
-            hint_length > SIZE_MAX - collector->text_length - extra_text - 1u) return 0;
+            hint_length > SIZE_MAX - collector->text_length - extra_text - 1u) {
+            collector->limit_exceeded = 1;
+            return 0;
+        }
         extra_text += hint_length + 1u;
     }
     required_text = collector->text_length + extra_text;
@@ -188,7 +204,7 @@ int occ_diagnostics_get(const OccDiagnosticCollector* collector, size_t index, O
     return 1;
 }
 int occ_diagnostics_blocks_output(const OccDiagnosticCollector* collector) {
-    if (!collector || collector->allocation_failed || collector->limit_exceeded) return 1;
+    if (!collector || collector->allocation_failed || collector->limit_exceeded || collector->invalid_input) return 1;
     /* Compilation currently uses a strict warning gate: warnings remain
        non-errors, but they suppress final output until explicitly addressed. */
     return collector->severity_counts[OCC_DIAG_WARNING] != 0 ||
