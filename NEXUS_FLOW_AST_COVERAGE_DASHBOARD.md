@@ -7,6 +7,15 @@
 
 ---
 
+## Güncel Semantic checkpoint — 2026-12-15
+
+- **SEM-011: VERIFIED** for the `?-> (e)` catch-local binding contract. Exact source/test head `1061a6785a646e9a51a4fd53167fa7afc38dd30a`; CI [49376883255](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49376883255), attempt 2 passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- Semantic creates an implicit `e: any` binding only within the catch block, records its annotation, and restores any outer `e` after the catch. Regression cases cover in-block use, no leakage and outer binding visibility.
+- `any` is a provisional Semantic payload type; the normative runtime error payload/ABI is not defined by this change.
+- SEM-008–SEM-011 are VERIFIED for their documented supported contracts. **SEM-012 — Diagnostics** is next. SEM-012–SEM-014 and the overall Semantic release gate remain open; OIR and Codegen remain gated.
+
+---
+
 # SEM-009 güncel doğrulama — 2026-12-01
 
 - Son doğrulanmış kod head'i `0d852e4bcf755282aa1189bc617eb7360074454b`, exact-head GitHub Actions [46621277693](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/46621277693): Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı.
