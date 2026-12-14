@@ -78,7 +78,7 @@ static int check_semantic_diagnostic_rejection_fails_closed(void) {
         occ_diagnostics_blocks_output(&diagnostics);
     if (!ok) {
         fprintf(stderr,
-            "Semantic diagnostic rejection did not fail closed: errors=%d status=%d invalid=%d count=%zu\\n",
+            "Semantic diagnostic rejection did not fail closed: errors=%d status=%d invalid=%d count=%zu\n",
             semantic.error_count, (int)semantic.result_status,
             diagnostics.invalid_input, occ_diagnostics_count(&diagnostics));
     }
@@ -118,7 +118,7 @@ static int check_semantic_diagnostic_span_forwarding(void) {
         view.record->span.start_column == (uint32_t)(token - source) + 1u;
     if (!ok) {
         fprintf(stderr,
-            "Semantic diagnostic span forwarding mismatch: errors=%d records=%zu\\n",
+            "Semantic diagnostic span forwarding mismatch: errors=%d records=%zu\n",
             semantic.error_count, occ_diagnostics_count(&diagnostics));
     }
     semantic_destroy(&semantic);
@@ -173,12 +173,12 @@ static int check_source(const char* source, int expected_errors) {
     if (!parser) return 0;
     if (parser_run(parser) != 0 || !parser->ast_root) {
         Error* parser_error;
-        fprintf(stderr, "Parser rejected semantic fixture: %s\\n", source);
-        fprintf(stderr, "  parser status=%d errors=%d root=%p allocations=%zu fail_at=%zu\\n",
+        fprintf(stderr, "Parser rejected semantic fixture: %s\n", source);
+        fprintf(stderr, "  parser status=%d errors=%d root=%p allocations=%zu fail_at=%zu\n",
             (int)parser_get_status(parser), parser->error_count, parser->ast_root,
             parser->test_allocation_count, parser->test_fail_allocation_at);
         for (parser_error = parser->error_head; parser_error; parser_error = parser_error->next) {
-            fprintf(stderr, "  parser error %d at %d:%d: %s\\n", parser_error->code,
+            fprintf(stderr, "  parser error %d at %d:%d: %s\n", parser_error->code,
                 parser_error->line, parser_error->col,
                 parser_error->message ? parser_error->message : "(null)");
         }
@@ -190,7 +190,7 @@ static int check_source(const char* source, int expected_errors) {
     ok = expected_errors < 0
         ? semantic.error_count > 0
         : semantic.error_count == expected_errors;
-    if (!ok) { Error* e; fprintf(stderr, "Semantic test mismatch: expected=%d actual=%d source=%s\\n", expected_errors, semantic.error_count, source); for(e=semantic.error_head;e;e=e->next) fprintf(stderr,"  semantic error %d at %d:%d: %s\n",e->code,e->line,e->col,e->message?e->message:"(null)"); }
+    if (!ok) { Error* e; fprintf(stderr, "Semantic test mismatch: expected=%d actual=%d source=%s\n", expected_errors, semantic.error_count, source); for(e=semantic.error_head;e;e=e->next) fprintf(stderr,"  semantic error %d at %d:%d: %s\n",e->code,e->line,e->col,e->message?e->message:"(null)"); }
     semantic_destroy(&semantic);
     parser_destroy(parser);
     return ok;
@@ -502,11 +502,11 @@ static int check_imported_function_call_semantics(void) {
             if (!ok) {
                 Error* error;
                 fprintf(stderr,
-                    "Imported variadic-call mismatch: expected=%d actual=%d source=%s\\n",
+                    "Imported variadic-call mismatch: expected=%d actual=%d source=%s\n",
                     variadic_expected_errors[variadic_index],
                     semantic.error_count, variadic_sources[variadic_index]);
                 for (error = semantic.error_head; error; error = error->next)
-                    fprintf(stderr, "  semantic error %d at %d:%d: %s\\n",
+                    fprintf(stderr, "  semantic error %d at %d:%d: %s\n",
                         error->code, error->line, error->col,
                         error->message ? error->message : "(null)");
             }
@@ -1610,7 +1610,7 @@ static int check_packed_struct_metadata_semantics(void) {
     }
     if (!ok) {
         fprintf(stderr,
-            "Aggregate metadata failed (errors=%d, packed=%d, normal=%d, struct-fields=%d, union-kind=%d, union-fields=%d).\\n",
+            "Aggregate metadata failed (errors=%d, packed=%d, normal=%d, struct-fields=%d, union-kind=%d, union-fields=%d).\n",
             semantic.error_count, packed ? packed->is_packed : -1,
             normal ? normal->is_packed : -1, field_count,
             overlay ? (int)overlay->kind : -1, union_field_count);
@@ -1824,7 +1824,7 @@ static int check_struct_literal_diagnostic_matrix(void) {
             !strstr(error->message, cases[index].expected_message)) {
             fprintf(stderr,
                 "Struct literal diagnostic case %llu failed "
-                "(errors=%d expected=%d:%d actual=%d:%d message=%s).\\n",
+                "(errors=%d expected=%d:%d actual=%d:%d message=%s).\n",
                 (unsigned long long)index, semantic.error_count,
                 1, expected_column, error ? error->line : 0,
                 error ? error->col : 0,
@@ -2620,7 +2620,7 @@ static int check_newtype_result_base_metadata(void) {
         ast_destroy((ASTNode*)array_decl);
         if (!array_ok) {
             fprintf(stderr,
-                "Encoded array SemanticResult type mismatch: errors=%d\\n",
+                "Encoded array SemanticResult type mismatch: errors=%d\n",
                 semantic.error_count);
             return 0;
         }
@@ -3056,7 +3056,7 @@ static int check_correlated_function_allocation_alternatives(void) {
         fprintf(stderr,
             "Correlated function allocation alternatives failed "
             "(errors=%d, paired=%d, no_release=%d, both_released=%d, "
-            "split=%d, a_only=%d, b_only=%d).\\n",
+            "split=%d, a_only=%d, b_only=%d).\n",
             semantic.error_count, alternative_count, saw_no_release,
             saw_both_released, split_alternative_count, saw_a_only,
             saw_b_only);
@@ -3115,7 +3115,7 @@ static int check_infinite_loop_break_allocation_effect(void) {
     if (!ok) {
         fprintf(stderr,
             "Infinite-loop break allocation effect was not unconditional "
-            "(errors=%d, alternatives=%llu).\\n",
+            "(errors=%d, alternatives=%llu).\n",
             semantic.error_count, (unsigned long long)alternative_count);
     }
     semantic_destroy(&semantic);
@@ -3198,7 +3198,7 @@ static int check_nested_loop_conditional_allocation_alternatives(void) {
     if (!ok) {
         fprintf(stderr,
             "Nested-loop conditional allocation alternatives failed "
-            "(errors=%d, alternatives=%llu, a_b=%d, a_c=%d).\\n",
+            "(errors=%d, alternatives=%llu, a_b=%d, a_c=%d).\n",
             semantic.error_count, (unsigned long long)alternative_count,
             saw_a_b, saw_a_c);
     }
@@ -3394,7 +3394,7 @@ static int check_repeated_free_across_loop_iterations(void) {
         semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY;
     if (!ok)
         fprintf(stderr,
-            "Repeated free() on a persistent allocation across loop iterations was not diagnosed (errors=%d, status=%d).\\n",
+            "Repeated free() on a persistent allocation across loop iterations was not diagnosed (errors=%d, status=%d).\n",
             semantic.error_count, (int)semantic.result_status);
     semantic_destroy(&semantic);
     parser_destroy(parser);
@@ -3423,7 +3423,7 @@ static int check_repeated_summarized_free_across_loop_iterations(void) {
         semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY;
     if (!ok)
         fprintf(stderr,
-            "A summarized free() repeated through a loop call was not diagnosed (errors=%d, status=%d).\\n",
+            "A summarized free() repeated through a loop call was not diagnosed (errors=%d, status=%d).\n",
             semantic.error_count, (int)semantic.result_status);
     semantic_destroy(&semantic);
     parser_destroy(parser);
@@ -3450,7 +3450,7 @@ static int check_loop_local_allocation_fresh_generation(void) {
         semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY;
     if (!ok)
         fprintf(stderr,
-            "A loop-local allocation released in each iteration was rejected (errors=%d, status=%d).\\n",
+            "A loop-local allocation released in each iteration was rejected (errors=%d, status=%d).\n",
             semantic.error_count, (int)semantic.result_status);
     semantic_destroy(&semantic);
     parser_destroy(parser);
@@ -3538,7 +3538,7 @@ static int check_multiple_backedge_allocation_effect_closure(void) {
     if (!ok) {
         fprintf(stderr,
             "Multiple-backedge allocation closure failed "
-            "(errors=%d, alternatives=%llu, c=%d, a_c=%d, b_c=%d, a_b_c=%d).\\n",
+            "(errors=%d, alternatives=%llu, c=%d, a_c=%d, b_c=%d, a_b_c=%d).\n",
             semantic.error_count, (unsigned long long)alternatives,
             saw_c_only, saw_a_c, saw_b_c, saw_a_b_c);
     }
@@ -3592,7 +3592,7 @@ static int check_multiple_backedge_allocation_closure_oom(void) {
             semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY) {
             fprintf(stderr,
                 "Multiple-backedge OOM rollback %u/%u failed closed "
-                "(attempts=%u, status=%d).\\n",
+                "(attempts=%u, status=%d).\n",
                 fail_at, allocation_count, attempts,
                 (int)semantic.result_status);
             ok = 0;
@@ -3674,7 +3674,7 @@ static int check_function_allocation_continue_alternatives(void) {
     if (!ok) {
         fprintf(stderr,
             "Function continue allocation alternatives failed "
-            "(errors=%d, repeated-release=%d, alternatives=%llu, no_release=%d, release=%d).\\n",
+            "(errors=%d, repeated-release=%d, alternatives=%llu, no_release=%d, release=%d).\n",
             semantic.error_count, saw_repeated_release_diagnostic,
             (unsigned long long)alternative_count, saw_no_release, saw_release);
     }
@@ -5739,10 +5739,10 @@ static int check_enum_scan_pattern_case(
     ok=semantic.error_count==expected_errors;
     if(!ok) {
         Error* detail;
-        fprintf(stderr,"Enum scan fixture %d: expected %d errors, got %d\\n",
+        fprintf(stderr,"Enum scan fixture %d: expected %d errors, got %d\n",
             test_case,expected_errors,semantic.error_count);
         for(detail=semantic.error_head;detail;detail=detail->next)
-            fprintf(stderr,"  %d:%d %s\\n",detail->line,detail->col,
+            fprintf(stderr,"  %d:%d %s\n",detail->line,detail->col,
                 detail->message?detail->message:"<none>");
     }
 cleanup:
@@ -6644,7 +6644,7 @@ static int check_function_allocation_cleanup(void) {
         allocations_clean;
     if (!ok) {
         fprintf(stderr,
-            "Unreleased function allocation was not diagnosed and cleaned at function exit. errors=%d paths=%p\\n",
+            "Unreleased function allocation was not diagnosed and cleaned at function exit. errors=%d paths=%p\n",
             semantic.error_count, (void*)semantic.allocation_paths);
     }
     semantic_destroy(&semantic);
@@ -6691,7 +6691,7 @@ static int check_allocation_snapshot_oom_failures(void) {
         if (attempts < fail_at ||
             semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY) {
             fprintf(stderr,
-                "Allocation snapshot fault injection %u/%u did not fail closed (attempts=%u, status=%d, errors=%d).\\n",
+                "Allocation snapshot fault injection %u/%u did not fail closed (attempts=%u, status=%d, errors=%d).\n",
                 fail_at, allocation_count, attempts,
                 (int)semantic.result_status, semantic.error_count);
             ok = 0;
@@ -6742,7 +6742,7 @@ static int check_snapshot_restore_oom_preserves_outer_allocation(void) {
         if (baseline.result_status == SEMANTIC_RESULT_OUT_OF_MEMORY ||
             baseline.error_count != 0 || allocation_count == 0u) {
             fprintf(stderr,
-                "Snapshot restore rollback baseline is invalid (status=%d, errors=%d, attempts=%u).\\n",
+                "Snapshot restore rollback baseline is invalid (status=%d, errors=%d, attempts=%u).\n",
                 (int)baseline.result_status, baseline.error_count,
                 allocation_count);
             ok = 0;
@@ -6768,7 +6768,7 @@ static int check_snapshot_restore_oom_preserves_outer_allocation(void) {
              !semantic_test_allocation_active_on_every_path(
                  &semantic, global_area->allocation_identity))) {
             fprintf(stderr,
-                "Snapshot restore rollback fault %u/%u failed: attempts=%u status=%d global_identity=%llu active_every_path=%d.\\n",
+                "Snapshot restore rollback fault %u/%u failed: attempts=%u status=%d global_identity=%llu active_every_path=%d.\n",
                 fail_at, allocation_count, attempts,
                 (int)semantic.result_status,
                 (unsigned long long)(global_area
@@ -6838,7 +6838,7 @@ static int check_branch_merge_oom_preserves_outer_allocation(void) {
              !semantic_test_allocation_active_on_every_path(
                  &semantic, global_area->allocation_identity))) {
             fprintf(stderr,
-                "Branch-merge allocation rollback fault %u/%u failed (attempts=%u, status=%d).\\n",
+                "Branch-merge allocation rollback fault %u/%u failed (attempts=%u, status=%d).\n",
                 fail_at, allocation_count, attempts,
                 (int)semantic.result_status);
             ok = 0;
@@ -6884,7 +6884,7 @@ static int check_branch_merge_oom_preserves_borrow_graph(void) {
             reference->borrowed_from != owner ||
             owner->shared_borrow_count != 1u) {
             fprintf(stderr,
-                "Branch-merge borrow rollback baseline is invalid (status=%d, errors=%d).\\n",
+                "Branch-merge borrow rollback baseline is invalid (status=%d, errors=%d).\n",
                 (int)baseline.result_status, baseline.error_count);
             ok = 0;
         }
@@ -6913,7 +6913,7 @@ static int check_branch_merge_oom_preserves_borrow_graph(void) {
               reference->borrow_origins->owner != owner ||
               reference->borrow_origins->next != NULL))) {
             fprintf(stderr,
-                "Branch-merge borrow rollback fault %u/%u failed (attempts=%u, status=%d, owner=%u, other=%u).\\n",
+                "Branch-merge borrow rollback fault %u/%u failed (attempts=%u, status=%d, owner=%u, other=%u).\n",
                 fail_at, allocation_count, attempts,
                 (int)semantic.result_status,
                 owner ? owner->shared_borrow_count : 0u,
@@ -6965,7 +6965,7 @@ static int check_snapshot_restore_oom_preserves_borrow_graph(void) {
             reference->borrowed_from != owner ||
             owner->shared_borrow_count != 1u) {
             fprintf(stderr,
-                "Snapshot borrow rollback baseline is invalid (status=%d, errors=%d, attempts=%u, owner_borrows=%u).\\n",
+                "Snapshot borrow rollback baseline is invalid (status=%d, errors=%d, attempts=%u, owner_borrows=%u).\n",
                 (int)baseline.result_status, baseline.error_count,
                 allocation_count, owner ? owner->shared_borrow_count : 0u);
             ok = 0;
@@ -7001,7 +7001,7 @@ static int check_snapshot_restore_oom_preserves_borrow_graph(void) {
               !reference->borrow_origins ||
               reference->borrow_origins->owner != owner))) {
             fprintf(stderr,
-                "Snapshot borrow rollback fault %u/%u failed: attempts=%u status=%d owner_borrows=%u other_borrows=%u reference_owner=%s.\\n",
+                "Snapshot borrow rollback fault %u/%u failed: attempts=%u status=%d owner_borrows=%u other_borrows=%u reference_owner=%s.\n",
                 fail_at, allocation_count, attempts,
                 (int)semantic.result_status,
                 owner ? owner->shared_borrow_count : 0u,
@@ -7044,7 +7044,7 @@ static int check_function_allocation_effect_oom_failures(void) {
         if (baseline.result_status == SEMANTIC_RESULT_OUT_OF_MEMORY ||
             baseline.error_count != 0 || allocation_count == 0u) {
             fprintf(stderr,
-                "Function allocation-effect OOM baseline is invalid (status=%d, errors=%d, attempts=%u).\\n",
+                "Function allocation-effect OOM baseline is invalid (status=%d, errors=%d, attempts=%u).\n",
                 (int)baseline.result_status, baseline.error_count,
                 allocation_count);
             ok = 0;
@@ -7061,7 +7061,7 @@ static int check_function_allocation_effect_oom_failures(void) {
         if (attempts < fail_at ||
             semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY) {
             fprintf(stderr,
-                "Function allocation-effect fault injection %u/%u did not fail closed (attempts=%u, status=%d, errors=%d).\\n",
+                "Function allocation-effect fault injection %u/%u did not fail closed (attempts=%u, status=%d, errors=%d).\n",
                 fail_at, allocation_count, attempts,
                 (int)semantic.result_status, semantic.error_count);
             ok = 0;
@@ -7113,7 +7113,7 @@ static int check_borrow_snapshot_oom_failures(void) {
         if (attempts < fail_at ||
             semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY) {
             fprintf(stderr,
-                "Borrow snapshot fault injection %u/%u did not fail closed (attempts=%u, status=%d, errors=%d).\\n",
+                "Borrow snapshot fault injection %u/%u did not fail closed (attempts=%u, status=%d, errors=%d).\n",
                 fail_at, allocation_count, attempts,
                 (int)semantic.result_status, semantic.error_count);
             ok = 0;
@@ -7162,7 +7162,7 @@ static int check_returned_borrow_origin_oom_failures(void) {
         if (attempts < fail_at ||
             semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY) {
             fprintf(stderr,
-                "Returned borrow-origin fault injection %u/%u did not fail closed (attempts=%u, status=%d, errors=%d).\\n",
+                "Returned borrow-origin fault injection %u/%u did not fail closed (attempts=%u, status=%d, errors=%d).\n",
                 fail_at, allocation_count, attempts,
                 (int)semantic.result_status, semantic.error_count);
             ok = 0;
@@ -7217,7 +7217,7 @@ static int check_allocation_identity_never_reused(void) {
         old_identity_is_inactive && new_identity_is_active;
     if (!ok) {
         fprintf(stderr,
-            "Allocation identity reuse check failed: errors=%d old=%llu new=%llu old_inactive=%d new_active=%d\\n",
+            "Allocation identity reuse check failed: errors=%d old=%llu new=%llu old_inactive=%d new_active=%d\n",
             semantic.error_count,
             (unsigned long long)(a ? a->allocation_identity : 0u),
             (unsigned long long)(b ? b->allocation_identity : 0u),
@@ -7252,7 +7252,7 @@ static int check_allocation_diagnostic_location(void) {
     }
     if (!found) {
         fprintf(stderr,
-            "Use-after-release diagnostic location mismatch; expected 1:%d.\\n",
+            "Use-after-release diagnostic location mismatch; expected 1:%d.\n",
             expected_column);
     }
     semantic_destroy(&semantic);
@@ -7345,13 +7345,13 @@ static int check_allocation_release_diagnostic_matrix(void) {
             !strstr(error->message, cases[index].expected_message)) {
             Error* diagnostic;
             fprintf(stderr,
-                "Allocation release diagnostic case %llu mismatch: errors=%d expected-column=%d actual=%d message=%s\\n",
+                "Allocation release diagnostic case %llu mismatch: errors=%d expected-column=%d actual=%d message=%s\n",
                 (unsigned long long)index, semantic.error_count,
                 expected_column, error ? error->col : 0,
                 error && error->message ? error->message : "<none>");
             for (diagnostic = semantic.error_head; diagnostic;
                  diagnostic = diagnostic->next)
-                fprintf(stderr, "  diagnostic %d at %d:%d: %s\\n",
+                fprintf(stderr, "  diagnostic %d at %d:%d: %s\n",
                     diagnostic->code, diagnostic->line, diagnostic->col,
                     diagnostic->message ? diagnostic->message : "<none>");
             semantic_destroy(&semantic);
@@ -7915,7 +7915,7 @@ static int check_borrow_identity_initialization(void) {
     semantic.next_borrow_identity = UINT64_MAX;
     semantic_init(&semantic, "borrow-identity.nxf", NULL);
     if (semantic.next_borrow_identity != 0u) {
-        fprintf(stderr, "SemanticContext did not reset the borrow identity counter.\\n");
+        fprintf(stderr, "SemanticContext did not reset the borrow identity counter.\n");
         semantic_destroy(&semantic);
         return 0;
     }
@@ -7948,7 +7948,7 @@ static int check_borrow_identity_binding_metadata(void) {
         first->borrow_origins && second->borrow_origins &&
         first->borrow_origins->borrower_identity == first->borrow_identity &&
         second->borrow_origins->borrower_identity == second->borrow_identity;
-    if (!ok) fprintf(stderr, "Tracked reference bindings did not retain distinct stable borrow identities.\\n");
+    if (!ok) fprintf(stderr, "Tracked reference bindings did not retain distinct stable borrow identities.\n");
     semantic_destroy(&semantic);
     parser_destroy(parser);
     return ok;
@@ -8004,7 +8004,7 @@ static int check_nested_inner_break_outer_backedge_release(void) {
         semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY;
     if (!ok)
         fprintf(stderr,
-            "A release in an inner-loop break path was not carried to the outer loop back-edge (errors=%d, status=%d).\\n",
+            "A release in an inner-loop break path was not carried to the outer loop back-edge (errors=%d, status=%d).\n",
             semantic.error_count, (int)semantic.result_status);
     semantic_destroy(&semantic);
     parser_destroy(parser);
@@ -8039,7 +8039,7 @@ static int check_nested_inner_continue_does_not_escape_outer_loop(void) {
         semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY;
     if (!ok)
         fprintf(stderr,
-            "An inner-loop continue escaped its control frame or corrupted the outer-loop release state (errors=%d, status=%d).\\n",
+            "An inner-loop continue escaped its control frame or corrupted the outer-loop release state (errors=%d, status=%d).\n",
             semantic.error_count, (int)semantic.result_status);
     semantic_destroy(&semantic);
     parser_destroy(parser);
@@ -8087,7 +8087,7 @@ static int check_nested_loop_release_history_oom(void) {
             semantic.result_status != SEMANTIC_RESULT_OUT_OF_MEMORY) {
             fprintf(stderr,
                 "Nested-loop release-history OOM rollback %u/%u failed closed "
-                "(attempts=%u, status=%d).\\n",
+                "(attempts=%u, status=%d).\n",
                 fail_at, allocation_count, attempts,
                 (int)semantic.result_status);
             ok = 0;
@@ -8389,7 +8389,7 @@ static int check_nexus_catch_error_binding_scope(void) {
         int ok;
         if (!parser || parser_run(parser) != 0 || !parser->ast_root) {
             if (parser) parser_destroy(parser);
-            fprintf(stderr, "Nexus catch binding parser failed: case=%zu\\n", i);
+            fprintf(stderr, "Nexus catch binding parser failed: case=%zu\n", i);
             return 0;
         }
         semantic_init(&semantic, "semantic-nexus-catch-error-binding.nxf", NULL);
@@ -8399,7 +8399,7 @@ static int check_nexus_catch_error_binding_scope(void) {
             : semantic.error_count == 0;
         if (!ok) {
             fprintf(stderr,
-                "Nexus catch binding scope mismatch: case=%zu expected_error=%d actual_errors=%d\\n",
+                "Nexus catch binding scope mismatch: case=%zu expected_error=%d actual_errors=%d\n",
                 i, cases[i].expect_error, semantic.error_count);
         }
         semantic_destroy(&semantic);
@@ -8414,15 +8414,15 @@ int main(int argc, char** argv) {
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
     if (!check_semantic_diagnostic_span_forwarding()) {
-        fprintf(stderr, "Semantic diagnostic source-span forwarding checks failed.\\n");
+        fprintf(stderr, "Semantic diagnostic source-span forwarding checks failed.\n");
         return 1;
     }
     if (!check_semantic_diagnostic_rejection_fails_closed()) {
-        fprintf(stderr, "Semantic diagnostic rejection fail-closed checks failed.\\n");
+        fprintf(stderr, "Semantic diagnostic rejection fail-closed checks failed.\n");
         return 1;
     }
     if (!check_nexus_catch_error_binding_scope()) {
-        fprintf(stderr, "Nexus catch error binding scope checks failed.\\n");
+        fprintf(stderr, "Nexus catch error binding scope checks failed.\n");
         return 1;
     }
     if (!check_semantic_context_fork_restores_ast_annotations()) {
@@ -8434,7 +8434,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!check_memory_domain_diagnostic_localization()) {
-        fprintf(stderr, "Area/zone diagnostic localization checks failed.\\n");
+        fprintf(stderr, "Area/zone diagnostic localization checks failed.\n");
         return 1;
     }
     if (!check_call_argument_diagnostic_locations()) {
@@ -8442,12 +8442,12 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!check_imported_function_call_semantics()) {
-        fprintf(stderr, "Qualified imported function call checks failed.\\n");
+        fprintf(stderr, "Qualified imported function call checks failed.\n");
         return 1;
     }
 
     if (!check_program_and_block_scope_semantics()) {
-        fprintf(stderr, "Program/block declaration scope checks failed.\\n");
+        fprintf(stderr, "Program/block declaration scope checks failed.\n");
         return 1;
     }
     if (!check_intr_semantics()) {
@@ -8459,63 +8459,63 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!check_allocation_diagnostic_location()) {
-        fprintf(stderr, "Allocation diagnostic source location checks failed.\\n");
+        fprintf(stderr, "Allocation diagnostic source location checks failed.\n");
         return 1;
     }
     if (!check_allocation_release_diagnostic_matrix()) {
-        fprintf(stderr, "Allocation release diagnostic matrix checks failed.\\n");
+        fprintf(stderr, "Allocation release diagnostic matrix checks failed.\n");
         return 1;
     }
     if (!check_allocation_snapshot_oom_failures()) {
-        fprintf(stderr, "Allocation snapshot OOM fail-closed checks failed.\\n");
+        fprintf(stderr, "Allocation snapshot OOM fail-closed checks failed.\n");
         return 1;
     }
     if (!check_borrow_snapshot_oom_failures()) {
-        fprintf(stderr, "Borrow snapshot OOM fail-closed checks failed.\\n");
+        fprintf(stderr, "Borrow snapshot OOM fail-closed checks failed.\n");
         return 1;
     }
     if (!check_function_allocation_effect_oom_failures()) {
-        fprintf(stderr, "Function allocation-effect OOM fail-closed checks failed.\\n");
+        fprintf(stderr, "Function allocation-effect OOM fail-closed checks failed.\n");
         return 1;
     }
     if (!check_snapshot_restore_oom_preserves_outer_allocation()) {
-        fprintf(stderr, "Snapshot restore OOM rollback-equivalence checks failed.\\n");
+        fprintf(stderr, "Snapshot restore OOM rollback-equivalence checks failed.\n");
         return 1;
     }
     if (!check_snapshot_restore_oom_preserves_borrow_graph()) {
-        fprintf(stderr, "Snapshot restore OOM borrow-graph rollback checks failed.\\n");
+        fprintf(stderr, "Snapshot restore OOM borrow-graph rollback checks failed.\n");
         return 1;
     }
     if (!check_branch_merge_oom_preserves_outer_allocation()) {
-        fprintf(stderr, "Branch-merge allocation rollback checks failed.\\n");
+        fprintf(stderr, "Branch-merge allocation rollback checks failed.\n");
         return 1;
     }
     if (!check_branch_merge_oom_preserves_borrow_graph()) {
-        fprintf(stderr, "Branch-merge borrow rollback checks failed.\\n");
+        fprintf(stderr, "Branch-merge borrow rollback checks failed.\n");
         return 1;
     }
     if (!check_returned_borrow_origin_oom_failures()) {
-        fprintf(stderr, "Returned borrow-origin OOM fail-closed checks failed.\\n");
+        fprintf(stderr, "Returned borrow-origin OOM fail-closed checks failed.\n");
         return 1;
     }
     if (!check_allocation_identity_never_reused()) {
-        fprintf(stderr, "Allocation identity non-reuse checks failed.\\n");
+        fprintf(stderr, "Allocation identity non-reuse checks failed.\n");
         return 1;
     }
     if (!check_function_allocation_cleanup()) {
-        fprintf(stderr, "Function allocation lifetime cleanup checks failed.\\n");
+        fprintf(stderr, "Function allocation lifetime cleanup checks failed.\n");
         return 1;
     }
     if (!check_intrinsic_semantics()) {
-        fprintf(stderr, "Memory/port/allocation intrinsic semantic checks failed.\\n");
+        fprintf(stderr, "Memory/port/allocation intrinsic semantic checks failed.\n");
         return 1;
     }
     if (!check_c_compile_time_constant_semantics()) {
-        fprintf(stderr, "c: compile-time constant semantic checks failed.\\n");
+        fprintf(stderr, "c: compile-time constant semantic checks failed.\n");
         return 1;
     }
     if (!check_fast_exec_asm_semantics()) {
-        fprintf(stderr, "FASTEXEC/ASM semantic checks failed.\\n");
+        fprintf(stderr, "FASTEXEC/ASM semantic checks failed.\n");
         return 1;
     }
     if (!check_declaration_initializer_binding_semantics()) {
@@ -8523,19 +8523,19 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!check_m_immutable_value_semantics()) {
-        fprintf(stderr, "Immutable m: value semantic checks failed.\\n");
+        fprintf(stderr, "Immutable m: value semantic checks failed.\n");
         return 1;
     }
     if (!check_packed_struct_metadata_semantics()) {
-        fprintf(stderr, "Packed Struct metadata checks failed.\\n");
+        fprintf(stderr, "Packed Struct metadata checks failed.\n");
         return 1;
     }
     if (!check_aggregate_field_type_semantics()) {
-        fprintf(stderr, "Aggregate field type semantic checks failed.\\n");
+        fprintf(stderr, "Aggregate field type semantic checks failed.\n");
         return 1;
     }
     if (!check_enum_scan_pattern_semantics()) {
-        fprintf(stderr, "Enum scan constructor pattern semantic checks failed.\\n");
+        fprintf(stderr, "Enum scan constructor pattern semantic checks failed.\n");
         return 1;
     }
     if (!check_enum_constructor_semantics()) {
@@ -8547,7 +8547,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!check_enum_declaration_semantics()) {
-        fprintf(stderr, "Enum declaration and payload semantic checks failed.\\n");
+        fprintf(stderr, "Enum declaration and payload semantic checks failed.\n");
         return 1;
     }
     if (!check_malformed_group_method_ast()) {
@@ -8555,11 +8555,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!check_group_self_receiver_semantics()) {
-        fprintf(stderr, "Group self receiver inference/validation checks failed.\\n");
+        fprintf(stderr, "Group self receiver inference/validation checks failed.\n");
         return 1;
     }
     if (!check_group_method_dispatch_semantics()) {
-        fprintf(stderr, "Group method dispatch checks failed.\\n");
+        fprintf(stderr, "Group method dispatch checks failed.\n");
         return 1;
     }
     if (!check_group_type_scope_semantics()) {
@@ -8584,22 +8584,22 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!check_relocation_unused_warning()) {
-        fprintf(stderr, "Relocation unused-destination warning checks failed.\\n");
+        fprintf(stderr, "Relocation unused-destination warning checks failed.\n");
         return 1;
     }
     if (!check_relocation_borrow_state_transfer()) {
-        fprintf(stderr, "Relocation borrow-state transfer checks failed.\\n");
+        fprintf(stderr, "Relocation borrow-state transfer checks failed.\n");
         return 1;
     }
     if (!check_handler_capture_semantics()) {
-        fprintf(stderr, "Handler capture semantic tests failed.\\n"); return 1;
+        fprintf(stderr, "Handler capture semantic tests failed.\n"); return 1;
     }
     if (!check_malformed_nexus_and_argument_ast()) {
-        fprintf(stderr, "Malformed Nexus/argument AST checks failed.\\n");
+        fprintf(stderr, "Malformed Nexus/argument AST checks failed.\n");
         return 1;
     }
     if (!check_malformed_function_and_control_ast()) {
-        fprintf(stderr, "Malformed function/control AST checks failed.\\n");
+        fprintf(stderr, "Malformed function/control AST checks failed.\n");
         return 1;
     }
     if (!check_malformed_intrinsic_ast()) {
@@ -8635,175 +8635,175 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!check_named_function_callback_value_semantics()) {
-        fprintf(stderr, "Named function callback value checks failed.\\n");
+        fprintf(stderr, "Named function callback value checks failed.\n");
         return 1;
     }
     if (!check_variadic_argument_safety_semantics()) {
-        fprintf(stderr, "Variadic argument safety checks failed.\\n");
+        fprintf(stderr, "Variadic argument safety checks failed.\n");
         return 1;
     }
     if (!check_callback_target_control_flow_merge_semantics()) {
-        fprintf(stderr, "Callback target control-flow merge checks failed.\\n");
+        fprintf(stderr, "Callback target control-flow merge checks failed.\n");
         return 1;
     }
     if (!check_named_callback_reference_return_origin_semantics()) {
-        fprintf(stderr, "Named callback reference-return origin checks failed.\\n");
+        fprintf(stderr, "Named callback reference-return origin checks failed.\n");
         return 1;
     }
     if (!check_function_all_path_return_semantics()) {
-        fprintf(stderr, "Function all-path return checks failed.\\n");
+        fprintf(stderr, "Function all-path return checks failed.\n");
         return 1;
     }
     if (!check_callback_function_type_semantics()) {
-        fprintf(stderr, "Callback function-type Semantic checks failed.\\n");
+        fprintf(stderr, "Callback function-type Semantic checks failed.\n");
         return 1;
     }
     if (!check_nested_type_variable_semantics()) {
-        fprintf(stderr, "Nested type-variable checks failed.\\n");
+        fprintf(stderr, "Nested type-variable checks failed.\n");
         return 1;
     }
     if (!check_vector_arithmetic_semantics()) {
-        fprintf(stderr, "Vector arithmetic checks failed.\\n");
+        fprintf(stderr, "Vector arithmetic checks failed.\n");
         return 1;
     }
     if (!check_vector_index_semantics()) {
-        fprintf(stderr, "Vector index checks failed.\\n");
+        fprintf(stderr, "Vector index checks failed.\n");
         return 1;
     }
     if (!check_safe_reference_type_erasure_semantics()) {
-        fprintf(stderr, "Safe-reference type-erasure checks failed.\\n");
+        fprintf(stderr, "Safe-reference type-erasure checks failed.\n");
         return 1;
     }
     if (!check_extern_reference_boundary_semantics()) {
-        fprintf(stderr, "Extern reference boundary checks failed.\\n");
+        fprintf(stderr, "Extern reference boundary checks failed.\n");
         return 1;
     }
     if (!check_shift_operator_semantics()) {
-        fprintf(stderr, "Shift operator Semantic checks failed.\\n");
+        fprintf(stderr, "Shift operator Semantic checks failed.\n");
         return 1;
     }
     if (!check_extended_numeric_primitive_semantics()) {
-        fprintf(stderr, "Extended numeric primitive checks failed.\\n");
+        fprintf(stderr, "Extended numeric primitive checks failed.\n");
         return 1;
     }
     if (!check_map_key_type_semantics()) {
-        fprintf(stderr, "Map key type checks failed.\\n");
+        fprintf(stderr, "Map key type checks failed.\n");
         return 1;
     }
     if (!check_nested_pointer_and_reference_type_variable_semantics()) {
-        fprintf(stderr, "Nested pointer/reference type-variable checks failed.\\n");
+        fprintf(stderr, "Nested pointer/reference type-variable checks failed.\n");
         return 1;
     }
     if (!check_nested_callback_type_variable_semantics()) {
-        fprintf(stderr, "Nested callback type-variable checks failed.\\n");
+        fprintf(stderr, "Nested callback type-variable checks failed.\n");
         return 1;
     }
     if (!check_callback_null_refinement_semantics()) {
-        fprintf(stderr, "Callback null-refinement checks failed.\\n");
+        fprintf(stderr, "Callback null-refinement checks failed.\n");
         return 1;
     }
     if (!check_callback_nullability_semantics()) {
-        fprintf(stderr, "Callback nullability checks failed.\\n");
+        fprintf(stderr, "Callback nullability checks failed.\n");
         return 1;
     }
     if (!check_reference_initialization_control_flow_semantics()) {
-        fprintf(stderr, "Reference initialization control-flow checks failed.\\n");
+        fprintf(stderr, "Reference initialization control-flow checks failed.\n");
         return 1;
     }
     if (!check_select_scan_terminal_path_joins()) {
-        fprintf(stderr, "Select/scan terminal-path reference joins failed.\\n");
+        fprintf(stderr, "Select/scan terminal-path reference joins failed.\n");
         return 1;
     }
     if (!check_raw_pointer_initialization_and_nullability_semantics()) {
-        fprintf(stderr, "Raw-pointer initialization/nullability checks failed.\\n");
+        fprintf(stderr, "Raw-pointer initialization/nullability checks failed.\n");
         return 1;
     }
     if (!check_interprocedural_allocation_free_effects()) {
-        fprintf(stderr, "Interprocedural allocation free-effect checks failed.\\n");
+        fprintf(stderr, "Interprocedural allocation free-effect checks failed.\n");
         return 1;
     }
     if (!check_correlated_function_allocation_alternatives()) {
-        fprintf(stderr, "Correlated function allocation alternative checks failed.\\n");
+        fprintf(stderr, "Correlated function allocation alternative checks failed.\n");
         return 1;
     }
     if (!check_infinite_loop_break_allocation_effect()) {
-        fprintf(stderr, "Infinite-loop break allocation effect checks failed.\\n");
+        fprintf(stderr, "Infinite-loop break allocation effect checks failed.\n");
         return 1;
     }
     if (!check_nested_loop_conditional_allocation_alternatives()) {
-        fprintf(stderr, "Nested-loop conditional allocation alternative checks failed.\\n");
+        fprintf(stderr, "Nested-loop conditional allocation alternative checks failed.\n");
         return 1;
     }
     if (!check_function_allocation_continue_alternatives()) {
-        fprintf(stderr, "Function continue allocation alternative checks failed.\\n");
+        fprintf(stderr, "Function continue allocation alternative checks failed.\n");
         return 1;
     }
     if (!check_continue_then_break_allocation_effect_composition()) {
-        fprintf(stderr, "Continue-then-break allocation effect composition checks failed.\\n");
+        fprintf(stderr, "Continue-then-break allocation effect composition checks failed.\n");
         return 1;
     }
     if (!check_fallthrough_then_break_allocation_effect_composition()) {
-        fprintf(stderr, "Fallthrough-then-break allocation effect composition checks failed.\\n");
+        fprintf(stderr, "Fallthrough-then-break allocation effect composition checks failed.\n");
         return 1;
     }
     if (!check_nested_loop_release_history_oom()) {
-        fprintf(stderr, "Nested-loop release-history OOM rollback checks failed.\\n");
+        fprintf(stderr, "Nested-loop release-history OOM rollback checks failed.\n");
         return 1;
     }
     if (!check_nested_inner_continue_does_not_escape_outer_loop()) {
-        fprintf(stderr, "Nested inner-continue control-target isolation checks failed.\\n");
+        fprintf(stderr, "Nested inner-continue control-target isolation checks failed.\n");
         return 1;
     }
     if (!check_nested_inner_break_outer_backedge_release()) {
-        fprintf(stderr, "Nested inner-break/outer-backedge release checks failed.\\n");
+        fprintf(stderr, "Nested inner-break/outer-backedge release checks failed.\n");
         return 1;
     }
     if (!check_repeated_free_across_loop_iterations()) {
-        fprintf(stderr, "Repeated-free loop-iteration checks failed.\\n");
+        fprintf(stderr, "Repeated-free loop-iteration checks failed.\n");
         return 1;
     }
     if (!check_repeated_summarized_free_across_loop_iterations()) {
-        fprintf(stderr, "Repeated summarized-free loop checks failed.\\n");
+        fprintf(stderr, "Repeated summarized-free loop checks failed.\n");
         return 1;
     }
     if (!check_loop_local_allocation_fresh_generation()) {
-        fprintf(stderr, "Loop-local allocation generation checks failed.\\n");
+        fprintf(stderr, "Loop-local allocation generation checks failed.\n");
         return 1;
     }
     if (!check_multiple_backedge_allocation_effect_closure()) {
-        fprintf(stderr, "Multiple-backedge allocation effect closure checks failed.\\n");
+        fprintf(stderr, "Multiple-backedge allocation effect closure checks failed.\n");
         return 1;
     }
     if (!check_multiple_backedge_allocation_closure_oom()) {
-        fprintf(stderr, "Multiple-backedge allocation closure OOM checks failed.\\n");
+        fprintf(stderr, "Multiple-backedge allocation closure OOM checks failed.\n");
         return 1;
     }
     if (!check_allocation_handle_call_escape_rejection_semantics()) {
-        fprintf(stderr, "Allocation-handle call escape checks failed.\\n");
+        fprintf(stderr, "Allocation-handle call escape checks failed.\n");
         return 1;
     }
     if (!check_allocation_handle_return_escape_semantics()) {
-        fprintf(stderr, "Allocation-handle return escape checks failed.\\n");
+        fprintf(stderr, "Allocation-handle return escape checks failed.\n");
         return 1;
     }
     if (!check_allocation_handle_container_storage_rejection_semantics()) {
-        fprintf(stderr, "Allocation-handle aggregate/container storage checks failed.\\n");
+        fprintf(stderr, "Allocation-handle aggregate/container storage checks failed.\n");
         return 1;
     }
     if (!check_safe_reference_container_storage_rejection_semantics()) {
-        fprintf(stderr, "Safe-reference container-storage rejection checks failed.\\n");
+        fprintf(stderr, "Safe-reference container-storage rejection checks failed.\n");
         return 1;
     }
     if (!check_safe_reference_definite_initialization_semantics()) {
-        fprintf(stderr, "Safe-reference definite-initialization checks failed.\\n");
+        fprintf(stderr, "Safe-reference definite-initialization checks failed.\n");
         return 1;
     }
     if (!check_borrow_identity_binding_metadata()) {
-        fprintf(stderr, "Borrow identity binding metadata checks failed.\\n");
+        fprintf(stderr, "Borrow identity binding metadata checks failed.\n");
         return 1;
     }
     if (!check_borrow_identity_initialization()) {
-        fprintf(stderr, "Borrow identity initialization checks failed.\\n");
+        fprintf(stderr, "Borrow identity initialization checks failed.\n");
         return 1;
     }
     if (!check_borrow_expression_semantics()) {
@@ -8811,23 +8811,23 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (!check_mutable_reborrow_parent_child_semantics()) {
-        fprintf(stderr, "Mutable reborrow parent/child semantics regression failed.\\n");
+        fprintf(stderr, "Mutable reborrow parent/child semantics regression failed.\n");
         return 1;
     }
     if (!check_shared_reborrow_semantics() ||
         !check_reference_member_projection_semantics()) {
-        fprintf(stderr, "Shared dereference reborrow checks failed.\\n");
+        fprintf(stderr, "Shared dereference reborrow checks failed.\n");
         return 1;
     }
 if (!check_call_temporary_borrow_semantics()) {
-        fprintf(stderr, "Call temporary borrow checks failed.\\n"); return 1;
+        fprintf(stderr, "Call temporary borrow checks failed.\n"); return 1;
     }
     if (!check_borrow_diagnostic_guidance()) {
-        fprintf(stderr, "Borrow diagnostic guidance checks failed.\\n");
+        fprintf(stderr, "Borrow diagnostic guidance checks failed.\n");
         return 1;
     }
     if (!check_reference_parameter_escape_diagnostic()) {
-        fprintf(stderr, "Reference parameter escape diagnostic checks failed.\\n");
+        fprintf(stderr, "Reference parameter escape diagnostic checks failed.\n");
         return 1;
     }
     if (!check_borrow_overlap_and_scope_semantics()) {
@@ -8835,23 +8835,23 @@ if (!check_call_temporary_borrow_semantics()) {
         return 1;
     }
     if (!check_mutable_borrow_owner_access_semantics()) {
-        fprintf(stderr, "Exclusive borrow owner-access checks failed.\\n");
+        fprintf(stderr, "Exclusive borrow owner-access checks failed.\n");
         return 1;
     }
     if (!check_reference_initializer_provenance_semantics()) {
-        fprintf(stderr, "Reference initializer provenance checks failed.\\n");
+        fprintf(stderr, "Reference initializer provenance checks failed.\n");
         return 1;
     }
     if (!check_safe_reference_return_lifetime_semantics()) {
-        fprintf(stderr, "Safe-reference return lifetime checks failed.\\n");
+        fprintf(stderr, "Safe-reference return lifetime checks failed.\n");
         return 1;
     }
     if (!check_reference_reassignment_and_lifetime_semantics()) {
-        fprintf(stderr, "Reference reassignment/lifetime checks failed.\\n");
+        fprintf(stderr, "Reference reassignment/lifetime checks failed.\n");
         return 1;
     }
     if (!check_borrow_aggregate_provenance_semantics()) {
-        fprintf(stderr, "Aggregate/member/index borrow provenance checks failed.\\n");
+        fprintf(stderr, "Aggregate/member/index borrow provenance checks failed.\n");
         return 1;
     }
     if (!check_array_type_semantics()) {
@@ -8863,15 +8863,15 @@ if (!check_call_temporary_borrow_semantics()) {
         return 1;
     }
     if (!check_aggregate_reference_field_rejection_semantics()) {
-        fprintf(stderr, "Aggregate safe-reference field rejection tests failed.\\n");
+        fprintf(stderr, "Aggregate safe-reference field rejection tests failed.\n");
         return 1;
     }
     if (!check_struct_literal_semantics()) {
-        fprintf(stderr, "Struct literal semantic checks failed.\\n");
+        fprintf(stderr, "Struct literal semantic checks failed.\n");
         return 1;
     }
     if (!check_struct_literal_diagnostic_matrix()) {
-        fprintf(stderr, "Struct literal diagnostic matrix checks failed.\\n");
+        fprintf(stderr, "Struct literal diagnostic matrix checks failed.\n");
         return 1;
     }
     if (!check_array_literal_semantics()) {
@@ -8895,7 +8895,7 @@ if (!check_call_temporary_borrow_semantics()) {
         return 1;
     }
     if (!check_control_flow_diagnostic_locations()) {
-        fprintf(stderr, "Control-flow diagnostic location checks failed.\\n");
+        fprintf(stderr, "Control-flow diagnostic location checks failed.\n");
         return 1;
     }
     if (!check_control_flow_semantics()) {
