@@ -173,3 +173,11 @@ This is the initial context skeleton. Source manager, artifact registry, module 
 
 
 Control-flow condition diagnostics must name the construct (`if/elsif` or `loop`) and actual non-boolean type. Postfix mutation diagnostics must identify the mutable-lvalue requirement, the actual non-numeric type, or the immutable lvalue name. Constant array-index diagnostics must include the offending index and known array length/range; dynamic bounds remain a later runtime/OIR responsibility.
+
+
+## SEM-012 verification checkpoint — 2026-12-15
+
+- Invalid diagnostic input sets sticky `invalid_input`; later appends are rejected and output is blocked.
+- Semantic checks the collector append result and propagates rejection as `INVALID_DATA`, `LIMIT_EXCEEDED` or `OUT_OF_MEMORY`, without repeatedly emitting the rejected record.
+- Regression coverage includes invalid code/severity, embedded NUL, invalid source spans, Semantic adapter propagation and valid source-span byte/line/column forwarding.
+- Exact source/test head `8a25dcfaaae6738c5ce785fb3a4a86584fee4f31`; CI [49405546330](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49405546330) passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
