@@ -27,6 +27,9 @@ endif()
 
 set(C_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(C_PARSER_DIR "${C_SOURCE_DIR}/parser")
+set(C_AST_DIR "${C_SOURCE_DIR}/ast")
+set(C_LEXER_DIR "${C_SOURCE_DIR}/lexer")
+set(C_SEMANTIC_DIR "${C_SOURCE_DIR}/semantic")
 set(C_CODEGEN_DIR "${C_SOURCE_DIR}/codegen")
 set(C_TARGET_DIR "${C_SOURCE_DIR}/target")
 
@@ -359,10 +362,10 @@ set_target_properties(occ_semantic_import_environment PROPERTIES
 # The C frontend is the canonical compiler frontend.
 # parser/main.c is intentionally excluded: it is an obsolete standalone entry point.
 add_library(occ_frontend STATIC
-    "${C_PARSER_DIR}/ast.c"
-    "${C_PARSER_DIR}/lexer.c"
+    "${C_AST_DIR}/ast.c"
+    "${C_LEXER_DIR}/lexer.c"
     "${C_PARSER_DIR}/parser.c"
-    "${C_PARSER_DIR}/semantic.c"
+    "${C_SEMANTIC_DIR}/semantic.c"
 )
 
 set_target_properties(occ_frontend PROPERTIES
@@ -372,7 +375,9 @@ set_target_properties(occ_frontend PROPERTIES
 target_include_directories(occ_frontend PUBLIC
     "${C_SOURCE_DIR}"
     "${C_PARSER_DIR}"
-    "${C_SOURCE_DIR}/semantic"
+    "${C_AST_DIR}"
+    "${C_LEXER_DIR}"
+    "${C_SEMANTIC_DIR}"
 )
 
 target_compile_definitions(occ_frontend PUBLIC OCC_STATIC)

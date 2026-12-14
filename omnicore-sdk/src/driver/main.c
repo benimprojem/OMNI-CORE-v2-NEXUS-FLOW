@@ -9,7 +9,7 @@
 #include <string.h>
 
 #include "parser/parser.h"
-#include "parser/semantic.h"
+#include "semantic/semantic.h"
 #include "module/occ_module_loader.h"
 #include "oir/oir_payload.h"
 #include "oir/oir_ast_artifact.h"
