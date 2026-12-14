@@ -1,8 +1,8 @@
 #ifndef OCC_AST_H
 #define OCC_AST_H
 
-#include "parser.h"
-#include "lexer.h"
+#include "../parser/parser.h"
+#include "../lexer/lexer.h"
 #include "../core/diagnostics.h"
 
 // Omni Core v2: Abstract Syntax Tree (AST)

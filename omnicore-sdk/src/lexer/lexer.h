@@ -1,7 +1,7 @@
 #ifndef OCC_LEXER_H
 #define OCC_LEXER_H
 
-#include "parser.h"
+#include "../parser/parser.h"
 
 typedef enum {
     TOKEN_EOF,
