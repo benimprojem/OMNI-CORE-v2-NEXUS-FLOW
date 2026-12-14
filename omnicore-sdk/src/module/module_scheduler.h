@@ -2,7 +2,7 @@
 #define OCC_MODULE_SCHEDULER_H
 
 #include "module_resolver.h"
-#include "../parser/ast.h"
+#include "../ast/ast.h"
 
 #ifdef __cplusplus
 extern "C" {

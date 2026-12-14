@@ -2,7 +2,7 @@
 #define OMNICORE_OIR_AST_MAP_H
 
 #include <stdint.h>
-#include "ast.h"
+#include "../ast/ast.h"
 
 #ifdef __cplusplus
 extern "C" {

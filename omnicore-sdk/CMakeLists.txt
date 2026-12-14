@@ -214,7 +214,7 @@ add_library(occ_oir_lexer_adapter STATIC
 )
 target_include_directories(occ_oir_lexer_adapter PUBLIC
     "${C_SOURCE_DIR}/oir"
-    "${C_PARSER_DIR}"
+    "${C_LEXER_DIR}"
 )
 set_target_properties(occ_oir_lexer_adapter PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -224,7 +224,7 @@ add_library(occ_oir_token_stream STATIC
 )
 target_include_directories(occ_oir_token_stream PUBLIC
     "${C_SOURCE_DIR}/oir"
-    "${C_PARSER_DIR}"
+    "${C_LEXER_DIR}"
 )
 target_link_libraries(occ_oir_token_stream PUBLIC occ_oir_lexer_adapter)
 set_target_properties(occ_oir_token_stream PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -236,7 +236,7 @@ add_library(occ_oir_ast_map STATIC
 )
 target_include_directories(occ_oir_ast_map PUBLIC
     "${C_SOURCE_DIR}/oir"
-    "${C_PARSER_DIR}"
+    "${C_AST_DIR}"
 )
 set_target_properties(occ_oir_ast_map PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -321,7 +321,7 @@ add_library(occ_oir_ast_frontend_index STATIC
 )
 target_include_directories(occ_oir_ast_frontend_index PUBLIC
     "${C_SOURCE_DIR}/oir"
-    "${C_PARSER_DIR}"
+    "${C_AST_DIR}"
 )
 target_link_libraries(occ_oir_ast_frontend_index PUBLIC occ_oir_ast_map)
 set_target_properties(occ_oir_ast_frontend_index PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -332,7 +332,7 @@ add_library(occ_oir_ast_frontend_writer STATIC
 )
 target_include_directories(occ_oir_ast_frontend_writer PUBLIC
     "${C_SOURCE_DIR}/oir"
-    "${C_PARSER_DIR}"
+    "${C_AST_DIR}"
 )
 target_link_libraries(occ_oir_ast_frontend_writer PUBLIC
     occ_oir_ast_frontend_index
@@ -396,6 +396,7 @@ target_include_directories(occ_module_scheduler PUBLIC
     "${C_SOURCE_DIR}/module"
     "${C_SOURCE_DIR}/core"
     "${C_PARSER_DIR}"
+    "${C_AST_DIR}"
 )
 target_link_libraries(occ_module_scheduler PUBLIC occ_module_resolver occ_frontend)
 set_target_properties(occ_module_scheduler PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -770,6 +771,8 @@ set_target_properties(occ PROPERTIES
 target_include_directories(occ PRIVATE
     "${C_SOURCE_DIR}"
     "${C_PARSER_DIR}"
+    "${C_AST_DIR}"
+    "${C_SEMANTIC_DIR}"
     "${C_CODEGEN_DIR}"
     "${C_TARGET_DIR}"
 )
@@ -917,7 +920,9 @@ if(BUILD_TESTING)
     )
     target_include_directories(test_target_parser PRIVATE
         "${C_PARSER_DIR}"
+        "${C_AST_DIR}"
         "${C_CODEGEN_DIR}"
+        "${C_TARGET_DIR}"
     )
     if(MSVC)
         target_compile_options(test_target_parser PRIVATE /W4)

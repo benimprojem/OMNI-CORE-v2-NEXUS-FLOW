@@ -1,7 +1,7 @@
 #ifndef OCC_CODEGEN_H
 #define OCC_CODEGEN_H
 
-#include "../parser/ast.h"
+#include "../ast/ast.h"
 
 #ifdef _WIN32
     #ifdef BUILD_CODEGEN_DLL
