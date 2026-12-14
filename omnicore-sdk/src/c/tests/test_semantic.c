@@ -55,6 +55,39 @@ static int check_file(const char* path, int expect_error, ErrorCode expected_cod
     return ok;
 }
 
+static int check_semantic_diagnostic_rejection_fails_closed(void) {
+    ASTNode* legacy_node = ast_create(AST_LISTEN);
+    OccDiagnosticCollector diagnostics;
+    SemanticContext semantic;
+    int ok;
+    if (!legacy_node) return 0;
+    legacy_node->source_span.has_location = 1u;
+    legacy_node->source_span.start_offset = 8u;
+    legacy_node->source_span.end_offset = 9u;
+    legacy_node->source_span.start_line = 3u;
+    legacy_node->source_span.start_column = 4u;
+    legacy_node->source_span.end_line = 2u;
+    legacy_node->source_span.end_column = 9u;
+    occ_diagnostics_init(&diagnostics);
+    semantic_init(&semantic, "semantic-invalid-diagnostic-span.nxf", NULL);
+    semantic_attach_diagnostics(&semantic, &diagnostics, OCC_STAGE_SEMANTIC);
+    semantic_check(&semantic, legacy_node);
+    ok = semantic.error_count > 0 &&
+        semantic.result_status == SEMANTIC_RESULT_INVALID_DATA &&
+        diagnostics.invalid_input && occ_diagnostics_count(&diagnostics) == 0u &&
+        occ_diagnostics_blocks_output(&diagnostics);
+    if (!ok) {
+        fprintf(stderr,
+            "Semantic diagnostic rejection did not fail closed: errors=%d status=%d invalid=%d count=%zu\\n",
+            semantic.error_count, (int)semantic.result_status,
+            diagnostics.invalid_input, occ_diagnostics_count(&diagnostics));
+    }
+    semantic_destroy(&semantic);
+    occ_diagnostics_destroy(&diagnostics);
+    ast_destroy(legacy_node);
+    return ok;
+}
+
 static int check_source_warning_expectation(
     const char* source, int expect_warning
 ) {
@@ -8341,6 +8374,10 @@ int main(int argc, char** argv) {
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
+    if (!check_semantic_diagnostic_rejection_fails_closed()) {
+        fprintf(stderr, "Semantic diagnostic rejection fail-closed checks failed.\\n");
+        return 1;
+    }
     if (!check_nexus_catch_error_binding_scope()) {
         fprintf(stderr, "Nexus catch error binding scope checks failed.\\n");
         return 1;
