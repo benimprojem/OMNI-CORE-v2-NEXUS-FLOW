@@ -38,7 +38,7 @@ The order below is a dependency order. Audit results may mark an item already im
 | 9 | SEM-009 | Ownership, move/copy, Handler and relocation | VERIFIED (supported static Semantic contract) | SEM-005–008 |
 | 10 | SEM-010 | Control-flow and path-sensitive validation | VERIFIED | SEM-005–009 |
 | 11 | SEM-011 | Nexus Flow-specific constructs and module boundaries | VERIFIED | SEM-001–010 |
-| 12 | SEM-012 | Diagnostics quality and diagnostic stability | IN_PROGRESS | SEM-001–011 |
+| 12 | SEM-012 | Diagnostics quality and diagnostic stability | VERIFIED | SEM-001–011 |
 | 13 | SEM-013 | Semantic AST/result artifact integrity | AUDIT_REQUIRED | SEM-001–012 |
 | 14 | SEM-014 | Cross-platform integration and Semantic release gate | NOT_AUDITED | SEM-001–013 |
 
@@ -300,13 +300,13 @@ The order below is a dependency order. Audit results may mark an item already im
 - Negative tests: malformed AST and cascading failures do not crash, mislocate or flood diagnostics.
 - Accept when: each Semantic error family has stable, asserted diagnostics; warnings do not silently become errors unless the documented strict compilation policy requires output suppression.
 
-### SEM-012 — Diagnostics (active checkpoint, CI pending)
+### SEM-012 — Diagnostics (VERIFIED — 2026-12-15)
 
 - Existing baseline: stable explicit Semantic diagnostic codes (3000–3010), stage IDs, structured collector records, warning/error/fatal severity, full parser source spans, suggestions/hints, and bounded collector limits (65,536 records, 1 MiB per message, 16 MiB total text) are already implemented and covered by existing tests.
 - Defect found: `report_issue()` ignored a rejected `occ_diagnostics_add()`. A malformed AST source span could therefore be rejected by the collector while the Semantic legacy error list continued, leaving the structured diagnostic channel without a record and without a failed Semantic result.
-- Fix in progress: `OccDiagnosticCollector.invalid_input` is now sticky and blocks final output; malformed diagnostic records set it. `report_issue()` maps collector rejection to `SEMANTIC_RESULT_INVALID_DATA`, `SEMANTIC_RESULT_LIMIT_EXCEEDED` or `SEMANTIC_RESULT_OUT_OF_MEMORY` and stops repeated emission after rejection.
+- Fix: `OccDiagnosticCollector.invalid_input` is sticky and blocks final output; malformed diagnostic records set it. `report_issue()` maps collector rejection to `SEMANTIC_RESULT_INVALID_DATA`, `SEMANTIC_RESULT_LIMIT_EXCEEDED` or `SEMANTIC_RESULT_OUT_OF_MEMORY` and stops repeated emission after rejection.
 - Added tests: `test_diagnostics.c` verifies invalid code, severity, embedded NUL and invalid source spans fail closed; `test_semantic.c` verifies the Semantic adapter propagates a malformed source-span rejection and that valid Semantic diagnostics preserve byte offsets and line/column coordinates.
-- Exact test head: `8a25dcfaaae6738c5ce785fb3a4a86584fee4f31`. CI [49405546330](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49405546330) is running; ASan/UBSan has passed, Windows/Ubuntu/Valgrind are in progress and macOS is queued. Do not mark SEM-012 verified until all five jobs pass and any failures are triaged.
+- Exact source/test head: `8a25dcfaaae6738c5ce785fb3a4a86584fee4f31`. CI [49405546330](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/49405546330) passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. The docs-only closure commits are later than this exact tested head; no source changes were made after the tested head for this package.
 
 ### SEM-013 — Semantic result and artifact integrity
 - Inspect: AST annotations, resolved symbols, inferred types, ownership/borrow metadata, source provenance, serialization boundaries and validation before downstream consumption.
