@@ -886,9 +886,14 @@ static int parser_hex_digit(unsigned char c) {
     return -1;
 }
 
-static int parser_utf8_valid(const unsigned char* bytes, size_t length) {
+static int parser_utf8_invalid_offset(
+    const unsigned char* bytes, size_t length, size_t* out_offset
+) {
     size_t i = 0u;
+    if (out_offset) *out_offset = 0u;
+    if (!bytes && length != 0u) return 0;
     while (i < length) {
+        size_t sequence_start = i;
         uint32_t cp;
         unsigned char a = bytes[i++];
         size_t need;
@@ -896,18 +901,38 @@ static int parser_utf8_valid(const unsigned char* bytes, size_t length) {
         if (a >= 0xc2u && a <= 0xdfu) { cp = (uint32_t)(a & 0x1fu); need = 1u; }
         else if (a >= 0xe0u && a <= 0xefu) { cp = (uint32_t)(a & 0x0fu); need = 2u; }
         else if (a >= 0xf0u && a <= 0xf4u) { cp = (uint32_t)(a & 0x07u); need = 3u; }
-        else return 0;
-        if (need > length - i) return 0;
-        while (need--) {
-            unsigned char b = bytes[i++];
-            if ((b & 0xc0u) != 0x80u) return 0;
-            cp = (cp << 6u) | (uint32_t)(b & 0x3fu);
+        else {
+            if (out_offset) *out_offset = sequence_start;
+            return 0;
+        }
+        if (need > length - i) {
+            if (out_offset) *out_offset = sequence_start;
+            return 0;
+        }
+        {
+            size_t remaining = need;
+            while (remaining--) {
+                unsigned char b = bytes[i];
+                if ((b & 0xc0u) != 0x80u) {
+                    if (out_offset) *out_offset = i;
+                    return 0;
+                }
+                ++i;
+                cp = (cp << 6u) | (uint32_t)(b & 0x3fu);
+            }
         }
         if (cp > 0x10ffffu || (cp >= 0xd800u && cp <= 0xdfffu) ||
             (cp < 0x80u) || (cp < 0x800u && a >= 0xe0u) ||
-            (cp < 0x10000u && a >= 0xf0u)) return 0;
+            (cp < 0x10000u && a >= 0xf0u)) {
+            if (out_offset) *out_offset = sequence_start;
+            return 0;
+        }
     }
     return 1;
+}
+
+static int parser_utf8_valid(const unsigned char* bytes, size_t length) {
+    return parser_utf8_invalid_offset(bytes, length, NULL);
 }
 
 static char* parser_decode_quoted_literal(
@@ -5644,6 +5669,43 @@ int parser_run(ParserContext* ctx) {
     parser.previous.type = TOKEN_EOF;
     parser.had_error = 0;
     parser.panic_mode = 0;
+
+    /*
+     * NEXUS source files are UTF-8 byte streams. Validate the complete source
+     * before lexing so malformed bytes are rejected even inside comments or
+     * otherwise ignored text, with a byte-based source location.
+     */
+    {
+        size_t invalid_offset = 0u;
+        if (!parser_utf8_invalid_offset(
+                (const unsigned char*)ctx->source_buffer,
+                ctx->source_len, &invalid_offset)) {
+            size_t i;
+            uint32_t line = 1u;
+            uint32_t column = 1u;
+            Token invalid;
+            for (i = 0u; i < invalid_offset; ++i) {
+                if (ctx->source_buffer[i] == '\\n') {
+                    if (line < UINT32_MAX) ++line;
+                    column = 1u;
+                } else if (column < UINT32_MAX) {
+                    ++column;
+                }
+            }
+            memset(&invalid, 0, sizeof(invalid));
+            invalid.type = TOKEN_ERROR;
+            invalid.start = ctx->source_buffer + invalid_offset;
+            invalid.length = 1;
+            invalid.line = (int)line;
+            invalid.col = (int)column;
+            invalid.source_offset = invalid_offset;
+            invalid.source_length = 1u;
+            error_at(&parser, &invalid, ERR_LEXER_ERROR,
+                "Source file contains malformed UTF-8 encoding");
+            ctx->status = PARSER_STATUS_SYNTAX_ERROR;
+            return (int)ctx->status;
+        }
+    }
 
     advance(&parser); // İlk tokeni yükle
     if (parser_status_is_terminal(ctx->status)) {
