@@ -5094,10 +5094,12 @@ static int test_literal_ast_explicit_byte_lengths(void) {
     ASTVarDecl* char_decl;
     ASTVarDecl* empty_decl;
     ASTVarDecl* escaped_decl;
+    ASTVarDecl* high_char_decl;
     ASTLiteral* string_lit;
     ASTLiteral* char_lit;
     ASTLiteral* empty_lit;
     ASTLiteral* escaped_lit;
+    ASTLiteral* high_char_lit;
     FILE* stream = NULL;
     ASTNode* restored = NULL;
     int ok = 0;
@@ -5110,17 +5112,21 @@ static int test_literal_ast_explicit_byte_lengths(void) {
     char_decl = string_decl ? (ASTVarDecl*)string_decl->base.next : NULL;
     empty_decl = char_decl ? (ASTVarDecl*)char_decl->base.next : NULL;
     escaped_decl = empty_decl ? (ASTVarDecl*)empty_decl->base.next : NULL;
-    if (!string_decl || !char_decl || !empty_decl || !escaped_decl ||
+    high_char_decl = escaped_decl ? (ASTVarDecl*)escaped_decl->base.next : NULL;
+    if (!string_decl || !char_decl || !empty_decl || !escaped_decl || !high_char_decl ||
         !string_decl->initializer || string_decl->initializer->type != AST_LITERAL ||
         !char_decl->initializer || char_decl->initializer->type != AST_LITERAL ||
         !empty_decl->initializer || empty_decl->initializer->type != AST_LITERAL ||
-        !escaped_decl->initializer || escaped_decl->initializer->type != AST_LITERAL) goto done;
+        !escaped_decl->initializer || escaped_decl->initializer->type != AST_LITERAL ||
+        !high_char_decl->initializer || high_char_decl->initializer->type != AST_LITERAL) goto done;
     string_lit = (ASTLiteral*)string_decl->initializer;
     char_lit = (ASTLiteral*)char_decl->initializer;
     empty_lit = (ASTLiteral*)empty_decl->initializer;
     escaped_lit = (ASTLiteral*)escaped_decl->initializer;
+    high_char_lit = (ASTLiteral*)high_char_decl->initializer;
     if (string_lit->string_length != 1u || char_lit->string_length != 1u ||
-        empty_lit->string_length != 0u || escaped_lit->string_length != 4u ||\n        high_char_lit->string_length != 1u || high_char_lit->int_value != 255LL ||
+        empty_lit->string_length != 0u || escaped_lit->string_length != 4u ||
+        high_char_lit->string_length != 1u || high_char_lit->int_value != 255LL ||
         string_lit->string_value[0] != 'A' || char_lit->string_value[0] != 'A' ||
         char_lit->lit_type != 3 || char_lit->int_value != 65LL ||
         escaped_lit->string_value[0] != 'A' || escaped_lit->string_value[1] != '\n' ||
@@ -5136,10 +5142,12 @@ static int test_literal_ast_explicit_byte_lengths(void) {
     char_decl = (ASTVarDecl*)string_decl->base.next;
     empty_decl = (ASTVarDecl*)char_decl->base.next;
     escaped_decl = (ASTVarDecl*)empty_decl->base.next;
+    high_char_decl = (ASTVarDecl*)escaped_decl->base.next;
     if (((ASTLiteral*)string_decl->initializer)->string_length != 1u ||
         ((ASTLiteral*)char_decl->initializer)->string_length != 1u ||
         ((ASTLiteral*)empty_decl->initializer)->string_length != 0u ||
         ((ASTLiteral*)escaped_decl->initializer)->string_length != 4u ||
+        ((ASTLiteral*)high_char_decl->initializer)->int_value != 255LL ||
         ((ASTLiteral*)escaped_decl->initializer)->string_value[2] != '\0') goto done;
     ok = 1;
 done:
