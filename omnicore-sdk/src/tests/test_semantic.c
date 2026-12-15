@@ -8412,7 +8412,7 @@ static int check_nexus_catch_error_binding_scope(void) {
 static int check_rune_primitive_type(void) {
     static const char source[] =
         "f:accept_scalar(value!rune) { }"
-        "f:main() { }";
+        "f:main() { v:scalar!rune = r'\\u{1F642}'; }";
     ParserContext* parser = parser_init_source(
         "semantic-rune-type.nxf",
         (const uint8_t*)source, sizeof(source) - 1u);
