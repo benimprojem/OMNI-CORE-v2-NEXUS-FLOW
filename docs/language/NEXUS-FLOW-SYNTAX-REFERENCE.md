@@ -458,7 +458,7 @@ loop(v:item!byte in text) {
 }
 ```
 
-- `len(text)` UTF-8 byte sayısını döndürür. `text[index]` sıfır tabanlı byte offset kullanır ve `byte` verir.
+- `len(text)` UTF-8 byte sayısını döndürür. `text[index]` sıfır tabanlı byte offset kullanır ve `byte` verir; negatif index ve literal uzunluğu biliniyorsa byte sınırı dışındaki index Semantic'te reddedilir.
 - `loop(item in text)` byte byte ilerler; çok byte'lı UTF-8 karakter birden fazla iterasyon üretir.
 - Rune/code point ve grapheme iteration bu core byte işlemlerinden ayrıdır; explicit String API tasarımına bırakılmıştır. String slicing için henüz normatif dönüş tipi/UTF-8 sınır kuralı yoktur.
 
