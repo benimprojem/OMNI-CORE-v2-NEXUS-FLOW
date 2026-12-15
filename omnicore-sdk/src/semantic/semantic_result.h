@@ -145,6 +145,20 @@ typedef struct SemanticResultConversion {
     uint16_t flags;
 } SemanticResultConversion;
 
+typedef enum SemanticResultRuntimeCheckKind {
+    SEMANTIC_RESULT_RUNTIME_CHECK_SCALAR_TARGET_RANGE = 1,
+    SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS = 2
+} SemanticResultRuntimeCheckKind;
+
+typedef struct SemanticResultRuntimeCheck {
+    uint32_t node_id;
+    uint32_t operand_ordinal;
+    uint32_t source_type_id;
+    uint32_t constraint_type_id;
+    uint16_t kind;
+    uint16_t reserved;
+} SemanticResultRuntimeCheck;
+
 /*
  * Invocation-owned semantic model. IDs are assigned deterministically by
  * insertion order; sorted tables are kept canonical. No AST pointers are stored.
@@ -178,6 +192,11 @@ typedef struct SemanticResult {
     /* Per-instance deterministic allocator fault injection; test-only API. */
     uint32_t test_allocation_fail_at;
     uint32_t test_allocation_attempts;
+
+    /* Appended: explicit runtime guards required by source-level operations. */
+    SemanticResultRuntimeCheck* runtime_checks;
+    uint32_t runtime_check_count;
+    uint32_t runtime_check_capacity;
 } SemanticResult;
 
 void semantic_result_test_fail_allocation_at(SemanticResult* result, uint32_t allocation_index);
@@ -257,6 +276,15 @@ SemanticResultStatus semantic_result_add_conversion(
     uint32_t destination_type_id,
     uint16_t kind,
     uint16_t flags
+);
+
+SemanticResultStatus semantic_result_add_runtime_check(
+    SemanticResult* result,
+    uint32_t node_id,
+    uint32_t operand_ordinal,
+    uint32_t source_type_id,
+    uint32_t constraint_type_id,
+    uint16_t kind
 );
 
 /* Finalize relation slices and validate all model references against AST IDs. */

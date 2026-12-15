@@ -251,6 +251,7 @@ void semantic_result_destroy(SemanticResult* result) {
     free(result->annotations);
     free(result->relations);
     free(result->conversions);
+    free(result->runtime_checks);
     memset(result, 0, sizeof(*result));
 }
 
@@ -692,6 +693,70 @@ SemanticResultStatus semantic_result_add_conversion(
     return SEMANTIC_RESULT_OK;
 }
 
+
+SemanticResultStatus semantic_result_add_runtime_check(
+    SemanticResult* result,
+    uint32_t node_id,
+    uint32_t operand_ordinal,
+    uint32_t source_type_id,
+    uint32_t constraint_type_id,
+    uint16_t kind
+) {
+    uint32_t low = 0u, high;
+    SemanticResultStatus status;
+    SemanticResultRuntimeCheck check;
+
+    if (!result) return SEMANTIC_RESULT_INVALID_ARGUMENT;
+    if (result->finalized || node_id == 0u ||
+        source_type_id == 0u || source_type_id > result->type_count ||
+        constraint_type_id == 0u || constraint_type_id > result->type_count ||
+        (kind != SEMANTIC_RESULT_RUNTIME_CHECK_SCALAR_TARGET_RANGE &&
+         kind != SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS)) {
+        return SEMANTIC_RESULT_INVALID_DATA;
+    }
+    if (result->runtime_check_count >= SEMANTIC_RESULT_MAX_RECORDS)
+        return SEMANTIC_RESULT_LIMIT_EXCEEDED;
+
+    high = result->runtime_check_count;
+    while (low < high) {
+        uint32_t mid = low + (high - low) / 2u;
+        const SemanticResultRuntimeCheck* current = &result->runtime_checks[mid];
+        int before = current->node_id < node_id ||
+            (current->node_id == node_id &&
+                (current->operand_ordinal < operand_ordinal ||
+                    (current->operand_ordinal == operand_ordinal &&
+                     current->kind < kind)));
+        if (before) low = mid + 1u;
+        else high = mid;
+    }
+    if (low < result->runtime_check_count &&
+        result->runtime_checks[low].node_id == node_id &&
+        result->runtime_checks[low].operand_ordinal == operand_ordinal &&
+        result->runtime_checks[low].kind == kind) {
+        return SEMANTIC_RESULT_INVALID_DATA;
+    }
+
+    status = reserve_array(
+        result, (void**)&result->runtime_checks,
+        &result->runtime_check_capacity, result->runtime_check_count + 1u,
+        sizeof(*result->runtime_checks));
+    if (status != SEMANTIC_RESULT_OK) return status;
+
+    check.node_id = node_id;
+    check.operand_ordinal = operand_ordinal;
+    check.source_type_id = source_type_id;
+    check.constraint_type_id = constraint_type_id;
+    check.kind = kind;
+    check.reserved = 0u;
+    memmove(&result->runtime_checks[low + 1u],
+        &result->runtime_checks[low],
+        (size_t)(result->runtime_check_count - low) * sizeof(*result->runtime_checks));
+    result->runtime_checks[low] = check;
+    ++result->runtime_check_count;
+    result->finalized = 0u;
+    return SEMANTIC_RESULT_OK;
+}
+
 static int result_storage_state_valid(
     const void* data,
     uint32_t count,
@@ -722,13 +787,16 @@ SemanticResultStatus semantic_result_finalize(
             result->relation_count, result->relation_capacity) ||
         !result_storage_state_valid(result->conversions,
             result->conversion_count, result->conversion_capacity) ||
+        !result_storage_state_valid(result->runtime_checks,
+            result->runtime_check_count, result->runtime_check_capacity) ||
         result->scope_count == 0u ||
         result->scope_count > SEMANTIC_RESULT_MAX_RECORDS ||
         result->type_count > SEMANTIC_RESULT_MAX_RECORDS ||
         result->symbol_count > SEMANTIC_RESULT_MAX_RECORDS ||
         result->annotation_count > SEMANTIC_RESULT_MAX_RECORDS ||
         result->relation_count > SEMANTIC_RESULT_MAX_RECORDS ||
-        result->conversion_count > SEMANTIC_RESULT_MAX_RECORDS) {
+        result->conversion_count > SEMANTIC_RESULT_MAX_RECORDS ||
+        result->runtime_check_count > SEMANTIC_RESULT_MAX_RECORDS) {
         return SEMANTIC_RESULT_INVALID_DATA;
     }
     if (result->scope_count == 0u ||
@@ -981,6 +1049,32 @@ SemanticResultStatus semantic_result_finalize(
             if (conversion->node_id < previous->node_id ||
                 (conversion->node_id == previous->node_id &&
                     conversion->operand_ordinal <= previous->operand_ordinal)) {
+                return SEMANTIC_RESULT_INVALID_DATA;
+            }
+        }
+    }
+
+
+    for (i = 0u; i < result->runtime_check_count; ++i) {
+        const SemanticResultRuntimeCheck* check = &result->runtime_checks[i];
+        if (check->node_id == 0u || check->node_id > ast_node_count ||
+            check->source_type_id == 0u ||
+            check->source_type_id > result->type_count ||
+            check->constraint_type_id == 0u ||
+            check->constraint_type_id > result->type_count ||
+            (check->kind != SEMANTIC_RESULT_RUNTIME_CHECK_SCALAR_TARGET_RANGE &&
+             check->kind != SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS) ||
+            check->reserved != 0u) {
+            return SEMANTIC_RESULT_INVALID_DATA;
+        }
+        if (i != 0u) {
+            const SemanticResultRuntimeCheck* previous =
+                &result->runtime_checks[i - 1u];
+            if (check->node_id < previous->node_id ||
+                (check->node_id == previous->node_id &&
+                    (check->operand_ordinal < previous->operand_ordinal ||
+                     (check->operand_ordinal == previous->operand_ordinal &&
+                      check->kind <= previous->kind)))) {
                 return SEMANTIC_RESULT_INVALID_DATA;
             }
         }

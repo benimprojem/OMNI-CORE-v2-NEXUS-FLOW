@@ -10,6 +10,7 @@
 ## Güncel yürütme durumu — 15 Aralık 2026
 
 - [x] Son string/char/rune regresyon kapanışı: CI run `49615054511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Son commit `87574ef5` safe reference üzerinden string byte mutation girişimini de reddeden regresyonu içeriyor.
+- [x] `SemanticResult` runtime-check tablosunun temel C modeli: ayrı kayıt türleri, deterministik sıralama, duplicate/type/node validation, bounded allocation, cleanup ve allocation-failure testi. Semantic üretimi ve codec entegrasyonu henüz açık.
 - [x] Public AST C API `ASTStringView` borrowed-lifetime/copy-out ve bağımsız C consumer ownership regresyonları: CI run `49652580511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Ayrı C translation unit public `ast.h`/`parser.h` API'sini kullanır; parser yok edildikten sonra consumer-owned kopyanın geçerliliğini doğrular. Bu, harici DLL yükleme testi değildir.
 
 - [x] OIR 1.3 CALL signature codec ve bağımsız Verifier kontrolleri: callee/signature, calling convention, argument arity/type ve result presence/type doğrulamaları mevcut.

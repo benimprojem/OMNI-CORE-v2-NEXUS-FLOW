@@ -351,6 +351,52 @@ int main(void) {
         semantic_result_destroy(&malformed);
     }
 
+
+    /* Runtime checks are a separate canonical table, not conversion flags. */
+    {
+        SemanticResult checks;
+        uint32_t t_u32 = 0u, t_char = 0u, t_str = 0u;
+        assert(semantic_result_init(&checks) == SEMANTIC_RESULT_OK);
+        assert(semantic_result_intern_type(&checks,
+            SEMANTIC_RESULT_TYPE_PRIMITIVE, 0u, "u32", 0u, 0u,
+            &t_u32) == SEMANTIC_RESULT_OK);
+        assert(semantic_result_intern_type(&checks,
+            SEMANTIC_RESULT_TYPE_PRIMITIVE, 0u, "char", 0u, 0u,
+            &t_char) == SEMANTIC_RESULT_OK);
+        assert(semantic_result_intern_type(&checks,
+            SEMANTIC_RESULT_TYPE_PRIMITIVE, 0u, "str", 0u, 0u,
+            &t_str) == SEMANTIC_RESULT_OK);
+        semantic_result_test_fail_allocation_at(&checks,
+            semantic_result_test_get_allocation_attempts(&checks) + 1u);
+        assert(semantic_result_add_runtime_check(&checks, 9u, 1u,
+            t_u32, t_str,
+            SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS) ==
+            SEMANTIC_RESULT_OUT_OF_MEMORY);
+        assert(checks.runtime_check_count == 0u);
+        semantic_result_test_fail_allocation_at(&checks, 0u);
+        assert(semantic_result_add_runtime_check(&checks, 9u, 1u,
+            t_u32, t_str,
+            SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS) ==
+            SEMANTIC_RESULT_OK);
+        assert(semantic_result_add_runtime_check(&checks, 4u, 0u,
+            t_u32, t_char,
+            SEMANTIC_RESULT_RUNTIME_CHECK_SCALAR_TARGET_RANGE) ==
+            SEMANTIC_RESULT_OK);
+        assert(semantic_result_add_runtime_check(&checks, 9u, 1u,
+            t_u32, t_str,
+            SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS) ==
+            SEMANTIC_RESULT_INVALID_DATA);
+        assert(checks.runtime_checks[0].node_id == 4u);
+        assert(checks.runtime_checks[1].node_id == 9u);
+        assert(semantic_result_finalize(&checks, 9u) == SEMANTIC_RESULT_OK);
+        assert(semantic_result_finalize(&checks, 9u) == SEMANTIC_RESULT_OK);
+        assert(semantic_result_add_runtime_check(&checks, 10u, 0u,
+            t_u32, t_char,
+            SEMANTIC_RESULT_RUNTIME_CHECK_SCALAR_TARGET_RANGE) ==
+            SEMANTIC_RESULT_INVALID_DATA);
+        semantic_result_destroy(&checks);
+    }
+
     puts("Persistent semantic result model tests passed.");
     return 0;
 }

@@ -154,4 +154,9 @@ The Verifier must be able to reject a lowered artifact that omits a required che
 
 ## 8. Current status
 
-The existing constant checks and static string-index checks remain in place. Runtime-check records are not implemented yet. No runtime fault behavior or Codegen support is claimed complete.
+The existing constant checks and static string-index checks remain in place. The `SemanticResult` model now has a separate runtime-check table with canonical `(node_id, operand_ordinal, kind)` ordering, duplicate rejection, type/node validation, bounded growth, cleanup, and allocation-failure coverage. Semantic analysis does not yet emit these records; the SEMANTIC_AST codec, OIR lowering, runtime fault behavior, Verifier enforcement, and Codegen support remain incomplete.
+
+
+## 9. Implemented SemanticResult record model
+
+The record table is an in-memory SemanticResult capability only. It does not change conversion flags, AST node IDs, the SEMANTIC_AST payload, or OIR schema. `source_type_id` identifies the checked operand type; `constraint_type_id` identifies the target constraint type (`char`/`rune` or `str`). Operand ordinals are assigned by the semantic producer and must identify the value being checked. The current API validates structural identity and ordering but does not infer source-language semantics from type names.
