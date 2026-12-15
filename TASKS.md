@@ -16,7 +16,9 @@
 - [x] Dil kararı: `str` UTF-8 byte sequence; `char` tek byte (0–255); `rune` Unicode scalar value (surrogate aralığı hariç).
 - [x] Parser girişinde kaynak genelinde UTF-8 doğrulaması: yorumlar dahil bütün kaynak byte'ları kontrol edilir; malformed lead/continuation byte ve byte tabanlı konum testleri eklendi.
 - [x] Source-wide UTF-8 CI run `49590637988`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind başarılı.
-- [ ] String/Char/Rune kalan işleri: rune literal syntax/decode, Unicode escapes, char/rune conversion/range, indexing/iteration ve external API boundaries.
+- [x] Lexer/Parser rune literal (`r'…'`) ve string/rune `\\u{...}` scalar escape desteği eklendi; AST v9 mevcut `rune_value` alanını kullanır, Semantic scalar/payload invariant'ını doğrular.
+- [ ] Rune literal, Unicode escape sınırları, bozuk escape ve AST round-trip regresyonlarının yeni CI doğrulamasını tamamla.
+- [ ] String/Char/Rune kalan işleri: char/rune conversion/range, indexing/iteration ve external API boundaries.
 - [x] Semantic AST tüketiminde parser üretimli `char` literal invariants kontrolü: explicit length=1, unsigned value 0–255 ve payload byte eşitliği.
 - [x] ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bu alanları serialize/deserialize ediyor, v1–v8 eski akışlar okunmaya devam ediyor.
 - [x] Parser string/char escape decoding yapıyor; AST decoded byte payload ve explicit `string_length` saklıyor. Empty string, `\\n`, `\\x00`, embedded NUL ve AST v9 round-trip testleri eklendi.
@@ -26,6 +28,7 @@
 - [x] Lexer ilk adımı: `char` literal'ı için tek byte sınırı, bilinmeyen escape reddi ve `\\xHH` iki haneli byte escape biçimi eklendi; ASCII dışı UTF-8 literal doğrudan `char` olarak reddediliyor.
 - [x] Char Lexer değişikliği Windows/Ubuntu/macOS, ASan/UBSan ve Valgrind CI doğrulamasından geçti (run `49547076698`).
 - [x] Semantic tür çözümleyicisine `rune` primitive kaydı eklendi; rune function-parameter type kabulü için regresyon testi eklendi.
+- [x] Semantic rune literal kontrolü: scalar aralığı ve AST UTF-8 payload eşleşmesi doğrulanıyor; yeni CI sonucu bekleniyor.
 - [x] Rune Semantic testinin Windows/Ubuntu/macOS, ASan/UBSan ve Valgrind CI doğrulaması başarılı (run `49547724618`).
 - [ ] Ownership/move/copy ve area/zone ertelenmiş Semantic kontrolleri.
 - [ ] Primitive representation, array/dynamic array/Map ve Semantic rule order kapanışları.
@@ -589,3 +592,6 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 
 - [ ] Review the undocumented named-function form `f:name(params) > expression` accepted by `parse_func_decl()`; decide whether it is a legacy compatibility form or should be rejected. Do not change grammar until existing examples and compatibility are checked.
 - [ ] Decide source-span policy for its synthetic `AST_BLOCK` / `AST_RETURN` nodes (no source location vs expression-derived span) and add a focused fixture after the policy is established.
+
+
+- [x] Tasarım kararı: UTF-16/UTF-32 zorunlu OCC core özelliği değil; ileride opsiyonel String modülü veya interoperability kütüphanesine bırakıldı. `str` daima UTF-8.
