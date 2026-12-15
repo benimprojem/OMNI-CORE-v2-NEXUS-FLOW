@@ -1,6 +1,6 @@
 # NEXUS Flow — String / Char / Rune Contract
 
-**Status:** Normative type decisions; frontend implementation pending.
+**Status:** Normative type decisions; AST byte-length groundwork implemented; decoded frontend payload pending.
 
 ## Canonical types
 
@@ -19,7 +19,7 @@ Byte length, Unicode scalar count and grapheme count are distinct quantities. St
 - String payloads use a byte pointer plus explicit byte length.
 - Embedded NUL is valid string data and does not terminate the logical string.
 - NUL-terminated C strings are permitted only at documented interoperability boundaries.
-- AST ownership and serialization must preserve the explicit payload length; consumers must not infer logical length with `strlen`.
+- ASTLiteral now carries `string_length` and `rune_value`; AST stream version 9 serializes both while legacy versions 1–8 remain readable. At this increment the length records the exact bytes currently stored (still raw literal spelling for string/char tokens), not yet decoded payload length. Consumers must not infer a future decoded payload length with `strlen`.
 
 ## UTF-8 validation
 
@@ -40,11 +40,12 @@ Rune literal spelling and the exact escape grammar must be frozen in the syntax 
 1. Freeze escape grammar and rune literal spelling.
 2. Add bounded UTF-8 and escape decoding in the C Lexer.
 3. Extend Token with decoded payload metadata while preserving source spans and existing token ordinals.
-4. Extend AST literal storage with explicit byte length and rune scalar value; update lifecycle, printer and binary codec together.
-5. Update Semantic typing and conversion/range checks.
-6. Add positive, negative, boundary, malformed-input and round-trip tests.
-7. Update OIR type registry only after frontend and Semantic contracts are stable.
+4. [x] Extend AST literal storage with explicit byte length and rune scalar field; update binary codec with version 9 and preserve legacy version reads.
+5. Decode raw source spelling into owned byte/scalar payload and update AST consumers, validation and printing.
+6. Update Semantic typing and conversion/range checks.
+7. Add positive, negative, boundary, malformed-input and round-trip tests.
+8. Update OIR type registry only after frontend and Semantic contracts are stable.
 
 ## Current implementation gap
 
-The current Lexer distinguishes string and char tokens but does not decode escapes. The Parser copies the quoted source slice into ASTLiteral.string_value; ASTLiteral has no explicit byte-length field. The implementation therefore does not yet satisfy this contract.
+The current Lexer distinguishes string and char tokens; char lexical boundaries are partially enforced, but string escape decoding and UTF-8 validation remain pending. Parser still copies quoted source spelling into ASTLiteral.string_value. ASTLiteral now records the stored byte length and rune scalar slot, and AST stream version 9 round-trips these fields; decoded payload semantics are not implemented yet.
