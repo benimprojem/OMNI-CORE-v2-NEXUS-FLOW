@@ -8409,6 +8409,67 @@ static int check_nexus_catch_error_binding_scope(void) {
     return 1;
 }
 
+static int check_char_rune_cast_ranges(void) {
+    static const char valid_sources[][320] = {
+        "f:main() { v:a!char = cast(255, char); }",
+        "f:main() { v:a!rune = cast(1114111, rune); }",
+        "f:main() { v:a!rune = cast('A', rune); }",
+        "f:main() { v:a!char = cast(r'A', char); }",
+        "f:main() { v:a!u32 = cast(r'\\u{1F642}', u32); }",
+        "f:main() { v:a!u32 = cast('A', u32); }"
+    };
+    static const char invalid_sources[][320] = {
+        "f:main() { v:a!char = cast(256, char); }",
+        "f:main() { v:a!char = cast(-1, char); }",
+        "f:main() { v:a!rune = cast(55296, rune); }",
+        "f:main() { v:a!rune = cast(1114112, rune); }",
+        "f:main() { v:a!char = cast(r'\\u{100}', char); }"
+    };
+    size_t i;
+    for (i = 0u; i < sizeof(valid_sources) / sizeof(valid_sources[0]); ++i) {
+        ParserContext* parser = parser_init_source(
+            "semantic-scalar-cast-valid.nxf",
+            (const uint8_t*)valid_sources[i], strlen(valid_sources[i]));
+        SemanticContext semantic;
+        int ok;
+        if (!parser || parser_run(parser) != PARSER_STATUS_OK ||
+            !parser->ast_root) {
+            if (parser) parser_destroy(parser);
+            return 0;
+        }
+        semantic_init(&semantic, "semantic-scalar-cast-valid.nxf", NULL);
+        semantic_check(&semantic, (ASTNode*)parser->ast_root);
+        ok = semantic.error_count == 0;
+        if (!ok) fprintf(stderr,
+            "Valid char/rune cast fixture %zu failed (errors=%d).\\n",
+            i, semantic.error_count);
+        semantic_destroy(&semantic);
+        parser_destroy(parser);
+        if (!ok) return 0;
+    }
+    for (i = 0u; i < sizeof(invalid_sources) / sizeof(invalid_sources[0]); ++i) {
+        ParserContext* parser = parser_init_source(
+            "semantic-scalar-cast-invalid.nxf",
+            (const uint8_t*)invalid_sources[i], strlen(invalid_sources[i]));
+        SemanticContext semantic;
+        int ok;
+        if (!parser || parser_run(parser) != PARSER_STATUS_OK ||
+            !parser->ast_root) {
+            if (parser) parser_destroy(parser);
+            return 0;
+        }
+        semantic_init(&semantic, "semantic-scalar-cast-invalid.nxf", NULL);
+        semantic_check(&semantic, (ASTNode*)parser->ast_root);
+        ok = semantic.error_count > 0;
+        if (!ok) fprintf(stderr,
+            "Out-of-range char/rune cast fixture %zu was accepted.\\n", i);
+        semantic_destroy(&semantic);
+        parser_destroy(parser);
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
 static int check_rune_primitive_type(void) {
     static const char source[] =
         "f:accept_scalar(value!rune) { }"
@@ -8434,7 +8495,7 @@ static int check_rune_primitive_type(void) {
 }
 
 int main(int argc, char** argv) {
-    if (!check_rune_primitive_type()) return 1;
+    if (!check_rune_primitive_type()) return 1;\n    if (!check_char_rune_cast_ranges()) return 1;
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
