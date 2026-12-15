@@ -37,15 +37,15 @@ Rune literal spelling remains undefined and must be frozen in the syntax referen
 
 ## Implementation sequence
 
-1. Freeze escape grammar and rune literal spelling.
-2. Add bounded UTF-8 and escape decoding in the C Lexer.
-3. Extend Token with decoded payload metadata while preserving source spans and existing token ordinals.
+1. [x] Freeze string/char escape grammar (`\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0`, `\\xHH`); rune literal spelling remains an explicit open decision.
+2. [x] Add bounded escape decoding and decoded UTF-8 validation at the C Parser/AST boundary.
+3. [x] Keep raw source spans in Token; Parser owns decoded AST payload.
 4. [x] Extend AST literal storage with explicit byte length and rune scalar field; update binary codec with version 9 and preserve legacy version reads.
 5. [x] Decode string/char source spelling into AST-owned byte payload; explicit length preserves embedded NUL; AST debug printing uses that length.
-6. Update Semantic typing and conversion/range checks.
-7. Add positive, negative, boundary, malformed-input and round-trip tests.
+6. [ ] Update Semantic typing and conversion/range checks for `char` numeric byte values; implement rune scalar typing after literal syntax is frozen.
+7. [x] Add positive, negative, boundary, malformed-input and AST round-trip tests for current string/char forms.
 8. Update OIR type registry only after frontend and Semantic contracts are stable.
 
 ## Current implementation gap
 
-Lexer distinguishes string and char tokens and enforces the char source boundary. Parser decodes the supported escape set, rejects unknown escapes and validates decoded string payloads as UTF-8. ASTLiteral.string_value stores decoded bytes with explicit string_length; embedded NUL survives AST v9 serialization/deserialization. Numeric literal parsing remains unchanged. Rune literal syntax/decoding, source-wide UTF-8 validation, Unicode escapes, and string indexing/iteration semantics remain open. The latest code and regression tests await full platform/sanitizer CI.
+Lexer distinguishes string and char tokens and enforces the char source boundary. Parser decodes the supported escape set, rejects unknown escapes and validates decoded string payloads as UTF-8. ASTLiteral.string_value stores decoded bytes with explicit string_length; embedded NUL survives AST v9 serialization/deserialization. Numeric literal parsing remains unchanged. Rune literal syntax/decoding, source-wide UTF-8 validation, Unicode escapes, and string indexing/iteration semantics remain open. The current decoded string/char regression set passes Ubuntu, Windows, ASan/UBSan and Valgrind (run `49562275661`); macOS was queued at the last check and must be confirmed before marking the gate fully closed.
