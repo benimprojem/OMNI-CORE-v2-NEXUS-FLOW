@@ -5057,7 +5057,7 @@ static int test_handler_capture_string_and_call_flow_ast(void) {
        !capture->expr || capture->expr->type!=AST_LITERAL ||
        ((ASTLiteral*)capture->expr)->type!=TOKEN_STRING ||
        !((ASTLiteral*)capture->expr)->string_value ||
-       strcmp(((ASTLiteral*)capture->expr)->string_value,"\"bu string testi.\"")!=0)goto done;
+       strcmp(((ASTLiteral*)capture->expr)->string_value,"bu string testi.")!=0)goto done;
     statement=statement->next;
     if(!statement || statement->type!=AST_NEXUS_PIPE)goto done;
     stage=4;
