@@ -320,7 +320,7 @@ Current implementation covers standalone `t` parameter unification and return in
 - Kaynak dosyaları UTF-8 olmalıdır. Malformed veya kesilmiş UTF-8 sequence'leri sessizce normalize edilmez.
 - Rune literal yüzey sözdizimi ve escape grameri uygulama öncesinde ayrıca sabitlenecektir.
 
-**Uygulama durumu:** Tür anlamları kararlaştırılmıştır; Lexer/Parser henüz decoded payload, explicit AST byte length, UTF-8 validation ve rune literal decoding üretmemektedir.
+**Literal uygulama durumu:** Parser string/char escape decoding yapar; AST decoded byte payload ve explicit byte length saklar, embedded NUL korunur. String payload UTF-8 olarak doğrulanır; unknown escape ve malformed UTF-8 reddedilir. `char` tek decoded byte için 0–255 sayısal değer taşır. `rune` primitive türü Semantic'te tanımlıdır; rune literal syntax/decode henüz tanımlanmamıştır. Kaynak genelinde UTF-8 doğrulaması ve string indexing/iteration kuralları açık işlerdir.
 
 Ayrıntılı uygulama kapısı: [String / Char / Rune implementation contract](STRING-CHAR-RUNE.md).
 
