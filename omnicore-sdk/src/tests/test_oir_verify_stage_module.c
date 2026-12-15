@@ -88,7 +88,7 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     input.types = types; input.type_count = 6u;
     input.functions = functions; input.function_count = 1u;
     input.blocks = blocks; input.block_count = 1u;
-    input.values = values; input.value_count = 3u;
+    input.values = values; input.value_count = test_variant == 8 ? 2u : 3u;
     input.instructions = instructions; input.instruction_count = 4u;
     input.operands = operands; input.operand_count = 5u;
     input.strings = strings; input.strings_length = 4u;
