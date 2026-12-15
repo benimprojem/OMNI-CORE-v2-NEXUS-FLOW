@@ -79,11 +79,12 @@ Bu bölüm, önceki çalışmalarda ertelenmiş ve OIR'ın daha ileri özellikle
 - [x] `rune` türü Unicode scalar value olarak kararlaştırıldı; surrogate aralığı dışlanacak.
 - [x] `char` decoded tek-byte payload Parser/AST'de uygulanıyor; Semantic AST tüketiminde length/value/payload invariant kontrolü eklendi.
 - [x] Lexer/Parser rune literal'ı (`r'…'`) ve string/rune `\\u{...}` decode desteğini ekledi; AST v9 mevcut `rune_value` alanını kullanır, Semantic scalar/payload invariant'ını doğrular. Yeni test CI'si bekleniyor.
-- [ ] Char/rune numeric conversion ve range matrisi.
+- [x] Açık char/rune ↔ integer dönüşüm kuralları Semantic'e eklendi: örtük dönüşüm/promotion yok; compile-time constant aralıkları doğrulanıyor; char 0..255, rune geçerli Unicode scalar aralığında.
+- [ ] Char/rune cast regresyonlarının CI doğrulamasını tamamla; runtime-known checked conversion'ın OIR hata/sonuç temsilini Codegen öncesinde normatif olarak belirle.
 - [ ] String index/slice/iteration semantiğini byte, code point veya grapheme bazında açıkça tanımla.
 - [ ] C API sınırlarında UTF-8 buffer + explicit length sözleşmesini; NUL-terminated yardımcıların kısıtlarını belgele.
 - [x] ASCII/Türkçe kaynak, yorum içindeki bozuk UTF-8, hatalı continuation byte, escape, embedded NUL ve AST round-trip regresyonları eklendi; CI run `49590637988` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde başarılıdır.
-- [ ] Rune scalar sınırları ve malformed Unicode escape testlerini yeni CI run ile doğrula.
+- [ ] Rune scalar sınırları, malformed Unicode escape ve char/rune cast range testlerini tüm CI işlerinde doğrula.
 
 **Mevcut kod bulgusu:** Lexer `TOKEN_STRING` ve `TOKEN_CHAR` tokenlarını ayırır; `char` için tek-byte kaynak sınırı ve escape şekli kontrolü vardır. Parser string/char escape'lerini decoded byte payload'a dönüştürür, unknown escape'i reddeder ve string payload'ını UTF-8 olarak doğrular. `ASTLiteral.string_value` decoded byte'ları, `string_length` açık uzunluğu taşır; embedded NUL korunur. AST debug printer de açık uzunluğu kullanır. AST stream v9 bu alanları serialize eder; legacy v1–v8 okunur. Semantic ASM label çözümlemesi decoded string payload'a uyarlandı. Rune primitive type kaydı, parametre tipi testi, rune literal decode ve scalar/payload Semantic kontrolü eklendi; yeni testlerin CI doğrulaması bekleniyor. Kaynak genelinde UTF-8 doğrulaması yorumlar dahil uygulanır; bozuk byte konumlu tanı ve geçerli Türkçe yorum testi vardır. String/char, Semantic char invariant ve source-wide UTF-8 değişiklikleri CI run `49590637988` ile Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde başarılıdır.
 
