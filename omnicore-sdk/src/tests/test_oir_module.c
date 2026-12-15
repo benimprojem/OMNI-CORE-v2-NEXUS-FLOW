@@ -102,6 +102,41 @@ int main(void) {
         assert(oir_module_get_parameter_type_id(&view, 0u, &parameter_type_id) == OIR_STATUS_OK);
         assert(parameter_type_id == 2u);
     }
+    /* Void/zero-parameter signatures are valid; missing and duplicate
+       signatures are rejected by the schema 1.3 codec. */
+    {
+        const OirModuleFunctionSignature void_signature[] = {
+            { 4u, 0u, 0u, 0u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+        };
+        const OirModuleFunctionSignature duplicate_signatures[] = {
+            { 4u, 0u, 0u, 0u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u },
+            { 4u, 0u, 0u, 0u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+        };
+        OirModuleInput variant = input;
+        OirModuleView variant_view;
+        size_t variant_written = 0u;
+        OirModuleFunctionSignature decoded_signature;
+        variant.function_signatures = void_signature;
+        variant.function_signature_count = 1u;
+        variant.parameter_type_ids = NULL;
+        variant.parameter_type_count = 0u;
+        assert(oir_module_write(legacy_payload, sizeof(legacy_payload),
+            &variant, &variant_written) == OIR_STATUS_OK);
+        assert(oir_module_open(legacy_payload, variant_written, &variant_view) == OIR_STATUS_OK);
+        assert(oir_module_get_function_signature(&variant_view, 0u,
+            &decoded_signature) == OIR_STATUS_OK);
+        assert(decoded_signature.return_type_id == 0u &&
+            decoded_signature.parameter_count == 0u);
+        variant.function_signatures = NULL;
+        variant.function_signature_count = 0u;
+        assert(oir_module_write(legacy_payload, sizeof(legacy_payload),
+            &variant, &variant_written) == OIR_STATUS_INVALID_SECTION);
+        variant.function_signatures = duplicate_signatures;
+        variant.function_signature_count = 2u;
+        assert(oir_module_write(legacy_payload, sizeof(legacy_payload),
+            &variant, &variant_written) == OIR_STATUS_INVALID_SECTION);
+    }
+
     {
         OirModuleType signed_type, unsigned_type, float_type;
         assert(oir_module_get_type(&view, 0u, &signed_type) == OIR_STATUS_OK);
