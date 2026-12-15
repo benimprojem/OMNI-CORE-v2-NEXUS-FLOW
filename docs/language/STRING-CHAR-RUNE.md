@@ -31,6 +31,16 @@ Byte length, Unicode scalar count and grapheme count are distinct quantities. St
 - NUL-terminated C strings are permitted only at documented interoperability boundaries.
 - ASTLiteral carries `string_length` and `rune_value`; AST stream version 9 serializes both while legacy versions 1–8 remain readable. `string_value` owns the decoded literal payload and `string_length` is its exact byte length, including embedded NUL. Consumers must not substitute `strlen` for the explicit length.
 
+## C API boundaries
+
+- Parser source entry points use a byte pointer plus explicit `size_t` length; the source is not required to be NUL-terminated.
+- Token source offsets/spans are byte-based, not Unicode scalar or grapheme positions.
+- AST string payloads are owned byte buffers paired with authoritative `string_length`. C consumers must use the length and must not call `strlen` to determine the language string length.
+- A C API accepting a language `str` must expose pointer-plus-length semantics and document buffer ownership/lifetime. A NUL-terminated `const char*` is not a valid general-purpose `str` ABI.
+- Passing a `str` with embedded NUL to a legacy NUL-terminated API requires an explicit interoperability conversion; that conversion must reject embedded NUL unless its API contract explicitly defines a lossless alternative.
+- File names, filesystem paths and other host-C parameters may remain NUL-terminated where their API contract says so; they are not Nexus `str` values.
+- `wchar_t` is never the language encoding contract. Platform-specific UTF-16/UTF-32 adaptation belongs in an explicit interoperability/String module.
+
 ## UTF-8 validation
 
 - The complete source file is UTF-8, including comments and source regions ignored by the Lexer.
