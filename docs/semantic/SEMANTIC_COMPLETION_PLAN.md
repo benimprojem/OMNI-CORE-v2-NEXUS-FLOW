@@ -1802,7 +1802,7 @@ Required implementation sequence:
 
 ### Post-SEM deferred-items register (2026-12-06)
 
-- Added [`docs/POST-SEM-OPEN-ITEMS.md`](docs/POST-SEM-OPEN-ITEMS.md) as a separate tracking register for known gaps that must not be expanded into detailed design during the current SEM-009 slice.
+- Added [`docs/POST-SEM-OPEN-ITEMS.md`](../POST-SEM-OPEN-ITEMS.md) as a separate tracking register for known gaps that must not be expanded into detailed design during the current SEM-009 slice.
 - The register separates SEM-009 review/acceptance gates from intentionally deferred runtime/ABI topics and the remaining SEM-010–SEM-014 sequence. It also records the OIR/Verifier/integration dependency gate; Codegen is not authorized before it.
 - Exact-head CI for coordinator audit/docs commit `19506e491e22e60e57891fa1d9940964489e17af` completed successfully in run [47605710297](https://github.com/benimprojem/OMNI-CORE-v2-NEXUS-FLOW/actions/runs/47605710297): Windows, Ubuntu, macOS, ASan/UBSan and Valgrind all passed. This verifies the documented source audit head, not independent SEM-009 sign-off.
 - **Next SEM-009 gate:** independent adversarial review must disposition the bug log; then run the final acceptance checklist. Do not revisit already verified work unless the independent review identifies a concrete defect.

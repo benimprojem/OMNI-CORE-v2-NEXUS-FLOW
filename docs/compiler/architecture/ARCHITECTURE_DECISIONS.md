@@ -19,7 +19,7 @@ Bu belge uygulama kararlarını ve henüz karara bağlanmamış tasarım konular
 - Container alanları fixed-width, little-endian, length-delimited ve pointer/host-struct bağımsız olacaktır.
 - Malformed, truncated, uyumsuz sürümlü, aşırı büyük veya tutarsız artifact güvenli biçimde reddedilmelidir.
 - Canonical OIR_MODULE semantiği (type system, opcodes, memory/ownership model, SSA policy) ayrı tasarlanacaktır; hedef mimariye özel register/assembly ayrıntıları canonical OIR içine gömülmeyecektir.
-- Ayrıntılar: [OIR_FORMAT.md](OIR_FORMAT.md).
+- Ayrıntılar: [OIR_FORMAT.md](../../oir/OIR_FORMAT.md).
 
 ## ADR-003 — Taşınabilir frontend ve çoklu platform hedefleri
 
@@ -91,7 +91,7 @@ Bu belge uygulama kararlarını ve henüz karara bağlanmamış tasarım konular
 - **Container/payload ayrımı:** OIR container ortak başlık, metadata ve length-delimited section yapısını sağlar. Token stream, AST, semantic AST, canonical OIR, assembly ve object gibi payload'lar kendi tip ve schema sürümleriyle tanımlanır.
 - **Geçerlilik:** Artifact envelope, payload kind/version ve validity durumu downstream çağrısından önce doğrulanır. PARTIAL yalnızca bunu kabul ettiğini bildiren modüle verilir.
 - **Eski formatlar:** Mevcut C native-layout AST stream, OIR v1 olarak yorumlanamaz; sürümlü ve platform bağımsız formata dönüştürülmelidir.
-- **Detay:** [OIR_FORMAT.md](OIR_FORMAT.md).
+- **Detay:** [OIR_FORMAT.md](../../oir/OIR_FORMAT.md).
 
 
 ## ADR-009 — Independent OIR Verifier and optional optimization profiles
@@ -103,4 +103,4 @@ Bu belge uygulama kararlarını ve henüz karara bağlanmamış tasarım konular
 - **Optimizer varsayılanı:** OCC komut satırında optimizasyon seviyesi belirtilmezse Optimizer aşaması atlanır. `--o0` zorunlu veya gerekli değildir.
 - **Optimizer profilleri:** `--o1` temel, `--o2` standart, `--o3` ileri, `--o4` agresif optimizasyon profilidir. Tek derlemede yalnızca bir seviye seçilebilir.
 - **Güvenlik kapısı:** Geçersiz OIR Optimizer veya Codegen'e verilemez. Her optimizer çıktısı yeniden doğrulanır.
-- **Detay:** [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md) ve [COMPILER_PIPELINE.md](COMPILER_PIPELINE.md).
+- **Detay:** [OIR_VERIFIER_SPEC.md](../../oir/OIR_VERIFIER_SPEC.md) ve [COMPILER_PIPELINE.md](COMPILER_PIPELINE.md).

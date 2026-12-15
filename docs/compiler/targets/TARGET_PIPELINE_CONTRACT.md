@@ -1,7 +1,7 @@
 # Target Pipeline Contract
 
 **Status:** Long-term architecture contract; current compiler uses the v1 target path  
-**Related:** [TARGET_MODEL.md](TARGET_MODEL.md), [OIR_MODULE.md](OIR_MODULE.md), [OIR_LOWERING_PLAN.md](OIR_LOWERING_PLAN.md)
+**Related:** [TARGET_MODEL.md](TARGET_MODEL.md), [OIR_MODULE.md](../../oir/OIR_MODULE.md), [OIR_LOWERING_PLAN.md](../../oir/OIR_LOWERING_PLAN.md)
 
 ## 1. Core rule
 

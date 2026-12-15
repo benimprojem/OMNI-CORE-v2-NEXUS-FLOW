@@ -1,7 +1,7 @@
 # Diagnostics and Compilation Context
 
 **Status:** Draft contract for implementation  
-**Related:** [COMPILER_PIPELINE.md](COMPILER_PIPELINE.md)
+**Related:** [COMPILER_PIPELINE.md](../architecture/COMPILER_PIPELINE.md)
 
 ## 1. Design requirements
 

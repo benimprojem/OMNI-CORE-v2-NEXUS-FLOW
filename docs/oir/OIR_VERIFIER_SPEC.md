@@ -3,7 +3,7 @@
 **Document ID:** OC2-OIR-VERIFIER-001  
 **Status:** Accepted design; initial independent stage implemented; extended validation remains in progress  
 **Date:** 2 November 2026  
-**Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_FORMAT.md](OIR_FORMAT.md), [COMPILER_PIPELINE.md](COMPILER_PIPELINE.md), [OCC_MODULE_ABI.md](OCC_MODULE_ABI.md)
+**Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_FORMAT.md](OIR_FORMAT.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md), [OCC_MODULE_ABI.md](../abi/OCC_MODULE_ABI.md)
 
 ## 1. Purpose
 

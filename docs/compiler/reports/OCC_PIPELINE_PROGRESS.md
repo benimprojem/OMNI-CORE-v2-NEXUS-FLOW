@@ -32,7 +32,7 @@
 
 > Bu belge yaşayan takip tablosudur. Durumlar tahmini yüzde değildir; kod, belge ve test kanıtına göre güncellenir. Bir enum, AST tag'i veya DLL dosyasının bulunması tek başına özelliğin tamamlandığı anlamına gelmez.
 
-> **Kullanıcıya dönük genel görünüm:** [NEXUS Flow — 8 Başlıkta Syntax → AST → Verifier Durum Tablosu](NEXUS_FLOW_AST_COVERAGE_DASHBOARD.md). Ayrıntılı node envanteri bu dosyada, sekiz başlıklı toplu durum ve öncelik sırası dashboard'dadır.\n\n## IRQ / register Semantic checkpoint — 2026-11-12
+> **Kullanıcıya dönük genel görünüm:** [NEXUS Flow — 8 Başlıkta Syntax → AST → Verifier Durum Tablosu](../frontend/NEXUS_FLOW_AST_COVERAGE_DASHBOARD.md). Ayrıntılı node envanteri bu dosyada, sekiz başlıklı toplu durum ve öncelik sırası dashboard'dadır.\n\n## IRQ / register Semantic checkpoint — 2026-11-12
 
 - `irq(number, handler)`: exact two args, integer number, handler identifier/callable; identifier must resolve to declared function. Tests include valid and malformed cases.
 - `reg(r, "name")` and `reg(w, "name", value)`: operation, arity, non-empty string literal register name, and integer/address write value checks; regression tests added.

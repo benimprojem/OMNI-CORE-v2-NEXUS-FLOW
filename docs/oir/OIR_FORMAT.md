@@ -2,7 +2,7 @@
 
 **Status:** Proposed canonical artifact standard; format design is not yet frozen  
 **Purpose:** One interoperable artifact contract for compiler-stage handoff and checkpoints  
-**Related:** [COMPILER_PIPELINE.md](COMPILER_PIPELINE.md), [DIAGNOSTICS_AND_CONTEXT.md](DIAGNOSTICS_AND_CONTEXT.md), [OIR_SEMANTIC_AST.md](OIR_SEMANTIC_AST.md)
+**Related:** [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md), [DIAGNOSTICS_AND_CONTEXT.md](../compiler/errors/DIAGNOSTICS_AND_CONTEXT.md), [OIR_SEMANTIC_AST.md](OIR_SEMANTIC_AST.md)
 
 ## 1. Core decision
 

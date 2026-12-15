@@ -4,7 +4,7 @@
 **Input:** validated `OIR_KIND_SEMANTIC_AST`  
 **Output:** validated `OIR_KIND_MODULE`  
 **Module:** independent IR Lowering DLL/SO/dylib, invoked by OCC  
-**Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_SEMANTIC_AST.md](OIR_SEMANTIC_AST.md), [COMPILER_PIPELINE.md](COMPILER_PIPELINE.md)
+**Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_SEMANTIC_AST.md](OIR_SEMANTIC_AST.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md)
 
 ## 1. Purpose
 

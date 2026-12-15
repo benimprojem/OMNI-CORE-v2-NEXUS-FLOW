@@ -32,7 +32,7 @@ Spec belgeleri önemli tasarım fikirlerini içeriyor; ancak bazı kavramlar yal
 7. Hedef bağımlılığı: CPU/OS/backend desteklemiyorsa davranış nedir?
 8. Semantik sınır: niyet bildirimi programın doğruluğunu değiştirebilir mi, yoksa yalnızca performans/yerleşim gibi doğruluğu etkilemeyen tercihleri mi ifade eder?
 
-**Güncel karar (2026-10-30):** Yalnızca kavramsal ayrım kaydedilmiştir: `!!=` açık ve daha katı derleyici talimatları için, `@` ise gelecekteki AI katmanına programcının niyetini/isteğini iletmek için ayrılmıştır. AI bileşeni henüz bulunmadığından Intent'in grameri, veri modeli, kapsamı, kategorileri ve AST/OIR temsili bilinçli olarak ertelenmiştir. Bu konu AI katmanının tasarım zamanı geldiğinde uçtan uca yeniden ele alınacaktır. Geçici not: [Intent System — Tasarım Notu](INTENT_SPEC.md). `syntax.md` Bölüm 2.1 başlığı “Tanımlama Önekleri” olarak düzeltilmiş, `@` açıklaması güncellenmiştir.
+**Güncel karar (2026-10-30):** Yalnızca kavramsal ayrım kaydedilmiştir: `!!=` açık ve daha katı derleyici talimatları için, `@` ise gelecekteki AI katmanına programcının niyetini/isteğini iletmek için ayrılmıştır. AI bileşeni henüz bulunmadığından Intent'in grameri, veri modeli, kapsamı, kategorileri ve AST/OIR temsili bilinçli olarak ertelenmiştir. Bu konu AI katmanının tasarım zamanı geldiğinde uçtan uca yeniden ele alınacaktır. Geçici not: [Intent System — Tasarım Notu](../architecture/INTENT_SPEC.md). `syntax.md` Bölüm 2.1 başlığı “Tanımlama Önekleri” olarak düzeltilmiş, `@` açıklaması güncellenmiştir.
 
 ## 3. Operatör semantiği — kritik tutarsızlıklar
 

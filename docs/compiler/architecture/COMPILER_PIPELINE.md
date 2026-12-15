@@ -62,7 +62,7 @@ A stage can be skipped only when the selected build mode explicitly permits it a
 
 ## 3. Module contract
 
-Every module exposes the versioned C ABI documented in [OCC_MODULE_ABI.md](OCC_MODULE_ABI.md). The ABI remains Draft v1 and is not frozen.
+Every module exposes the versioned C ABI documented in [OCC_MODULE_ABI.md](../../abi/OCC_MODULE_ABI.md). The ABI remains Draft v1 and is not frozen.
 
 The contract must provide, at minimum:
 
@@ -161,7 +161,7 @@ Current implementation boundary (incremental migration):
 - OCC currently performs orchestration in `main.c`.
 - Lexer, parser and semantic analysis are built as independent shared stage modules and invoked through the OCC module loader. The live chain is `SOURCE_UNIT → TOKEN_STREAM → AST → SEMANTIC_AST`.
 - OCC independently validates the semantic output. The current CLI then materializes the parser AST and writes the legacy native-layout AST serialization via `parser_save_ir()`; the legacy codegen DLL deserializes that AST and walks AST nodes directly.
-- This legacy `.oir` file is **not** an `OIR_MODULE` artifact and is not the canonical OIR v1 module representation. `OIR_KIND_MODULE` (kind ID 5), payload schema 1.1, the scalar lowering DLL and the independent OIR Verifier DLL are implemented. OCC now runs `SEMANTIC_AST → OIR_MODULE → OIR Verifier → Codegen`; the current lowering and backend subsets remain intentionally limited. See [OIR_MODULE.md](OIR_MODULE.md) for the contract and implementation boundary.
+- This legacy `.oir` file is **not** an `OIR_MODULE` artifact and is not the canonical OIR v1 module representation. `OIR_KIND_MODULE` (kind ID 5), payload schema 1.1, the scalar lowering DLL and the independent OIR Verifier DLL are implemented. OCC now runs `SEMANTIC_AST → OIR_MODULE → OIR Verifier → Codegen`; the current lowering and backend subsets remain intentionally limited. See [OIR_MODULE.md](../../oir/OIR_MODULE.md) for the contract and implementation boundary.
 - The next migration is to add the tested IR Lowering DLL to the OCC CLI stage graph, passing `SEMANTIC_AST` and validating/checkpointing `OIR_MODULE`. Only after that handoff and parity tests are established should Codegen migrate from AST input to `OIR_MODULE` input.
 - The frontend remains a shared internal support library linked by stage modules. Its C structs and allocator state do not cross the module ABI.
 - Codegen remains a separately loadable legacy shared library and has not yet migrated to `OccStageModuleV1`.
@@ -172,7 +172,7 @@ This is a staged migration. A built module target is not considered pipeline-int
 
 ## 11. Standard artifact handoff
 
-All stage-to-stage handoff uses the common OIR container described in [OIR_FORMAT.md](OIR_FORMAT.md). Each artifact declares its payload kind and schema version (for example `TOKEN_STREAM`, `AST`, `SEMANTIC_AST`, `OIR_MODULE`, `ASSEMBLY`, or `OBJECT`). The same artifact may be passed in memory through an opaque ABI handle or serialized as a `.oir` checkpoint.
+All stage-to-stage handoff uses the common OIR container described in [OIR_FORMAT.md](../../oir/OIR_FORMAT.md). Each artifact declares its payload kind and schema version (for example `TOKEN_STREAM`, `AST`, `SEMANTIC_AST`, `OIR_MODULE`, `ASSEMBLY`, or `OBJECT`). The same artifact may be passed in memory through an opaque ABI handle or serialized as a `.oir` checkpoint.
 
 The file extension is not the type system: a stage must inspect and validate the OIR header and payload schema before consuming an artifact. It must reject unsupported versions, wrong artifact kinds, corrupt lengths and invalid state. A partial artifact is accepted only by stages that explicitly declare partial-input support.
 
@@ -233,7 +233,7 @@ The verifier validates OIR_MODULE 1.1 envelope/payload, ownership, instruction r
 
 Current resource limits are implementation bounds, not language limits: 8,192 blocks; 1,000,000 function, instruction and value records; 16 MiB string table. Function signatures, block parameters, memory/effect metadata and source-map checks remain pending their OIR schema definitions.
 
-See [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md) for the complete verifier contract and tests.
+See [OIR_VERIFIER_SPEC.md](../../oir/OIR_VERIFIER_SPEC.md) for the complete verifier contract and tests.
 
 ### Current implementation boundary correction
 

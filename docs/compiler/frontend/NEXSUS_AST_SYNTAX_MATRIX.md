@@ -418,7 +418,7 @@ The latest C AST inventory contains 108 node tags. FASTEXEC/Inline ASM now has a
 
 ## AST representation audit cross-reference — 2026-11-05
 
-The detailed representation decisions and unresolved type contracts are maintained in [AST_REPRESENTATION_GAPS.md](docs/AST_REPRESENTATION_GAPS.md). This matrix remains the syntax-to-node coverage inventory; the gap document deliberately does not add node kinds or imply Parser/Codec implementation.
+The detailed representation decisions and unresolved type contracts are maintained in [AST_REPRESENTATION_GAPS.md](../../AST_REPRESENTATION_GAPS.md). This matrix remains the syntax-to-node coverage inventory; the gap document deliberately does not add node kinds or imply Parser/Codec implementation.
 
 | Area | Current AST representation | Gate |
 |---|---|---|

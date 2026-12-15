@@ -196,7 +196,7 @@ The first implementation step is therefore a durable, caller-owned semantic resu
 
 ## 12. Required implementation/test order
 
-The sequence below is the original plan. Completed items are recorded in Section 14 and the live [TASKS.md](TASKS.md) checklist.
+The sequence below is the original plan. Completed items are recorded in Section 14 and the live [TASKS.md](../../TASKS.md) checklist.
 
 1. Register semantic section IDs and add this draft to the OIR schema index.
 2. Define C wire structs only as logical API views; encode/decode field-by-field.

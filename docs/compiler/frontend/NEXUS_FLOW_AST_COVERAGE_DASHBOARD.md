@@ -48,7 +48,7 @@
 # NEXUS Flow — 8 Başlıkta Syntax → AST → Verifier Durum Tablosu
 
 **Dal:** `refactor/c-core-roadmap`  
-**Semantic görev planı:** [SEMANTIC_COMPLETION_PLAN.md](SEMANTIC_COMPLETION_PLAN.md)  
+**Semantic görev planı:** [SEMANTIC_COMPLETION_PLAN.md](../../semantic/SEMANTIC_COMPLETION_PLAN.md)  
 **Güncelleme:** 2026-11-20  
 **Amaç:** Dil referansında kayıtlı syntax yapılarını sekiz başlıkta görünür kılmak; her yapının Lexer, Parser, AST/Codec, Semantic, OIR Lowering ve bağımsız Verifier aşamalarında nerede olduğunu göstermek.
 
@@ -319,12 +319,12 @@ Geliştirme sırası kullanıcı tarafından sabitlenmiştir. Her aşama kendi k
 
 ## Kaynak belgeler
 
-- [Normatif Syntax Reference](docs/language/syntax-reference.md)
+- [Normatif Syntax Reference](../../language/syntax-reference.md)
 - [Ayrıntılı Syntax ↔ AST Matrix](NEXSUS_AST_SYNTAX_MATRIX.md)
-- [OCC Pipeline Progress](OCC_PIPELINE_PROGRESS.md)
-- [AST Representation Gaps](docs/AST_REPRESENTATION_GAPS.md)
-- [OIR Opcode Registry](OIR_OPCODE_REGISTRY.md)
-- [OIR Verifier Specification](OIR_VERIFIER_SPEC.md)
+- [OCC Pipeline Progress](../reports/OCC_PIPELINE_PROGRESS.md)
+- [AST Representation Gaps](../../AST_REPRESENTATION_GAPS.md)
+- [OIR Opcode Registry](../../oir/OIR_OPCODE_REGISTRY.md)
+- [OIR Verifier Specification](../../oir/OIR_VERIFIER_SPEC.md)
 
 **Güncelleme kuralı:** Bu dashboard'daki bir hücre yalnızca ilgili kaynak kodu, test ve CI kanıtı incelendikten sonra ✓ yapılır. Bir syntax satırının tamamı ancak gerekli tüm aşamalar kapanınca tamamlanmış sayılır.
 
@@ -1042,7 +1042,7 @@ Bu iş yalnızca AST tag/callee bütünlüğünü doğrular; Thread modülünün
 - Normative rule clarified: symbols must be known to Semantic before use, either through a preceding explicit `exf:` declaration or a verified imported Module Interface publishing the symbol as PUBLIC/EXPORTED. Imported public symbols do not need duplicate EXF declarations.
 - Linker-only symbol discovery is not Semantic validation. Private symbols stay hidden; alias/namespace qualification, collisions, ambiguity and call signatures are Semantic responsibilities.
 - Current state remains **~ / integration gap**: import bundle is built in the Semantic stage but the Semantic import environment is not attached to the resolver. End-to-end imported-call behavior is not verified.
-- Detailed contract and implementation order: [SEMANTIC_COMPLETION_PLAN.md](SEMANTIC_COMPLETION_PLAN.md), normative syntax: [docs/language/syntax-reference.md](docs/language/syntax-reference.md#15-exf--external-function-declarations-ve-linkage).
+- Detailed contract and implementation order: [SEMANTIC_COMPLETION_PLAN.md](../../semantic/SEMANTIC_COMPLETION_PLAN.md), normative syntax: [docs/language/syntax-reference.md](docs/language/syntax-reference.md#15-exf--external-function-declarations-ve-linkage).
 
 
 ### SEM-001 — import environment attachment checkpoint (2026-11-19)
