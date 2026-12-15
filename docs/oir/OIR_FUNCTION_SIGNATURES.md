@@ -1,6 +1,6 @@
-# OIR Function Signatures — Schema 1.3 Design
+# OIR Function Signatures — Schema 1.3
 
-**Status:** Proposed wire-format design; not implemented or frozen  
+**Status:** Schema 1.3 signature codec implemented; CALL semantic verification and parameter SSA origins remain pending  
 **Scope:** Function type signatures and the prerequisites for verified `CALL` instructions  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_OPCODE_REGISTRY.md](OIR_OPCODE_REGISTRY.md), [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md)
 
@@ -12,7 +12,7 @@ Consequently, the current `CALL` opcode shape is only structural. The verifier c
 
 ## 2. Compatibility decision
 
-Introduce these records in OIR_MODULE schema **1.3**. Keep the existing 1.2 type, function, block, value, instruction, operand and string record layouts unchanged. A 1.3 reader must continue to accept 1.1 and 1.2 payloads under their existing rules. A 1.2 reader must reject 1.3.
+These records are implemented in OIR_MODULE schema **1.3**. The writer emits 1.3 only when `OirModuleInput.schema_minor` is explicitly set to 3; legacy/default writers remain on 1.2 until their producers provide signatures. Keep the existing 1.2 type, function, block, value, instruction, operand and string record layouts unchanged. A 1.3 reader must continue to accept 1.1 and 1.2 payloads under their existing rules. A 1.2 reader must reject 1.3.
 
 The 1.3 payload header grows from 36 to 44 bytes by appending two counts after the existing seven counts:
 
@@ -106,7 +106,7 @@ This must be designed with the canonical block-parameter SSA model. Do not encod
 
 Therefore schema 1.3 signature records can be implemented and verified independently, but parameterized function lowering must remain disabled until parameter SSA origins are added and verified.
 
-## 8. Required tests
+## 8. Implementation and remaining tests
 
 ### Codec tests
 
@@ -132,7 +132,7 @@ Therefore schema 1.3 signature records can be implemented and verified independe
 - Valid direct call accepted.
 - Parameter SSA origin checks remain gated until their schema increment is implemented.
 
-## 9. Implementation sequence
+## 9. Remaining implementation sequence
 
 1. Implement schema 1.3 header/count handling and signature/parameter table codec.
 2. Add codec-level structural validation and backward-compatibility tests.
