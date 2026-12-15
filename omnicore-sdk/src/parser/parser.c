@@ -935,6 +935,113 @@ static int parser_utf8_valid(const unsigned char* bytes, size_t length) {
     return parser_utf8_invalid_offset(bytes, length, NULL);
 }
 
+static int parser_decode_unicode_escape(
+    const char* source, size_t source_length, size_t* input, uint32_t* out_scalar
+) {
+    size_t i, digits = 0u;
+    uint32_t value = 0u;
+    if (!source || !input || !out_scalar || *input >= source_length ||
+        source[*input] != 'u' || *input + 1u >= source_length ||
+        source[*input + 1u] != '{') return 0;
+    i = *input + 2u;
+    while (i < source_length && source[i] != '}') {
+        int digit = parser_hex_digit((unsigned char)source[i]);
+        if (digit < 0 || digits >= 6u) return 0;
+        value = (value << 4u) | (uint32_t)digit;
+        ++digits;
+        ++i;
+    }
+    if (i >= source_length || source[i] != '}' || digits == 0u ||
+        value > 0x10ffffu || (value >= 0xd800u && value <= 0xdfffu))
+        return 0;
+    *input = i;
+    *out_scalar = value;
+    return 1;
+}
+
+static size_t parser_encode_utf8_scalar(uint32_t scalar, char output[4]) {
+    if (scalar <= 0x7fu) {
+        output[0] = (char)scalar;
+        return 1u;
+    }
+    if (scalar <= 0x7ffu) {
+        output[0] = (char)(0xc0u | (scalar >> 6u));
+        output[1] = (char)(0x80u | (scalar & 0x3fu));
+        return 2u;
+    }
+    if (scalar <= 0xffffu) {
+        output[0] = (char)(0xe0u | (scalar >> 12u));
+        output[1] = (char)(0x80u | ((scalar >> 6u) & 0x3fu));
+        output[2] = (char)(0x80u | (scalar & 0x3fu));
+        return 3u;
+    }
+    output[0] = (char)(0xf0u | (scalar >> 18u));
+    output[1] = (char)(0x80u | ((scalar >> 12u) & 0x3fu));
+    output[2] = (char)(0x80u | ((scalar >> 6u) & 0x3fu));
+    output[3] = (char)(0x80u | (scalar & 0x3fu));
+    return 4u;
+}
+
+static int parser_utf8_decode_one(
+    const unsigned char* bytes, size_t length, uint32_t* out_scalar, size_t* out_width
+) {
+    uint32_t value;
+    size_t width, i;
+    unsigned char lead;
+    if (!bytes || !length || !out_scalar || !out_width) return 0;
+    lead = bytes[0];
+    if (lead <= 0x7fu) { value = lead; width = 1u; }
+    else if (lead >= 0xc2u && lead <= 0xdfu) { value = lead & 0x1fu; width = 2u; }
+    else if (lead >= 0xe0u && lead <= 0xefu) { value = lead & 0x0fu; width = 3u; }
+    else if (lead >= 0xf0u && lead <= 0xf4u) { value = lead & 0x07u; width = 4u; }
+    else return 0;
+    if (width > length) return 0;
+    for (i = 1u; i < width; ++i) {
+        if ((bytes[i] & 0xc0u) != 0x80u) return 0;
+        value = (value << 6u) | (uint32_t)(bytes[i] & 0x3fu);
+    }
+    if (value > 0x10ffffu || (value >= 0xd800u && value <= 0xdfffu) ||
+        (width == 2u && value < 0x80u) ||
+        (width == 3u && value < 0x800u) ||
+        (width == 4u && value < 0x10000u)) return 0;
+    *out_scalar = value;
+    *out_width = width;
+    return 1;
+}
+
+static char* parser_decode_rune_literal(
+    Parser* p, const Token* token, size_t* out_length, uint32_t* out_scalar
+) {
+    size_t source_length, input = 2u, width;
+    uint32_t scalar;
+    char* decoded;
+    if (!p || !token || !out_length || !out_scalar || token->length < 4 ||
+        !token->start || token->start[0] != 'r' || token->start[1] != '\'')
+        return NULL;
+    source_length = (size_t)token->length;
+    if (token->start[2] == '\\') {
+        ++input;
+        if (!parser_decode_unicode_escape(token->start, source_length, &input, &scalar))
+            goto invalid;
+        ++input; /* closing brace */
+    } else {
+        if (!parser_utf8_decode_one(
+                (const unsigned char*)token->start + input,
+                source_length - input - 1u, &scalar, &width) || input + width != source_length - 1u)
+            goto invalid;
+    }
+    decoded = (char*)parser_malloc(p, 5u);
+    if (!decoded) return NULL;
+    *out_length = parser_encode_utf8_scalar(scalar, decoded);
+    decoded[*out_length] = '\0';
+    *out_scalar = scalar;
+    return decoded;
+invalid:
+    error_at(p, (Token*)token, ERR_PARSER_UNEXPECTED_TOKEN,
+        "Rune literal must encode exactly one valid Unicode scalar value");
+    return NULL;
+}
+
 static char* parser_decode_quoted_literal(
     Parser* p, const Token* token, size_t* out_length, int is_char
 ) {
@@ -968,6 +1075,18 @@ static char* parser_decode_quoted_literal(
                     value = (unsigned char)((hi << 4) | lo);
                     input += 2u;
                     break;
+                }
+                case 'u': {
+                    uint32_t scalar;
+                    char encoded[4];
+                    size_t encoded_length, j;
+                    if (!parser_decode_unicode_escape(token->start, source_length,
+                            &input, &scalar)) goto invalid;
+                    encoded_length = parser_encode_utf8_scalar(scalar, encoded);
+                    for (j = 0u; j < encoded_length; ++j)
+                        decoded[output++] = encoded[j];
+                    input = input; /* The loop increment advances past the closing brace. */
+                    continue;
                 }
                 default: goto invalid;
             }
@@ -1008,6 +1127,24 @@ static ASTNode* parse_thread_api_identifier(Parser* p, const char* name) {
 }
 
 static ASTNode* parse_primary(Parser* p) {
+    if (match(p, TOKEN_RUNE)) {
+        Token token = p->previous;
+        ASTLiteral* node = (ASTLiteral*)parser_ast_create(p, AST_LITERAL);
+        if (!node) return NULL;
+        node->base.line = token.line;
+        node->base.col = token.col;
+        parser_stamp_node_token(p, (ASTNode*)node, &token);
+        node->type = TOKEN_RUNE;
+        node->lit_type = 5;
+        node->string_value = parser_decode_rune_literal(
+            p, &token, &node->string_length, &node->rune_value);
+        if (!node->string_value) {
+            ast_destroy((ASTNode*)node);
+            return NULL;
+        }
+        return (ASTNode*)node;
+    }
+
     if (match(p, TOKEN_NUMBER) || match(p, TOKEN_STRING) || match(p, TOKEN_CHAR)) {
         Token token = p->previous;
         ASTLiteral* node = (ASTLiteral*)parser_ast_create(p, AST_LITERAL);
