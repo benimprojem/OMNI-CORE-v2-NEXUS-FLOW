@@ -5085,7 +5085,7 @@ done:
 
 static int test_literal_ast_explicit_byte_lengths(void) {
     static const char source[] =
-        "f:main() { v:s = \"A\"; v:c = 'A'; v:e = \"\"; v:x = \"A\\n\\x00B\"; }";
+        "f:main() { v:s = \"A\"; v:c = 'A'; v:e = \"\"; v:x = \"A\\n\\x00B\"; v:hi = '\\xFF'; }";
     ParserContext* ctx = parser_init_source(
         "literal-byte-length.nxf", (const uint8_t*)source, sizeof(source) - 1u);
     ASTFuncDecl* function;
@@ -5120,7 +5120,7 @@ static int test_literal_ast_explicit_byte_lengths(void) {
     empty_lit = (ASTLiteral*)empty_decl->initializer;
     escaped_lit = (ASTLiteral*)escaped_decl->initializer;
     if (string_lit->string_length != 1u || char_lit->string_length != 1u ||
-        empty_lit->string_length != 0u || escaped_lit->string_length != 4u ||
+        empty_lit->string_length != 0u || escaped_lit->string_length != 4u ||\n        high_char_lit->string_length != 1u || high_char_lit->int_value != 255LL ||
         string_lit->string_value[0] != 'A' || char_lit->string_value[0] != 'A' ||
         char_lit->lit_type != 3 || char_lit->int_value != 65LL ||
         escaped_lit->string_value[0] != 'A' || escaped_lit->string_value[1] != '\n' ||
