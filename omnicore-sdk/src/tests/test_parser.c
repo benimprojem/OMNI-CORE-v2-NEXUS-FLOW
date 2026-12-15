@@ -5157,6 +5157,102 @@ done:
     return ok;
 }
 
+static int test_rune_literals_and_unicode_string_escapes(void) {
+    static const char source[] =
+        "f:main() { "
+        "v:a!rune = r'A'; "
+        "v:b!rune = r'ç'; "
+        "v:c!rune = r'\\u{1F642}'; "
+        "v:s!str = \"Merhaba \\u{1F642}\"; "
+        "}";
+    static const char* invalid_sources[] = {
+        "f:main() { v:x!rune = r'\\u{D800}'; }",
+        "f:main() { v:x!rune = r'\\u{110000}'; }",
+        "f:main() { v:x!rune = r''; }",
+        "f:main() { v:x!rune = r'AB'; }",
+        "f:main() { v:x!rune = r'\\u{}'; }",
+        "f:main() { v:x!str = \"\\u{D800}\"; }"
+    };
+    ParserContext* parser = parser_init_source(
+        "rune-literals.nxf", (const uint8_t*)source, sizeof(source) - 1u);
+    ASTNode* restored = NULL;
+    FILE* stream = NULL;
+    ASTFuncDecl* function;
+    ASTBlock* body;
+    ASTVarDecl* a;
+    ASTVarDecl* b;
+    ASTVarDecl* c;
+    ASTVarDecl* text_decl;
+    ASTLiteral* la;
+    ASTLiteral* lb;
+    ASTLiteral* lc;
+    ASTLiteral* ls;
+    size_t i;
+    int valid = 0;
+
+    if (!parser || parser_run(parser) != PARSER_STATUS_OK ||
+        parser->error_count != 0 || !parser->ast_root ||
+        !ast_validate(parser->ast_root, NULL)) goto done;
+    function = (ASTFuncDecl*)((ASTProgram*)parser->ast_root)->declarations;
+    body = function && function->body && function->body->type == AST_BLOCK
+        ? (ASTBlock*)function->body : NULL;
+    a = body ? (ASTVarDecl*)body->statements : NULL;
+    b = a && a->base.next ? (ASTVarDecl*)a->base.next : NULL;
+    c = b && b->base.next ? (ASTVarDecl*)b->base.next : NULL;
+    text_decl = c && c->base.next ? (ASTVarDecl*)c->base.next : NULL;
+    if (!a || !b || !c || !text_decl || text_decl->base.next ||
+        !a->initializer || !b->initializer || !c->initializer ||
+        !text_decl->initializer || a->initializer->type != AST_LITERAL ||
+        b->initializer->type != AST_LITERAL || c->initializer->type != AST_LITERAL ||
+        text_decl->initializer->type != AST_LITERAL) goto done;
+    la = (ASTLiteral*)a->initializer;
+    lb = (ASTLiteral*)b->initializer;
+    lc = (ASTLiteral*)c->initializer;
+    ls = (ASTLiteral*)text_decl->initializer;
+    if (la->type != TOKEN_RUNE || lb->type != TOKEN_RUNE ||
+        lc->type != TOKEN_RUNE || la->lit_type != 5 ||
+        lb->lit_type != 5 || lc->lit_type != 5 ||
+        la->rune_value != 0x41u || lb->rune_value != 0xe7u ||
+        lc->rune_value != 0x1f642u ||
+        la->string_length != 1u || lb->string_length != 2u ||
+        lc->string_length != 4u || ls->string_length != 12u ||
+        memcmp(lc->string_value, "\xf0\x9f\x99\x82", 4u) != 0 ||
+        memcmp(ls->string_value + 8u, "\xf0\x9f\x99\x82", 4u) != 0) goto done;
+
+    stream = tmpfile();
+    if (!stream || !ast_serialize(parser->ast_root, stream) ||
+        fflush(stream) != 0 || fseek(stream, 0, SEEK_SET) != 0) goto done;
+    restored = ast_deserialize(stream);
+    if (!restored || !ast_validate(restored, NULL)) goto done;
+    function = (ASTFuncDecl*)((ASTProgram*)restored)->declarations;
+    body = function && function->body && function->body->type == AST_BLOCK
+        ? (ASTBlock*)function->body : NULL;
+    a = body ? (ASTVarDecl*)body->statements : NULL;
+    b = a ? (ASTVarDecl*)a->base.next : NULL;
+    c = b ? (ASTVarDecl*)b->base.next : NULL;
+    if (!c || !c->initializer || c->initializer->type != AST_LITERAL ||
+        ((ASTLiteral*)c->initializer)->rune_value != 0x1f642u) goto done;
+    valid = 1;
+
+done:
+    if (restored) ast_destroy(restored);
+    if (stream) fclose(stream);
+    if (parser) parser_destroy(parser);
+    if (!valid) return 0;
+    for (i = 0u; i < sizeof(invalid_sources) / sizeof(invalid_sources[0]); ++i) {
+        ParserContext* invalid = parser_init_source(
+            "invalid-rune.nxf", (const uint8_t*)invalid_sources[i],
+            strlen(invalid_sources[i]));
+        int rejected;
+        if (!invalid) return 0;
+        rejected = parser_run(invalid) != PARSER_STATUS_OK ||
+            invalid->error_count != 0;
+        parser_destroy(invalid);
+        if (!rejected) return 0;
+    }
+    return 1;
+}
+
 static int test_rejects_invalid_string_escapes_and_utf8(void) {
     static const char bad_escape[] = "f:main() { v:s = \"\\q\"; }";
     static const char bad_utf8[] =
@@ -7728,6 +7824,11 @@ generic_type_done:
 
     if (!test_copy_intrinsic_uses_generic_call_ast()) {
         fprintf(stderr, "copy() generic-call Parser coverage failed.\n");
+        FAIL_PARSER_TEST();
+    }
+
+    if (!test_rune_literals_and_unicode_string_escapes()) {
+        fprintf(stderr, "Rune literal/Unicode escape Parser coverage failed.\\n");
         FAIL_PARSER_TEST();
     }
 
