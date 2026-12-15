@@ -60,21 +60,21 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     instructions[1].opcode_id = OIR_OP_ADD; instructions[1].result_value_id = 3u;
     instructions[1].first_operand = 1u; instructions[1].operand_count = 2u;
     instructions[2].id = 3u; instructions[2].block_id = 1u;
-    instructions[2].opcode_id = (test_variant == 3 || test_variant == 4) ?
+    instructions[2].opcode_id = ((test_variant >= 3 && test_variant <= 6)) ?
         OIR_OP_CALL : OIR_OP_CONST_INT;
     instructions[2].result_value_id = 2u;
     instructions[2].first_operand = 3u;
-    instructions[2].operand_count = (test_variant == 3 || test_variant == 4) ? 2u : 1u;
+    instructions[2].operand_count = test_variant == 5 ? 1u : (((test_variant >= 3 && test_variant <= 6)) ? 2u : 1u);
     instructions[3].id = 4u; instructions[3].block_id = 1u;
     instructions[3].opcode_id = OIR_OP_RETURN;
-    instructions[3].first_operand = (test_variant == 3 || test_variant == 4) ? 5u : 4u;
+    instructions[3].first_operand = ((test_variant >= 3 && test_variant <= 6)) ? 5u : 4u;
     instructions[3].operand_count = 1u;
 
     memset(operands, 0, sizeof(operands));
     operands[0].kind = OIR_OPERAND_INTEGER_IMMEDIATE; operands[0].immediate = 7u;
     operands[1].kind = OIR_OPERAND_VALUE; operands[1].reference_id = 1u;
     operands[2].kind = OIR_OPERAND_VALUE; operands[2].reference_id = test_variant == 1 ? 2u : 1u;
-    if (test_variant == 3 || test_variant == 4) {
+    if ((test_variant >= 3 && test_variant <= 6)) {
         operands[3].kind = OIR_OPERAND_FUNCTION; operands[3].reference_id = 1u;
         operands[4].kind = OIR_OPERAND_VALUE; operands[4].reference_id = 1u;
         operands[5].kind = OIR_OPERAND_VALUE; operands[5].reference_id = 2u;
@@ -91,10 +91,10 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     input.instructions = instructions; input.instruction_count = 4u;
     input.operands = operands; input.operand_count = 5u;
     input.strings = strings; input.strings_length = 4u;
-    if (test_variant == 3 || test_variant == 4) {
+    if ((test_variant >= 3 && test_variant <= 6)) {
         memset(signatures, 0, sizeof(signatures));
         signatures[0].function_type_id = 2u;
-        signatures[0].return_type_id = 1u;
+        signatures[0].return_type_id = test_variant == 6 ? 3u : 1u;
         signatures[0].first_parameter_type = 0u;
         signatures[0].parameter_count = 1u;
         signatures[0].calling_convention = OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
@@ -117,7 +117,7 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     header.artifact_kind = OIR_KIND_MODULE;
     header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
     header.payload_schema_minor = test_variant == 2 ? 1u :
-        ((test_variant == 3 || test_variant == 4) ? 3u : OIR_MODULE_SCHEMA_MINOR_LEGACY);
+        (((test_variant >= 3 && test_variant <= 6)) ? 3u : OIR_MODULE_SCHEMA_MINOR_LEGACY);
     header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
     header.validity = OIR_VALIDITY_VALID;
     header.job_id = 501u;
@@ -596,6 +596,24 @@ int main(int argc, char** argv) {
     assert(output == NULL && output_length == 0u);
     assert_last_diagnostic_code(&diagnostics, 8616u, "instruction=3");
     free(input); input = NULL; input_length = 0u;
+
+    /* CALL rejects argument-count and return-result mismatches. */
+    {
+        const int variants[] = {5, 6};
+        size_t k;
+        for (k = 0u; k < 2u; ++k) {
+            OccModuleArtifactInputV1 stage_input;
+            assert(build_module_artifact(&input, &input_length, variants[k]));
+            memset(&stage_input, 0, sizeof(stage_input));
+            stage_input.bytes = input; stage_input.length = input_length;
+            assert(occ_module_loader_invoke(&loaded, &stage_input, 1u, 501u,
+                &diagnostics, 256u, 1024u * 1024u, &output, &output_length) ==
+                OCC_MODULE_LOADER_INVOKE_FAILED);
+            assert(output == NULL && output_length == 0u);
+            assert_last_diagnostic_code(&diagnostics, 8616u, "instruction=3");
+            free(input); input = NULL; input_length = 0u;
+        }
+    }
 
     /* Reject the previous payload schema with an explicit active-schema diagnostic. */
     assert(build_module_artifact(&input, &input_length, 2));
