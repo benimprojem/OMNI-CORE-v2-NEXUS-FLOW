@@ -84,7 +84,8 @@ Bu bölüm, önceki çalışmalarda ertelenmiş ve OIR'ın daha ileri özellikle
 - [x] Core string indexing/iteration byte-oriented tanımlandı ve Semantic'e eklendi: `str[index]` → `byte`; `loop(item in str)` → `byte`; `len(str)` byte length; known literal byte length için negative/out-of-bounds index kontrolü; byte access read-only (UTF-8 integrity).
 - [ ] String byte index/foreach testlerini tüm CI işlerinde doğrula; runtime string index bounds check'ini OIR sözleşmesine taşı; UTF-8 scalar iteration, grapheme segmentation ve slicing sözleşmesini ayrı String API için tasarla.
 - [x] C API sınır sözleşmesi belgelendi: pointer + `size_t` length, byte-based source spans, AST owned payload length, embedded NUL ve NUL-terminated legacy API sınırları.
-- [ ] Public C API string-view ownership/lifetime testleri ve external module boundary fixtures ekle.
+- [x] Parser C API explicit-length testi eklendi: NUL terminator olmayan byte buffer ve length dışındaki trailing byte parser tarafından okunmuyor.
+- [ ] Public C API string-view ownership/lifetime testleri ve external module boundary fixtures ekle; yeni Parser testi CI doğrulamasını tamamla.
 - [x] ASCII/Türkçe kaynak, yorum içindeki bozuk UTF-8, hatalı continuation byte, escape, embedded NUL ve AST round-trip regresyonları eklendi; CI run `49590637988` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde başarılıdır.
 - [ ] Rune scalar sınırları, malformed Unicode escape ve char/rune cast range testlerini tüm CI işlerinde doğrula.
 
