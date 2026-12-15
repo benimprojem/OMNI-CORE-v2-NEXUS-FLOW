@@ -149,6 +149,10 @@ static int validate_instruction_type_contract(const OirModuleView* m, const OirM
             OirModuleType cast_type;
             return ins->result_value_id != 0u && get_value(m, ins->result_value_id, &result) && get_type(m, result.type_id, &rt) && rt.kind != OIR_MODULE_TYPE_FUNCTION && get_value_operand(m, ins, 0u, &a) && get_operand(m, ins, 1u, &target_type) && target_type.kind == OIR_OPERAND_TYPE && target_type.reference_id == result.type_id && get_type(m, target_type.reference_id, &cast_type) && cast_type.kind != OIR_MODULE_TYPE_FUNCTION;
         }
+        /* CALL remains fail-closed until signature/argument/result semantics are
+           validated here; codec-level signatures alone do not authorize calls. */
+        case OIR_OP_CALL:
+            return 0;
         default: return 1;
     }
 }
