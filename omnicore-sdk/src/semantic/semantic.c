@@ -4085,6 +4085,32 @@ static int semantic_array_known_length(
     return 0;
 }
 
+static int semantic_string_known_byte_length(
+    SemanticContext* ctx, ASTNode* target, uint64_t* out_length
+) {
+    const ASTNode* literal_node = NULL;
+    const ASTLiteral* literal;
+    if (!ctx || !target || !out_length) return 0;
+    if (target->type == AST_LITERAL) {
+        literal_node = target;
+    } else if (target->type == AST_IDENTIFIER) {
+        Slot* slot = find_slot(ctx, ((ASTIdentifier*)target)->name);
+        if (slot && slot->declaration_node &&
+            slot->declaration_node->type == AST_VAR_DECL) {
+            const ASTVarDecl* declaration =
+                (const ASTVarDecl*)slot->declaration_node;
+            if (declaration->initializer &&
+                declaration->initializer->type == AST_LITERAL)
+                literal_node = declaration->initializer;
+        }
+    }
+    if (!literal_node || literal_node->type != AST_LITERAL) return 0;
+    literal = (const ASTLiteral*)literal_node;
+    if (literal->type != TOKEN_STRING || !literal->string_value) return 0;
+    *out_length = (uint64_t)literal->string_length;
+    return 1;
+}
+
 static int semantic_lvalue_is_const(SemanticContext* ctx, ASTNode* node) {
     if (!node) return 0;
     if (node->type == AST_IDENTIFIER) {
@@ -12304,6 +12330,16 @@ static void semantic_check_node(
                 !is_integer_primitive_type(index_type)) {
                 report_error(ctx, access->index, ERR_SEMANTIC_TYPE_MISMATCH,
                     "Index expression must have an integer type.");
+            } else if (semantic_is_string_type_name(target_type) &&
+                semantic_eval_integer_constant(access->index, &constant_index)) {
+                uint64_t byte_length = 0u;
+                int known_length = semantic_string_known_byte_length(
+                    ctx, access->target, &byte_length);
+                if (constant_index < 0 ||
+                    (known_length && (uint64_t)constant_index >= byte_length)) {
+                    report_error(ctx, access->index, ERR_SEMANTIC_TYPE_MISMATCH,
+                        "String byte index is negative or outside the known UTF-8 byte length.");
+                }
             } else if (target_is_vector &&
                 semantic_eval_integer_constant(access->index, &constant_index) &&
                 (constant_index < 0 ||
