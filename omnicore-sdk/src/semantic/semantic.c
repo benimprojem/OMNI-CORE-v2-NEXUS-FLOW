@@ -5419,7 +5419,8 @@ static int is_type_defined(SemanticContext* ctx, const char* type_name) {
         strcmp(type_name, "u128") == 0 || strcmp(type_name, "f32") == 0 ||
         strcmp(type_name, "f128") == 0 || strcmp(type_name, "d32") == 0 ||
         strcmp(type_name, "d64") == 0 || strcmp(type_name, "d128") == 0 ||
-        strcmp(type_name, "char") == 0 || strcmp(type_name, "bit") == 0 ||
+        strcmp(type_name, "char") == 0 || strcmp(type_name, "rune") == 0 ||
+        strcmp(type_name, "bit") == 0 ||
         strcmp(type_name, "byte") == 0 ||
         strcmp(type_name, "8bit") == 0 || strcmp(type_name, "16bit") == 0 ||
         strcmp(type_name, "32bit") == 0 || strcmp(type_name, "64bit") == 0 ||
