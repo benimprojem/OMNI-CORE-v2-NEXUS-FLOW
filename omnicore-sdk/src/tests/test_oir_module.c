@@ -17,6 +17,10 @@ int main(void) {
         { 8u, OIR_MODULE_TYPE_BYTE_BLOCK, 32u, OIR_MODULE_TYPE_FLAG_CONST }
     };
     const OirModuleFunction functions[] = { { 1u, 0u, 3u, 4u, 1u } };
+    const OirModuleFunctionSignature signatures[] = {
+        { 4u, 1u, 0u, 1u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    const uint32_t parameter_type_ids[] = { 2u };
     const OirModuleBlock blocks[] = { { 1u, 1u, 0u, 2u } };
     const OirModuleValue values[] = { { 1u, 1u, 1u, 0u } };
     const OirModuleInstruction instructions[] = {
@@ -75,11 +79,26 @@ int main(void) {
     input.instructions = instructions; input.instruction_count = 2u;
     input.operands = operands; input.operand_count = 2u;
     input.strings = name; input.strings_length = sizeof(name);
+    input.schema_minor = 3u;
+    input.function_signatures = signatures; input.function_signature_count = 1u;
+    input.parameter_type_ids = parameter_type_ids; input.parameter_type_count = 1u;
 
     assert(oir_module_write(payload, sizeof(payload), &input, &written) == OIR_STATUS_OK);
     assert(oir_module_open(payload, written, &view) == OIR_STATUS_OK);
     assert(payload[0] == OIR_MODULE_SCHEMA_MAJOR && payload[2] == OIR_MODULE_SCHEMA_MINOR);
     assert(view.type_count == 8u && view.function_count == 1u);
+    assert(view.schema_minor == 3u && view.function_signature_count == 1u &&
+        view.parameter_type_count == 1u);
+    {
+        OirModuleFunctionSignature signature;
+        uint32_t parameter_type_id = 0u;
+        assert(oir_module_get_function_signature(&view, 0u, &signature) == OIR_STATUS_OK);
+        assert(signature.function_type_id == 4u && signature.return_type_id == 1u);
+        assert(signature.parameter_count == 1u && signature.calling_convention ==
+            OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL);
+        assert(oir_module_get_parameter_type_id(&view, 0u, &parameter_type_id) == OIR_STATUS_OK);
+        assert(parameter_type_id == 2u);
+    }
     {
         OirModuleType signed_type, unsigned_type, float_type;
         assert(oir_module_get_type(&view, 0u, &signed_type) == OIR_STATUS_OK);
@@ -120,30 +139,35 @@ int main(void) {
     }
 
     /* A function record must reference a FUNCTION type, not merely any type ID. */
-    payload[144] = 1u;
-    payload[145] = 0u;
-    payload[146] = 0u;
-    payload[147] = 0u;
+    payload[152] = 1u;
+    payload[153] = 0u;
+    payload[154] = 0u;
+    payload[155] = 0u;
     assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
-    payload[144] = 4u;
+    payload[152] = 4u;
 
     /* Unknown type flags are rejected rather than silently reinterpreted. */
-    payload[45] = 0x80u;
+    payload[53] = 0x80u;
     assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
-    payload[45] = 0u;
+    payload[53] = 0u;
     /* Signedness flags are only valid on integer types. */
-    payload[68] = 0x01u;
+    payload[76] = 0x01u;
     assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
-    payload[68] = 0u;
+    payload[76] = 0u;
     /* Corrupt an instruction opcode; structural validation must reject it. */
-    payload[192] = 0xffu;
+    payload[200] = 0xffu;
     assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
-    payload[192] = 0u;
+    payload[200] = 0u;
 
     /* Schema 1.1 remains readable when it contains only the original type kinds. */
     {
         OirModuleInput legacy_input = input;
         legacy_input.type_count = 4u;
+        legacy_input.schema_minor = 2u;
+        legacy_input.function_signatures = NULL;
+        legacy_input.function_signature_count = 0u;
+        legacy_input.parameter_type_ids = NULL;
+        legacy_input.parameter_type_count = 0u;
         assert(oir_module_write(legacy_payload, sizeof(legacy_payload),
             &legacy_input, &legacy_written) == OIR_STATUS_OK);
         legacy_payload[2] = 1u;
