@@ -472,9 +472,9 @@ v:ascii!char = cast(r'\u{41}', char);    # yalnızca U+00FF'e kadar
 ```
 
 - `char` ve `rune` örtük dönüştürülmez ve aritmetik promotion'a katılmaz. Dönüşüm `cast(value, type)` ile açık olmalıdır.
-- `char` → integer byte değerini; `rune` → Unicode scalar sayısal değerini verir.
-- Integer → `char` aralığı 0..255; integer → `rune` aralığı geçerli Unicode scalar değerleridir.
-- `char` → `rune` her zaman aynı sayısal değeri korur. `rune` → `char` yalnızca U+00FF ve altı için geçerlidir.
+- `char` → integer unsigned byte değerini, `rune` → Unicode scalar sayısal değerini sağlar; hedef integer width/signedness ve normal explicit numeric narrowing kuralları geçerlidir.
+- Integer → `char` checked conversion ile 0..255; integer → `rune` checked conversion ile geçerli Unicode scalar aralığıdır.
+- `char` → `rune` aynı sayısal değeri korur. `rune` → `char` checked conversion olup yalnızca U+00FF ve altı için geçerlidir.
 - Float ↔ `char`/`rune` dönüşümü bu sözleşmede yoktur. Derleme zamanında bilinen aralık hataları Semantic tarafından reddedilir. Runtime değeri için checked conversion gerekir; runtime hata temsili OIR aşamasında tanımlanacaktır.
 
 **Intrinsic biçimleri:**
