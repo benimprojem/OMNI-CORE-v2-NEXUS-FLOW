@@ -250,6 +250,8 @@ The selected form must define dominance, use-before-definition, loop back-edge h
 
 The older OIR description of a DAG is interpreted as a restriction on ordinary, non-loop-carried instruction dependencies—not as a requirement that the whole program or its control-flow graph be acyclic. The control-flow graph (CFG) may contain cycles for loops, and functions may be recursive. Loop-carried values are represented explicitly as block parameters with incoming values supplied by the loop's preheader and back-edge; those back-edge relationships are not mistaken for ordinary acyclic expression dependencies. Within a basic block, the schedulable instruction-dependency graph must be acyclic. This distinction preserves dependency ordering without making loops impossible.
 
+Function-signature schema evolution is tracked in [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md). Its schema 1.3 layout is proposed, not implemented or frozen; CALL remains structurally registered but cannot be semantically verified until that schema and its verifier checks land.
+
 ## 7. Calling convention and ABI policy
 
 Calling convention is explicit metadata, not inferred from the host running the compiler. The module records a stable calling-convention identifier and generic function attributes. Target-specific lowering maps these to a target ABI descriptor.
