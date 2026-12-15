@@ -5,6 +5,9 @@
 #include "../lexer/lexer.h"
 #include "../core/diagnostics.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
 // Omni Core v2: Abstract Syntax Tree (AST)
 
 typedef enum {
@@ -172,6 +175,11 @@ typedef struct {
     ASTNode* value;
     ASTNode* target_type;
 } ASTCast;
+
+typedef struct {
+    const uint8_t* data;
+    size_t length;
+} ASTStringView;
 
 typedef struct {
     ASTNode base;
@@ -535,5 +543,7 @@ OCC_API int ast_validate(const ASTNode* root, ASTValidationError* error);
 
 /* Destroys root, its complete sibling chain, and all exclusively owned children. */
 OCC_API void ast_destroy(ASTNode* root);
+/* Returns a read-only borrowed view valid only while the owning AST remains alive. */
+OCC_API int ast_literal_string_view(const ASTLiteral* literal, ASTStringView* out_view);
 
 #endif // OCC_AST_H
