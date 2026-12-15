@@ -5168,11 +5168,18 @@ static int test_rune_literals_and_unicode_string_escapes(void) {
     static const char* invalid_sources[] = {
         "f:main() { v:x!rune = r'\\u{D800}'; }",
         "f:main() { v:x!rune = r'\\u{110000}'; }",
+        "f:main() { v:x!rune = r'\\u{0000041}'; }",
+        "f:main() { v:x!rune = r'\\u{1F642'; }",
         "f:main() { v:x!rune = r''; }",
         "f:main() { v:x!rune = r'AB'; }",
         "f:main() { v:x!rune = r'\\u{}'; }",
         "f:main() { v:x!str = \"\\u{D800}\"; }"
     };
+    static const char* boundary_sources[] = {
+        "f:main() { v:x!rune = r'\\u{0}'; }",
+        "f:main() { v:x!rune = r'\\u{10FFFF}'; }"
+    };
+    static const uint32_t boundary_values[] = { 0u, 0x10ffffu };
     ParserContext* parser = parser_init_source(
         "rune-literals.nxf", (const uint8_t*)source, sizeof(source) - 1u);
     ASTNode* restored = NULL;
@@ -5239,6 +5246,34 @@ done:
     if (stream) fclose(stream);
     if (parser) parser_destroy(parser);
     if (!valid) return 0;
+    for (i = 0u; i < sizeof(boundary_sources) / sizeof(boundary_sources[0]); ++i) {
+        ParserContext* boundary = parser_init_source(
+            "rune-boundary.nxf", (const uint8_t*)boundary_sources[i],
+            strlen(boundary_sources[i]));
+        ASTFuncDecl* boundary_function;
+        ASTBlock* boundary_body;
+        ASTVarDecl* boundary_decl;
+        ASTLiteral* boundary_literal;
+        int accepted;
+        if (!boundary) return 0;
+        accepted = parser_run(boundary) == PARSER_STATUS_OK &&
+            boundary->error_count == 0 && boundary->ast_root != NULL;
+        boundary_function = accepted
+            ? (ASTFuncDecl*)((ASTProgram*)boundary->ast_root)->declarations : NULL;
+        boundary_body = boundary_function && boundary_function->body &&
+            boundary_function->body->type == AST_BLOCK
+            ? (ASTBlock*)boundary_function->body : NULL;
+        boundary_decl = boundary_body
+            ? (ASTVarDecl*)boundary_body->statements : NULL;
+        boundary_literal = boundary_decl && boundary_decl->initializer &&
+            boundary_decl->initializer->type == AST_LITERAL
+            ? (ASTLiteral*)boundary_decl->initializer : NULL;
+        accepted = accepted && boundary_literal &&
+            boundary_literal->type == TOKEN_RUNE &&
+            boundary_literal->rune_value == boundary_values[i];
+        parser_destroy(boundary);
+        if (!accepted) return 0;
+    }
     for (i = 0u; i < sizeof(invalid_sources) / sizeof(invalid_sources[0]); ++i) {
         ParserContext* invalid = parser_init_source(
             "invalid-rune.nxf", (const uint8_t*)invalid_sources[i],
