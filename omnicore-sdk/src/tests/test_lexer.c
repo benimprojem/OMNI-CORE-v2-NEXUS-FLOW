@@ -97,8 +97,43 @@ static int test_unterminated_asm_body(void) {
         ctx.pos==ctx.source_len;
 }
 
+
+static int char_literal_has_token(const char* source, OmniTokenType expected) {
+    ParserContext ctx;
+    Token token;
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.source_len = strlen(source);
+    ctx.source_buffer = (char*)malloc(ctx.source_len + 1u);
+    if (!ctx.source_buffer) return 0;
+    memcpy(ctx.source_buffer, source, ctx.source_len + 1u);
+    ctx.current_line = 1;
+    ctx.current_col = 1;
+    token = lexer_next_token(&ctx);
+    free(ctx.source_buffer);
+    return token.type == expected;
+}
+
+static int test_char_literal_byte_contract(void) {
+    static const char* valid[] = { "'A'", "'\\n'", "'\\0'", "'\\x00'", "'\\xFF'", "'\\\\'", "'\\''" };
+    static const char* invalid[] = { "''", "'AB'", "'\\q'", "'\\x0'", "'\\xGG'", "'é'" };
+    size_t i;
+    for (i = 0; i < sizeof(valid) / sizeof(valid[0]); ++i) {
+        if (!char_literal_has_token(valid[i], TOKEN_CHAR)) {
+            fprintf(stderr, "Valid one-byte char literal rejected: %s\\n", valid[i]);
+            return 0;
+        }
+    }
+    for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i) {
+        if (!char_literal_has_token(invalid[i], TOKEN_ERROR)) {
+            fprintf(stderr, "Invalid char literal accepted: %s\\n", invalid[i]);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int main(void) {
-    if (!test_opaque_asm_body_token() || !test_unterminated_asm_body()) return 1;
+    if (!test_opaque_asm_body_token() || !test_unterminated_asm_body() ||\n        !test_char_literal_byte_contract()) return 1;
     if (!expect_invalid_numeric_literal("9bit") ||
         !expect_invalid_numeric_literal("3byte") ||
         !expect_invalid_numeric_literal("8bits") ||
