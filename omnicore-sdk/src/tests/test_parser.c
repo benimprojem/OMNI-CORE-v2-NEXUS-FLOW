@@ -5312,7 +5312,7 @@ static int test_rejects_invalid_string_escapes_and_utf8(void) {
 
 
 static int test_ast_string_view_borrowed_lifetime_and_copy(void) {
-    char source[] = "f:main() { v:text!str = \"A\\\\0B\"; }";
+    char source[] = "f:main() { v:text!str = \"A\\0B\"; }";
     const size_t source_length = sizeof(source) - 1u;
     ParserContext* ctx = parser_init_source(
         "string-view-lifetime.nxf", (const uint8_t*)source, source_length);
