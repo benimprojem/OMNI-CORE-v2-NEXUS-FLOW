@@ -608,7 +608,7 @@ int main(int argc, char** argv) {
             OCC_MODULE_LOADER_INVOKE_FAILED);
     }
     assert(output == NULL && output_length == 0u);
-    assert_last_diagnostic_code(&diagnostics, 8601u, "OIR_MODULE 1.2");
+    assert_last_diagnostic_code(&diagnostics, 8601u, "OIR_MODULE 1.2 or 1.3");
     free(input); input = NULL; input_length = 0u;
 
     /* The wire codec accepts the record shape, but the SSA use precedes its
