@@ -1,6 +1,6 @@
 # NEXUS Flow — String / Char / Rune Contract
 
-**Status:** Normative `str`/`char`/`rune` model. Rune literal and Unicode escape implementation is now in the frontend; its expanded regression suite is pending CI. Existing string/char and source-wide UTF-8 work passed CI run `49590637988` on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+**Status:** Normative `str`/`char`/`rune` model. Rune literals, Unicode escapes, explicit scalar casts, byte indexing/iteration and read-only string-byte semantics are implemented and covered by CI run `49615054511` (Windows, Ubuntu, macOS, ASan/UBSan and Valgrind; all five jobs passed). Runtime checked-conversion and bounds-fault representation, plus external C string-view ownership/lifetime tests, remain open.
 
 ## Canonical types
 
@@ -63,13 +63,13 @@ Tests cover ASCII, Turkish and multibyte text, empty strings, embedded NUL, quot
 5. [x] Decode string/char source spelling into AST-owned byte payload; explicit length preserves embedded NUL; AST debug printing uses that length.
 6. [x] Validate parser-produced `char` AST invariants in Semantic: byte length exactly one, numeric value 0–255 and payload byte equality.
 7. [x] Validate complete source UTF-8 before parsing, including comments; test malformed lead/continuation bytes, byte-based diagnostic positions and valid Turkish source comments.
-8. [ ] Validate rune AST invariants in Semantic and run the expanded rune/string Unicode escape matrix across all CI platforms.
-9. [ ] Finish CI verification for explicit char/rune integer conversions; define string byte/scalar indexing and iteration units.
-10. Update OIR type registry only after frontend and Semantic contracts are stable.
+8. [x] Validate rune AST invariants in Semantic and run the expanded rune/string Unicode escape matrix across all CI platforms (CI `49615054511`, all five jobs passed).
+9. [x] Finish CI verification for explicit char/rune integer conversions; define string byte/scalar indexing and iteration units (CI `49615054511`, all five jobs passed; runtime fault representation remains an OIR contract item).
+10. [ ] Add external C API string-view ownership/lifetime tests; only then update the OIR type registry against the stable frontend/Semantic contract.
 
 ## Current implementation status
 
-Lexer now recognizes `r'…'` as an append-only `TOKEN_RUNE`. Parser decodes raw UTF-8 rune literals and `\\u{...}` scalar escapes, stores the scalar in `ASTLiteral.rune_value`, encodes rune/string Unicode escapes as UTF-8 payload, and rejects invalid scalar values. AST stream v9 already carries `rune_value`; no stream version bump was needed. Semantic validates the rune scalar and its exact UTF-8 payload. The new regression tests are committed but their CI result is still pending; do not mark this increment complete until all CI jobs pass. Existing string/char/source-wide UTF-8 CI run `49590637988` passed all five jobs. Semantic now supports explicit char/rune-integer casts with compile-time scalar range checks, byte-oriented string indexing/foreach, known literal byte bounds and read-only byte access. The expanded CI matrix is still running. Remaining work: OIR checked-conversion failure representation for runtime-known values, scalar/grapheme iteration and slicing API design, and external C API boundary tests.
+Lexer now recognizes `r'…'` as an append-only `TOKEN_RUNE`. Parser decodes raw UTF-8 rune literals and `\\u{...}` scalar escapes, stores the scalar in `ASTLiteral.rune_value`, encodes rune/string Unicode escapes as UTF-8 payload, and rejects invalid scalar values. AST stream v9 already carries `rune_value`; no stream version bump was needed. Semantic validates the rune scalar and its exact UTF-8 payload. The expanded regression suite passed CI run `49615054511`: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind all succeeded. Semantic now supports explicit char/rune-integer casts with compile-time scalar range checks, byte-oriented string indexing/foreach, known literal byte bounds and read-only byte access. The expanded CI matrix passed in run `49615054511` (5/5 jobs). Remaining work: define the OIR fault representation for runtime-known checked conversions and runtime byte-index bounds checks; add external C API string-view ownership/lifetime tests. Rune/grapheme iteration and slicing remain explicit future String API design work, not implicit core behavior.
 
 ## Optional encoded-string module — reserved design
 
