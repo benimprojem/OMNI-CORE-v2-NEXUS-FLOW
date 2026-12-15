@@ -5121,7 +5121,8 @@ static int test_literal_ast_explicit_byte_lengths(void) {
     escaped_lit = (ASTLiteral*)escaped_decl->initializer;
     if (string_lit->string_length != 1u || char_lit->string_length != 1u ||
         empty_lit->string_length != 0u || escaped_lit->string_length != 4u ||
-        string_lit->string_value[0] != 'A' || char_lit->string_value[0] != 'A' ||\n        char_lit->lit_type != 3 || char_lit->int_value != 65LL ||
+        string_lit->string_value[0] != 'A' || char_lit->string_value[0] != 'A' ||
+        char_lit->lit_type != 3 || char_lit->int_value != 65LL ||
         escaped_lit->string_value[0] != 'A' || escaped_lit->string_value[1] != '\n' ||
         escaped_lit->string_value[2] != '\0' || escaped_lit->string_value[3] != 'B') goto done;
     stream = tmpfile();
