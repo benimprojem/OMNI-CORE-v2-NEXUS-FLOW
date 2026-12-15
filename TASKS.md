@@ -20,7 +20,7 @@
 - [ ] Rune literal, Unicode escape sınırları, bozuk escape ve AST round-trip regresyonlarının yeni CI doğrulamasını tamamla.
 - [x] `cast(value, type)` için açık char/rune ↔ integer dönüşümleri ve compile-time aralık kontrolleri eklendi; örtük dönüşüm ve arithmetic promotion kapalı.
 - [ ] Scalar cast testlerini tüm CI işlerinde doğrula; runtime-known range check'in OIR fault contract'ını belirle.
-- [x] `str[index]` byte offset ile `byte` döndürür; `loop(item in str)` byte iterasyonu yapar; Semantic index/foreach tür çıkarımı, bilinen literal byte sınırları ve regresyon testleri eklendi.
+- [x] `str[index]` byte offset ile `byte` döndürür; `loop(item in str)` byte iterasyonu yapar; Semantic index/foreach tür çıkarımı, bilinen literal byte sınırları ve regresyon testleri eklendi; in-place byte mutation UTF-8 bütünlüğü için reddediliyor.
 - [ ] String byte index/foreach testlerini tüm CI işlerinde doğrula; rune/code-point iteration, grapheme segmentation, slicing ve external API boundaries açık.
 - [x] Semantic AST tüketiminde parser üretimli `char` literal invariants kontrolü: explicit length=1, unsigned value 0–255 ve payload byte eşitliği.
 - [x] ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bu alanları serialize/deserialize ediyor, v1–v8 eski akışlar okunmaya devam ediyor.
