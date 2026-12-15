@@ -61,7 +61,7 @@ OirStatus oir_module_get_parameter_type_id(const OirModuleView*v,uint32_t i,uint
 OirStatus oir_module_write(uint8_t*out,size_t cap,const OirModuleInput*in,size_t*written){
  uint64_t total;size_t at;uint32_t i;uint16_t schema_minor;OirModuleView check;
  if(written)*written=0;if(!out||!in||!written)return OIR_STATUS_INVALID_ARGUMENT;
- if(in->type_count>1000000||in->function_count>1000000||in->block_count>1000000||in->value_count>1000000||in->instruction_count>1000000||in->operand_count>1000000||in->strings_length>OIR_MODULE_STRING_BYTES_MAX)return OIR_STATUS_INVALID_ARGUMENT;
+ if(in->type_count>OIR_MODULE_TABLE_COUNT_MAX||in->function_count>OIR_MODULE_TABLE_COUNT_MAX||in->block_count>OIR_MODULE_TABLE_COUNT_MAX||in->value_count>OIR_MODULE_TABLE_COUNT_MAX||in->instruction_count>OIR_MODULE_TABLE_COUNT_MAX||in->operand_count>OIR_MODULE_TABLE_COUNT_MAX||in->function_signature_count>OIR_MODULE_TABLE_COUNT_MAX||in->parameter_type_count>OIR_MODULE_TABLE_COUNT_MAX||in->strings_length>OIR_MODULE_STRING_BYTES_MAX)return OIR_STATUS_INVALID_ARGUMENT;
  if((in->type_count&&!in->types)||(in->function_count&&!in->functions)||(in->block_count&&!in->blocks)||(in->value_count&&!in->values)||(in->instruction_count&&!in->instructions)||(in->operand_count&&!in->operands)||(in->strings_length&&!in->strings))return OIR_STATUS_INVALID_ARGUMENT;
  schema_minor=in->schema_minor?in->schema_minor:OIR_MODULE_SCHEMA_MINOR_LEGACY;if(schema_minor<1u||schema_minor>OIR_MODULE_SCHEMA_MINOR)return OIR_STATUS_INVALID_ARGUMENT;
  if(schema_minor<3u&&(in->function_signature_count||in->parameter_type_count||in->function_signatures||in->parameter_type_ids))return OIR_STATUS_INVALID_ARGUMENT;
