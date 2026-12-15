@@ -18,7 +18,7 @@ int main(void) {
     parser = parser_init_source("external-string-view-consumer.nxf",
         source, sizeof(source) - 1u);
     if (!parser) goto cleanup;
-    if (!parser_run(parser)) goto cleanup;
+    if (parser_run(parser) != PARSER_STATUS_OK || parser->error_count != 0) goto cleanup;
 
     program = (ASTProgram*)parser->ast_root;
     if (!program || program->base.type != AST_PROGRAM ||
