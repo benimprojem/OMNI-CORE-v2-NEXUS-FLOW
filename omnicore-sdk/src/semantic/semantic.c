@@ -4137,6 +4137,54 @@ static int semantic_rune_payload_matches(const ASTLiteral* literal) {
         memcmp(literal->string_value, expected, length) == 0;
 }
 
+static int semantic_is_char_or_rune_type(const char* type_name) {
+    if (!type_name) return 0;
+    if (*type_name == '!') ++type_name;
+    return strcmp(type_name, "char") == 0 ||
+        strcmp(type_name, "rune") == 0;
+}
+
+static int semantic_is_integer_scalar_cast_type(const char* type_name) {
+    return is_integer_primitive_type(type_name) ||
+        semantic_is_char_or_rune_type(type_name);
+}
+
+static int semantic_eval_char_rune_constant(
+    const ASTNode* expression, int64_t* value_out
+) {
+    const ASTLiteral* literal;
+    if (!expression || !value_out) return 0;
+    if (expression->type == AST_LITERAL) {
+        literal = (const ASTLiteral*)expression;
+        if (literal->type == TOKEN_CHAR && literal->lit_type == 3) {
+            if (literal->int_value < 0 || literal->int_value > 255)
+                return 0;
+            *value_out = (int64_t)literal->int_value;
+            return 1;
+        }
+        if (literal->type == TOKEN_RUNE && literal->lit_type == 5) {
+            if (literal->rune_value > 0x10ffffu ||
+                (literal->rune_value >= 0xd800u &&
+                 literal->rune_value <= 0xdfffu)) return 0;
+            *value_out = (int64_t)literal->rune_value;
+            return 1;
+        }
+    }
+    return semantic_eval_integer_constant(expression, value_out);
+}
+
+static int semantic_scalar_cast_constant_in_range(
+    const ASTNode* expression, const char* target_type
+) {
+    int64_t value;
+    if (!semantic_is_char_or_rune_type(target_type) ||
+        !semantic_eval_char_rune_constant(expression, &value)) return 1;
+    if (strcmp(target_type, "char") == 0 || strcmp(target_type, "!char") == 0)
+        return value >= 0 && value <= 255;
+    return value >= 0 && value <= 0x10ffff &&
+        !(value >= 0xd800 && value <= 0xdfff);
+}
+
 static const char* get_expr_type(SemanticContext* ctx, ASTNode* node) {
     if (!node) return NULL;
     switch (node->type) {
@@ -5246,6 +5294,17 @@ static void semantic_record_explicit_cast_conversion(
         source_type, &source_width, &source_unsigned);
     destination_is_integer = semantic_integer_type_width(
         destination_type, &destination_width, &destination_unsigned);
+    if (!source_is_integer && semantic_is_char_or_rune_type(source_type)) {
+        source_is_integer = 1;
+        source_width = strcmp(source_type, "char") == 0 ? 8u : 32u;
+        source_unsigned = 1;
+    }
+    if (!destination_is_integer &&
+        semantic_is_char_or_rune_type(destination_type)) {
+        destination_is_integer = 1;
+        destination_width = strcmp(destination_type, "char") == 0 ? 8u : 32u;
+        destination_unsigned = 1;
+    }
     source_is_float = semantic_float_family_width(
         source_type, &source_family, &source_width);
     destination_is_float = semantic_float_family_width(
@@ -16358,19 +16417,31 @@ static void semantic_check_node(
                     !are_types_compatible(ctx, target_name, source_type) &&
                     !(is_numeric_primitive_type(target_name) &&
                       is_numeric_primitive_type(source_type)) &&
+                    !(semantic_is_integer_scalar_cast_type(target_name) &&
+                      semantic_is_integer_scalar_cast_type(source_type)) &&
                     !(semantic_type_is_raw_pointer(ctx, target_name, 0u) &&
                       (semantic_type_is_raw_pointer(ctx, source_type, 0u) ||
                        semantic_type_contains_safe_reference(ctx, source_type, 0u) ||
                        semantic_is_integer_or_address_type(ctx, source_type)))) {
                     char message[320];
                     (void)snprintf(message, sizeof(message),
-                        "cast() cannot convert source type '%s' to target type '%s'; only compatible values, explicit numeric conversions and raw-pointer escapes are supported.",
+                        "cast() cannot convert source type '%s' to target type '%s'; only compatible values, explicit numeric/scalar-integer conversions and raw-pointer escapes are supported.",
                         source_type, target_name);
                     report_issue(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
                         message,
-                        "Choose a compatible target type or use an explicit numeric cast; safe references cannot be reconstructed from erased or raw-pointer values.",
-                        "Choose a compatible target type or use an explicit numeric cast; safe references cannot be reconstructed from erased or raw-pointer values.",
+                        "Use an explicit integer/scalar conversion; char is limited to 0..255 and rune to valid Unicode scalar values. Safe references cannot be reconstructed from erased or raw-pointer values.",
+                        "Use an explicit integer/scalar conversion; char is limited to 0..255 and rune to valid Unicode scalar values. Safe references cannot be reconstructed from erased or raw-pointer values.",
                         0, 0);
+                } else if (!cast_rejected_for_provenance &&
+                    source_type &&
+                    semantic_is_char_or_rune_type(target_name) &&
+                    semantic_is_integer_scalar_cast_type(source_type) &&
+                    !semantic_scalar_cast_constant_in_range(
+                        cast->value, target_name)) {
+                    report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
+                        strcmp(target_name, "char") == 0
+                            ? "cast() constant is outside char range 0..255."
+                            : "cast() constant is not a valid Unicode scalar value for rune.");
                 }
                 if (!cast_rejected_for_provenance &&
                     ctx->error_count == cast_error_baseline) {
