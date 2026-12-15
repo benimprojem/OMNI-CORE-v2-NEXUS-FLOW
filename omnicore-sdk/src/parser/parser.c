@@ -955,7 +955,8 @@ static char* parser_decode_quoted_literal(
     *out_length = output;
     return decoded;
 invalid:
-    /* parser_malloc allocations are context-owned and released with the parse context. */
+    /* The decoded buffer is not attached to an AST node on this failure path. */
+    free(decoded);
     error_at(p, (Token*)token, ERR_PARSER_UNEXPECTED_TOKEN,
         is_char ? "Invalid char literal encoding or escape" :
                   "Invalid string literal escape or UTF-8 byte sequence");
