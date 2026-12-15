@@ -72,7 +72,7 @@ static int test_lowering_stage_module(
         oir_artifact_open(output, output_length, &envelope) != OIR_STATUS_OK ||
         envelope.header.artifact_kind != OIR_KIND_MODULE ||
         envelope.header.payload_schema_major != OIR_MODULE_SCHEMA_MAJOR ||
-        envelope.header.payload_schema_minor != OIR_MODULE_SCHEMA_MINOR ||
+        envelope.header.payload_schema_minor != OIR_MODULE_SCHEMA_MINOR_LEGACY ||
         envelope.header.producer_stage_id != OCC_STAGE_OIR_LOWERING ||
         envelope.header.validity != OIR_VALIDITY_VALID ||
         envelope.header.job_id != 1u) goto cleanup;
