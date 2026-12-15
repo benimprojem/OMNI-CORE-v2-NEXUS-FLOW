@@ -917,7 +917,7 @@ static int semantic_expression_contains_borrowed_closure(
 static int is_primitive_type_for_result(const char* name) {
     static const char* const names[] = {
         "i32", "u8", "str", "bool", "f64", "i64", "u64", "u32",
-        "u16", "i16", "i8", "i128", "u128", "f32", "f128", "d32", "d64", "d128", "char", "bit", "byte",
+        "u16", "i16", "i8", "i128", "u128", "f32", "f128", "d32", "d64", "d128", "char", "rune", "bit", "byte",
         "8bit", "16bit", "32bit", "64bit", "128bit",
         "1byte", "2byte", "4byte", "8byte", "16byte", "Vec2", "Vec3", "Vec4",
         "void", "any"
@@ -1310,6 +1310,7 @@ static int semantic_is_map_key_type_depth(
     if (is_numeric_primitive_type(type_name) ||
         strcmp(type_name, "str") == 0 ||
         strcmp(type_name, "char") == 0 ||
+        strcmp(type_name, "rune") == 0 ||
         strcmp(type_name, "bool") == 0) return 1;
     type_slot = find_slot(ctx, type_name);
     if (type_slot && type_slot->kind == SLOT_ENUM) return 1;
