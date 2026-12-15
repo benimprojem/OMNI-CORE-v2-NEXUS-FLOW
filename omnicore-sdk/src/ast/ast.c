@@ -1011,7 +1011,7 @@ typedef struct {
 
 #define AST_STREAM_MAGIC "OCCAST\r\n"
 #define AST_STREAM_MAGIC_SIZE 8u
-#define AST_STREAM_VERSION 8u
+#define AST_STREAM_VERSION 9u
 
 
 static void ast_write_exact(ASTWriter* writer, const void* source, size_t size) {
@@ -1183,7 +1183,26 @@ static void ast_serialize_recursive(ASTNode* node, ASTWriter* writer) {
             ast_write_exact(writer, &l->lit_type, (size_t)(sizeof(int)) * (size_t)(1));
             ast_write_exact(writer, &l->int_value, (size_t)(sizeof(long long)) * (size_t)(1));
             ast_write_exact(writer, &l->float_value, (size_t)(sizeof(double)) * (size_t)(1));
-            write_string(writer, l->string_value);
+            if (writer->format_version >= 9u) {
+                size_t length = l->string_length;
+                int encoded_length;
+                if (l->string_value && length == 0u && l->string_value[0] != '\0')
+                    length = strlen(l->string_value);
+                if (!l->string_value) {
+                    encoded_length = -1;
+                } else if (length > AST_MAX_STRING_LENGTH || length > (size_t)INT_MAX) {
+                    writer->failed = 1;
+                    break;
+                } else {
+                    encoded_length = (int)length;
+                }
+                ast_write_exact(writer, &encoded_length, sizeof(encoded_length));
+                if (encoded_length >= 0)
+                    ast_write_exact(writer, l->string_value, length);
+                ast_write_exact(writer, &l->rune_value, sizeof(l->rune_value));
+            } else {
+                write_string(writer, l->string_value);
+            }
             break;
         }
         case AST_IDENTIFIER: {
@@ -1594,7 +1613,23 @@ static ASTNode* ast_deserialize_one(ASTReader* reader, int type_val) {
             if (!ast_read_exact(reader, &l->lit_type, sizeof(int))) goto fail;
             if (!ast_read_exact(reader, &l->int_value, sizeof(long long))) goto fail;
             if (!ast_read_exact(reader, &l->float_value, sizeof(double))) goto fail;
-            l->string_value = read_string(reader);
+            if (reader->format_version >= 9u) {
+                int length = -1;
+                if (!ast_read_exact(reader, &length, sizeof(length))) goto fail;
+                if (length < -1 || (unsigned int)(length < 0 ? 0 : length) > AST_MAX_STRING_LENGTH)
+                    goto fail;
+                if (length >= 0) {
+                    l->string_value = (char*)ast_malloc((size_t)length + 1u);
+                    if (!l->string_value) goto fail;
+                    if (!ast_read_exact(reader, l->string_value, (size_t)length)) goto fail;
+                    l->string_value[length] = '\0';
+                    l->string_length = (size_t)length;
+                }
+                if (!ast_read_exact(reader, &l->rune_value, sizeof(l->rune_value))) goto fail;
+            } else {
+                l->string_value = read_string(reader);
+                l->string_length = l->string_value ? strlen(l->string_value) : 0u;
+            }
             break;
         }
         case AST_IDENTIFIER: {
@@ -1940,7 +1975,7 @@ ASTNode* ast_deserialize(FILE* in) {
         if (got == sizeof(prefix) && memcmp(prefix, AST_STREAM_MAGIC, sizeof(prefix)) == 0) {
             uint32_t version = 0u;
             if (fread(&version, sizeof(version), 1u, in) != 1u ||
-                (version != 1u && version != 2u && version != 3u && version != 4u && version != 5u && version != 6u && version != AST_STREAM_VERSION)) return NULL;
+                (version != 1u && version != 2u && version != 3u && version != 4u && version != 5u && version != 6u && version != 8u && version != AST_STREAM_VERSION)) return NULL;
             reader.format_version = version;
         } else {
             if (ferror(in)) return NULL;
