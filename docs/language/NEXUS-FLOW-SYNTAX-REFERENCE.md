@@ -305,6 +305,25 @@ f:main() {
 
 Current implementation covers standalone `t` parameter unification and return inference, including nested raw-pointer/reference forms (`*t`, `&t`) and nested callback parameter/return signatures. Repeated `t` occurrences unify within the same function signature. Generic aggregate element forms remain outside this contract.
 
+### String, Char ve Rune sözleşmesi
+
+| Tür | Normatif anlam | Temsil |
+|---|---|---|
+| `str` | UTF-8 metin dizisi | Açık byte length ile taşınan byte sequence |
+| `char` | Tek ham byte | 0–255 aralığında bir byte |
+| `rune` | Tek Unicode scalar value | U+0000–U+D7FF veya U+E000–U+10FFFF |
+
+- `char`, Unicode karakteri anlamına gelmez. UTF-8 çok-byte kaynak karakteri doğrudan tek bir `char` literal'ı olamaz.
+- `rune`, tek Unicode scalar value temsil eder; UTF-16 surrogate aralığı U+D800–U+DFFF geçersizdir.
+- `str` uzunluğu byte cinsindendir. Unicode scalar sayısı ve grapheme sayısı ayrı işlemlerdir.
+- Embedded NUL geçerli string verisidir; C API sınırlarında pointer + explicit byte length esas alınır.
+- Kaynak dosyaları UTF-8 olmalıdır. Malformed veya kesilmiş UTF-8 sequence'leri sessizce normalize edilmez.
+- Rune literal yüzey sözdizimi ve escape grameri uygulama öncesinde ayrıca sabitlenecektir.
+
+**Uygulama durumu:** Tür anlamları kararlaştırılmıştır; Lexer/Parser henüz decoded payload, explicit AST byte length, UTF-8 validation ve rune literal decoding üretmemektedir.
+
+Ayrıntılı uygulama kapısı: [String / Char / Rune implementation contract](STRING-CHAR-RUNE.md).
+
 **Bit/byte temsil türleri (C compiler branch):** `bit` tek bitlik veri, `byte` ham 8-bit saklama birimidir. `bool` mantıksal doğruluk türü; `u8` ise aritmetik işaretsiz tamsayıdır. Aynı fiziksel genişlik, türlerin örtük olarak birbirine dönüştürülebileceği anlamına gelmez.
 
 | Tür ailesi | Desteklenen yazımlar | Anlam |
