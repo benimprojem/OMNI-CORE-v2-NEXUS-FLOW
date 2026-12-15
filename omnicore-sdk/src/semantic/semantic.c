@@ -4137,6 +4137,13 @@ static int semantic_rune_payload_matches(const ASTLiteral* literal) {
         memcmp(literal->string_value, expected, length) == 0;
 }
 
+static int semantic_is_string_type_name(const char* type_name) {
+    if (!type_name) return 0;
+    if (*type_name == '!') ++type_name;
+    return strcmp(type_name, "str") == 0 ||
+        strcmp(type_name, "string") == 0;
+}
+
 static int semantic_is_char_or_rune_type(const char* type_name) {
     if (!type_name) return 0;
     if (*type_name == '!') ++type_name;
@@ -4447,7 +4454,11 @@ static const char* get_expr_type(SemanticContext* ctx, ASTNode* node) {
             size_t vector_dimension = 0u;
             const char* representation_element =
                 semantic_representation_element_type(target_type);
-            if (target_type && strcmp(target_type, "tuple") == 0) {
+            if (semantic_is_string_type_name(normalized_target_type)) {
+                /* Nexus str indexing is byte-oriented; UTF-8 scalar iteration
+                   is a separate operation and never inferred from [index]. */
+                element_type = "byte";
+            } else if (target_type && strcmp(target_type, "tuple") == 0) {
                 const ASTTuple* tuple_expr = NULL;
                 int64_t tuple_index;
                 if (access->target && access->target->type == AST_TUPLE) {
@@ -4588,6 +4599,9 @@ static const char* semantic_foreach_element_type(
         return range->left ? get_expr_type(ctx, range->left) : NULL;
     }
     collection_type = get_expr_type(ctx, collection);
+    /* String storage is UTF-8 bytes. Core foreach therefore yields byte;
+       Unicode-scalar iteration belongs to an explicit String API. */
+    if (semantic_is_string_type_name(collection_type)) return "byte";
     /* Map values are heterogeneous; the current foreach form iterates values,
        so Semantic must preserve the dynamic value type rather than infer a
        key/value pair or reject the collection. */
@@ -12272,9 +12286,10 @@ static void semantic_check_node(
                 !semantic_is_array_type_name(target_type) &&
                 !semantic_representation_element_type(target_type) &&
                 !semantic_is_map_type_name(target_type) &&
+                !semantic_is_string_type_name(target_type) &&
                 !target_is_vector) {
                 report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
-                    "Index target must be an array, map, tuple, bit vector, or byte block.");
+                    "Index target must be an array, map, tuple, string, bit vector, or byte block.");
             }
             index_type = get_expr_type(ctx, access->index);
             if (semantic_is_map_type_name(target_type) &&
@@ -16058,7 +16073,8 @@ static void semantic_check_node(
                     collection_type = get_expr_type(ctx, loop->collection);
                     if (!is_range &&
                         !semantic_is_array_type_name(collection_type) &&
-                        !semantic_is_map_type_name(collection_type)) {
+                        !semantic_is_map_type_name(collection_type) &&
+                        !semantic_is_string_type_name(collection_type)) {
                         report_error(ctx, loop->collection,
                             ERR_SEMANTIC_TYPE_MISMATCH,
                             "Foreach collection must be an array, map, or range expression.");
