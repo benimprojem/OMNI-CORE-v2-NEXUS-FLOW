@@ -119,6 +119,14 @@ int main(void) {
         assert(immediate.immediate == 42u);
     }
 
+    /* A function record must reference a FUNCTION type, not merely any type ID. */
+    payload[144] = 1u;
+    payload[145] = 0u;
+    payload[146] = 0u;
+    payload[147] = 0u;
+    assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
+    payload[144] = 4u;
+
     /* Unknown type flags are rejected rather than silently reinterpreted. */
     payload[45] = 0x80u;
     assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
