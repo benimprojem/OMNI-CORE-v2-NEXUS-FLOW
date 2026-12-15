@@ -92,7 +92,8 @@ static int occ_validate_module_artifact(
         oir_artifact_open(bytes, length, &artifact) != OIR_STATUS_OK ||
         artifact.header.artifact_kind != OIR_KIND_MODULE ||
         artifact.header.payload_schema_major != OIR_MODULE_SCHEMA_MAJOR ||
-        artifact.header.payload_schema_minor != OIR_MODULE_SCHEMA_MINOR ||
+        artifact.header.payload_schema_minor < OIR_MODULE_SCHEMA_MINOR_LEGACY ||
+        artifact.header.payload_schema_minor > OIR_MODULE_SCHEMA_MINOR ||
         artifact.header.producer_stage_id != producer_stage_id ||
         artifact.header.validity != OIR_VALIDITY_VALID ||
         artifact.header.job_id != job_id) {
@@ -117,7 +118,8 @@ static int occ_validate_module_artifact(
     if (!found_payload || !payload.data || payload.length == 0u)
         return 0;
     return oir_module_open(payload.data, (size_t)payload.length, &module) ==
-        OIR_STATUS_OK;
+        OIR_STATUS_OK &&
+        module.schema_minor == artifact.header.payload_schema_minor;
 }
 
 /* Persist a fully validated stage artifact through a same-directory temporary
