@@ -103,7 +103,7 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
         input.schema_minor = 3u;
         input.function_signatures = signatures; input.function_signature_count = 1u;
         input.parameter_type_ids = parameter_type_ids; input.parameter_type_count = 1u;
-        input.operand_count = 6u;
+        input.operand_count = test_variant == 5 ? 5u : 6u;
     }
     assert(oir_module_write(module_bytes, sizeof(module_bytes), &input,
         &module_length) == OIR_STATUS_OK);
