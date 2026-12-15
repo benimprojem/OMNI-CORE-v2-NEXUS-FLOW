@@ -8409,6 +8409,42 @@ static int check_nexus_catch_error_binding_scope(void) {
     return 1;
 }
 
+static int check_string_byte_index_and_iteration(void) {
+    static const struct {
+        const char* source;
+        int expect_error;
+    } cases[] = {
+        { "f:main() { v:text!str = \"Türkçe\"; v:first!byte = text[0]; }", 0 },
+        { "f:main() { v:text!str = \"🌍\"; loop(v:item!byte in text) { v:copy!byte = item; } }", 0 },
+        { "f:main() { v:text!str = \"text\"; loop(v:item!str in text) { } }", 1 }
+    };
+    size_t i;
+    for (i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        ParserContext* parser = parser_init_source(
+            "semantic-string-byte-iteration.nxf",
+            (const uint8_t*)cases[i].source, strlen(cases[i].source));
+        SemanticContext semantic;
+        int ok;
+        if (!parser || parser_run(parser) != PARSER_STATUS_OK ||
+            !parser->ast_root) {
+            if (parser) parser_destroy(parser);
+            fprintf(stderr, "String byte-index fixture %zu failed to parse.\\n", i);
+            return 0;
+        }
+        semantic_init(&semantic, "semantic-string-byte-iteration.nxf", NULL);
+        semantic_check(&semantic, (ASTNode*)parser->ast_root);
+        ok = cases[i].expect_error
+            ? semantic.error_count > 0 : semantic.error_count == 0;
+        if (!ok) fprintf(stderr,
+            "String byte-index fixture %zu semantic mismatch (errors=%d).\\n",
+            i, semantic.error_count);
+        semantic_destroy(&semantic);
+        parser_destroy(parser);
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
 static int check_char_rune_cast_ranges(void) {
     static const char valid_sources[][320] = {
         "f:main() { v:a!char = cast(255, char); }",
@@ -8497,6 +8533,7 @@ static int check_rune_primitive_type(void) {
 int main(int argc, char** argv) {
     if (!check_rune_primitive_type()) return 1;
     if (!check_char_rune_cast_ranges()) return 1;
+    if (!check_string_byte_index_and_iteration()) return 1;
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
