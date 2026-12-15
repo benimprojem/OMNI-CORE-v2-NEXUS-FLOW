@@ -179,7 +179,9 @@ typedef struct {
     int lit_type;       // 0: Int, 1: Float, 2: String, 3: Char, 4: Bool
     long long int_value;
     double float_value;
-    char* string_value; // Ham metin değeri
+    char* string_value; // Owned literal bytes; not necessarily NUL-free.
+    size_t string_length; // Authoritative byte length of string_value.
+    uint32_t rune_value; // Unicode scalar value when lit_type identifies a rune.
 } ASTLiteral;
 
 typedef struct {
