@@ -5083,6 +5083,62 @@ done:
     return ok;
 }
 
+static int test_literal_ast_explicit_byte_lengths(void) {
+    static const char source[] =
+        "f:main() { v:s = \"A\"; v:c = 'A'; v:e = \"\"; }";
+    ParserContext* ctx = parser_init_source(
+        "literal-byte-length.nxf", (const uint8_t*)source, sizeof(source) - 1u);
+    ASTFuncDecl* function;
+    ASTBlock* body;
+    ASTVarDecl* string_decl;
+    ASTVarDecl* char_decl;
+    ASTVarDecl* empty_decl;
+    ASTLiteral* string_lit;
+    ASTLiteral* char_lit;
+    ASTLiteral* empty_lit;
+    FILE* stream = NULL;
+    ASTNode* restored = NULL;
+    int ok = 0;
+    if (!ctx) return 0;
+    if (parser_run(ctx) != PARSER_STATUS_OK || !ctx->ast_root) goto done;
+    function = (ASTFuncDecl*)((ASTProgram*)ctx->ast_root)->declarations;
+    if (!function || !function->body || function->body->type != AST_BLOCK) goto done;
+    body = (ASTBlock*)function->body;
+    string_decl = (ASTVarDecl*)body->statements;
+    char_decl = string_decl ? (ASTVarDecl*)string_decl->base.next : NULL;
+    empty_decl = char_decl ? (ASTVarDecl*)char_decl->base.next : NULL;
+    if (!string_decl || !char_decl || !empty_decl ||
+        !string_decl->initializer || string_decl->initializer->type != AST_LITERAL ||
+        !char_decl->initializer || char_decl->initializer->type != AST_LITERAL ||
+        !empty_decl->initializer || empty_decl->initializer->type != AST_LITERAL) goto done;
+    string_lit = (ASTLiteral*)string_decl->initializer;
+    char_lit = (ASTLiteral*)char_decl->initializer;
+    empty_lit = (ASTLiteral*)empty_decl->initializer;
+    if (string_lit->string_length != 3u || char_lit->string_length != 3u ||
+        empty_lit->string_length != 2u ||
+        memcmp(string_lit->string_value, "\"A\"", 3u) != 0 ||
+        memcmp(char_lit->string_value, "'A'", 3u) != 0) goto done;
+    stream = tmpfile();
+    if (!stream || !ast_serialize(ctx->ast_root, stream) || fflush(stream) != 0 ||
+        fseek(stream, 0, SEEK_SET) != 0) goto done;
+    restored = ast_deserialize(stream);
+    if (!restored) goto done;
+    function = (ASTFuncDecl*)((ASTProgram*)restored)->declarations;
+    body = (ASTBlock*)function->body;
+    string_decl = (ASTVarDecl*)body->statements;
+    char_decl = (ASTVarDecl*)string_decl->base.next;
+    empty_decl = (ASTVarDecl*)char_decl->base.next;
+    if (((ASTLiteral*)string_decl->initializer)->string_length != 3u ||
+        ((ASTLiteral*)char_decl->initializer)->string_length != 3u ||
+        ((ASTLiteral*)empty_decl->initializer)->string_length != 2u) goto done;
+    ok = 1;
+done:
+    if (restored) ast_destroy(restored);
+    if (stream) fclose(stream);
+    parser_destroy(ctx);
+    return ok;
+}
+
 int main(int argc, char** argv) {
 #define FAIL_PARSER_TEST() do { fprintf(stderr, "Parser aggregate failed at source line %d\n", __LINE__); return 1; } while (0)
 #define CHECK_PARSER_TEST(fn) do { if (!(fn)()) { fprintf(stderr, "Parser test failed: %s\n", #fn); return 1; } } while (0)
@@ -5104,6 +5160,7 @@ int main(int argc, char** argv) {
     if (!test_callback_return_array_and_bad_dimensions()) { fprintf(stderr, "Callback return-array and malformed dimension test failed.\n"); FAIL_PARSER_TEST(); }
     if (!test_callback_parameter_exact_source_spans()) { fprintf(stderr, "Callback parameter exact source-span test failed.\n"); FAIL_PARSER_TEST(); }
     CHECK_PARSER_TEST(test_null_and_numeric_literal_ast);
+    CHECK_PARSER_TEST(test_literal_ast_explicit_byte_lengths);
     CHECK_PARSER_TEST(test_implicit_type_variable_spelling);
     CHECK_PARSER_TEST(test_spawn_is_module_call_syntax);
     CHECK_PARSER_TEST(test_handler_capture_string_and_call_flow_ast);
