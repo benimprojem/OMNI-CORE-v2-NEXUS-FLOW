@@ -1,0 +1,156 @@
+# Semantic Runtime-Check Requirements
+
+**Status:** Design draft. This document records frontend/Semantic requirements only. It does not freeze the OIR schema, define a machine opcode, or authorize Codegen work.
+
+## 1. Purpose
+
+Some Nexus Flow operations are valid for all compile-time constants in range but can fail for values known only at runtime. Semantic analysis must preserve those obligations for downstream stages instead of allowing them to disappear between the AST and OIR lowering.
+
+This draft covers two independent operations:
+
+1. Checked scalar conversion to `char` or `rune`.
+2. Runtime bounds checking for `str[index]` byte access.
+
+They share the need to preserve a runtime precondition, but their conditions and operands are different. They must not be collapsed into one vague "conversion" or "memory access" rule.
+
+## 2. Current implementation evidence
+
+- `SemanticResultConversion` already records the AST cast node, source type ID, destination type ID, explicit/implicit conversion kind and operand ordinal.
+- The Semantic pass rejects compile-time constants outside the `char` or `rune` target range.
+- A non-constant value is currently accepted by the scalar range predicate; the conversion record preserves source and destination types, but it does not explicitly say that a runtime check is mandatory.
+- `AST_INDEX_ACCESS` receives a Semantic annotation whose result type is `byte` for `str` targets.
+- Constant negative string indexes and known-length out-of-range constant indexes are rejected.
+- A runtime-computed string index currently has no explicit SemanticResult runtime-bounds-check record.
+- Annotation flags and conversion flags are closed sets in both the SemanticResult validator and SEMANTIC_AST codec. Adding a new bit without updating both contracts would be rejected. These fields must not be repurposed implicitly.
+
+## 3. Checked scalar conversion
+
+### 3.1 Required value rules
+
+| Conversion target | Runtime-valid values |
+|---|---|
+| `char` | Integer/scalar value in 0..255 |
+| `rune` | Unicode scalar value U+0000..U+D7FF or U+E000..U+10FFFF |
+
+A value in U+D800..U+DFFF is never a valid `rune`.
+
+- A compile-time constant outside the target set is a Semantic error.
+- A compile-time constant inside the target set requires no runtime range check.
+- A value not proven constant requires a runtime check before the narrowed/typed value is committed.
+- `char -> rune` is range-safe because every byte value is a Unicode scalar.
+- Runtime `rune -> char` requires a check that the value is at most U+00FF.
+- Runtime integer -> `char` and integer -> `rune` require their respective checks.
+- The check must not silently wrap, truncate, clamp, replace with zero, or substitute U+FFFD.
+
+The ordinary explicit integer-cast rules for conversions whose destination is an integer type are outside this checked-target contract. Floating-point conversions to/from `char` and `rune` remain excluded by the language contract.
+
+### 3.2 SemanticResult representation requirement
+
+The existing conversion record identifies the cast and its source/destination types. It is useful and should remain the canonical conversion record. However, downstream code must not have to guess whether a checked target conversion needs a runtime guard solely from an implementation-specific type-name heuristic.
+
+The proposed extension is a separate, deterministic runtime-check record associated with the same AST cast node. It should identify:
+
+- the operation node ID;
+- the operand ordinal (the cast value);
+- the runtime input type ID;
+- the constraint/target type ID (`char` or `rune`);
+- a stable check kind identifying scalar-range validation.
+
+A record is emitted only when the value is not proven constant and the target conversion can fail at runtime. The type pair and check kind define the exact allowed value set. No AST pointers or transient SemanticContext addresses may be stored.
+
+## 4. String byte-index access
+
+For `str[index]`, the language operation is a byte read, not Unicode-scalar indexing.
+
+- The index must be an integer value.
+- If the runtime index is signed, it must be non-negative before any unsigned conversion.
+- The normalized index must be strictly less than the current string byte length.
+- The check must happen before the byte load.
+- An out-of-range access must produce an observable runtime failure. It must not clamp, wrap, or return a fabricated zero byte.
+- The string remains read-only through indexing.
+- The bound is the runtime value's byte length, including the fact that embedded NUL bytes are ordinary data. C `strlen` is not a valid source of the bound.
+
+A compile-time negative index is rejected. A compile-time index at or beyond a statically known byte length is rejected. A non-constant index requires a runtime bounds check even when the target expression has a statically known length; the runtime guard must be tied to the actual evaluated target value and its byte length.
+
+### 4.1 SemanticResult representation requirement
+
+The proposed runtime-check record identifies:
+
+- the `AST_INDEX_ACCESS` node ID;
+- the index operand ordinal;
+- the index expression's resolved type ID;
+- the target constraint type ID (`str`);
+- a stable check kind identifying string-byte bounds validation.
+
+The record describes a precondition on the indexed operation; it does not turn `byte` into a checked pointer type and does not transfer memory ownership.
+
+The existing generic index rule currently accepts `any` in addition to integer types. Whether `str[any]` should require a runtime integer-type guard or be rejected is unresolved. It must not be silently treated as an ordinary signed or unsigned integer.
+
+## 5. Proposed common record shape
+
+A future `SemanticResultRuntimeCheck` table is preferred over overloading conversion flags or generic annotation flags.
+
+Proposed logical fields (not yet a public ABI or serialized layout):
+
+- `node_id`: AST operation requiring the check;
+- `operand_ordinal`: operand whose value is checked;
+- `source_type_id`: resolved runtime value type;
+- `constraint_type_id`: `char`, `rune`, or `str`, according to check kind;
+- `kind`: scalar-target-range or string-byte-index-bounds.
+
+Records should be sorted canonically by `node_id`, then `operand_ordinal`, then `kind`. Duplicate records for the same operation/operand/check kind are invalid. All IDs must resolve within the owning SemanticResult.
+
+This is a semantic data-model proposal. Exact C field widths, flags, allocation limits, codec section layout, and schema version are intentionally not frozen here.
+
+## 6. OIR boundary
+
+No OIR opcode, `MAY_TRAP` interpretation, `UNREACHABLE` behavior, or SEMANTIC_AST schema change is authorized by this draft.
+
+Before OIR changes:
+
+1. Implement and test deterministic SemanticResult runtime-check collection.
+2. Validate record ordering, duplicate rejection, type references, node references, and allocation-failure behavior.
+3. Decide the runtime failure contract for each check kind.
+4. Extend the SEMANTIC_AST codec and its independent validators together, with an explicit schema compatibility decision.
+5. Only then define how lowering represents the check and its failure path.
+
+The Verifier must be able to reject a lowered artifact that omits a required check. A generic `LOAD` or a `MAY_TRAP` bit alone does not prove that a string bound or scalar range was checked.
+
+## 7. Required regression matrix
+
+### Scalar conversion
+
+- constant lower/upper valid boundaries;
+- constant negative and above-maximum values;
+- surrogate values and values above U+10FFFF for `rune`;
+- runtime signed integer -> `char`;
+- runtime unsigned integer -> `char`;
+- runtime integer -> `rune`;
+- runtime `rune` -> `char`;
+- safe `char` -> `rune` produces no range-check record;
+- dynamic checks appear exactly once and refer to the cast value operand.
+
+### String byte access
+
+- constant valid first/last byte;
+- constant negative and byte-length boundary errors;
+- runtime signed and unsigned indexes;
+- empty string and embedded-NUL string values;
+- target held in a mutable string binding;
+- dynamic index against a target with known initial length;
+- no byte load before the bounds guard;
+- `any` index behavior explicitly resolved;
+- dynamic check record appears exactly once and refers to the index operand.
+
+### Artifact integrity
+
+- deterministic record order;
+- invalid node/type IDs rejected;
+- duplicate and unknown check kinds rejected;
+- truncated/malformed serialized section rejected;
+- old SEMANTIC_AST artifacts remain readable according to the chosen schema compatibility policy;
+- ASan/UBSan and Valgrind coverage for record growth, cleanup and failure injection.
+
+## 8. Current status
+
+The existing constant checks and static string-index checks remain in place. Runtime-check records are not implemented yet. No runtime fault behavior or Codegen support is claimed complete.
