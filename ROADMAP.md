@@ -83,7 +83,8 @@ Bu bölüm, önceki çalışmalarda ertelenmiş ve OIR'ın daha ileri özellikle
 - [ ] Char/rune cast regresyonlarının CI doğrulamasını tamamla; runtime-known checked conversion'ın OIR hata/sonuç temsilini Codegen öncesinde normatif olarak belirle.
 - [x] Core string indexing/iteration byte-oriented tanımlandı ve Semantic'e eklendi: `str[index]` → `byte`; `loop(item in str)` → `byte`; `len(str)` byte length; known literal byte length için negative/out-of-bounds index kontrolü; byte access read-only (UTF-8 integrity).
 - [ ] String byte index/foreach testlerini tüm CI işlerinde doğrula; UTF-8 scalar iteration, grapheme segmentation ve slicing sözleşmesini ayrı String API için tasarla.
-- [ ] C API sınırlarında UTF-8 buffer + explicit length sözleşmesini; NUL-terminated yardımcıların kısıtlarını belgele.
+- [x] C API sınır sözleşmesi belgelendi: pointer + `size_t` length, byte-based source spans, AST owned payload length, embedded NUL ve NUL-terminated legacy API sınırları.
+- [ ] Public C API string-view ownership/lifetime testleri ve external module boundary fixtures ekle.
 - [x] ASCII/Türkçe kaynak, yorum içindeki bozuk UTF-8, hatalı continuation byte, escape, embedded NUL ve AST round-trip regresyonları eklendi; CI run `49590637988` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde başarılıdır.
 - [ ] Rune scalar sınırları, malformed Unicode escape ve char/rune cast range testlerini tüm CI işlerinde doğrula.
 
