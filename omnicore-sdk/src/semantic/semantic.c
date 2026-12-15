@@ -4128,7 +4128,18 @@ static const char* get_expr_type(SemanticContext* ctx, ASTNode* node) {
                         strchr(lit->string_value, 'e')) ? "f64" : "i32";
                     break;
                 case TOKEN_STRING: type_name = "str"; break;
-                case TOKEN_CHAR: type_name = "char"; break;
+                case TOKEN_CHAR:
+                    if (lit->lit_type == 3 &&
+                        (lit->string_length != 1u ||
+                         lit->int_value < 0 || lit->int_value > 255 ||
+                         (unsigned char)lit->string_value[0] !=
+                             (unsigned char)lit->int_value)) {
+                        report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
+                            "Char literal must contain exactly one decoded byte (0..255).");
+                        return NULL;
+                    }
+                    type_name = "char";
+                    break;
                 case TOKEN_NULL: type_name = "null"; break;
                 case TOKEN_TRUE:
                 case TOKEN_FALSE: type_name = "bool"; break;
