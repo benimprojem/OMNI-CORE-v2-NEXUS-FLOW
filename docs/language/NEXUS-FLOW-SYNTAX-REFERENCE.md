@@ -342,7 +342,7 @@ v:multi_byte!char = 'ç';       # UTF-8 karakteri iki byte: char olamaz
 v:two_bytes!char = 'AB';       # char tam bir decoded byte olmalı
 v:bad_string!str = "\xC3"; # tek başına geçersiz UTF-8 byte dizisi
 v:unknown_escape!str = "\q"; # tanımsız escape
-v:rune_value!rune = 'ç';       # char literal rune literal değildir
+v:rune_value!rune = 'A';       # char literal rune literal değildir
 ```
 
 Notlar:
