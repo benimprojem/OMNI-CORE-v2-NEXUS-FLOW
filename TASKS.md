@@ -9,6 +9,8 @@
 
 ## Güncel yürütme durumu — 15 Aralık 2026
 
+- [x] Son string/char/rune regresyon kapanışı: CI run `49615054511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Son commit `87574ef5` safe reference üzerinden string byte mutation girişimini de reddeden regresyonu içeriyor.
+
 - [x] OIR 1.3 CALL signature codec ve bağımsız Verifier kontrolleri: callee/signature, calling convention, argument arity/type ve result presence/type doğrulamaları mevcut.
 - [x] CALL regresyonları: geçerli direct CALL, argüman sayısı/türü, sonuç türü, void fonksiyonda beklenmeyen sonuç ve non-void fonksiyonda eksik sonuç testleri eklendi.
 - [x] CI run 49544495165: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind başarılı.
@@ -17,11 +19,11 @@
 - [x] Parser girişinde kaynak genelinde UTF-8 doğrulaması: yorumlar dahil bütün kaynak byte'ları kontrol edilir; malformed lead/continuation byte ve byte tabanlı konum testleri eklendi.
 - [x] Source-wide UTF-8 CI run `49590637988`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind başarılı.
 - [x] Lexer/Parser rune literal (`r'…'`) ve string/rune `\\u{...}` scalar escape desteği eklendi; AST v9 mevcut `rune_value` alanını kullanır, Semantic scalar/payload invariant'ını doğrular.
-- [ ] Rune literal, Unicode escape sınırları, bozuk escape ve AST round-trip regresyonlarının yeni CI doğrulamasını tamamla.
+- [x] Rune literal, Unicode escape sınırları, bozuk escape ve AST round-trip regresyonları: CI run `49615054511` Windows/Ubuntu/macOS + ASan/UBSan + Valgrind başarılı (5/5).
 - [x] `cast(value, type)` için açık char/rune ↔ integer dönüşümleri ve compile-time aralık kontrolleri eklendi; örtük dönüşüm ve arithmetic promotion kapalı.
-- [ ] Scalar cast testlerini tüm CI işlerinde doğrula; runtime-known range check'in OIR fault contract'ını belirle.
+- [x] Scalar cast testleri CI run `49615054511` ile tüm beş işte başarılı; runtime-known range check'in OIR fault contract'ı açık.
 - [x] `str[index]` byte offset ile `byte` döndürür; `loop(item in str)` byte iterasyonu yapar; Semantic index/foreach tür çıkarımı, bilinen literal byte sınırları ve regresyon testleri eklendi; in-place byte mutation UTF-8 bütünlüğü için reddediliyor.
-- [ ] String byte index/foreach testlerini tüm CI işlerinde doğrula; runtime index bounds check'ini OIR'da zorunlu kıl. Rune/code-point iteration, grapheme segmentation ve slicing açık. C API pointer+explicit-length / embedded-NUL sınırı belgelendi; explicit source pointer+length için NUL terminatorsız/trailing-byte regresyonu eklendi (CI bekliyor); external module string-view ownership testleri açık.
+- [x] String byte index/foreach, read-only byte erişimi ve safe-reference üzerinden mutation reddi CI run `49615054511` ile tüm beş işte başarılı. Runtime index bounds check'inin OIR sözleşmesi açık. Rune/code-point iteration, grapheme segmentation ve slicing gelecekteki String API kapsamıdır. C API pointer+explicit-length / embedded-NUL sınırı belgelendi; NUL terminatorsız/trailing-byte source pointer+length regresyonu aynı CI run'da geçti. External module string-view ownership/lifetime testleri açık.
 - [x] Semantic AST tüketiminde parser üretimli `char` literal invariants kontrolü: explicit length=1, unsigned value 0–255 ve payload byte eşitliği.
 - [x] ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bu alanları serialize/deserialize ediyor, v1–v8 eski akışlar okunmaya devam ediyor.
 - [x] Parser string/char escape decoding yapıyor; AST decoded byte payload ve explicit `string_length` saklıyor. Empty string, `\\n`, `\\x00`, embedded NUL ve AST v9 round-trip testleri eklendi.
@@ -31,7 +33,7 @@
 - [x] Lexer ilk adımı: `char` literal'ı için tek byte sınırı, bilinmeyen escape reddi ve `\\xHH` iki haneli byte escape biçimi eklendi; ASCII dışı UTF-8 literal doğrudan `char` olarak reddediliyor.
 - [x] Char Lexer değişikliği Windows/Ubuntu/macOS, ASan/UBSan ve Valgrind CI doğrulamasından geçti (run `49547076698`).
 - [x] Semantic tür çözümleyicisine `rune` primitive kaydı eklendi; rune function-parameter type kabulü için regresyon testi eklendi.
-- [x] Semantic rune literal kontrolü: scalar aralığı ve AST UTF-8 payload eşleşmesi doğrulanıyor; yeni CI sonucu bekleniyor.
+- [x] Semantic rune literal kontrolü: scalar aralığı ve AST UTF-8 payload eşleşmesi doğrulanıyor; CI run `49615054511` başarılı.
 - [x] Rune Semantic testinin Windows/Ubuntu/macOS, ASan/UBSan ve Valgrind CI doğrulaması başarılı (run `49547724618`).
 - [ ] Ownership/move/copy ve area/zone ertelenmiş Semantic kontrolleri.
 - [ ] Primitive representation, array/dynamic array/Map ve Semantic rule order kapanışları.
