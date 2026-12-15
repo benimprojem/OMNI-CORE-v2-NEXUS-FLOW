@@ -346,8 +346,8 @@ v:rune_value!rune = 'ç';       # char literal rune literal değildir
 ```
 
 Notlar:
-- `'\\xFF'` geçerli bir tek-byte `char` değeridir; `"\\xFF"` ise geçerli UTF-8 oluşturmadığı için reddedilir.
-- `"\\xC3\\xA7"` geçerlidir; iki byte birlikte UTF-8 `ç` karakterini oluşturur.
+- `'\xFF'` geçerli bir tek-byte `char` değeridir; `"\xFF"` ise geçerli UTF-8 oluşturmadığı için reddedilir.
+- `"\xC3\xA7"` geçerlidir; iki byte birlikte UTF-8 `ç` karakterini oluşturur.
 - String byte length, Unicode scalar count ve grapheme count farklıdır. String indexing/iteration API'sinin birimi ayrıca tanımlanana kadar bu işlemler için birim varsayılmamalıdır.
 - `rune` literal ve Unicode escape biçimi bu aşamada desteklenmez; `rune` türünü parametre/tür bildirimlerinde kullanmak, rune literal sözdiziminin var olduğu anlamına gelmez.
 
