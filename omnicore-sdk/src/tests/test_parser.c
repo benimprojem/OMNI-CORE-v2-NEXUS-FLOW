@@ -5309,6 +5309,63 @@ static int test_rejects_invalid_string_escapes_and_utf8(void) {
     return rejected_escape && rejected_utf8;
 }
 
+
+static int test_ast_string_view_borrowed_lifetime_and_copy(void) {
+    char source[] = "f:main() { v:text!str = \"A\\\\0B\"; }";
+    const size_t source_length = sizeof(source) - 1u;
+    ParserContext* ctx = parser_init_source(
+        "string-view-lifetime.nxf", (const uint8_t*)source, source_length);
+    ASTStringView view;
+    uint8_t* owned_copy = NULL;
+    size_t owned_length = 0u;
+    int ok = 0;
+
+    if (!ctx) return 0;
+    /* The parser owns a copy of source; caller storage may change immediately. */
+    memset(source, ' ', source_length);
+    if (parser_run(ctx) != PARSER_STATUS_OK || ctx->error_count != 0 ||
+        !ctx->ast_root) goto done;
+
+    {
+        ASTProgram* program = (ASTProgram*)ctx->ast_root;
+        ASTFuncDecl* function = program && program->declarations &&
+            program->declarations->type == AST_FUNC_DECL
+                ? (ASTFuncDecl*)program->declarations : NULL;
+        ASTBlock* body = function && function->body &&
+            function->body->type == AST_BLOCK ? (ASTBlock*)function->body : NULL;
+        ASTVarDecl* variable = body && body->statements &&
+            body->statements->type == AST_VAR_DECL
+                ? (ASTVarDecl*)body->statements : NULL;
+        ASTLiteral* literal = variable && variable->initializer &&
+            variable->initializer->type == AST_LITERAL
+                ? (ASTLiteral*)variable->initializer : NULL;
+
+        if (!literal || !ast_literal_string_view(literal, &view) ||
+            view.length != 3u || !view.data ||
+            view.data[0] != (uint8_t)'A' || view.data[1] != 0u ||
+            view.data[2] != (uint8_t)'B') goto done;
+        if (ast_literal_string_view(NULL, &view) != 0 ||
+            view.data != NULL || view.length != 0u) goto done;
+        if (ast_literal_string_view(literal, NULL) != 0) goto done;
+
+        owned_length = view.length;
+        owned_copy = (uint8_t*)malloc(owned_length ? owned_length : 1u);
+        if (!owned_copy) goto done;
+        memcpy(owned_copy, view.data, owned_length);
+    }
+
+    /* The copied bytes are caller-owned and remain valid after AST teardown. */
+    parser_destroy(ctx);
+    ctx = NULL;
+    ok = owned_length == 3u && owned_copy[0] == (uint8_t)'A' &&
+        owned_copy[1] == 0u && owned_copy[2] == (uint8_t)'B';
+
+done:
+    if (ctx) parser_destroy(ctx);
+    free(owned_copy);
+    return ok;
+}
+
 static int test_parser_source_length_is_authoritative(void) {
     static const uint8_t source_bytes[] = {
         'f', ':', 'm', 'a', 'i', 'n', '(', ')', ' ', '{', '}', 'X'
@@ -7881,6 +7938,11 @@ generic_type_done:
 
     if (!test_rune_literals_and_unicode_string_escapes()) {
         fprintf(stderr, "Rune literal/Unicode escape Parser coverage failed.\\n");
+        FAIL_PARSER_TEST();
+    }
+
+    if (!test_ast_string_view_borrowed_lifetime_and_copy()) {
+        fprintf(stderr, "AST string-view ownership/lifetime test failed.\\n");
         FAIL_PARSER_TEST();
     }
 
