@@ -1,6 +1,6 @@
 # OIR Function Signatures — Schema 1.3
 
-**Status:** Schema 1.3 signature codec implemented; CALL semantic verification and parameter SSA origins remain pending  
+**Status:** Schema 1.3 signature codec and CALL semantic verification implemented; parameter SSA origins remain pending  
 **Scope:** Function type signatures and the prerequisites for verified `CALL` instructions  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_OPCODE_REGISTRY.md](OIR_OPCODE_REGISTRY.md), [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md)
 
@@ -8,7 +8,7 @@
 
 OIR_MODULE 1.2 represents a function type as an `OIR_MODULE_TYPE_FUNCTION` type record with zero bit width and zero flags. The function record refers to that type ID, but the type record carries no return type, parameter types, calling convention or function attributes.
 
-Consequently, the current `CALL` opcode shape is only structural. The independent Verifier now checks the callee, argument count and types, return/result presence and calling convention for schema 1.3 CALL instructions. Parameter SSA origins remain a separate prerequisite for lowering parameterized function definitions; this increment does not claim that parameter values are represented in function bodies.
+The schema 1.3 signature table supplies the missing function contract. The independent Verifier now checks the callee, argument count and types, return/result presence and calling convention for schema 1.3 CALL instructions. Parameter SSA origins remain a separate prerequisite for lowering parameterized function definitions; this increment does not claim that parameter values are represented in function bodies.
 
 ## 2. Compatibility decision
 
@@ -139,7 +139,7 @@ Therefore schema 1.3 signature records can be implemented and verified independe
 3. ~~Add signature lookup accessors and exact function-type-to-signature validation.~~
 4. ~~Extend the independent Verifier with signature-table checks.~~
 5. ~~Add CALL type/arity/result validation.~~
-6. Complete the remaining negative and compatibility tests listed above.
+6. Add the remaining CALL result-presence and malformed-callee boundary tests; run and record the full CI result for the completed codec cases.
 7. Design and implement parameter SSA origins in a separate schema increment before enabling parameterized lowering.
 8. Only then enable parameterized direct-call lowering and multi-function modules.
 
