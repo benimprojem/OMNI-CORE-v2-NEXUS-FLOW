@@ -1759,6 +1759,14 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_BINARY_DIR}/invalid_lexer_input.nxf"
     )
 
+    # Compile the public AST string-view API from a separate C consumer
+    # translation unit to exercise the documented ownership boundary.
+    add_executable(test_ast_string_view_external_consumer
+        "${C_SOURCE_DIR}/tests/test_ast_string_view_external_consumer.c")
+    target_link_libraries(test_ast_string_view_external_consumer PRIVATE occ_frontend)
+    add_test(NAME ast_string_view_external_c_consumer_ownership
+        COMMAND test_ast_string_view_external_consumer)
+
     add_executable(test_semantic "${C_SOURCE_DIR}/tests/test_semantic.c")
     target_include_directories(test_semantic PRIVATE "${C_PARSER_DIR}")
     target_link_libraries(test_semantic PRIVATE occ_frontend)
