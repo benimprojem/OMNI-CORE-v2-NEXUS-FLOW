@@ -1025,6 +1025,19 @@ void ast_destroy(ASTNode* root) {
     ast_destroy_recursive(root);
 }
 
+int ast_literal_string_view(const ASTLiteral* literal, ASTStringView* out_view) {
+    if (!out_view) return 0;
+    out_view->data = NULL;
+    out_view->length = 0u;
+    if (!literal || literal->base.type != AST_LITERAL || literal->lit_type != 2 ||
+        !literal->string_value) {
+        return 0;
+    }
+    out_view->data = (const uint8_t*)literal->string_value;
+    out_view->length = literal->string_length;
+    return 1;
+}
+
 #define AST_MAX_STRING_LENGTH (16u * 1024u * 1024u)
 #define AST_MAX_NODE_COUNT 1000000u
 #define AST_MAX_RECURSION_DEPTH 512u
