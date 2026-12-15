@@ -146,6 +146,20 @@ int main(void) {
     assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
     payload[152] = 4u;
 
+    /* Schema 1.3 rejects unknown conventions and non-value parameter types. */
+    payload[291] = 2u;
+    assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
+    payload[291] = 1u;
+    payload[299] = 4u;
+    assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
+    payload[299] = 2u;
+    /* A signature must point at a FUNCTION type. */
+    payload[275] = 1u;
+    payload[276] = payload[277] = payload[278] = 0u;
+    assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
+    payload[275] = 4u;
+    payload[276] = payload[277] = payload[278] = 0u;
+
     /* Unknown type flags are rejected rather than silently reinterpreted. */
     payload[53] = 0x80u;
     assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
