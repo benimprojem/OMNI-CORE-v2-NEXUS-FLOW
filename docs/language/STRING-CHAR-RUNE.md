@@ -10,6 +10,16 @@
 - UTF-16 surrogate values U+D800–U+DFFF are invalid runes.
 - A multibyte UTF-8 source character is not one `char`; it is one `rune` and multiple bytes in `str`.
 
+## Explicit scalar conversions
+
+- `char` and `rune` are distinct scalar-integer types, not arithmetic types. They do not participate in implicit numeric promotion or ordinary arithmetic.
+- Conversions are explicit with `cast(value, type)` only. Implicit assignment, argument passing or return conversion between `char`, `rune` and integer types is not permitted.
+- `char` to an integer preserves the unsigned byte value (0–255). `rune` to an integer preserves the Unicode scalar numeric value.
+- Integer to `char` is valid only for 0–255. Integer to `rune` is valid only for U+0000–U+D7FF or U+E000–U+10FFFF.
+- `char` to `rune` preserves the numeric value as U+0000–U+00FF. `rune` to `char` is valid only when the scalar is at most U+00FF.
+- Floating-point conversions to or from `char`/`rune` are not part of this scalar conversion contract.
+- Semantic rejects out-of-range conversions when the source is a compile-time constant. A value known only at runtime requires a checked conversion operation; its runtime failure representation is an OIR contract item and must be settled before Codegen. The Semantic conversion record preserves the source and destination types.
+
 ## Length and indexing
 
 Byte length, Unicode scalar count and grapheme count are distinct quantities. String storage length is byte length. Every indexing/counting API must state its unit explicitly.
@@ -44,7 +54,7 @@ Tests cover ASCII, Turkish and multibyte text, empty strings, embedded NUL, quot
 6. [x] Validate parser-produced `char` AST invariants in Semantic: byte length exactly one, numeric value 0–255 and payload byte equality.
 7. [x] Validate complete source UTF-8 before parsing, including comments; test malformed lead/continuation bytes, byte-based diagnostic positions and valid Turkish source comments.
 8. [ ] Validate rune AST invariants in Semantic and run the expanded rune/string Unicode escape matrix across all CI platforms.
-9. [ ] Add char/rune numeric conversion rules and tests; define string byte/scalar indexing and iteration units.
+9. [ ] Finish CI verification for explicit char/rune integer conversions; define string byte/scalar indexing and iteration units.
 10. Update OIR type registry only after frontend and Semantic contracts are stable.
 
 ## Current implementation status
