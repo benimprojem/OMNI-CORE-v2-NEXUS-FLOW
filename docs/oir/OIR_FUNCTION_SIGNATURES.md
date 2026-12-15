@@ -8,7 +8,7 @@
 
 OIR_MODULE 1.2 represents a function type as an `OIR_MODULE_TYPE_FUNCTION` type record with zero bit width and zero flags. The function record refers to that type ID, but the type record carries no return type, parameter types, calling convention or function attributes.
 
-Consequently, the current `CALL` opcode shape is only structural. The verifier cannot prove argument count, argument types, return type or calling-convention compatibility. CALL must remain unavailable to lowering and must fail verification until these properties are represented.
+Consequently, the current `CALL` opcode shape is only structural. Although schema 1.3 now carries the signature contract, the independent Verifier does not yet compare CALL argument count/types, result type or calling-convention compatibility. CALL therefore remains explicitly fail-closed in the Verifier and unavailable to lowering.
 
 ## 2. Compatibility decision
 
