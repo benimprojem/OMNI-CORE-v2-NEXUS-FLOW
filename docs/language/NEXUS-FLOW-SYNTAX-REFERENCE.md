@@ -321,7 +321,7 @@ Current implementation covers standalone `t` parameter unification and return in
 - C API sınırlarında UTF-8 pointer + explicit byte length kullanılır. NUL-terminated C string yalnızca ayrıca tanımlanmış interoperability sınırında kullanılabilir.
 - Rune literal biçimi `r'…'` şeklindedir ve tam bir Unicode scalar value taşımalıdır. Ham UTF-8 scalar veya `\u{H...}` escape kullanılabilir; escape 1–6 hexadecimal digit içerir. Surrogate ve U+10FFFF üzerindeki değerler reddedilir. `str` içinde `\u{...}` aynı scalar'ı UTF-8 byte dizisine kodlar. `char` byte tabanlı kalır ve `\u{...}` kabul etmez.
 
-**Geçerli string / char örnekleri:**
+**Geçerli string / char / rune örnekleri:**
 
 ```nexus
 v:greeting!str = "Merhaba, dünya";
