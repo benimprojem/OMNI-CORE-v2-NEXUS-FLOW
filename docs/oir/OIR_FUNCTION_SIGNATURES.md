@@ -8,7 +8,7 @@
 
 OIR_MODULE 1.2 represents a function type as an `OIR_MODULE_TYPE_FUNCTION` type record with zero bit width and zero flags. The function record refers to that type ID, but the type record carries no return type, parameter types, calling convention or function attributes.
 
-Consequently, the current `CALL` opcode shape is only structural. Although schema 1.3 now carries the signature contract, the independent Verifier does not yet compare CALL argument count/types, result type or calling-convention compatibility. CALL therefore remains explicitly fail-closed in the Verifier and unavailable to lowering.
+Consequently, the current `CALL` opcode shape is only structural. The independent Verifier now checks the callee, argument count and types, return/result presence and calling convention for schema 1.3 CALL instructions. Parameter SSA origins remain a separate prerequisite for lowering parameterized function definitions; this increment does not claim that parameter values are represented in function bodies.
 
 ## 2. Compatibility decision
 
@@ -78,7 +78,7 @@ The existing CALL operand shape remains:
 1. Operand 0: FUNCTION reference.
 2. Operands 1..N: argument VALUE references.
 
-Verifier rules for CALL:
+Verifier rules now implemented for CALL:
 
 - The callee function ID must resolve.
 - The callee's function type must resolve to exactly one signature.
