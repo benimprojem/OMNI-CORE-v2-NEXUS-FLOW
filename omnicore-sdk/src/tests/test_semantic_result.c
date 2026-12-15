@@ -366,8 +366,7 @@ int main(void) {
         assert(semantic_result_intern_type(&checks,
             SEMANTIC_RESULT_TYPE_PRIMITIVE, 0u, "str", 0u, 0u,
             &t_str) == SEMANTIC_RESULT_OK);
-        semantic_result_test_fail_allocation_at(&checks,
-            semantic_result_test_get_allocation_attempts(&checks) + 1u);
+        semantic_result_test_fail_allocation_at(&checks, 1u);
         assert(semantic_result_add_runtime_check(&checks, 9u, 1u,
             t_u32, t_str,
             SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS) ==
