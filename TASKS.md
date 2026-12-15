@@ -7,9 +7,23 @@
 
 > Görevler yalnızca kod yazıldığı için tamamlandı sayılmaz. Build ve test kanıtı gereklidir. Eski yüzde tamamlanma iddiaları bu listede kullanılmamaktadır.
 
+## Güncel yürütme durumu — 15 Aralık 2026
+
+- [x] OIR 1.3 CALL signature codec ve bağımsız Verifier kontrolleri: callee/signature, calling convention, argument arity/type ve result presence/type doğrulamaları mevcut.
+- [x] CALL regresyonları: geçerli direct CALL, argüman sayısı/türü, sonuç türü, void fonksiyonda beklenmeyen sonuç ve non-void fonksiyonda eksik sonuç testleri eklendi.
+- [x] CI run 49544495165: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind başarılı.
+- [x] CALL 1.3 test kapanışı ve OIR signature doküman eşitlemesi tamamlandı. Parametre SSA origin ve CALL lowering hâlâ kapsam dışıdır.
+- [x] Dil kararı: `str` UTF-8 byte sequence; `char` tek byte (0–255); `rune` Unicode scalar value (surrogate aralığı hariç).
+- [ ] String/Char/Rune uygulaması: escape decoding, decoded AST payload, explicit byte length, UTF-8 doğrulaması, embedded NUL ve index/iteration semantiği.
+- [ ] Ownership/move/copy ve area/zone ertelenmiş Semantic kontrolleri.
+- [ ] Primitive representation, array/dynamic array/Map ve Semantic rule order kapanışları.
+- [ ] Bu ön koşullar kapanmadan OIR 1.4, parametre SSA ve genel CALL lowering kapsamı genişletilmez.
+
+> Aşağıdaki eski görev bölümleri tarihsel iş kayıtlarıdır. Güncel öncelik ve durum için önce bu bölüm ve `ROADMAP.md` esas alınır.
+
 ## P0 — Temel güvenilirlik
 
-> CMake/CI altyapısı mevcut. Windows, Ubuntu ve macOS'ta 21/21 CTest başarılı; Ubuntu GCC ASan/UBSan ve Valgrind koşuları da 21/21 geçti.
+> Tarihsel başlangıç CI kaydıdır; güncel CALL doğrulaması 15 Aralık 2026 tarihli run `49544495165` ile Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde başarılıdır.
 
 - [x] C kaynaklarının temiz checkout üzerinde derlenmesini sağla (GitHub Actions: Windows, Ubuntu, macOS).
 - [x] C OCC için Windows build hedefi ve Linux/macOS build hedefleri oluştur.
