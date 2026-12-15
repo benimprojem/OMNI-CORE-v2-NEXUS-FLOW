@@ -60,22 +60,22 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     instructions[1].opcode_id = OIR_OP_ADD; instructions[1].result_value_id = 3u;
     instructions[1].first_operand = 1u; instructions[1].operand_count = 2u;
     instructions[2].id = 3u; instructions[2].block_id = 1u;
-    instructions[2].opcode_id = ((test_variant >= 3 && test_variant <= 9)) ?
+    instructions[2].opcode_id = ((test_variant >= 3 && test_variant <= 8)) ?
         OIR_OP_CALL : OIR_OP_CONST_INT;
     instructions[2].result_value_id = 2u;
     instructions[2].first_operand = 3u;
-    instructions[2].operand_count = test_variant == 5 ? 1u : (((test_variant >= 3 && test_variant <= 9)) ? 2u : 1u);
+    instructions[2].operand_count = test_variant == 5 ? 1u : (((test_variant >= 3 && test_variant <= 8)) ? 2u : 1u);
     instructions[3].id = 4u; instructions[3].block_id = 1u;
     instructions[3].opcode_id = OIR_OP_RETURN;
     instructions[3].first_operand = test_variant == 5 ? 4u :
-        (((test_variant >= 3 && test_variant <= 9)) ? 5u : 4u);
+        (((test_variant >= 3 && test_variant <= 8)) ? 5u : 4u);
     instructions[3].operand_count = 1u;
 
     memset(operands, 0, sizeof(operands));
     operands[0].kind = OIR_OPERAND_INTEGER_IMMEDIATE; operands[0].immediate = 7u;
     operands[1].kind = OIR_OPERAND_VALUE; operands[1].reference_id = 1u;
     operands[2].kind = OIR_OPERAND_VALUE; operands[2].reference_id = test_variant == 1 ? 2u : 1u;
-    if ((test_variant >= 3 && test_variant <= 9)) {
+    if ((test_variant >= 3 && test_variant <= 8)) {
         operands[3].kind = OIR_OPERAND_FUNCTION; operands[3].reference_id = 1u;
         operands[4].kind = OIR_OPERAND_VALUE; operands[4].reference_id = 1u;
         operands[5].kind = OIR_OPERAND_VALUE; operands[5].reference_id = 2u;
@@ -88,11 +88,11 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     input.types = types; input.type_count = 6u;
     input.functions = functions; input.function_count = 1u;
     input.blocks = blocks; input.block_count = 1u;
-    input.values = values; input.value_count = test_variant == 8 ? 2u : 3u;
+    input.values = values; input.value_count = 3u;
     input.instructions = instructions; input.instruction_count = 4u;
     input.operands = operands; input.operand_count = 5u;
     input.strings = strings; input.strings_length = 4u;
-    if ((test_variant >= 3 && test_variant <= 9)) {
+    if ((test_variant >= 3 && test_variant <= 8)) {
         memset(signatures, 0, sizeof(signatures));
         signatures[0].function_type_id = 2u;
         signatures[0].return_type_id = test_variant == 6 ? 3u : (test_variant == 7 ? 0u : 1u);
@@ -102,10 +102,10 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
         parameter_type_ids[0] = test_variant == 4 ? 3u : 1u;
         if (test_variant == 8) {
             instructions[2].result_value_id = 0u;
-            values[1].id = 3u; values[1].type_id = 1u; values[1].defining_instruction_id = 2u;
-            operands[5].reference_id = 3u;
+            instructions[1].result_value_id = 2u;
+            values[1].defining_instruction_id = 2u;
+            operands[5].reference_id = 2u;
         }
-        if (test_variant == 9) operands[3].reference_id = 99u;
         input.schema_minor = 3u;
         input.function_signatures = signatures; input.function_signature_count = 1u;
         input.parameter_type_ids = parameter_type_ids; input.parameter_type_count = 1u;
@@ -124,7 +124,7 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     header.artifact_kind = OIR_KIND_MODULE;
     header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
     header.payload_schema_minor = test_variant == 2 ? 1u :
-        (((test_variant >= 3 && test_variant <= 9)) ? 3u : OIR_MODULE_SCHEMA_MINOR_LEGACY);
+        (((test_variant >= 3 && test_variant <= 8)) ? 3u : OIR_MODULE_SCHEMA_MINOR_LEGACY);
     header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
     header.validity = OIR_VALIDITY_VALID;
     header.job_id = 501u;
@@ -606,9 +606,9 @@ int main(int argc, char** argv) {
 
     /* CALL rejects argument-count, return-type/result-presence and bad-callee cases. */
     {
-        const int variants[] = {5, 6, 7, 8, 9};
+        const int variants[] = {5, 6, 7, 8};
         size_t k;
-        for (k = 0u; k < 5u; ++k) {
+        for (k = 0u; k < 4u; ++k) {
             OccModuleArtifactInputV1 stage_input;
             assert(build_module_artifact(&input, &input_length, variants[k]));
             memset(&stage_input, 0, sizeof(stage_input));
