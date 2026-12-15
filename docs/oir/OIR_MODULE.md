@@ -1,6 +1,6 @@
 # OIR_MODULE — Lowered Intermediate Representation
 
-**Status:** Opcode registry 1.0, OIR_MODULE payload codec 1.2, independent scalar IR-lowering DLL and independent OIR Verifier DLL are implemented. OCC runs the verifier after lowering and before Codegen. The lowerer currently emits a narrow scalar subset; function signatures, source maps, conversions, calls, multi-function lowering and general control-flow lowering remain future work.  
+**Status:** Opcode registry 1.2, OIR_MODULE payload codec 1.2, independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. OCC runs the verifier after lowering and before Codegen. The lowerer emits a bounded scalar subset with straight-line SSA and restricted return-only `if` CFG. Full function signatures, source maps, conversions, calls, multi-function lowering, general control-flow lowering and complete memory semantics remain future work.  
 **Artifact kind:** `OIR_KIND_MODULE` (stable kind ID 5)  
 **Producer:** IR lowering stage  
 **Input:** one validated `OIR_KIND_SEMANTIC_AST` artifact  
@@ -29,7 +29,7 @@ verified OIR_MODULE
 TARGET_IR or ASSEMBLY
 ```
 
-The new lowering stage exists as an independent shared module: it consumes `SEMANTIC_AST` and emits an OIR container carrying an `OIR_MODULE` 1.1 payload. The OCC CLI invokes it after Semantic DLL, passes its output through the independent OIR Verifier DLL, and gives only the verifier-produced artifact to the new Codegen DLL. The tested source subset now includes nested `if` / `elsif` / `els` return branches, lowered into explicit multi-block CFG. `parser_save_ir()` / `ast_serialize()` remains only as a temporary compatibility path for the legacy AST-based `codegen_run` bridge; that native-layout AST serializer is not an `OIR_MODULE`. The new stage chain is integrated, while parity between the new and legacy Codegen outputs is still pending.
+The new lowering stage exists as an independent shared module: it consumes `SEMANTIC_AST` and emits an OIR container carrying an `OIR_MODULE` 1.2 payload. The OCC CLI invokes it after Semantic DLL, passes its output through the independent OIR Verifier DLL, and gives only the verifier-produced artifact to the new Codegen DLL. The tested source subset includes nested `if` / `elsif` / `els` return branches, lowered into explicit multi-block CFG. `parser_save_ir()` / `ast_serialize()` remains only as a temporary compatibility path for the legacy AST-based `codegen_run` bridge; that native-layout AST serializer is not an `OIR_MODULE`. The new stage chain is integrated, while parity between the new and legacy Codegen outputs is still pending.
 
 ## Current lowering support
 
@@ -105,7 +105,7 @@ Each function record should contain:
 - Entry block ID for a definition; zero for a declaration.
 - Optional semantic symbol ID as provenance only.
 
-A function declaration has no body blocks. The current OIR_MODULE 1.1 wire record does not yet encode declaration/definition flags or zero-entry declarations; the implemented verifier therefore accepts only function definitions with an entry block. External declarations and full signature tables require a later schema extension.
+A function declaration has no body blocks. The current OIR_MODULE 1.2 wire record does not yet encode declaration/definition flags or zero-entry declarations; the implemented verifier therefore accepts only function definitions with an entry block. External declarations and full signature tables require a later schema extension.
 
 ### 3.3 Basic blocks and control flow
 
@@ -169,7 +169,7 @@ Operand records must encode operand kind explicitly. A value operand references 
 
 The initial opcode IDs and structural descriptors are implemented in [OIR_OPCODE_REGISTRY.md](OIR_OPCODE_REGISTRY.md) and `oir_module_opcode.h/.c`. The registry defines arity, operand kinds, result presence and coarse effect/terminator flags. The independent verifier additionally enforces the implemented type constraints, SSA rules and control-flow validity. Function-call signatures and full memory metadata remain deferred because the current schema does not yet encode those contracts. Unknown executable opcodes are rejected; they must never be silently ignored.
 
-The current scalar lowerer emits typed integer/float/bool constants and recursively lowers `+`, `-`, `*` and `/` expressions. Opcode registry 1.1 additionally defines `bit.and`, `bit.or`, `bit.xor` and `bit.not`; the independent verifier enforces exact matching integer/bit/byte-representation operand and result type IDs. The expression lowerer now emits `bit.and`, `bit.or` and `bit.xor` for Semantic-approved binary AST expressions. Unary `bit.not` and Nbit/Nbyte indexed lowering remain pending. It also supports initialized scalar locals, local identifier reads and straight-line reassignment through a caller-owned symbol-to-SSA-value mapping. Binary nodes are traversed according to the validated AST, so parser precedence/associativity is preserved; each operation produces a new SSA value. The first executable slice is exactly one parameterless, non-extern function with initialized scalar locals, simple reassignment and one final return. This is not complete numeric semantics: implicit promotion, mixed-width conversions, parameters, calls, multiple functions and control flow remain outside the supported subset. Tests cover `ret 10 + 20 * 3;`, `v:x!i32 = 40; x = x + 2; ret x;` and multiple SSA versions.
+The current scalar lowerer emits typed integer/float/bool constants; arithmetic, comparison, bitwise and shift expressions; initialized scalar locals; local identifier reads; and straight-line reassignment through a caller-owned symbol-to-SSA-value mapping. The verifier enforces the registered type contracts for these implemented opcode families. The lowerer also emits explicit basic blocks and `COND_BRANCH` for nested `if` / `elsif` / `els` trees whose terminal branches return supported scalar values. Binary nodes are traversed according to the validated AST, preserving parser precedence/associativity; each operation produces a new SSA value. The accepted function shape remains exactly one parameterless, non-extern scalar function. Unary expressions, calls, parameters, multiple functions, loops, arbitrary branch-local statement sequences, branch assignments/SSA merges, aggregates, arrays and complete numeric promotion remain unsupported. Unsupported forms fail closed.
 
 The first opcode registry should cover the minimum needed to lower the currently supported language subset: constants, typed arithmetic, comparisons, casts/conversions, local reads/writes, calls, returns, branches, conditional branches and explicit memory operations. Intrinsics and concurrency operations must receive explicit semantics before being emitted.
 
@@ -292,13 +292,13 @@ No schema is considered frozen merely because a first implementation or test fix
 |---|---|
 | OIR container kind ID 5 (`OIR_KIND_MODULE`) | Registered |
 | Generic OIR container reader/writer | Implemented |
-| OIR_MODULE payload codec 1.1 (signed, hard and const type flags) | Implemented |
+| OIR_MODULE payload codec 1.2 (signed, hard and const type flags plus bit/byte representation types) | Implemented |
 | Independent OIR Verifier stage 1.0 (CFG, type subset and SSA dominance) | Implemented; OCC host handoff active |
 | SEMANTIC_AST primitive-to-OIR type mapper | Initial scalar allowlist implemented; unsupported types rejected |
 | SSA value model | Required by NEXSUS Flow design; merge encoding open |
 | NEXSUS Flow numeric width promotion | Partial language rule established; full conversion lattice open |
-| OIR_MODULE opcode registry 1.1 / primitive type mapping | Initial registries implemented; complete semantic type rules pending |
-| Module payload verifier | Implemented for the documented 1.0 subset; function signatures/memory semantics remain deferred |
+| OIR_MODULE opcode registry 1.2 / primitive type mapping | Initial registries implemented; complete semantic type rules pending |
+| Module payload verifier | Implemented for the OIR_MODULE 1.2 scalar/CFG subset; function signatures/memory semantics remain deferred |
 | Initial SEMANTIC_AST scalar lowering pass | Implemented as a caller-workspace C pass; typed literals, arithmetic, initialized locals, identifier reads and straight-line reassignment supported |
 | IR lowering DLL | Implemented, tested and integrated in OCC CLI before OIR Verifier |
 | OCC semantic-artifact-to-lowering handoff | Not implemented |
@@ -308,7 +308,7 @@ The legacy codegen currently emits a small NASM-like text subset directly from A
 
 ### Initial lowering slice
 
-`oir_lower_semantic_ast_return()` consumes a validated `OirSemanticAstArtifactView` and emits an `OIR_MODULE` payload. The independent `occ_oir_lowering_stage` wraps that payload in a complete OIR artifact container. The current accepted shape is exactly one non-extern, parameterless function with one block, initialized scalar locals, simple reassignment to earlier mutable locals and one final return. Expressions may contain annotated `i*`, `u*`, `f32`, `f64` or `bool` literals, local identifier reads and the active parser's `+`, `-`, `*` and `/` operators. The lowerer cross-checks the function's declared return spelling against the canonical semantic type record, maps supported primitives through the explicit allowlist, traverses expression trees in postorder and emits typed constants, arithmetic SSA values and a return instruction. The older `oir_lower_semantic_ast_literal_return()` entry point remains available for literal-only callers.
+`oir_lower_semantic_ast_return()` consumes a validated `OirSemanticAstArtifactView` and emits an `OIR_MODULE` payload. The independent `occ_oir_lowering_stage` wraps that payload in a complete OIR artifact container. The current accepted shape is exactly one non-extern, parameterless scalar function. Its body supports initialized scalar locals, simple reassignment to earlier mutable locals, and either a direct scalar return or a restricted nested `if` / `elsif` / `els` tree with return-only terminal branches. Expressions may contain supported annotated scalar literals, local identifier reads, arithmetic, comparison, bitwise and shift operators. The lowerer cross-checks the function's declared return spelling against the canonical semantic type record, maps supported primitives through the explicit allowlist, traverses expression trees and emits typed SSA values, explicit CFG blocks/conditional branches where applicable, and return terminators. The older `oir_lower_semantic_ast_literal_return()` entry point remains available for literal-only callers.
 
 The pass uses caller-owned arrays and buffers. It rejects extra functions, parameters, unsupported statements, missing annotations, non-primitive/unregistered types and unsupported literal categories. The module stage validates the semantic artifact and graph before lowering, allocates per-invocation workspaces, enforces a 65,536 AST-node stage limit and publishes only a structurally valid OIR_MODULE artifact after output capacity is sufficient. The `test_oir_lowering.c` test loads the real shared module through `occ_module_loader`, exercises the 64-byte output-buffer retry, validates the OIR envelope and module payload, and verifies malformed input rejection. CI run `41365084763` passed on Windows, Ubuntu and macOS, including Ubuntu ASan/UBSan and Valgrind. The independent verifier and its OCC host handoff are now implemented. Source maps, conversions, parameters, calls, multiple functions and general control-flow lowering remain pending.
 
@@ -317,4 +317,4 @@ The pass uses caller-owned arrays and buffers. It rejects extra functions, param
 
 The independent verifier module, current implementation boundary, common ABI rule, validation coverage, resource limits and deferred schema-dependent checks are specified in [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md).
 
-The verifier uses the shared `OccStageModuleV1` ABI; it must not introduce a parallel verifier-specific exported API. It accepts validated OIR_MODULE 1.1, checks the represented structural/CFG/SSA/type rules, and republishes the unchanged OIR sections with verifier producer metadata. It does not repair or optimize the module.
+The verifier uses the shared `OccStageModuleV1` ABI; it must not introduce a parallel verifier-specific exported API. It accepts validated OIR_MODULE 1.2, checks the represented structural/CFG/SSA/type rules, and republishes the unchanged OIR sections with verifier producer metadata. It does not repair or optimize the module.
