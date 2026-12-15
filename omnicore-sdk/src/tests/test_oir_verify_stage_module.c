@@ -18,7 +18,9 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     OirModuleBlock blocks[1];
     OirModuleValue values[3];
     OirModuleInstruction instructions[4];
-    OirModuleOperand operands[5];
+    OirModuleOperand operands[6];
+    OirModuleFunctionSignature signatures[1];
+    uint32_t parameter_type_ids[1];
     OirModuleInput input;
     OirArtifactHeader header;
     OirSectionInput sections[2];
@@ -58,18 +60,28 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     instructions[1].opcode_id = OIR_OP_ADD; instructions[1].result_value_id = 3u;
     instructions[1].first_operand = 1u; instructions[1].operand_count = 2u;
     instructions[2].id = 3u; instructions[2].block_id = 1u;
-    instructions[2].opcode_id = OIR_OP_CONST_INT; instructions[2].result_value_id = 2u;
-    instructions[2].first_operand = 3u; instructions[2].operand_count = 1u;
+    instructions[2].opcode_id = (test_variant == 3 || test_variant == 4) ?
+        OIR_OP_CALL : OIR_OP_CONST_INT;
+    instructions[2].result_value_id = 2u;
+    instructions[2].first_operand = 3u;
+    instructions[2].operand_count = (test_variant == 3 || test_variant == 4) ? 2u : 1u;
     instructions[3].id = 4u; instructions[3].block_id = 1u;
     instructions[3].opcode_id = OIR_OP_RETURN;
-    instructions[3].first_operand = 4u; instructions[3].operand_count = 1u;
+    instructions[3].first_operand = (test_variant == 3 || test_variant == 4) ? 5u : 4u;
+    instructions[3].operand_count = 1u;
 
     memset(operands, 0, sizeof(operands));
     operands[0].kind = OIR_OPERAND_INTEGER_IMMEDIATE; operands[0].immediate = 7u;
     operands[1].kind = OIR_OPERAND_VALUE; operands[1].reference_id = 1u;
     operands[2].kind = OIR_OPERAND_VALUE; operands[2].reference_id = test_variant == 1 ? 2u : 1u;
-    operands[3].kind = OIR_OPERAND_INTEGER_IMMEDIATE; operands[3].immediate = 9u;
-    operands[4].kind = OIR_OPERAND_VALUE; operands[4].reference_id = 3u;
+    if (test_variant == 3 || test_variant == 4) {
+        operands[3].kind = OIR_OPERAND_FUNCTION; operands[3].reference_id = 1u;
+        operands[4].kind = OIR_OPERAND_VALUE; operands[4].reference_id = 1u;
+        operands[5].kind = OIR_OPERAND_VALUE; operands[5].reference_id = 2u;
+    } else {
+        operands[3].kind = OIR_OPERAND_INTEGER_IMMEDIATE; operands[3].immediate = 9u;
+        operands[4].kind = OIR_OPERAND_VALUE; operands[4].reference_id = 3u;
+    }
 
     memset(&input, 0, sizeof(input));
     input.types = types; input.type_count = 6u;
@@ -79,6 +91,19 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     input.instructions = instructions; input.instruction_count = 4u;
     input.operands = operands; input.operand_count = 5u;
     input.strings = strings; input.strings_length = 4u;
+    if (test_variant == 3 || test_variant == 4) {
+        memset(signatures, 0, sizeof(signatures));
+        signatures[0].function_type_id = 2u;
+        signatures[0].return_type_id = 1u;
+        signatures[0].first_parameter_type = 0u;
+        signatures[0].parameter_count = 1u;
+        signatures[0].calling_convention = OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
+        parameter_type_ids[0] = test_variant == 4 ? 3u : 1u;
+        input.schema_minor = 3u;
+        input.function_signatures = signatures; input.function_signature_count = 1u;
+        input.parameter_type_ids = parameter_type_ids; input.parameter_type_count = 1u;
+        input.operand_count = 6u;
+    }
     assert(oir_module_write(module_bytes, sizeof(module_bytes), &input,
         &module_length) == OIR_STATUS_OK);
 
@@ -91,7 +116,8 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     header.container_minor = OIR_CONTAINER_MINOR;
     header.artifact_kind = OIR_KIND_MODULE;
     header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
-    header.payload_schema_minor = test_variant == 2 ? 1u : OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    header.payload_schema_minor = test_variant == 2 ? 1u :
+        ((test_variant == 3 || test_variant == 4) ? 3u : OIR_MODULE_SCHEMA_MINOR_LEGACY);
     header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
     header.validity = OIR_VALIDITY_VALID;
     header.job_id = 501u;
@@ -542,6 +568,33 @@ int main(int argc, char** argv) {
     assert(artifact.header.validity == OIR_VALIDITY_VALID);
     assert(artifact.header.job_id == 501u);
     free(output); output = NULL; output_length = 0u;
+    free(input); input = NULL; input_length = 0u;
+
+    /* Schema 1.3 CALL accepts matching argument/result types. */
+    assert(build_module_artifact(&input, &input_length, 3));
+    {
+        OccModuleArtifactInputV1 stage_input;
+        memset(&stage_input, 0, sizeof(stage_input));
+        stage_input.bytes = input; stage_input.length = input_length;
+        assert(occ_module_loader_invoke(&loaded, &stage_input, 1u, 501u,
+            &diagnostics, 256u, 1024u * 1024u, &output, &output_length) ==
+            OCC_MODULE_LOADER_OK);
+    }
+    free(input); input = NULL; input_length = 0u;
+    free(output); output = NULL; output_length = 0u;
+
+    /* Schema 1.3 CALL rejects an argument whose type differs from the signature. */
+    assert(build_module_artifact(&input, &input_length, 4));
+    {
+        OccModuleArtifactInputV1 stage_input;
+        memset(&stage_input, 0, sizeof(stage_input));
+        stage_input.bytes = input; stage_input.length = input_length;
+        assert(occ_module_loader_invoke(&loaded, &stage_input, 1u, 501u,
+            &diagnostics, 256u, 1024u * 1024u, &output, &output_length) ==
+            OCC_MODULE_LOADER_INVOKE_FAILED);
+    }
+    assert(output == NULL && output_length == 0u);
+    assert_last_diagnostic_code(&diagnostics, 8616u, "instruction=3");
     free(input); input = NULL; input_length = 0u;
 
     /* Reject the previous payload schema with an explicit active-schema diagnostic. */
