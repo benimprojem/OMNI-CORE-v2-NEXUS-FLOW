@@ -15,6 +15,10 @@
 - [x] CALL 1.3 test kapanışı ve OIR signature doküman eşitlemesi tamamlandı. Parametre SSA origin ve CALL lowering hâlâ kapsam dışıdır.
 - [x] Dil kararı: `str` UTF-8 byte sequence; `char` tek byte (0–255); `rune` Unicode scalar value (surrogate aralığı hariç).
 - [ ] String/Char/Rune uygulaması: escape decoding, decoded AST payload, explicit byte length, UTF-8 doğrulaması, embedded NUL ve index/iteration semantiği.
+- [x] ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bu alanları serialize/deserialize ediyor, v1–v8 eski akışlar okunmaya devam ediyor.
+- [x] Parser mevcut literal kaynak byte uzunluğunu AST'ye yazıyor; string/char/empty literal ve AST round-trip testi eklendi.
+- [ ] AST byte length şu anda ham literal yazımının uzunluğudur; sonraki adımda decoded payload uzunluğuna geçirilecek. Rune literal decode henüz yok.
+- [ ] AST v9, legacy v1–v8 ve yeni parser testlerinin CI run `49554854575` sonucunu bekle.
 - [x] Lexer ilk adımı: `char` literal'ı için tek byte sınırı, bilinmeyen escape reddi ve `\\xHH` iki haneli byte escape biçimi eklendi; ASCII dışı UTF-8 literal doğrudan `char` olarak reddediliyor.
 - [ ] Bu lexer değişikliğinin Windows/Ubuntu/macOS, ASan/UBSan ve Valgrind CI doğrulamasını tamamla (run `49547076698` sürüyor).
 - [x] Semantic tür çözümleyicisine `rune` primitive kaydı eklendi; rune function-parameter type kabulü için regresyon testi eklendi.
