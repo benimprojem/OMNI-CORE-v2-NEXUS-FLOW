@@ -23,7 +23,7 @@
 
 ## P0 — Codegen öncesi AST / Semantic / OIR tamamlanması
 
-- [ ] [AST_OIR_COMPLETION_PLAN.md](AST_OIR_COMPLETION_PLAN.md) içindeki AST node/field/ownership envanterini tamamla.
+- [ ] [docs/compiler/frontend/AST_OIR_COMPLETION_PLAN.md](docs/compiler/frontend/AST_OIR_COMPLETION_PLAN.md) içindeki AST node/field/ownership envanterini tamamla.
 - [ ] Semantic scope/type/conversion/function/ownership/control-flow kurallarını test matrisiyle kapat.
 - [ ] AST → semantic artifact → OIR lowering destek kapsamını node/opcode bazında belgeleyip test et.
 - [ ] OIR opcode effects/type/terminator/memory/call sözleşmelerini tamamla.
@@ -83,7 +83,7 @@
 
 ## P1 — Backend ve optimizasyon
 
-- [ ] Mevcut .target dosyalarını envanterle ve TARGET_MODEL.md sözleşmesiyle karşılaştır.
+- [ ] Mevcut .target dosyalarını envanterle ve docs/compiler/targets/TARGET_MODEL.md sözleşmesiyle karşılaştır.
 - [ ] Host OS/architecture tespiti ve host-default target çözümleyicisi tasarla.
 - [ ] Windows/Linux/macOS target profillerini mevcut dosya formatına geriye uyumlu biçimde eşle.
 - [ ] Target descriptor şemasını OS/arch/ABI/format/CPU feature alanlarına ayır.
@@ -118,7 +118,7 @@
 
 ## Klasör yapısı
 
-Hedef yapı PROPOSED_LAYOUT.md içinde tanımlıdır. Fiziksel taşıma, build betikleri ve testler yeni yollarda doğrulanmadan yapılmayacaktır.
+Hedef yapı docs/project/PROPOSED_LAYOUT.md içinde tanımlıdır. Fiziksel taşıma, build betikleri ve testler yeni yollarda doğrulanmadan yapılmayacaktır.
 
 ## Sonraki tek iş
 
@@ -159,7 +159,7 @@ OCC CLI'de Semantic → OIR Lowering → OIR Verifier → Codegen stage zinciri 
 - [x] OIR v1.0 container binary layout'unu (magic, header byte offsets, numeric IDs, flags, section header) tanımla.
 - [x] Container in-memory reader/writer C API'sini tanımla (opaque module ABI/ownership entegrasyonu sonraki iş).
 - [x] Header/section bounds, truncation, bad magic, total-length mismatch, unknown required section, missing payload ve small-buffer testlerini ekle. [ ] Checksum algoritması ve fuzz/property testleri açık.
-- [x] SOURCE_UNIT ve TOKEN_STREAM payload şemalarının ilk 1.0 taslağını tanımla (OIR_PAYLOAD_SCHEMAS.md).
+- [x] SOURCE_UNIT ve TOKEN_STREAM payload şemalarının ilk 1.0 taslağını tanımla (docs/oir/OIR_PAYLOAD_SCHEMAS.md).
 - [x] SOURCE_UNIT schema 1.0 C codec ve round-trip/UTF-8/length güvenlik testlerini ekle.
 - [x] TOKEN_STREAM schema 1.0 C codec, stable token ID doğrulaması, source-span/EOF kontrolleri ve diagnostic-reference testlerini ekle.
 - [x] Lexer Token → OIR record ve OIR TOKEN_STREAM → parser Token handoff adapter'larını ekle; parser'ın pre-tokenized token array tüketimini uçtan uca test et.
@@ -399,7 +399,7 @@ This is a planned end-state requirement, not part of the current Semantic DLL mi
 
 ## OIR Verifier specification synchronization — 2 Kasım 2026
 
-- [x] Add the dedicated `OIR_VERIFIER_SPEC.md` and link it from OIR_MODULE and compiler pipeline documentation.
+- [x] Add the dedicated `docs/oir/OIR_VERIFIER_SPEC.md` and link it from OIR_MODULE and compiler pipeline documentation.
 - [x] Record that the verifier uses the common `OccStageModuleV1` ABI, not a separate verifier-specific ABI.
 - [x] Record current implementation coverage, resource bounds, immutable artifact behavior and deferred schema-dependent checks.
 - [x] Correct the pipeline's current-state description: OCC already runs OIR Lowering → OIR Verifier → Codegen; legacy AST Codegen remains only as a parity bridge.
@@ -435,12 +435,12 @@ This is a planned end-state requirement, not part of the current Semantic DLL mi
 
 ## Codebase index and duplicate-prevention workflow — 2 Kasım 2026
 
-- [x] Add `CODEBASE_INDEX.md` with the complete snapshot list of all 126 C/header files under `omnicore-sdk/src/c/`.
+- [x] Add `docs/compiler/reports/CODEBASE_INDEX.md` with the complete snapshot list of all 126 C/header files under `omnicore-sdk/src/c/`.
 - [x] Add a first-pass verified function catalogue for core compiler, OIR, stage-module, verifier, semantic and target files.
 - [x] Record module reuse hints and Verifier-specific existing implementations/tests to prevent duplicate implementations.
 - [x] Complete first-pass function-level indexing for all non-test production C implementation files.
 - [ ] Add function-level indexing for test source files and public header/API declaration indexing.
-- [ ] Update `CODEBASE_INDEX.md` and its snapshot commit after every source-file/function addition, removal or rename.
+- [ ] Update `docs/compiler/reports/CODEBASE_INDEX.md` and its snapshot commit after every source-file/function addition, removal or rename.
 - [ ] Before every implementation task, inspect this index and the actual source/callers; prefer extending existing functions over creating duplicates.
 
 

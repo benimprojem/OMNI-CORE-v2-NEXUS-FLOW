@@ -2,9 +2,24 @@
 
 The OIR documentation distinguishes semantic IR rules from the legacy binary container currently used by the SDK.
 
+## Core contracts
+
+- [OIR format](OIR_FORMAT.md)
+- [OIR module contract](OIR_MODULE.md)
+- [OIR payload schemas](OIR_PAYLOAD_SCHEMAS.md)
+- [OIR opcode registry](OIR_OPCODE_REGISTRY.md)
+- [OIR token registry](OIR_TOKEN_REGISTRY.md)
+- [OIR AST node registry](OIR_AST_NODE_REGISTRY.md)
+- [OIR AST codec implementation](OIR_AST_CODEC_IMPLEMENTATION.md)
+- [OIR Semantic AST](OIR_SEMANTIC_AST.md)
+- [OIR lowering plan](OIR_LOWERING_PLAN.md)
+- [Independent verifier specification](OIR_VERIFIER_SPEC.md)
+
+## Historical and implementation references
+
 - [OCC OIR Specification](occ-oir-specification.md) — runtime/task semantics and IR concepts.
-- [OIR2 Binary Container Contract](oir-v2-binary-format.md) — exact 48-byte header, symbol records, fixed-width instruction records and structural validation of the current Writer/Reader.
-- [Legacy OIR v2 and Target Specification](legacy-oir-v2-target-specification.md) — historical architecture notes; use the binary contract above for the current checked-in container layout.
+- [OIR2 Binary Container Contract](oir-v2-binary-format.md) — exact binary layout and current Writer/Reader validation.
+- [Legacy OIR v2 and Target Specification](legacy-oir-v2-target-specification.md) — historical architecture notes.
 
 The OIR2 binary container is not yet the complete serialized representation for newer semantic OIR features such as CFG/SSA metadata and defer-bearing OIR 1.1 artifacts. Do not treat those semantic contracts as implemented by the legacy container.
 

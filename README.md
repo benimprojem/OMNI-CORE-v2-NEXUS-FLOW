@@ -1,90 +1,74 @@
 # OMNI-CORE Compiler (OCC) · NEXUS Flow
 
-**OCC** is the C compiler/toolchain for **NEXUS Flow**. This repository contains the language specification, compiler architecture, OIR contracts, C implementation, SDK and engineering records.
+**OCC** is the C compiler/toolchain for **NEXUS Flow**. This repository contains the language specification, compiler architecture, OIR contracts, C implementation and SDK.
 
-> **Status:** Active development. A specification or source file is not proof that a complete feature or target backend is production-ready.
+> **Status:** Active development. A specification or source file is not proof that a feature or target backend is complete or production-ready.
 
-## Compiler boundaries
+## Compiler pipeline
 
 ```text
 NEXUS Flow
    |
    v
-Lexer -> Parser -> AST
+Lexer -> Parser -> AST -> Semantic
    |
    v
-Semantic
-   |
-   v
-OIR
-   |
-   v
-Independent Verifier
-   |
-   v
-Optimizer
+OIR -> Independent Verifier -> Optimizer
    |
    v
 Codegen -> Target artifact
 ```
 
-Each stage has a separate responsibility and explicit C interface. The implementation order remains AST, Semantic, OIR, Verifier, then Codegen. Repository organization and branch synchronization are being completed before further OIR work.
+Each stage has a separate responsibility and explicit C interface. The implementation order remains AST → Semantic → OIR → Verifier → Codegen. Work must not skip an unfinished prerequisite stage.
 
-## Repository map
+## Repository documentation
+
+The root `docs/` directory is the canonical location for compiler engineering documents and technical specifications. Start with the [documentation index](docs/README.md).
+
+| Documentation area | Contents |
+|---|---|
+| [Language](docs/language/README.md) | Normative NEXUS Flow syntax and language reference |
+| [Compiler](docs/compiler/README.md) | Architecture, frontend, build, diagnostics, targets and reports |
+| [Semantic](docs/semantic/README.md) | Semantic contracts and completion records |
+| [OIR](docs/oir/README.md) | OIR format, schemas, registries, lowering and verifier contracts |
+| [ABI](docs/abi/README.md) | Module ABI and calling conventions |
+| [Security](docs/security/README.md) | Ownership, memory safety and error flow |
+| [Runtime](docs/runtime/README.md) | Runtime and concurrency |
+| [Project documents](docs/project/README.md) | Repository layout and development workflow |
+
+**Normative language reference:** [NEXUS-FLOW-SYNTAX-REFERENCE.md](docs/language/NEXUS-FLOW-SYNTAX-REFERENCE.md).
+
+## C implementation
+
+The compiler implementation is C-only. Its single source root is `omnicore-sdk/src/`; there is no `src/c/` layer.
 
 | Path | Responsibility |
 |---|---|
-| `docs/language/` | Normative NEXUS Flow language reference |
-| `docs/semantic/` | Semantic design contracts |
-| `docs/oir/` | OIR format, lowering and validation contracts |
-| `docs/compiler/` | Compiler architecture, modules, build and implementation |
-| `docs/runtime/` | Runtime and concurrency |
-| `docs/abi/` | ABI and calling conventions |
-| `docs/security/` | Ownership, memory safety and error flow |
-| `omnicore-sdk/src/driver/` | OCC command-line entry point and orchestration |
+| `omnicore-sdk/src/driver/` | OCC CLI and pipeline orchestration |
 | `omnicore-sdk/src/lexer/` | Lexer |
 | `omnicore-sdk/src/parser/` | Parser |
 | `omnicore-sdk/src/ast/` | AST model, ownership and serialization |
-| `omnicore-sdk/src/semantic/` | Semantic analysis and semantic result model |
+| `omnicore-sdk/src/semantic/` | Semantic analysis and result model |
 | `omnicore-sdk/src/oir/` | OIR representation, codecs and lowering |
 | `omnicore-sdk/src/module/` | DLL ABI, loader, resolver and stage adapters |
 | `omnicore-sdk/src/codegen/` | Code-generation implementation |
 | `omnicore-sdk/src/target/` | Target profiles and target parsing |
 | `omnicore-sdk/src/core/` | Compilation context, diagnostics and failure persistence |
 | `omnicore-sdk/src/tests/` | C tests and NEXUS Flow fixtures |
-| `omnicore-sdk/src/lang/` | Diagnostic message catalogs |
-| `omnicore-sdk/occ/libs/` | OCC-internal NEXUS Flow libraries |
-| `omnicore-sdk/occ/dsplibs/` | Central dependency-library collection |
-| `omnicore-sdk/docs/` | SDK usage documentation |
-| `temp/` | Historical sources, duplicate documents and build artifacts |
 
-The C source root is directly `omnicore-sdk/src/`. There is intentionally no `src/c/` layer because the compiler implementation is C-only. Every compiler subsystem has its own directory. `omnicore-sdk/src/oce/` remains a separate IDE/editor project and is not part of the compiler pipeline.
-
-The root `docs/` directory is the canonical engineering/specification documentation. `omnicore-sdk/docs/` contains SDK installation, CLI, API and usage guidance; the two documentation areas are not merged.
-
-## Normative language reference
-
-Start with [NEXUS-FLOW-SYNTAX-REFERENCE.md](docs/language/NEXUS-FLOW-SYNTAX-REFERENCE.md). This is the authoritative syntax reference.
-
-## Build and verification
-
-The project is C-only and uses CMake. Build and test instructions are in [omnicore-sdk/BUILDING.md](omnicore-sdk/BUILDING.md). The current main-branch source reorganization must pass its own Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI before being treated as verified. Earlier CI runs do not validate later commits.
+Central library collections are under `omnicore-sdk/occ/libs/` (OCC-internal libraries) and `omnicore-sdk/occ/dsplibs/` (external dependencies). SDK installation, build and usage documentation remains in [omnicore-sdk/docs/](omnicore-sdk/docs/README.md). The separate OCE editor project is outside the compiler pipeline.
 
 ## Project tracking
 
 - [Project status](PROJECT_STATUS.md)
-- [Roadmap](ROADMAP.md)
-- [Tasks](TASKS.md)
-- [Architecture decisions](ARCHITECTURE_DECISIONS.md)
-- [Repository layout](PROPOSED_LAYOUT.md)
-- [C source index](CODEBASE_INDEX.md)
-- [AST coverage dashboard](NEXUS_FLOW_AST_COVERAGE_DASHBOARD.md)
-- [Semantic completion record](SEMANTIC_COMPLETION_PLAN.md)
+- [Development roadmap](ROADMAP.md)
+- [Current tasks](TASKS.md)
+- [License](LICENSE)
+
+## Build and verification
+
+Build instructions: [omnicore-sdk/BUILDING.md](omnicore-sdk/BUILDING.md). CI results apply only to the exact commit tested; consult GitHub Actions for the latest branch result.
 
 ## Protected scope
 
-`NFS Docs/` is maintained separately and is not part of this compiler source reorganization.
-
-## License
-
-The repository includes the custom **NexusFlow Alt Yapı ve Derleyici Lisansı (N-AAL)**. Read [LICENSE](LICENSE) before copying, modifying, redistributing or using any part of the project.
+`NFS Docs/` is maintained separately and is not part of the OCC documentation reorganization.

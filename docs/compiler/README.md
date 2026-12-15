@@ -1,3 +1,10 @@
 # OCC Compiler Engineering
 
-Compiler pipeline, frontend, Analyzer, OIR construction/serialization, optimization, target handling, code generation and implementation reports.
+Compiler architecture, frontend implementation, build constraints, diagnostics, module integration, target support and implementation reports.
+
+- [Architecture](architecture/COMPILER_PIPELINE.md) — compiler pipeline and stage boundaries.
+- [Frontend](frontend/README.md) — AST, parser, syntax coverage and frontend audits.
+- [Build](build/COMPILER_RESOURCE_LIMITS.md) — build constraints and resource limits.
+- [Errors](errors/DIAGNOSTICS_AND_CONTEXT.md) — diagnostics and compilation context.
+- [Targets](targets/TARGET_MODEL.md) — target model, hardware profile and pipeline contract.
+- [Reports](reports/CODEBASE_INDEX.md) — source index, progress and migration/specification audits.
