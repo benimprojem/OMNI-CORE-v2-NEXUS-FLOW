@@ -681,8 +681,8 @@ Token lexer_next_token(ParserContext* ctx) {
                     return error_token(ctx, "Unsupported character escape");
             }
         } else {
-            value = advance(ctx);
-            if ((unsigned char)value >= 0x80u) {
+            advance(ctx);
+            if ((unsigned char)ctx->source_buffer[ctx->pos - 1u] >= 0x80u) {
                 return error_token(ctx, "A char literal is one byte; use a byte escape for values above ASCII");
             }
         }
