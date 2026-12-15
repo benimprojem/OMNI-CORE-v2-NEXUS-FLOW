@@ -12764,6 +12764,17 @@ static void semantic_check_node(
             }
 
             int assignment_error_baseline = ctx->error_count;
+            if (assign->left->type == AST_INDEX_ACCESS) {
+                const ASTIndexAccess* indexed =
+                    (const ASTIndexAccess*)assign->left;
+                const char* indexed_type =
+                    get_expr_type(ctx, indexed->target);
+                if (semantic_is_string_type_name(indexed_type)) {
+                    report_error(ctx, assign->left,
+                        ERR_SEMANTIC_CONST_ASSIGN,
+                        "String byte indexing is read-only; replace the complete string value to preserve UTF-8 validity.");
+                }
+            }
             if (assign->op == TOKEN_ASSIGN || assign->op == TOKEN_FORCE_ASSIGN) {
                 if (semantic_expression_contains_borrowed_closure(
                         ctx, assign->right, 0u)) {
