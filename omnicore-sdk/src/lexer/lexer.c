@@ -518,6 +518,43 @@ Token lexer_next_token(ParserContext* ctx) {
         return make_token(ctx, TOKEN_RELOCATE, start, 2);
     }
 
+    // --- Rune literal: r'…' (one Unicode scalar value) ---
+    if (c == 'r' && peek(ctx) == '\'') {
+        size_t scalar_bytes = 0u;
+        advance(ctx); /* opening quote */
+        if (peek(ctx) == '\0' || peek(ctx) == '\n' || peek(ctx) == '\r')
+            return error_token(ctx, "Unterminated rune literal");
+        if (peek(ctx) == '\\') {
+            advance(ctx);
+            if (peek(ctx) == '\0' || peek(ctx) == '\n' || peek(ctx) == '\r')
+                return error_token(ctx, "Unterminated rune escape");
+            if (peek(ctx) == 'u' && peek_next(ctx, 1u) == '{') {
+                advance(ctx);
+                advance(ctx);
+                while (peek(ctx) != '}' && peek(ctx) != '\0' &&
+                       peek(ctx) != '\n' && peek(ctx) != '\r') advance(ctx);
+                if (peek(ctx) != '}')
+                    return error_token(ctx, "Rune Unicode escape requires a closing '}'");
+                advance(ctx);
+            } else {
+                advance(ctx);
+            }
+        } else {
+            unsigned char lead = (unsigned char)peek(ctx);
+            if (lead < 0x80u) scalar_bytes = 1u;
+            else if (lead >= 0xc2u && lead <= 0xdfu) scalar_bytes = 2u;
+            else if (lead >= 0xe0u && lead <= 0xefu) scalar_bytes = 3u;
+            else if (lead >= 0xf0u && lead <= 0xf4u) scalar_bytes = 4u;
+            else return error_token(ctx, "Invalid UTF-8 rune literal");
+            while (scalar_bytes--) advance(ctx);
+        }
+        if (peek(ctx) != '\'')
+            return error_token(ctx, "Rune literal must contain exactly one Unicode scalar value");
+        advance(ctx);
+        return make_token(ctx, TOKEN_RUNE, start,
+            (size_t)(&ctx->source_buffer[ctx->pos] - start));
+    }
+
     // --- Tanımlayıcılar (Identifiers) ---
     if (isalpha((unsigned char)c) || c == '_') {
         while (isalnum((unsigned char)peek(ctx)) || peek(ctx) == '_' || peek(ctx) == ':') {
@@ -828,6 +865,7 @@ const char* token_type_to_string(OmniTokenType type) {
         case TOKEN_IDENTIFIER: return "IDENTIFIER";
         case TOKEN_NUMBER: return "NUMBER";
         case TOKEN_CHAR: return "CHAR";
+        case TOKEN_RUNE: return "RUNE";
         case TOKEN_STRING: return "STRING";
         case TOKEN_CAPTURE: return "CAPTURE (<-)";
         case TOKEN_PIPE: return "PIPE (->)";
