@@ -4170,6 +4170,20 @@ static int semantic_is_string_type_name(const char* type_name) {
         strcmp(type_name, "string") == 0;
 }
 
+static int semantic_is_string_index_target(
+    SemanticContext* ctx, ASTNode* target
+) {
+    const char* type_name = get_expr_type(ctx, target);
+    if (!type_name) return 0;
+    if (*type_name == '!') ++type_name;
+    if (*type_name == '&' || strncmp(type_name, "&mut", 4u) == 0) {
+        const char* referent =
+            semantic_dereference_target_type(type_name, NULL);
+        if (referent) type_name = referent;
+    }
+    return semantic_is_string_type_name(type_name);
+}
+
 static int semantic_is_char_or_rune_type(const char* type_name) {
     if (!type_name) return 0;
     if (*type_name == '!') ++type_name;
@@ -12767,9 +12781,7 @@ static void semantic_check_node(
             if (assign->left->type == AST_INDEX_ACCESS) {
                 const ASTIndexAccess* indexed =
                     (const ASTIndexAccess*)assign->left;
-                const char* indexed_type =
-                    get_expr_type(ctx, indexed->target);
-                if (semantic_is_string_type_name(indexed_type)) {
+                if (semantic_is_string_index_target(ctx, indexed->target)) {
                     report_error(ctx, assign->left,
                         ERR_SEMANTIC_CONST_ASSIGN,
                         "String byte indexing is read-only; replace the complete string value to preserve UTF-8 validity.");
