@@ -5173,7 +5173,9 @@ static int test_rune_literals_and_unicode_string_escapes(void) {
         "f:main() { v:x!rune = r''; }",
         "f:main() { v:x!rune = r'AB'; }",
         "f:main() { v:x!rune = r'\\u{}'; }",
-        "f:main() { v:x!str = \"\\u{D800}\"; }"
+        "f:main() { v:x!str = \"\\u{D800}\"; }",
+        "f:main() { v:x!char = '\\u{41}'; }",
+        "f:main() { v:x!str = \"\\u{1F642\"; }"
     };
     static const char* boundary_sources[] = {
         "f:main() { v:x!rune = r'\\u{0}'; }",
