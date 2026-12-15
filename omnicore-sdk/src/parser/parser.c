@@ -905,6 +905,7 @@ static ASTNode* parse_primary(Parser* p) {
         node->base.col = token.col;
         parser_stamp_node_token(p, (ASTNode*)node, &token);
         node->type = token.type;
+        node->string_length = (size_t)token.length;
         node->string_value = (char*)parser_malloc(p, (size_t)token.length + 1u);
         if (!node->string_value) {
             ast_destroy((ASTNode*)node);
