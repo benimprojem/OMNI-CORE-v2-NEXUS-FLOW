@@ -67,7 +67,8 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     instructions[2].operand_count = test_variant == 5 ? 1u : (((test_variant >= 3 && test_variant <= 6)) ? 2u : 1u);
     instructions[3].id = 4u; instructions[3].block_id = 1u;
     instructions[3].opcode_id = OIR_OP_RETURN;
-    instructions[3].first_operand = ((test_variant >= 3 && test_variant <= 6)) ? 5u : 4u;
+    instructions[3].first_operand = test_variant == 5 ? 4u :
+        (((test_variant >= 3 && test_variant <= 6)) ? 5u : 4u);
     instructions[3].operand_count = 1u;
 
     memset(operands, 0, sizeof(operands));
