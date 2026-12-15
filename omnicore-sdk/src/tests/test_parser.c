@@ -5148,6 +5148,25 @@ done:
     return ok;
 }
 
+static int test_rejects_invalid_string_escapes_and_utf8(void) {
+    static const char bad_escape[] = "f:main() { v:s = \"\\q\"; }";
+    static const char bad_utf8[] =
+        "f:main() { v:s = \"" "\xC0\xAF" "\"; }";
+    ParserContext* ctx = parser_init_source(
+        "bad-string-escape.nxf", (const uint8_t*)bad_escape, sizeof(bad_escape) - 1u);
+    int rejected_escape = 0;
+    int rejected_utf8 = 0;
+    if (!ctx) return 0;
+    rejected_escape = parser_run(ctx) != PARSER_STATUS_OK || ctx->error_count != 0;
+    parser_destroy(ctx);
+    ctx = parser_init_source(
+        "bad-string-utf8.nxf", (const uint8_t*)bad_utf8, sizeof(bad_utf8) - 1u);
+    if (!ctx) return 0;
+    rejected_utf8 = parser_run(ctx) != PARSER_STATUS_OK || ctx->error_count != 0;
+    parser_destroy(ctx);
+    return rejected_escape && rejected_utf8;
+}
+
 int main(int argc, char** argv) {
 #define FAIL_PARSER_TEST() do { fprintf(stderr, "Parser aggregate failed at source line %d\n", __LINE__); return 1; } while (0)
 #define CHECK_PARSER_TEST(fn) do { if (!(fn)()) { fprintf(stderr, "Parser test failed: %s\n", #fn); return 1; } } while (0)
@@ -5170,6 +5189,7 @@ int main(int argc, char** argv) {
     if (!test_callback_parameter_exact_source_spans()) { fprintf(stderr, "Callback parameter exact source-span test failed.\n"); FAIL_PARSER_TEST(); }
     CHECK_PARSER_TEST(test_null_and_numeric_literal_ast);
     CHECK_PARSER_TEST(test_literal_ast_explicit_byte_lengths);
+    CHECK_PARSER_TEST(test_rejects_invalid_string_escapes_and_utf8);
     CHECK_PARSER_TEST(test_implicit_type_variable_spelling);
     CHECK_PARSER_TEST(test_spawn_is_module_call_syntax);
     CHECK_PARSER_TEST(test_handler_capture_string_and_call_flow_ast);
