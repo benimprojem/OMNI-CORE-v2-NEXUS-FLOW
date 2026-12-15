@@ -360,7 +360,7 @@ set_target_properties(occ_semantic_import_environment PROPERTIES
 
 
 # The C frontend is the canonical compiler frontend.
-# parser/main.c is intentionally excluded: it is an obsolete standalone entry point.
+# The CLI entry point is driver/main.c; no parser-local main is used.
 add_library(occ_frontend STATIC
     "${C_AST_DIR}/ast.c"
     "${C_LEXER_DIR}/lexer.c"
