@@ -35,7 +35,7 @@ Byte length, Unicode scalar count and grapheme count are distinct quantities. St
 
 - Parser source entry points use a byte pointer plus explicit `size_t` length; the source is not required to be NUL-terminated.
 - Token source offsets/spans are byte-based, not Unicode scalar or grapheme positions.
-- AST string payloads are owned byte buffers paired with authoritative `string_length`. C consumers must use the length and must not call `strlen` to determine the language string length.
+- AST string payloads are owned byte buffers paired with authoritative `string_length`. `ast_literal_string_view()` exposes them as a read-only `ASTStringView` (pointer plus explicit byte length); the view is borrowed and valid only while the owning AST remains alive. It must not be freed or retained after `ast_destroy()`. A consumer that needs a longer lifetime must copy exactly `length` bytes into memory it owns. Embedded NUL bytes are preserved. C consumers must use the length and must not call `strlen` to determine the language string length.
 - A C API accepting a language `str` must expose pointer-plus-length semantics and document buffer ownership/lifetime. A NUL-terminated `const char*` is not a valid general-purpose `str` ABI.
 - Passing a `str` with embedded NUL to a legacy NUL-terminated API requires an explicit interoperability conversion; that conversion must reject embedded NUL unless its API contract explicitly defines a lossless alternative.
 - File names, filesystem paths and other host-C parameters may remain NUL-terminated where their API contract says so; they are not Nexus `str` values.
@@ -65,7 +65,7 @@ Tests cover ASCII, Turkish and multibyte text, empty strings, embedded NUL, quot
 7. [x] Validate complete source UTF-8 before parsing, including comments; test malformed lead/continuation bytes, byte-based diagnostic positions and valid Turkish source comments.
 8. [x] Validate rune AST invariants in Semantic and run the expanded rune/string Unicode escape matrix across all CI platforms (CI `49615054511`, all five jobs passed).
 9. [x] Finish CI verification for explicit char/rune integer conversions; define string byte/scalar indexing and iteration units (CI `49615054511`, all five jobs passed; runtime fault representation remains an OIR contract item).
-10. [ ] Add external C API string-view ownership/lifetime tests; only then update the OIR type registry against the stable frontend/Semantic contract.
+10. [ ] Complete CI verification for the public AST C API `ASTStringView` borrowed lifetime/copy-out regression; then review external-module use and update the OIR type registry only against the stable frontend/Semantic contract.
 
 ## Current implementation status
 
