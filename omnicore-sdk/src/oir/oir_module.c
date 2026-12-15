@@ -35,15 +35,6 @@ OirStatus oir_module_open(const uint8_t*p,size_t n,OirModuleView*v){
   for(i=0;i<z[8];i++)if(!parameter_seen[i]){free(signature_seen);free(parameter_seen);return OIR_STATUS_INVALID_SECTION;}
   free(signature_seen);free(parameter_seen);signature_seen=NULL;parameter_seen=NULL;
  }
- if(schema_minor>=3u){
-  signature_seen=(uint8_t*)calloc((size_t)z[0]+1u,1u);
-  parameter_seen=(uint8_t*)calloc(z[8]?z[8]:1u,1u);
-  if(!signature_seen||!parameter_seen){free(signature_seen);free(parameter_seen);return OIR_STATUS_OUT_OF_MEMORY;}
-  for(i=0;i<z[7];i++){const uint8_t*x=v->function_signatures+(size_t)i*24u;uint32_t ft=g32(x),rt=g32(x+4),first=g32(x+8),count=g32(x+12),cc=g32(x+16),flags=g32(x+20);if(!ft||ft>z[0]||g16(v->types+(size_t)(ft-1u)*12u+4u)!=OIR_MODULE_TYPE_FUNCTION||signature_seen[ft]||rt>z[0]||(rt&&g16(v->types+(size_t)(rt-1u)*12u+4u)==OIR_MODULE_TYPE_FUNCTION)||cc!=OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL||flags||!range(first,count,z[8])||(count==0u&&first!=0u)){free(signature_seen);free(parameter_seen);return OIR_STATUS_INVALID_SECTION;}signature_seen[ft]=1u;for(j=0;j<count;j++){uint32_t pt=g32(v->parameter_type_ids+(size_t)(first+j)*4u);if(!pt||pt>z[0]||g16(v->types+(size_t)(pt-1u)*12u+4u)==OIR_MODULE_TYPE_FUNCTION||parameter_seen[first+j]){free(signature_seen);free(parameter_seen);return OIR_STATUS_INVALID_SECTION;}parameter_seen[first+j]=1u;}}
-  for(i=0;i<z[0];i++)if(g16(v->types+(size_t)i*12u+4u)==OIR_MODULE_TYPE_FUNCTION&&!signature_seen[i+1u]){free(signature_seen);free(parameter_seen);return OIR_STATUS_INVALID_SECTION;}
-  for(i=0;i<z[8];i++)if(!parameter_seen[i]){free(signature_seen);free(parameter_seen);return OIR_STATUS_INVALID_SECTION;}
-  free(signature_seen);free(parameter_seen);signature_seen=NULL;parameter_seen=NULL;
- }
  for(i=0;i<z[2];i++){const uint8_t*x=v->blocks+i*16;if(g32(x)!=i+1||!g32(x+4)||g32(x+4)>z[1]||!range(g32(x+8),g32(x+12),z[4]))return OIR_STATUS_INVALID_SECTION;}
  for(i=0;i<z[3];i++){const uint8_t*x=v->values+i*16;if(g32(x)!=i+1||!g32(x+4)||g32(x+4)>z[0]||g32(x+8)>z[4]||g32(x+12))return OIR_STATUS_INVALID_SECTION;}
  for(i=0;i<z[4];i++){const uint8_t*x=v->instructions+i*24;uint32_t a=g32(x+16),b=g32(x+20),k[255],res=g32(x+12);if(g32(x)!=i+1||!g32(x+4)||g32(x+4)>z[2]||g16(x+10)||res>z[3]||b>255||!range(a,b,z[5]))return OIR_STATUS_INVALID_SECTION;
@@ -63,6 +54,8 @@ GET(oir_module_get_value,OirModuleValue,values,value_count,16,out->id=DEC32(p);o
 GET(oir_module_get_instruction,OirModuleInstruction,instructions,instruction_count,24,out->id=DEC32(p);out->block_id=DEC32(p+4);out->opcode_id=DEC16(p+8);out->reserved=DEC16(p+10);out->result_value_id=DEC32(p+12);out->first_operand=DEC32(p+16);out->operand_count=DEC32(p+20))
 GET(oir_module_get_operand,OirModuleOperand,operands,operand_count,16,out->kind=DEC32(p);out->reference_id=DEC32(p+4);out->immediate=DEC64(p+8))
 #undef GET
+OirStatus oir_module_get_function_signature(const OirModuleView*v,uint32_t i,OirModuleFunctionSignature*out){const uint8_t*p;if(!v||!out||v->schema_minor<3u||i>=v->function_signature_count||!v->function_signatures)return OIR_STATUS_INVALID_ARGUMENT;p=v->function_signatures+(size_t)i*24u;out->function_type_id=DEC32(p);out->return_type_id=DEC32(p+4);out->first_parameter_type=DEC32(p+8);out->parameter_count=DEC32(p+12);out->calling_convention=DEC32(p+16);out->flags=DEC32(p+20);return OIR_STATUS_OK;}
+OirStatus oir_module_get_parameter_type_id(const OirModuleView*v,uint32_t i,uint32_t*out){if(!v||!out||v->schema_minor<3u||i>=v->parameter_type_count||!v->parameter_type_ids)return OIR_STATUS_INVALID_ARGUMENT;*out=DEC32(v->parameter_type_ids+(size_t)i*4u);return OIR_STATUS_OK;}
 OirStatus oir_module_get_function_signature(const OirModuleView*v,uint32_t i,OirModuleFunctionSignature*out){const uint8_t*p;if(!v||!out||v->schema_minor<3u||i>=v->function_signature_count||!v->function_signatures)return OIR_STATUS_INVALID_ARGUMENT;p=v->function_signatures+(size_t)i*24u;out->function_type_id=DEC32(p);out->return_type_id=DEC32(p+4);out->first_parameter_type=DEC32(p+8);out->parameter_count=DEC32(p+12);out->calling_convention=DEC32(p+16);out->flags=DEC32(p+20);return OIR_STATUS_OK;}
 OirStatus oir_module_get_parameter_type_id(const OirModuleView*v,uint32_t i,uint32_t*out){if(!v||!out||v->schema_minor<3u||i>=v->parameter_type_count||!v->parameter_type_ids)return OIR_STATUS_INVALID_ARGUMENT;*out=DEC32(v->parameter_type_ids+(size_t)i*4u);return OIR_STATUS_OK;}
 OirStatus oir_module_write(uint8_t*out,size_t cap,const OirModuleInput*in,size_t*written){
