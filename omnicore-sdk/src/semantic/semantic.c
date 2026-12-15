@@ -4110,6 +4110,33 @@ static int semantic_vector_dimension(const char* type_name, size_t* dimension_ou
 static const char* semantic_dereference_target_type(
     const char* type_name, int* is_shared_reference);
 
+static int semantic_rune_payload_matches(const ASTLiteral* literal) {
+    char expected[4];
+    size_t length;
+    uint32_t scalar;
+    if (!literal) return 0;
+    scalar = literal->rune_value;
+    if (scalar > 0x10ffffu || (scalar >= 0xd800u && scalar <= 0xdfffu))
+        return 0;
+    if (scalar <= 0x7fu) {
+        expected[0] = (char)scalar; length = 1u;
+    } else if (scalar <= 0x7ffu) {
+        expected[0] = (char)(0xc0u | (scalar >> 6u));
+        expected[1] = (char)(0x80u | (scalar & 0x3fu)); length = 2u;
+    } else if (scalar <= 0xffffu) {
+        expected[0] = (char)(0xe0u | (scalar >> 12u));
+        expected[1] = (char)(0x80u | ((scalar >> 6u) & 0x3fu));
+        expected[2] = (char)(0x80u | (scalar & 0x3fu)); length = 3u;
+    } else {
+        expected[0] = (char)(0xf0u | (scalar >> 18u));
+        expected[1] = (char)(0x80u | ((scalar >> 12u) & 0x3fu));
+        expected[2] = (char)(0x80u | ((scalar >> 6u) & 0x3fu));
+        expected[3] = (char)(0x80u | (scalar & 0x3fu)); length = 4u;
+    }
+    return literal->lit_type == 5 && literal->string_length == length &&
+        memcmp(literal->string_value, expected, length) == 0;
+}
+
 static const char* get_expr_type(SemanticContext* ctx, ASTNode* node) {
     if (!node) return NULL;
     switch (node->type) {
@@ -4139,6 +4166,14 @@ static const char* get_expr_type(SemanticContext* ctx, ASTNode* node) {
                         return NULL;
                     }
                     type_name = "char";
+                    break;
+                case TOKEN_RUNE:
+                    if (!semantic_rune_payload_matches(lit)) {
+                        report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
+                            "Rune literal must contain exactly one valid Unicode scalar value.");
+                        return NULL;
+                    }
+                    type_name = "rune";
                     break;
                 case TOKEN_NULL: type_name = "null"; break;
                 case TOKEN_TRUE:
