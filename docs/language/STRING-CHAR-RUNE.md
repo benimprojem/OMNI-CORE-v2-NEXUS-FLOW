@@ -1,6 +1,6 @@
 # NEXUS Flow — String / Char / Rune Contract
 
-**Status:** Normative type decisions; AST byte-length groundwork implemented; decoded frontend payload pending.
+**Status:** Normative type decisions; Parser decoding and AST explicit byte payload implemented; full CI verification pending.
 
 ## Canonical types
 
@@ -29,11 +29,11 @@ Byte length, Unicode scalar count and grapheme count are distinct quantities. St
 
 ## Literal requirements
 
-The frontend must separate raw source spelling from decoded payload. The initial Lexer contract for `char` accepts raw single-byte ASCII and the escapes `\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0` and exactly two-digit `\\xHH`. Unknown escapes and multi-byte UTF-8 source characters are rejected as `char`. This is lexical validation only; decoding the byte value into the AST/Semantic representation remains pending.
+The frontend separates raw source spelling from decoded payload. Both string and char decoding support `\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0` and exactly two-digit `\\xHH`; unknown escapes are rejected. `char` accepts exactly one decoded byte and rejects raw multibyte UTF-8 source characters. `str` validates the decoded byte sequence as UTF-8; `\\xHH` sequences that create malformed UTF-8 are rejected, while `\\x00` is valid embedded data. Unicode escape syntax is not yet defined or accepted.
 
 Tests must cover ASCII, Turkish and multibyte text, empty strings, embedded NUL, quote/backslash/control escapes, byte escapes, rune scalar boundaries, invalid escapes, malformed UTF-8, multi-byte input rejected as a single-byte `char`, and AST round-trip length preservation.
 
-Rune literal spelling and the exact escape grammar must be frozen in the syntax reference before parser implementation; undocumented spellings must not be accepted heuristically.
+Rune literal spelling remains undefined and must be frozen in the syntax reference before implementation; undocumented spellings must not be accepted heuristically.
 
 ## Implementation sequence
 
@@ -41,11 +41,11 @@ Rune literal spelling and the exact escape grammar must be frozen in the syntax 
 2. Add bounded UTF-8 and escape decoding in the C Lexer.
 3. Extend Token with decoded payload metadata while preserving source spans and existing token ordinals.
 4. [x] Extend AST literal storage with explicit byte length and rune scalar field; update binary codec with version 9 and preserve legacy version reads.
-5. Decode raw source spelling into owned byte/scalar payload and update AST consumers, validation and printing.
+5. [x] Decode string/char source spelling into AST-owned byte payload; explicit length preserves embedded NUL; AST debug printing uses that length.
 6. Update Semantic typing and conversion/range checks.
 7. Add positive, negative, boundary, malformed-input and round-trip tests.
 8. Update OIR type registry only after frontend and Semantic contracts are stable.
 
 ## Current implementation gap
 
-The current Lexer distinguishes string and char tokens; char lexical boundaries are partially enforced, but string escape decoding and UTF-8 validation remain pending. Parser still copies quoted source spelling into ASTLiteral.string_value. ASTLiteral now records the stored byte length and rune scalar slot, and AST stream version 9 round-trips these fields; decoded payload semantics are not implemented yet.
+Lexer distinguishes string and char tokens and enforces the char source boundary. Parser decodes the supported escape set, rejects unknown escapes and validates decoded string payloads as UTF-8. ASTLiteral.string_value stores decoded bytes with explicit string_length; embedded NUL survives AST v9 serialization/deserialization. Numeric literal parsing remains unchanged. Rune literal syntax/decoding, source-wide UTF-8 validation, Unicode escapes, and string indexing/iteration semantics remain open. The latest code and regression tests await full platform/sanitizer CI.
