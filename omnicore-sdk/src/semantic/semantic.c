@@ -5834,6 +5834,29 @@ static int semantic_is_integer_value_type(
     return 0;
 }
 
+static int semantic_is_unsigned_integer_value_type(
+    SemanticContext* ctx, const char* type_name
+) {
+    static const char* const unsigned_names[] = {
+        "u8", "u16", "u32", "u64", "u128"
+    };
+    const char* current = type_name;
+    unsigned int depth;
+    for (depth = 0u; current && depth < 16u; ++depth) {
+        Slot* slot;
+        size_t i;
+        if (*current == '!') ++current;
+        for (i = 0u; i < sizeof(unsigned_names) / sizeof(unsigned_names[0]); ++i) {
+            if (strcmp(current, unsigned_names[i]) == 0) return 1;
+        }
+        slot = find_slot(ctx, current);
+        if (!slot || slot->kind != SLOT_NEWTYPE || !slot->type_name)
+            return 0;
+        current = slot->type_name;
+    }
+    return 0;
+}
+
 static int semantic_is_integer_or_address_type(
     SemanticContext* ctx, const char* type_name
 ) {
@@ -12339,11 +12362,6 @@ static void semantic_check_node(
                     "Use a numeric scalar, string, char, bool, enum, or a NewType whose underlying type is one of those.",
                     "Use a numeric scalar, string, char, bool, enum, or a NewType whose underlying type is one of those.",
                     0, 0);
-            } else if (!semantic_is_map_type_name(target_type) &&
-                index_type && strcmp(index_type, "any") != 0 &&
-                !is_integer_primitive_type(index_type)) {
-                report_error(ctx, access->index, ERR_SEMANTIC_TYPE_MISMATCH,
-                    "Index expression must have an integer type.");
             } else if (semantic_is_string_type_name(target_type) &&
                 semantic_eval_integer_constant(access->index, &constant_index)) {
                 uint64_t byte_length = 0u;
@@ -12354,6 +12372,15 @@ static void semantic_check_node(
                     report_error(ctx, access->index, ERR_SEMANTIC_TYPE_MISMATCH,
                         "String byte index is negative or outside the known UTF-8 byte length.");
                 }
+            } else if (semantic_is_string_type_name(target_type) &&
+                !semantic_is_unsigned_integer_value_type(ctx, index_type)) {
+                report_error(ctx, access->index, ERR_SEMANTIC_TYPE_MISMATCH,
+                    "A runtime string byte index must have an unsigned integer type (u8, u16, u32, u64, or u128); signed and any indexes are not allowed.");
+            } else if (!semantic_is_map_type_name(target_type) &&
+                index_type && strcmp(index_type, "any") != 0 &&
+                !is_integer_primitive_type(index_type)) {
+                report_error(ctx, access->index, ERR_SEMANTIC_TYPE_MISMATCH,
+                    "Index expression must have an integer type.");
             } else if (target_is_vector &&
                 semantic_eval_integer_constant(access->index, &constant_index) &&
                 (constant_index < 0 ||

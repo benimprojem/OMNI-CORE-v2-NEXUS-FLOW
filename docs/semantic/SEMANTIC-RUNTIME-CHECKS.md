@@ -62,7 +62,7 @@ A record is emitted only when the value is not proven constant and the target co
 
 For `str[index]`, the language operation is a byte read, not Unicode-scalar indexing.
 
-- The index must be an integer value.
+- The index must be a non-negative compile-time integer constant, or a runtime unsigned integer value (`u8`, `u16`, `u32`, `u64`, `u128`, including NewTypes over these).
 - If the runtime index is signed, it must be non-negative before any unsigned conversion.
 - The normalized index must be strictly less than the current string byte length.
 - The check must happen before the byte load.
@@ -84,7 +84,7 @@ The proposed runtime-check record identifies:
 
 The record describes a precondition on the indexed operation; it does not turn `byte` into a checked pointer type and does not transfer memory ownership.
 
-The existing generic index rule currently accepts `any` in addition to integer types. Whether `str[any]` should require a runtime integer-type guard or be rejected is unresolved. It must not be silently treated as an ordinary signed or unsigned integer.
+For `str[index]`, runtime index expressions must have an unsigned integer type: `u8`, `u16`, `u32`, `u64`, or `u128`. NewTypes whose underlying type is one of these are accepted. Signed integer variables and `any` are rejected. A non-negative compile-time integer constant remains accepted without an explicit unsigned type because its value and non-negativity are proven before runtime; negative constants are rejected. This permits concise `str[0]` while ensuring dynamic indexes cannot become negative. Other aggregate/map indexing rules remain independent.
 
 ## 5. Proposed common record shape
 
@@ -134,7 +134,8 @@ The Verifier must be able to reject a lowered artifact that omits a required che
 
 - constant valid first/last byte;
 - constant negative and byte-length boundary errors;
-- runtime signed and unsigned indexes;
+- runtime unsigned indexes across supported widths and NewType aliases;
+- runtime signed and `any` indexes are rejected;
 - empty string and embedded-NUL string values;
 - target held in a mutable string binding;
 - dynamic index against a target with known initial length;

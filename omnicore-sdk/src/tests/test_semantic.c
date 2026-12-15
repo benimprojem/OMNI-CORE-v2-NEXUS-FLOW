@@ -8415,6 +8415,9 @@ static int check_string_byte_index_and_iteration(void) {
         int expect_error;
     } cases[] = {
         { "f:main() { v:text!str = \"Türkçe\"; v:first!byte = text[0]; }", 0 },
+        { "f:main() { v:text!str = \"abc\"; v:index!u32 = 1; v:item!byte = text[index]; }", 0 },
+        { "f:main() { v:text!str = \"abc\"; v:index!i32 = 1; v:item!byte = text[index]; }", 1 },
+        { "f:main() { v:text!str = \"abc\"; v:index!any = 1; v:item!byte = text[index]; }", 1 },
         { "f:main() { v:text!str = \"🌍\"; v:last!byte = text[3]; loop(v:item!byte in text) { v:copy!byte = item; } }", 0 },
         { "f:main() { v:text!str = \"abc\"; v:bad!byte = text[3]; }", 1 },
         { "f:main() { v:text!str = \"abc\"; v:bad!byte = text[-1]; }", 1 },
