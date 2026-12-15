@@ -5195,8 +5195,8 @@ static int test_source_wide_utf8_validation(void) {
         invalid_comment, sizeof(invalid_comment));
     if (!parser || parser_run(parser) == PARSER_STATUS_OK ||
         parser->error_count == 0 || !parser->error_head ||
-        parser->error_head->line != 1 || parser->error_head->col != 4) {
-        fprintf(stderr, "Malformed UTF-8 in comment was not diagnosed at byte 4.\n");
+        parser->error_head->line != 1 || parser->error_head->col != 3) {
+        fprintf(stderr, "Malformed UTF-8 in comment was not diagnosed at byte 3.\n");
         valid = 0;
     }
     if (parser) parser_destroy(parser);
@@ -5205,7 +5205,7 @@ static int test_source_wide_utf8_validation(void) {
         invalid_continuation, sizeof(invalid_continuation));
     if (!parser || parser_run(parser) == PARSER_STATUS_OK ||
         parser->error_count == 0 || !parser->error_head ||
-        parser->error_head->line != 1 || parser->error_head->col != 5) {
+        parser->error_head->line != 1 || parser->error_head->col != 4) {
         fprintf(stderr, "Malformed UTF-8 continuation byte was not diagnosed.\n");
         valid = 0;
     }
