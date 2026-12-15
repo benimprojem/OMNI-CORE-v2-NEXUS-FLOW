@@ -8463,7 +8463,11 @@ static int check_char_rune_cast_ranges(void) {
         "f:main() { v:a!char = cast(-1, char); }",
         "f:main() { v:a!rune = cast(55296, rune); }",
         "f:main() { v:a!rune = cast(1114112, rune); }",
-        "f:main() { v:a!char = cast(r'\\u{100}', char); }"
+        "f:main() { v:a!char = cast(r'\\u{100}', char); }",
+        "f:main() { v:a!u32 = 'A'; }",
+        "f:main() { v:a!rune = 'A'; }",
+        "f:main() { v:a!char = 'A' + 'B'; }",
+        "f:main() { v:a!rune = r'A' + r'B'; }"
     };
     size_t i;
     for (i = 0u; i < sizeof(valid_sources) / sizeof(valid_sources[0]); ++i) {
