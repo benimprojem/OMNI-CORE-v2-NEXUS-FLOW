@@ -5348,6 +5348,9 @@ static int test_ast_string_view_borrowed_lifetime_and_copy(void) {
         if (ast_literal_string_view(NULL, &view) != 0 ||
             view.data != NULL || view.length != 0u) goto done;
         if (ast_literal_string_view(literal, NULL) != 0) goto done;
+        /* The NULL-literal probe intentionally cleared the output view. */
+        if (!ast_literal_string_view(literal, &view) ||
+            !view.data || view.length != 3u) goto done;
 
         owned_length = view.length;
         owned_copy = (uint8_t*)malloc(owned_length ? owned_length : 1u);
