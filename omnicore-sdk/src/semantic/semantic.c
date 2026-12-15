@@ -10456,22 +10456,21 @@ static void semantic_register_fast_exec_labels(
 
 static Slot* semantic_find_fast_exec_label_literal(
     SemanticContext* ctx,
-    const char* quoted_name
+    const ASTLiteral* literal
 ) {
     size_t length;
     Slot* current;
-    if (!ctx || !ctx->current_fast_exec_owner || !quoted_name) return NULL;
-    length = strlen(quoted_name);
-    if (length < 3u || quoted_name[0] != '"' ||
-        quoted_name[length - 1u] != '"' ||
-        memchr(quoted_name + 1u, '\\', length - 2u) != NULL ||
-        memchr(quoted_name + 1u, '"', length - 2u) != NULL)
+    if (!ctx || !ctx->current_fast_exec_owner || !literal ||
+        literal->type != TOKEN_STRING || !literal->string_value)
+        return NULL;
+    length = literal->string_length;
+    if (length == 0u || memchr(literal->string_value, '\0', length) != NULL)
         return NULL;
     for (current = ctx->head; current; current = current->next) {
         if (current->kind == SLOT_LABEL &&
             current->fast_exec_owner == ctx->current_fast_exec_owner &&
-            current->name && strlen(current->name) == length - 2u &&
-            memcmp(current->name, quoted_name + 1u, length - 2u) == 0)
+            current->name && strlen(current->name) == length &&
+            memcmp(current->name, literal->string_value, length) == 0)
             return current;
     }
     return NULL;
@@ -10505,7 +10504,7 @@ static int semantic_check_asm_intrinsic(
     } else {
         argument = (ASTLiteral*)call->args;
         label_slot = semantic_find_fast_exec_label_literal(
-            ctx, argument->string_value);
+            ctx, argument);
         if (!label_slot) {
             char message[256];
             snprintf(message, sizeof(message),
