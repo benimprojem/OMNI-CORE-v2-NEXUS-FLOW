@@ -8495,7 +8495,8 @@ static int check_rune_primitive_type(void) {
 }
 
 int main(int argc, char** argv) {
-    if (!check_rune_primitive_type()) return 1;\n    if (!check_char_rune_cast_ranges()) return 1;
+    if (!check_rune_primitive_type()) return 1;
+    if (!check_char_rune_cast_ranges()) return 1;
     /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
