@@ -16,7 +16,7 @@
 - [x] Dil kararı: `str` UTF-8 byte sequence; `char` tek byte (0–255); `rune` Unicode scalar value (surrogate aralığı hariç).
 - [ ] String/Char/Rune uygulaması: escape decoding, decoded AST payload, explicit byte length, UTF-8 doğrulaması, embedded NUL ve index/iteration semantiği.
 - [x] Lexer ilk adımı: `char` literal'ı için tek byte sınırı, bilinmeyen escape reddi ve `\\xHH` iki haneli byte escape biçimi eklendi; ASCII dışı UTF-8 literal doğrudan `char` olarak reddediliyor.
-- [ ] Bu lexer değişikliğinin Windows/Ubuntu/macOS, ASan/UBSan ve Valgrind CI doğrulamasını tamamla (run `49546911719` sürüyor).
+- [ ] Bu lexer değişikliğinin Windows/Ubuntu/macOS, ASan/UBSan ve Valgrind CI doğrulamasını tamamla (run `49547076698` sürüyor).
 - [ ] Ownership/move/copy ve area/zone ertelenmiş Semantic kontrolleri.
 - [ ] Primitive representation, array/dynamic array/Map ve Semantic rule order kapanışları.
 - [ ] Bu ön koşullar kapanmadan OIR 1.4, parametre SSA ve genel CALL lowering kapsamı genişletilmez.
