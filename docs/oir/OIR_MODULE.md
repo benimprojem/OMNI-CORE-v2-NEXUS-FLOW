@@ -1,6 +1,6 @@
 # OIR_MODULE — Lowered Intermediate Representation
 
-**Status:** Opcode registry 1.2; OIR_MODULE codec supports schema 1.1, 1.2 and 1.3; independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. OCC runs the verifier after lowering and before Codegen. The lowerer emits a bounded scalar subset with straight-line SSA and restricted return-only `if` CFG. Schema 1.3 function-signature and parameter-type tables are implemented and structurally validated by the codec. CALL semantic verification, parameter SSA origins, source maps, conversions, multi-function lowering, general control-flow lowering and complete memory semantics remain future work.  
+**Status:** Opcode registry 1.2; OIR_MODULE codec supports schema 1.1, 1.2 and 1.3; independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. OCC runs the verifier after lowering and before Codegen. The lowerer emits a bounded scalar subset with straight-line SSA and restricted return-only `if` CFG. Schema 1.3 function-signature and parameter-type tables are implemented and structurally validated by the codec. parameter SSA origins, source maps, conversions, multi-function lowering, general control-flow lowering and complete memory semantics remain future work.  
 **Artifact kind:** `OIR_KIND_MODULE` (stable kind ID 5)  
 **Producer:** IR lowering stage  
 **Input:** one validated `OIR_KIND_SEMANTIC_AST` artifact  
