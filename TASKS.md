@@ -21,7 +21,7 @@
 - [x] `cast(value, type)` için açık char/rune ↔ integer dönüşümleri ve compile-time aralık kontrolleri eklendi; örtük dönüşüm ve arithmetic promotion kapalı.
 - [ ] Scalar cast testlerini tüm CI işlerinde doğrula; runtime-known range check'in OIR fault contract'ını belirle.
 - [x] `str[index]` byte offset ile `byte` döndürür; `loop(item in str)` byte iterasyonu yapar; Semantic index/foreach tür çıkarımı, bilinen literal byte sınırları ve regresyon testleri eklendi; in-place byte mutation UTF-8 bütünlüğü için reddediliyor.
-- [ ] String byte index/foreach testlerini tüm CI işlerinde doğrula; rune/code-point iteration, grapheme segmentation ve slicing açık. C API pointer+explicit-length / embedded-NUL sınırı belgelendi; external module string-view ownership testleri açık.
+- [ ] String byte index/foreach testlerini tüm CI işlerinde doğrula; runtime index bounds check'ini OIR'da zorunlu kıl. Rune/code-point iteration, grapheme segmentation ve slicing açık. C API pointer+explicit-length / embedded-NUL sınırı belgelendi; external module string-view ownership testleri açık.
 - [x] Semantic AST tüketiminde parser üretimli `char` literal invariants kontrolü: explicit length=1, unsigned value 0–255 ve payload byte eşitliği.
 - [x] ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bu alanları serialize/deserialize ediyor, v1–v8 eski akışlar okunmaya devam ediyor.
 - [x] Parser string/char escape decoding yapıyor; AST decoded byte payload ve explicit `string_length` saklıyor. Empty string, `\\n`, `\\x00`, embedded NUL ve AST v9 round-trip testleri eklendi.
