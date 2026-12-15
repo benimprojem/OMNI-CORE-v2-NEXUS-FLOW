@@ -66,13 +66,13 @@ Every public ABI structure follows the common ABI versioning and `struct_size` r
 Exactly one OIR container carrying:
 
 - Artifact kind: `OIR_KIND_MODULE` (stable kind ID 5)
-- Payload schema: OIR_MODULE 1.2 or 1.3; schema 1.3 signature records receive codec-level structural validation, while CALL signature semantics remain pending
+- Payload schema: OIR_MODULE 1.2 or 1.3; schema 1.3 signature records receive codec-level structural validation and CALL argument/return signature semantics are checked by the independent Verifier
 - Validity: `VALID`
 - Matching compilation job identity
 
 **Current implementation restriction:** the verifier currently accepts only `OCC_STAGE_OIR_LOWERING` as the producer stage. When the Optimizer is integrated, this input gate must be extended to accept only explicitly registered OIR-producing stages, including the Optimizer stage. It must not accept arbitrary producer IDs.
 
-The verifier independently validates the envelope and payload, including schema 1.3 signature-table structure. It does not yet validate CALL argument arity/types or parameter SSA origins. A host-provided artifact-kind hint is not a substitute for reading the artifact.
+The verifier independently validates the envelope and payload, including schema 1.3 signature-table structure. It validates CALL callee references, argument arity/types, return/result compatibility and calling convention. Parameter SSA origins for parameterized function definitions remain unimplemented. A host-provided artifact-kind hint is not a substitute for reading the artifact.
 
 ### Output
 
