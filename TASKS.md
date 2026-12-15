@@ -10,6 +10,7 @@
 ## Güncel yürütme durumu — 15 Aralık 2026
 
 - [x] Son string/char/rune regresyon kapanışı: CI run `49615054511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Son commit `87574ef5` safe reference üzerinden string byte mutation girişimini de reddeden regresyonu içeriyor.
+- [ ] Public AST C API `ASTStringView` borrowed-lifetime/copy-out regresyonunu tüm CI işlerinde doğrula; pointer yalnızca owning AST yaşarken geçerli, uzun ömür için consumer-owned copy zorunlu.
 
 - [x] OIR 1.3 CALL signature codec ve bağımsız Verifier kontrolleri: callee/signature, calling convention, argument arity/type ve result presence/type doğrulamaları mevcut.
 - [x] CALL regresyonları: geçerli direct CALL, argüman sayısı/türü, sonuç türü, void fonksiyonda beklenmeyen sonuç ve non-void fonksiyonda eksik sonuç testleri eklendi.
