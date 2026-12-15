@@ -10,7 +10,7 @@
 ## Güncel yürütme durumu — 15 Aralık 2026
 
 - [x] Son string/char/rune regresyon kapanışı: CI run `49615054511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Son commit `87574ef5` safe reference üzerinden string byte mutation girişimini de reddeden regresyonu içeriyor.
-- [ ] Public AST C API `ASTStringView` borrowed-lifetime/copy-out regresyonunu tüm CI işlerinde doğrula; pointer yalnızca owning AST yaşarken geçerli, uzun ömür için consumer-owned copy zorunlu.
+- [x] Public AST C API `ASTStringView` borrowed-lifetime/copy-out ve bağımsız C consumer ownership regresyonları: CI run `49652580511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Ayrı C translation unit public `ast.h`/`parser.h` API'sini kullanır; parser yok edildikten sonra consumer-owned kopyanın geçerliliğini doğrular. Bu, harici DLL yükleme testi değildir.
 
 - [x] OIR 1.3 CALL signature codec ve bağımsız Verifier kontrolleri: callee/signature, calling convention, argument arity/type ve result presence/type doğrulamaları mevcut.
 - [x] CALL regresyonları: geçerli direct CALL, argüman sayısı/türü, sonuç türü, void fonksiyonda beklenmeyen sonuç ve non-void fonksiyonda eksik sonuç testleri eklendi.
@@ -24,7 +24,7 @@
 - [x] `cast(value, type)` için açık char/rune ↔ integer dönüşümleri ve compile-time aralık kontrolleri eklendi; örtük dönüşüm ve arithmetic promotion kapalı.
 - [x] Scalar cast testleri CI run `49615054511` ile tüm beş işte başarılı; runtime-known range check'in OIR fault contract'ı açık.
 - [x] `str[index]` byte offset ile `byte` döndürür; `loop(item in str)` byte iterasyonu yapar; Semantic index/foreach tür çıkarımı, bilinen literal byte sınırları ve regresyon testleri eklendi; in-place byte mutation UTF-8 bütünlüğü için reddediliyor.
-- [x] String byte index/foreach, read-only byte erişimi ve safe-reference üzerinden mutation reddi CI run `49615054511` ile tüm beş işte başarılı. Runtime index bounds check'inin OIR sözleşmesi açık. Rune/code-point iteration, grapheme segmentation ve slicing gelecekteki String API kapsamıdır. C API pointer+explicit-length / embedded-NUL sınırı belgelendi; NUL terminatorsız/trailing-byte source pointer+length regresyonu aynı CI run'da geçti. External module string-view ownership/lifetime testleri açık.
+- [x] String byte index/foreach, read-only byte erişimi ve safe-reference üzerinden mutation reddi CI run `49615054511` ile tüm beş işte başarılı. Runtime index bounds check'inin OIR sözleşmesi açık. Rune/code-point iteration, grapheme segmentation ve slicing gelecekteki String API kapsamıdır. C API pointer+explicit-length / embedded-NUL sınırı belgelendi; NUL terminatorsız/trailing-byte source pointer+length regresyonu aynı CI run'da geçti. External C consumer string-view ownership/lifetime testi CI run `49652580511` ile tüm beş işte başarılıdır; bu test ayrı C translation unit ABI tüketimini doğrular, dinamik harici DLL yüklemesini kapsamaz.
 - [x] Semantic AST tüketiminde parser üretimli `char` literal invariants kontrolü: explicit length=1, unsigned value 0–255 ve payload byte eşitliği.
 - [x] ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bu alanları serialize/deserialize ediyor, v1–v8 eski akışlar okunmaya devam ediyor.
 - [x] Parser string/char escape decoding yapıyor; AST decoded byte payload ve explicit `string_length` saklıyor. Empty string, `\\n`, `\\x00`, embedded NUL ve AST v9 round-trip testleri eklendi.
