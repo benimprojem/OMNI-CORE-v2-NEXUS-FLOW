@@ -133,7 +133,8 @@ static int test_char_literal_byte_contract(void) {
 }
 
 int main(void) {
-    if (!test_opaque_asm_body_token() || !test_unterminated_asm_body() ||\n        !test_char_literal_byte_contract()) return 1;
+    if (!test_opaque_asm_body_token() || !test_unterminated_asm_body() ||
+        !test_char_literal_byte_contract()) return 1;
     if (!expect_invalid_numeric_literal("9bit") ||
         !expect_invalid_numeric_literal("3byte") ||
         !expect_invalid_numeric_literal("8bits") ||
