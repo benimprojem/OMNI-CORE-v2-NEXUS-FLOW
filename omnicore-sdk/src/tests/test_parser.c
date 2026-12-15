@@ -5176,6 +5176,53 @@ static int test_rejects_invalid_string_escapes_and_utf8(void) {
     return rejected_escape && rejected_utf8;
 }
 
+static int test_source_wide_utf8_validation(void) {
+    static const unsigned char invalid_comment[] = {
+        '/', '/', ' ', 0xc0u, '\n',
+        'f', ':', 'm', 'a', 'i', 'n', '(', ')', ' ', '{', '}'
+    };
+    static const unsigned char invalid_continuation[] = {
+        '/', '/', ' ', 0xe2u, 0x28u, 0xa1u, '\n',
+        'f', ':', 'm', 'a', 'i', 'n', '(', ')', ' ', '{', '}'
+    };
+    static const char valid_turkish_comment[] =
+        "// Türkçe açıklama: ğüşiöç\n"
+        "f:main() {}";
+    ParserContext* parser;
+    int valid = 1;
+
+    parser = parser_init_source("invalid-utf8-comment.nxf",
+        invalid_comment, sizeof(invalid_comment));
+    if (!parser || parser_run(parser) == PARSER_STATUS_OK ||
+        parser->error_count == 0 || !parser->error_head ||
+        parser->error_head->line != 1 || parser->error_head->col != 4) {
+        fprintf(stderr, "Malformed UTF-8 in comment was not diagnosed at byte 4.\n");
+        valid = 0;
+    }
+    if (parser) parser_destroy(parser);
+
+    parser = parser_init_source("invalid-utf8-continuation.nxf",
+        invalid_continuation, sizeof(invalid_continuation));
+    if (!parser || parser_run(parser) == PARSER_STATUS_OK ||
+        parser->error_count == 0 || !parser->error_head ||
+        parser->error_head->line != 1 || parser->error_head->col != 5) {
+        fprintf(stderr, "Malformed UTF-8 continuation byte was not diagnosed.\n");
+        valid = 0;
+    }
+    if (parser) parser_destroy(parser);
+
+    parser = parser_init_source("valid-utf8-comment.nxf",
+        (const uint8_t*)valid_turkish_comment,
+        sizeof(valid_turkish_comment) - 1u);
+    if (!parser || parser_run(parser) != PARSER_STATUS_OK ||
+        parser->error_count != 0) {
+        fprintf(stderr, "Valid Turkish UTF-8 source comment was rejected.\n");
+        valid = 0;
+    }
+    if (parser) parser_destroy(parser);
+    return valid;
+}
+
 int main(int argc, char** argv) {
 #define FAIL_PARSER_TEST() do { fprintf(stderr, "Parser aggregate failed at source line %d\n", __LINE__); return 1; } while (0)
 #define CHECK_PARSER_TEST(fn) do { if (!(fn)()) { fprintf(stderr, "Parser test failed: %s\n", #fn); return 1; } } while (0)
@@ -7681,6 +7728,11 @@ generic_type_done:
 
     if (!test_copy_intrinsic_uses_generic_call_ast()) {
         fprintf(stderr, "copy() generic-call Parser coverage failed.\n");
+        FAIL_PARSER_TEST();
+    }
+
+    if (!test_source_wide_utf8_validation()) {
+        fprintf(stderr, "Source-wide UTF-8 validation test failed.\\n");
         FAIL_PARSER_TEST();
     }
 
