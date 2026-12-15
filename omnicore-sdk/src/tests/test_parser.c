@@ -5085,7 +5085,7 @@ done:
 
 static int test_literal_ast_explicit_byte_lengths(void) {
     static const char source[] =
-        "f:main() { v:s = \"A\"; v:c = 'A'; v:e = \"\"; }";
+        "f:main() { v:s = \"A\"; v:c = 'A'; v:e = \"\"; v:x = \"A\\n\\x00B\"; }";
     ParserContext* ctx = parser_init_source(
         "literal-byte-length.nxf", (const uint8_t*)source, sizeof(source) - 1u);
     ASTFuncDecl* function;
@@ -5093,9 +5093,11 @@ static int test_literal_ast_explicit_byte_lengths(void) {
     ASTVarDecl* string_decl;
     ASTVarDecl* char_decl;
     ASTVarDecl* empty_decl;
+    ASTVarDecl* escaped_decl;
     ASTLiteral* string_lit;
     ASTLiteral* char_lit;
     ASTLiteral* empty_lit;
+    ASTLiteral* escaped_lit;
     FILE* stream = NULL;
     ASTNode* restored = NULL;
     int ok = 0;
@@ -5107,17 +5109,21 @@ static int test_literal_ast_explicit_byte_lengths(void) {
     string_decl = (ASTVarDecl*)body->statements;
     char_decl = string_decl ? (ASTVarDecl*)string_decl->base.next : NULL;
     empty_decl = char_decl ? (ASTVarDecl*)char_decl->base.next : NULL;
-    if (!string_decl || !char_decl || !empty_decl ||
+    escaped_decl = empty_decl ? (ASTVarDecl*)empty_decl->base.next : NULL;
+    if (!string_decl || !char_decl || !empty_decl || !escaped_decl ||
         !string_decl->initializer || string_decl->initializer->type != AST_LITERAL ||
         !char_decl->initializer || char_decl->initializer->type != AST_LITERAL ||
-        !empty_decl->initializer || empty_decl->initializer->type != AST_LITERAL) goto done;
+        !empty_decl->initializer || empty_decl->initializer->type != AST_LITERAL ||
+        !escaped_decl->initializer || escaped_decl->initializer->type != AST_LITERAL) goto done;
     string_lit = (ASTLiteral*)string_decl->initializer;
     char_lit = (ASTLiteral*)char_decl->initializer;
     empty_lit = (ASTLiteral*)empty_decl->initializer;
-    if (string_lit->string_length != 3u || char_lit->string_length != 3u ||
-        empty_lit->string_length != 2u ||
-        memcmp(string_lit->string_value, "\"A\"", 3u) != 0 ||
-        memcmp(char_lit->string_value, "'A'", 3u) != 0) goto done;
+    escaped_lit = (ASTLiteral*)escaped_decl->initializer;
+    if (string_lit->string_length != 1u || char_lit->string_length != 1u ||
+        empty_lit->string_length != 0u || escaped_lit->string_length != 4u ||
+        string_lit->string_value[0] != 'A' || char_lit->string_value[0] != 'A' ||
+        escaped_lit->string_value[0] != 'A' || escaped_lit->string_value[1] != '\n' ||
+        escaped_lit->string_value[2] != '\0' || escaped_lit->string_value[3] != 'B') goto done;
     stream = tmpfile();
     if (!stream || !ast_serialize(ctx->ast_root, stream) || fflush(stream) != 0 ||
         fseek(stream, 0, SEEK_SET) != 0) goto done;
@@ -5128,9 +5134,12 @@ static int test_literal_ast_explicit_byte_lengths(void) {
     string_decl = (ASTVarDecl*)body->statements;
     char_decl = (ASTVarDecl*)string_decl->base.next;
     empty_decl = (ASTVarDecl*)char_decl->base.next;
-    if (((ASTLiteral*)string_decl->initializer)->string_length != 3u ||
-        ((ASTLiteral*)char_decl->initializer)->string_length != 3u ||
-        ((ASTLiteral*)empty_decl->initializer)->string_length != 2u) goto done;
+    escaped_decl = (ASTVarDecl*)empty_decl->base.next;
+    if (((ASTLiteral*)string_decl->initializer)->string_length != 1u ||
+        ((ASTLiteral*)char_decl->initializer)->string_length != 1u ||
+        ((ASTLiteral*)empty_decl->initializer)->string_length != 0u ||
+        ((ASTLiteral*)escaped_decl->initializer)->string_length != 4u ||
+        ((ASTLiteral*)escaped_decl->initializer)->string_value[2] != '\0') goto done;
     ok = 1;
 done:
     if (restored) ast_destroy(restored);
