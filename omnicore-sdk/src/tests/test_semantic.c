@@ -8420,6 +8420,7 @@ static int check_string_byte_index_and_iteration(void) {
         { "f:main() { v:text!str = \"abc\"; v:bad!byte = text[-1]; }", 1 },
         { "f:main() { v:text!str = \"🌍\"; v:bad!byte = text[4]; }", 1 },
         { "f:main() { v:text!str = \"abc\"; text[0] = 65; }", 1 },
+        { "f:main() { v:text!str = \"abc\"; &reference!str = &text; reference[0] = 65; }", 1 },
         { "f:main() { v:text!str = \"text\"; loop(v:item!str in text) { } }", 1 }
     };
     size_t i;
