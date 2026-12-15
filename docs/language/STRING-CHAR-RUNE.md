@@ -14,9 +14,9 @@
 
 - `char` and `rune` are distinct scalar-integer types, not arithmetic types. They do not participate in implicit numeric promotion or ordinary arithmetic.
 - Conversions are explicit with `cast(value, type)` only. Implicit assignment, argument passing or return conversion between `char`, `rune` and integer types is not permitted.
-- `char` to an integer preserves the unsigned byte value (0–255). `rune` to an integer preserves the Unicode scalar numeric value.
-- Integer to `char` is valid only for 0–255. Integer to `rune` is valid only for U+0000–U+D7FF or U+E000–U+10FFFF.
-- `char` to `rune` preserves the numeric value as U+0000–U+00FF. `rune` to `char` is valid only when the scalar is at most U+00FF.
+- `char` to an integer supplies its unsigned byte value; `rune` to an integer supplies its Unicode scalar numeric value. The destination integer's signedness/width and the language's ordinary explicit numeric narrowing rules still apply.
+- Integer to `char` is a checked conversion and is valid only for 0–255. Integer to `rune` is checked and valid only for U+0000–U+D7FF or U+E000–U+10FFFF.
+- `char` to `rune` preserves the numeric value as U+0000–U+00FF. `rune` to `char` is checked and valid only when the scalar is at most U+00FF.
 - Floating-point conversions to or from `char`/`rune` are not part of this scalar conversion contract.
 - Semantic rejects out-of-range conversions when the source is a compile-time constant. A value known only at runtime requires a checked conversion operation; its runtime failure representation is an OIR contract item and must be settled before Codegen. The Semantic conversion record preserves the source and destination types.
 
