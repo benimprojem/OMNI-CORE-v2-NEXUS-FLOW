@@ -1042,7 +1042,7 @@ Bu iş yalnızca AST tag/callee bütünlüğünü doğrular; Thread modülünün
 - Normative rule clarified: symbols must be known to Semantic before use, either through a preceding explicit `exf:` declaration or a verified imported Module Interface publishing the symbol as PUBLIC/EXPORTED. Imported public symbols do not need duplicate EXF declarations.
 - Linker-only symbol discovery is not Semantic validation. Private symbols stay hidden; alias/namespace qualification, collisions, ambiguity and call signatures are Semantic responsibilities.
 - Current state remains **~ / integration gap**: import bundle is built in the Semantic stage but the Semantic import environment is not attached to the resolver. End-to-end imported-call behavior is not verified.
-- Detailed contract and implementation order: [SEMANTIC_COMPLETION_PLAN.md](../../semantic/SEMANTIC_COMPLETION_PLAN.md), normative syntax: [docs/language/syntax-reference.md](docs/language/syntax-reference.md#15-exf--external-function-declarations-ve-linkage).
+- Detailed contract and implementation order: [SEMANTIC_COMPLETION_PLAN.md](../../semantic/SEMANTIC_COMPLETION_PLAN.md), normative syntax: [docs/language/syntax-reference.md](../../language/syntax-reference.md#15-exf--external-function-declarations-ve-linkage).
 
 
 ### SEM-001 — import environment attachment checkpoint (2026-11-19)

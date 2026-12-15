@@ -37,4 +37,4 @@ Bu konular, AI katmanının tasarımına ve gerçek kullanım ihtiyaçlarına ge
 ## İlgili belgeler
 
 - [Nexus Flow syntax referansı](../../language/NEXUS-FLOW-SYNTAX-REFERENCE.md)
-- [Nexus Flow spec inceleme raporu](SPEC_AUDIT.md)
+- [Nexus Flow spec inceleme raporu](../reports/SPEC_AUDIT.md)
