@@ -357,7 +357,7 @@ Notlar:
 - `'\xFF'` geçerli bir tek-byte `char` değeridir; `"\xFF"` ise geçerli UTF-8 oluşturmadığı için reddedilir.
 - `"\xC3\xA7"` geçerlidir; iki byte birlikte UTF-8 `ç` karakterini oluşturur.
 - String byte length, Unicode scalar count ve grapheme count farklıdır. String indexing/iteration API'sinin birimi ayrıca tanımlanana kadar bu işlemler için birim varsayılmamalıdır.
-- `rune` literal ve Unicode escape biçimi bu aşamada desteklenmez; `rune` türünü parametre/tür bildirimlerinde kullanmak, rune literal sözdiziminin var olduğu anlamına gelmez.
+- `r'…'` bir rune literal'ıdır ve tam bir Unicode scalar value içerir. `r'ç'` iki UTF-8 byte'ı taşısa da tek scalar'dır; `r'\\u{1F642}'` U+1F642 değerini üretir. `\\u{...}` string içinde UTF-8 byte'larına kodlanır.
 
 **Uygulama durumu:** Lexer `TOKEN_RUNE` ile `r'…'` literal'ını tanır. Parser rune scalar değerini AST `rune_value` alanına yazar; `\\u{...}` escape'ini string için UTF-8 byte dizisine, rune için scalar değerine çözer. Semantic rune aralığını ve UTF-8 payload eşleşmesini doğrular. Bu yeni rune regresyonlarının CI doğrulaması henüz bekleniyor. String/char decoded payload, explicit byte length, embedded NUL ve kaynak genelinde UTF-8 doğrulaması mevcut; önceki CI run `49590637988` tüm beş işte başarılıdır. Char/rune numeric conversion ve string indexing/iteration hâlâ açık işler.
 
