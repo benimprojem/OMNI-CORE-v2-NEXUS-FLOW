@@ -162,6 +162,14 @@ static int verify_codegen_module(
         return 0;
     }
 
+    if (module->schema_minor >= 3u) {
+        OirModuleFunctionSignature signature;
+        if (oir_module_find_function_signature(module,
+                out_function->function_type_id, &signature) != OIR_STATUS_OK ||
+            signature.parameter_count != 0u || signature.return_type_id != 1u)
+            return 0;
+    }
+
     *out_name = module->strings + out_function->name_offset;
     if (!valid_assembler_identifier(*out_name, out_function->name_length)) return 0;
 
@@ -723,7 +731,8 @@ static uint32_t OCC_MODULE_CALL codegen_stage_process(
     if (status != OIR_STATUS_OK ||
         input_artifact.header.artifact_kind != OIR_KIND_MODULE ||
         input_artifact.header.payload_schema_major != OIR_MODULE_SCHEMA_MAJOR ||
-        input_artifact.header.payload_schema_minor != OIR_MODULE_SCHEMA_MINOR ||
+        input_artifact.header.payload_schema_minor < OIR_MODULE_SCHEMA_MINOR_LEGACY ||
+        input_artifact.header.payload_schema_minor > OIR_MODULE_SCHEMA_MINOR ||
         input_artifact.header.producer_stage_id != OCC_STAGE_OIR_VERIFY ||
         input_artifact.header.validity != OIR_VALIDITY_VALID ||
         input_artifact.header.job_id != invocation->job_id) {
@@ -749,6 +758,7 @@ static uint32_t OCC_MODULE_CALL codegen_stage_process(
     if (!found_payload || !input_payload.data ||
         input_payload.length > (uint64_t)SIZE_MAX ||
         oir_module_open(input_payload.data, (size_t)input_payload.length, &module) != OIR_STATUS_OK ||
+        module.schema_minor != input_artifact.header.payload_schema_minor ||
         !verify_codegen_module(&module, &function, &return_type, &function_name)) {
         return report_codegen_error(invocation, result, 8504u,
             "OIR_MODULE is structurally valid but outside the current x86-64 scalar backend subset.");
