@@ -319,7 +319,7 @@ Current implementation covers standalone `t` parameter unification and return in
 - Embedded NUL geçerli string verisidir. Mantıksal uzunluk her zaman açık byte length alanıdır; `strlen` bu uzunluğun yerine geçmez.
 - Kaynak dosyasının tamamı UTF-8 olmalıdır. Kontrol; kod, string/char literal, yorum ve Lexer'ın yok saydığı diğer kaynak byte'larını kapsar. Malformed, overlong, surrogate, out-of-range ve kesilmiş sequence'ler reddedilir.
 - C API sınırlarında UTF-8 pointer + explicit byte length kullanılır. NUL-terminated C string yalnızca ayrıca tanımlanmış interoperability sınırında kullanılabilir.
-- Rune primitive türü Semantic'te tanımlıdır; rune literal yazımı ve Unicode escape grameri henüz tanımlı değildir. Rune literal'ı varmış gibi tek tırnak veya tahmini prefix biçimleri kullanılmamalıdır.
+- Rune literal biçimi \`r'…'\` şeklindedir ve tam bir Unicode scalar value taşımalıdır. Ham UTF-8 scalar veya \`\\u{H...}\` escape kullanılabilir; escape 1–6 hexadecimal digit içerir. Surrogate ve U+10FFFF üzerindeki değerler reddedilir. \`str\` içinde \`\\u{...}\` aynı scalar'ı UTF-8 byte dizisine kodlar. \`char\` byte tabanlı kalır ve \`\\u{...}\` kabul etmez.
 
 **Geçerli string / char örnekleri:**
 
@@ -333,6 +333,10 @@ v:letter!char = 'A';
 v:newline!char = '\n';
 v:zero_byte!char = '\0';
 v:last_byte!char = '\xFF'; # char değeri 255
+v:ascii_rune!rune = r'A';
+v:turkish_rune!rune = r'ç';
+v:emoji!rune = r'\u{1F642}';
+v:unicode_text!str = "Merhaba \u{1F642}";
 ```
 
 **Geçersiz veya desteklenmeyen örnekler:**
@@ -342,7 +346,11 @@ v:multi_byte!char = 'ç';       # UTF-8 karakteri iki byte: char olamaz
 v:two_bytes!char = 'AB';       # char tam bir decoded byte olmalı
 v:bad_string!str = "\xC3"; # tek başına geçersiz UTF-8 byte dizisi
 v:unknown_escape!str = "\q"; # tanımsız escape
-v:rune_value!rune = 'A';       # char literal rune literal değildir
+v:surrogate!rune = r'\u{D800}'; # surrogate scalar değildir
+v:too_large!rune = r'\u{110000}'; # U+10FFFF üzeri geçersiz
+v:empty_rune!rune = r'';       # tam bir scalar gerekir
+v:multi_rune!rune = r'AB';    # birden fazla scalar olamaz
+v:bad_unicode!str = "\u{}"; # en az bir hex digit gerekir
 ```
 
 Notlar:
@@ -351,7 +359,7 @@ Notlar:
 - String byte length, Unicode scalar count ve grapheme count farklıdır. String indexing/iteration API'sinin birimi ayrıca tanımlanana kadar bu işlemler için birim varsayılmamalıdır.
 - `rune` literal ve Unicode escape biçimi bu aşamada desteklenmez; `rune` türünü parametre/tür bildirimlerinde kullanmak, rune literal sözdiziminin var olduğu anlamına gelmez.
 
-**Uygulama durumu:** Lexer string/char tokenlarını ayırır; Parser desteklenen escape'leri decoded byte payload'a çevirir; AST explicit byte length saklar ve embedded NUL'u korur. String payload UTF-8 doğrulamasından geçer. Kaynak genelinde UTF-8 kontrolü Parser girişinde, yorumlar dahil tüm kaynak byte'larına uygulanır ve hatalı byte konumunu bildirir. Semantic, parser üretimli `char` AST invariants'larını doğrular. Rune literal/decode, Unicode escape, char/rune numeric conversion ve string indexing/iteration hâlâ açık işlerdir.
+**Uygulama durumu:** Lexer `TOKEN_RUNE` ile `r'…'` literal'ını tanır. Parser rune scalar değerini AST `rune_value` alanına yazar; `\\u{...}` escape'ini string için UTF-8 byte dizisine, rune için scalar değerine çözer. Semantic rune aralığını ve UTF-8 payload eşleşmesini doğrular. Bu yeni rune regresyonlarının CI doğrulaması henüz bekleniyor. String/char decoded payload, explicit byte length, embedded NUL ve kaynak genelinde UTF-8 doğrulaması mevcut; önceki CI run `49590637988` tüm beş işte başarılıdır. Char/rune numeric conversion ve string indexing/iteration hâlâ açık işler.
 
 Ayrıntılı uygulama kapısı: [String / Char / Rune implementation contract](STRING-CHAR-RUNE.md).
 
@@ -438,7 +446,7 @@ v:sonuc = topla(a:10, b:20);
 - Karakter literal tek tırnakla yazılır: `'A'`.
 - String içinde ters eğik çizgi (`\`) kendisinden sonraki karakterin kapanış tırnağı olarak yorumlanmasını engeller. Örneğin `"a\\\"b"` tek bir string tokenıdır.
 - Karakter literalinde ters eğik çizgi, sonraki karakteri kaçışlı karakter olarak tüketir. Eksik literal veya EOF ile biten kaçış Lexer hatasıdır.
-- Parser, string ve char literal'larını AST'ye decoded byte payload ve explicit byte length olarak aktarır. Desteklenen escape kümesi `\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0` ve tam iki haneli `\\xHH` biçimleridir; bilinmeyen escape reddedilir. String decoded payload UTF-8 olmalıdır; char decoded payload tam bir byte olmalıdır.
+- Parser, string/char literal'larını decoded byte payload ve explicit byte length olarak aktarır; rune literal'ı scalar değeriyle AST'ye aktarılır. String/char escape kümesi \`\\\\\`, \`\\\\'\`, \`\\\\\"\`, \`\\\\n\`, \`\\\\r\`, \`\\\\t\`, \`\\\\0\` ve tam iki haneli \`\\\\xHH\` biçimleridir. String ve rune ayrıca \`\\\\u{H...}\` (1–6 hex digit) kabul eder; Unicode scalar UTF-8'e kodlanır. Bilinmeyen/bozuk escape, surrogate ve U+10FFFF üzeri değer reddedilir. Char tam bir decoded byte olmalıdır.
 
 **Intrinsic biçimleri:**
 
@@ -2499,3 +2507,6 @@ Bu sözleşmenin Semantic uygulaması, AST/Parser'ın gerçekten desteklediği b
 - **128-bit numeric types:** `i128`/`u128` are integer and bitwise-capable primitives with 128-bit width; `f128`/`d128` are numeric floating/decimal primitives and are not bitwise-capable. They participate in the same type compatibility and arithmetic validation as the corresponding narrower families. Literal overflow and target-specific lowering remain separate checks.
 
 - **`any` provenance boundary:** Safe references cannot be stored, returned, passed, or embedded through `any`, arrays, tuples, aggregate initializers or Map values. Casting `any` or a raw pointer into `&T`/`&mut T` is rejected because no owner/lifetime origin can be reconstructed. An explicit cast from a safe reference to a raw pointer is permitted as an unsafe escape hatch.
+
+
+**İsteğe bağlı metin kodlama modülü (gelecek tasarım):** `str` çekirdekte daima UTF-8 kalır. `str16`, `str32`, `to_utf16`, `to_utf32`, `from_utf16` ve `from_utf32` yalnızca ileride opsiyonel String modülü için ayrılmış öneri adlarıdır; mevcut Nexus Flow sözdizimi/API'si değildir. Bunları OCC core tiplerine eklemeyin. Ayrıntılı sınırlar için [String / Char / Rune contract](STRING-CHAR-RUNE.md) belgesine bakın.
