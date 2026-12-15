@@ -14,16 +14,27 @@ OirStatus oir_module_open(const uint8_t*p,size_t n,OirModuleView*v){
  if(!p||!v)return OIR_STATUS_INVALID_ARGUMENT;memset(v,0,sizeof(*v));
  if(n<36)return OIR_STATUS_INVALID_HEADER;
  schema_minor=g16(p+2);if(g16(p)!=OIR_MODULE_SCHEMA_MAJOR||schema_minor<1u||schema_minor>OIR_MODULE_SCHEMA_MINOR||g32(p+4)!=0)return OIR_STATUS_UNSUPPORTED_VERSION;
+ if(schema_minor>=3u){if(n<44u)return OIR_STATUS_INVALID_HEADER;header_size=44u;z[7]=g32(p+36);z[8]=g32(p+40);if(z[7]>OIR_MODULE_TABLE_COUNT_MAX||z[8]>OIR_MODULE_TABLE_COUNT_MAX)return OIR_STATUS_INVALID_HEADER;}
  for(i=0;i<7;i++){z[i]=g32(p+8+4*i);if(z[i]>OIR_MODULE_TABLE_COUNT_MAX&&i<6)return OIR_STATUS_INVALID_HEADER;}
  if(z[6]>OIR_MODULE_STRING_BYTES_MAX)return OIR_STATUS_INVALID_HEADER;
- need+=(uint64_t)z[0]*12+(uint64_t)z[1]*20+(uint64_t)z[2]*16+(uint64_t)z[3]*16+(uint64_t)z[4]*24+(uint64_t)z[5]*16+z[6];
+ need=header_size+(uint64_t)z[0]*12+(uint64_t)z[1]*20+(uint64_t)z[2]*16+(uint64_t)z[3]*16+(uint64_t)z[4]*24+(uint64_t)z[5]*16+z[6];
+ if(schema_minor>=3u)need+=(uint64_t)z[7]*24+(uint64_t)z[8]*4;
  if(need!=n)return OIR_STATUS_LENGTH_MISMATCH;
- q=p+36;v->type_count=z[0];v->types=q;q+=(size_t)z[0]*12;v->function_count=z[1];v->functions=q;q+=(size_t)z[1]*20;
+ q=p+header_size;v->type_count=z[0];v->types=q;q+=(size_t)z[0]*12;v->function_count=z[1];v->functions=q;q+=(size_t)z[1]*20;
  v->block_count=z[2];v->blocks=q;q+=(size_t)z[2]*16;v->value_count=z[3];v->values=q;q+=(size_t)z[3]*16;
  v->instruction_count=z[4];v->instructions=q;q+=(size_t)z[4]*24;v->operand_count=z[5];v->operands=q;q+=(size_t)z[5]*16;
  v->strings=q;v->strings_length=z[6];q+=z[6];v->schema_minor=schema_minor;v->function_signature_count=z[7];v->parameter_type_count=z[8];if(schema_minor>=3u){v->function_signatures=q;q+=(size_t)z[7]*24u;v->parameter_type_ids=q;}if(z[6]&&!utf8(v->strings,z[6]))return OIR_STATUS_INVALID_SECTION;
  for(i=0;i<z[0];i++){const uint8_t*x=v->types+i*12;uint16_t kind=g16(x+4),width=g16(x+6);uint32_t flags=g32(x+8);if(g32(x)!=i+1||kind<1||kind>(schema_minor>=2u?8u:4u)||(flags&~OIR_MODULE_TYPE_KNOWN_FLAGS)!=0u||((kind==OIR_MODULE_TYPE_FUNCTION)?(width!=0||flags!=0):(!width))||(kind!=OIR_MODULE_TYPE_INTEGER&&(flags&OIR_MODULE_TYPE_FLAG_SIGNED)!=0u))return OIR_STATUS_INVALID_SECTION;if((kind==OIR_MODULE_TYPE_BIT&&width!=1u)||(kind==OIR_MODULE_TYPE_BYTE&&width!=8u)||((kind==OIR_MODULE_TYPE_BIT_VECTOR||kind==OIR_MODULE_TYPE_BYTE_BLOCK)&&width!=8u&&width!=16u&&width!=32u&&width!=64u&&width!=128u))return OIR_STATUS_INVALID_SECTION;}
  for(i=0;i<z[1];i++){const uint8_t*x=v->functions+i*20;uint32_t a=g32(x+4),b=g32(x+8);if(g32(x)!=i+1||!b||!range(a,b,z[6])||!utf8(v->strings+a,b)||!g32(x+12)||g32(x+12)>z[0]||g16(v->types+(size_t)(g32(x+12)-1u)*12u+4u)!=OIR_MODULE_TYPE_FUNCTION||!g32(x+16)||g32(x+16)>z[2])return OIR_STATUS_INVALID_SECTION;}
+ if(schema_minor>=3u){
+  signature_seen=(uint8_t*)calloc((size_t)z[0]+1u,1u);
+  parameter_seen=(uint8_t*)calloc(z[8]?z[8]:1u,1u);
+  if(!signature_seen||!parameter_seen){free(signature_seen);free(parameter_seen);return OIR_STATUS_OUT_OF_MEMORY;}
+  for(i=0;i<z[7];i++){const uint8_t*x=v->function_signatures+(size_t)i*24u;uint32_t ft=g32(x),rt=g32(x+4),first=g32(x+8),count=g32(x+12),cc=g32(x+16),flags=g32(x+20);if(!ft||ft>z[0]||g16(v->types+(size_t)(ft-1u)*12u+4u)!=OIR_MODULE_TYPE_FUNCTION||signature_seen[ft]||rt>z[0]||(rt&&g16(v->types+(size_t)(rt-1u)*12u+4u)==OIR_MODULE_TYPE_FUNCTION)||cc!=OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL||flags||!range(first,count,z[8])||(count==0u&&first!=0u)){free(signature_seen);free(parameter_seen);return OIR_STATUS_INVALID_SECTION;}signature_seen[ft]=1u;for(j=0;j<count;j++){uint32_t pt=g32(v->parameter_type_ids+(size_t)(first+j)*4u);if(!pt||pt>z[0]||g16(v->types+(size_t)(pt-1u)*12u+4u)==OIR_MODULE_TYPE_FUNCTION||parameter_seen[first+j]){free(signature_seen);free(parameter_seen);return OIR_STATUS_INVALID_SECTION;}parameter_seen[first+j]=1u;}}
+  for(i=0;i<z[0];i++)if(g16(v->types+(size_t)i*12u+4u)==OIR_MODULE_TYPE_FUNCTION&&!signature_seen[i+1u]){free(signature_seen);free(parameter_seen);return OIR_STATUS_INVALID_SECTION;}
+  for(i=0;i<z[8];i++)if(!parameter_seen[i]){free(signature_seen);free(parameter_seen);return OIR_STATUS_INVALID_SECTION;}
+  free(signature_seen);free(parameter_seen);signature_seen=NULL;parameter_seen=NULL;
+ }
  if(schema_minor>=3u){
   signature_seen=(uint8_t*)calloc((size_t)z[0]+1u,1u);
   parameter_seen=(uint8_t*)calloc(z[8]?z[8]:1u,1u);
@@ -52,12 +63,18 @@ GET(oir_module_get_value,OirModuleValue,values,value_count,16,out->id=DEC32(p);o
 GET(oir_module_get_instruction,OirModuleInstruction,instructions,instruction_count,24,out->id=DEC32(p);out->block_id=DEC32(p+4);out->opcode_id=DEC16(p+8);out->reserved=DEC16(p+10);out->result_value_id=DEC32(p+12);out->first_operand=DEC32(p+16);out->operand_count=DEC32(p+20))
 GET(oir_module_get_operand,OirModuleOperand,operands,operand_count,16,out->kind=DEC32(p);out->reference_id=DEC32(p+4);out->immediate=DEC64(p+8))
 #undef GET
+OirStatus oir_module_get_function_signature(const OirModuleView*v,uint32_t i,OirModuleFunctionSignature*out){const uint8_t*p;if(!v||!out||v->schema_minor<3u||i>=v->function_signature_count||!v->function_signatures)return OIR_STATUS_INVALID_ARGUMENT;p=v->function_signatures+(size_t)i*24u;out->function_type_id=DEC32(p);out->return_type_id=DEC32(p+4);out->first_parameter_type=DEC32(p+8);out->parameter_count=DEC32(p+12);out->calling_convention=DEC32(p+16);out->flags=DEC32(p+20);return OIR_STATUS_OK;}
+OirStatus oir_module_get_parameter_type_id(const OirModuleView*v,uint32_t i,uint32_t*out){if(!v||!out||v->schema_minor<3u||i>=v->parameter_type_count||!v->parameter_type_ids)return OIR_STATUS_INVALID_ARGUMENT;*out=DEC32(v->parameter_type_ids+(size_t)i*4u);return OIR_STATUS_OK;}
 OirStatus oir_module_write(uint8_t*out,size_t cap,const OirModuleInput*in,size_t*written){
- uint64_t total=36;size_t at;uint32_t i;OirModuleView check;
+ uint64_t total;size_t at;uint32_t i;uint16_t schema_minor;OirModuleView check;
  if(written)*written=0;if(!out||!in||!written)return OIR_STATUS_INVALID_ARGUMENT;
  if(in->type_count>1000000||in->function_count>1000000||in->block_count>1000000||in->value_count>1000000||in->instruction_count>1000000||in->operand_count>1000000||in->strings_length>OIR_MODULE_STRING_BYTES_MAX)return OIR_STATUS_INVALID_ARGUMENT;
  if((in->type_count&&!in->types)||(in->function_count&&!in->functions)||(in->block_count&&!in->blocks)||(in->value_count&&!in->values)||(in->instruction_count&&!in->instructions)||(in->operand_count&&!in->operands)||(in->strings_length&&!in->strings))return OIR_STATUS_INVALID_ARGUMENT;
- total+=(uint64_t)in->type_count*12+(uint64_t)in->function_count*20+(uint64_t)in->block_count*16+(uint64_t)in->value_count*16+(uint64_t)in->instruction_count*24+(uint64_t)in->operand_count*16+in->strings_length;
+ schema_minor=in->schema_minor?in->schema_minor:OIR_MODULE_SCHEMA_MINOR_LEGACY;if(schema_minor<1u||schema_minor>OIR_MODULE_SCHEMA_MINOR)return OIR_STATUS_INVALID_ARGUMENT;
+ if(schema_minor<3u&&(in->function_signature_count||in->parameter_type_count||in->function_signatures||in->parameter_type_ids))return OIR_STATUS_INVALID_ARGUMENT;
+ if(schema_minor>=3u&&((in->function_signature_count&&!in->function_signatures)||(in->parameter_type_count&&!in->parameter_type_ids)))return OIR_STATUS_INVALID_ARGUMENT;
+ total=(schema_minor>=3u?44u:36u)+(uint64_t)in->type_count*12+(uint64_t)in->function_count*20+(uint64_t)in->block_count*16+(uint64_t)in->value_count*16+(uint64_t)in->instruction_count*16+(uint64_t)in->operand_count*16+in->strings_length;
+ if(schema_minor>=3u)total+=(uint64_t)in->function_signature_count*24+(uint64_t)in->parameter_type_count*4;
  if(total>cap)return OIR_STATUS_BUFFER_TOO_SMALL;
  p16(out,OIR_MODULE_SCHEMA_MAJOR);p16(out+2,schema_minor);p32(out+4,0);p32(out+8,in->type_count);p32(out+12,in->function_count);p32(out+16,in->block_count);p32(out+20,in->value_count);p32(out+24,in->instruction_count);p32(out+28,in->operand_count);p32(out+32,in->strings_length);if(schema_minor>=3u){p32(out+36,in->function_signature_count);p32(out+40,in->parameter_type_count);}at=schema_minor>=3u?44u:36u;
  for(i=0;i<in->type_count;i++){p32(out+at,in->types[i].id);p16(out+at+4,in->types[i].kind);p16(out+at+6,in->types[i].bit_width);p32(out+at+8,in->types[i].flags);at+=12;}
@@ -67,6 +84,7 @@ OirStatus oir_module_write(uint8_t*out,size_t cap,const OirModuleInput*in,size_t
  for(i=0;i<in->instruction_count;i++){const OirModuleInstruction*x=in->instructions+i;p32(out+at,x->id);p32(out+at+4,x->block_id);p16(out+at+8,x->opcode_id);p16(out+at+10,x->reserved);p32(out+at+12,x->result_value_id);p32(out+at+16,x->first_operand);p32(out+at+20,x->operand_count);at+=24;}
  for(i=0;i<in->operand_count;i++){const OirModuleOperand*x=in->operands+i;p32(out+at,x->kind);p32(out+at+4,x->reference_id);p64(out+at+8,x->immediate);at+=16;}
  if(in->strings_length)memcpy(out+at,in->strings,in->strings_length);at+=in->strings_length;
+ if(schema_minor>=3u){for(i=0;i<in->function_signature_count;i++){const OirModuleFunctionSignature*x=in->function_signatures+i;p32(out+at,x->function_type_id);p32(out+at+4,x->return_type_id);p32(out+at+8,x->first_parameter_type);p32(out+at+12,x->parameter_count);p32(out+at+16,x->calling_convention);p32(out+at+20,x->flags);at+=24;}for(i=0;i<in->parameter_type_count;i++){p32(out+at,in->parameter_type_ids[i]);at+=4;}}
  {OirStatus s=oir_module_open(out,at,&check);if(s!=OIR_STATUS_OK)return s;}*written=at;return OIR_STATUS_OK;
 }
 #undef DEC16
