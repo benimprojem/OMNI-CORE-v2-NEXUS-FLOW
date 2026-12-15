@@ -1006,6 +1006,10 @@ static ASTNode* parse_primary(Parser* p) {
             ast_destroy((ASTNode*)node);
             return NULL;
         }
+        if (token.type == TOKEN_CHAR) {
+            node->lit_type = 3;
+            node->int_value = (long long)(unsigned char)node->string_value[0];
+        }
         return (ASTNode*)node;
     }
 
