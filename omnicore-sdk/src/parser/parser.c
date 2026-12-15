@@ -877,6 +877,91 @@ static ASTNode* parse_struct_literal(Parser* p, const Token* type_token) {
     return (ASTNode*)literal;
 }
 
+/* Decode quoted string/char source spelling into an owned byte payload.
+ * The returned buffer has a convenience NUL sentinel; out_length is authoritative. */
+static int parser_hex_digit(unsigned char c) {
+    if (c >= '0' && c <= '9') return (int)(c - '0');
+    if (c >= 'a' && c <= 'f') return (int)(c - 'a') + 10;
+    if (c >= 'A' && c <= 'F') return (int)(c - 'A') + 10;
+    return -1;
+}
+
+static int parser_utf8_valid(const unsigned char* bytes, size_t length) {
+    size_t i = 0u;
+    while (i < length) {
+        uint32_t cp;
+        unsigned char a = bytes[i++];
+        size_t need;
+        if (a <= 0x7fu) continue;
+        if (a >= 0xc2u && a <= 0xdfu) { cp = (uint32_t)(a & 0x1fu); need = 1u; }
+        else if (a >= 0xe0u && a <= 0xefu) { cp = (uint32_t)(a & 0x0fu); need = 2u; }
+        else if (a >= 0xf0u && a <= 0xf4u) { cp = (uint32_t)(a & 0x07u); need = 3u; }
+        else return 0;
+        if (need > length - i) return 0;
+        while (need--) {
+            unsigned char b = bytes[i++];
+            if ((b & 0xc0u) != 0x80u) return 0;
+            cp = (cp << 6u) | (uint32_t)(b & 0x3fu);
+        }
+        if (cp > 0x10ffffu || (cp >= 0xd800u && cp <= 0xdfffu) ||
+            (cp < 0x80u) || (cp < 0x800u && a >= 0xe0u) ||
+            (cp < 0x10000u && a >= 0xf0u)) return 0;
+    }
+    return 1;
+}
+
+static char* parser_decode_quoted_literal(
+    Parser* p, const Token* token, size_t* out_length, int is_char
+) {
+    size_t source_length, input, output = 0u;
+    char* decoded;
+    if (!p || !token || !out_length || token->length < 2 ||
+        !token->start || (token->start[0] != '"' && token->start[0] != '\'')) return NULL;
+    source_length = (size_t)token->length;
+    decoded = (char*)parser_malloc(p, source_length);
+    if (!decoded) return NULL;
+    for (input = 1u; input + 1u < source_length; ++input) {
+        unsigned char value = (unsigned char)token->start[input];
+        if (value == (unsigned char)'\\') {
+            unsigned char escape;
+            if (++input + 1u >= source_length) goto invalid;
+            escape = (unsigned char)token->start[input];
+            switch (escape) {
+                case '\\': value = '\\'; break;
+                case '\'': value = '\''; break;
+                case '"': value = '"'; break;
+                case 'n': value = '\n'; break;
+                case 'r': value = '\r'; break;
+                case 't': value = '\t'; break;
+                case '0': value = 0u; break;
+                case 'x': {
+                    int hi, lo;
+                    if (input + 2u >= source_length - 1u) goto invalid;
+                    hi = parser_hex_digit((unsigned char)token->start[input + 1u]);
+                    lo = parser_hex_digit((unsigned char)token->start[input + 2u]);
+                    if (hi < 0 || lo < 0) goto invalid;
+                    value = (unsigned char)((hi << 4) | lo);
+                    input += 2u;
+                    break;
+                }
+                default: goto invalid;
+            }
+        }
+        decoded[output++] = (char)value;
+    }
+    if (is_char && output != 1u) goto invalid;
+    if (!is_char && !parser_utf8_valid((const unsigned char*)decoded, output)) goto invalid;
+    decoded[output] = '\0';
+    *out_length = output;
+    return decoded;
+invalid:
+    /* parser_malloc allocations are context-owned and released with the parse context. */
+    error_at(p, (Token*)token, ERR_PARSER_UNEXPECTED_TOKEN,
+        is_char ? "Invalid char literal encoding or escape" :
+                  "Invalid string literal escape or UTF-8 byte sequence");
+    return NULL;
+}
+
 // Primary: Literals, Identifiers, Grouping
 static ASTNode* parse_thread_api_identifier(Parser* p, const char* name) {
     Token token = p->previous;
@@ -905,14 +990,12 @@ static ASTNode* parse_primary(Parser* p) {
         node->base.col = token.col;
         parser_stamp_node_token(p, (ASTNode*)node, &token);
         node->type = token.type;
-        node->string_length = (size_t)token.length;
-        node->string_value = (char*)parser_malloc(p, (size_t)token.length + 1u);
+        node->string_value = parser_decode_quoted_literal(
+            p, &token, &node->string_length, token.type == TOKEN_CHAR);
         if (!node->string_value) {
             ast_destroy((ASTNode*)node);
             return NULL;
         }
-        memcpy(node->string_value, token.start, (size_t)token.length);
-        node->string_value[token.length] = '\0';
         return (ASTNode*)node;
     }
 
