@@ -198,6 +198,86 @@ int main(void) {
     payload[275] = 4u;
     payload[276] = payload[277] = payload[278] = 0u;
 
+    /* Schema 1.3 validates signature flags, return types and parameter slices. */
+    {
+        OirModuleInput variant = input;
+        OirModuleView variant_view;
+        OirModuleFunctionSignature multi_signature[] = {
+            { 4u, 1u, 0u, 2u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+        };
+        uint32_t multi_parameters[] = { 2u, 3u };
+        size_t variant_written = 0u;
+
+        variant.function_signatures = multi_signature;
+        variant.function_signature_count = 1u;
+        variant.parameter_type_ids = multi_parameters;
+        variant.parameter_type_count = 2u;
+        assert(oir_module_write(legacy_payload, sizeof(legacy_payload),
+            &variant, &variant_written) == OIR_STATUS_OK);
+        assert(oir_module_open(legacy_payload, variant_written, &variant_view) == OIR_STATUS_OK);
+        assert(variant_view.parameter_type_count == 2u);
+
+        /* Unknown function flags are not silently accepted. */
+        legacy_payload[295] = 1u;
+        assert(oir_module_open(legacy_payload, variant_written, &variant_view) ==
+            OIR_STATUS_INVALID_SECTION);
+        legacy_payload[295] = 0u;
+
+        /* A FUNCTION type is not a legal return value type. */
+        legacy_payload[279] = 4u;
+        legacy_payload[280] = legacy_payload[281] = legacy_payload[282] = 0u;
+        assert(oir_module_open(legacy_payload, variant_written, &variant_view) ==
+            OIR_STATUS_INVALID_SECTION);
+        legacy_payload[279] = 1u;
+        legacy_payload[280] = legacy_payload[281] = legacy_payload[282] = 0u;
+
+        /* The parameter slice must remain within the parameter table. */
+        legacy_payload[283] = 1u;
+        legacy_payload[284] = legacy_payload[285] = legacy_payload[286] = 0u;
+        assert(oir_module_open(legacy_payload, variant_written, &variant_view) ==
+            OIR_STATUS_INVALID_SECTION);
+        legacy_payload[283] = 0u;
+        legacy_payload[284] = legacy_payload[285] = legacy_payload[286] = 0u;
+        legacy_payload[287] = 3u;
+        legacy_payload[288] = legacy_payload[289] = legacy_payload[290] = 0u;
+        assert(oir_module_open(legacy_payload, variant_written, &variant_view) ==
+            OIR_STATUS_INVALID_SECTION);
+
+        /* An extra parameter-table entry must not be left unreferenced. */
+        variant.function_signatures = signatures;
+        variant.function_signature_count = 1u;
+        variant.parameter_type_ids = multi_parameters;
+        variant.parameter_type_count = 2u;
+        assert(oir_module_write(legacy_payload, sizeof(legacy_payload),
+            &variant, &variant_written) == OIR_STATUS_INVALID_SECTION);
+    }
+
+    /* Multiple signatures may use disjoint slices; overlapping slices fail. */
+    {
+        OirModuleType extended_types[9];
+        OirModuleFunctionSignature two_signatures[2] = {
+            { 4u, 1u, 0u, 1u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u },
+            { 9u, 1u, 1u, 1u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+        };
+        uint32_t two_parameters[] = { 2u, 3u };
+        OirModuleInput variant = input;
+        size_t variant_written = 0u;
+        memcpy(extended_types, types, sizeof(types));
+        extended_types[8] = (OirModuleType){ 9u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u };
+        variant.types = extended_types;
+        variant.type_count = 9u;
+        variant.function_signatures = two_signatures;
+        variant.function_signature_count = 2u;
+        variant.parameter_type_ids = two_parameters;
+        variant.parameter_type_count = 2u;
+        assert(oir_module_write(legacy_payload, sizeof(legacy_payload),
+            &variant, &variant_written) == OIR_STATUS_OK);
+
+        two_signatures[1].first_parameter_type = 0u;
+        assert(oir_module_write(legacy_payload, sizeof(legacy_payload),
+            &variant, &variant_written) == OIR_STATUS_INVALID_SECTION);
+    }
+
     /* Unknown type flags are rejected rather than silently reinterpreted. */
     payload[53] = 0x80u;
     assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
