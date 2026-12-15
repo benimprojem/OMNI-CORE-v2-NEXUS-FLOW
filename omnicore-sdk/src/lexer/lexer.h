@@ -164,7 +164,10 @@ typedef enum {
     TOKEN_BIT_SHR,         // >>> logical right shift
 
     /* AST-only unary operator marker; source spelling is '&mut value'. */
-    TOKEN_BORROW_MUT
+    TOKEN_BORROW_MUT,
+
+    /* Rune literals are appended to preserve all existing token ordinals. */
+    TOKEN_RUNE
 
 } OmniTokenType;
 
