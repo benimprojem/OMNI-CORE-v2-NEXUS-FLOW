@@ -91,7 +91,7 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     header.container_minor = OIR_CONTAINER_MINOR;
     header.artifact_kind = OIR_KIND_MODULE;
     header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
-    header.payload_schema_minor = test_variant == 2 ? 1u : OIR_MODULE_SCHEMA_MINOR;
+    header.payload_schema_minor = test_variant == 2 ? 1u : OIR_MODULE_SCHEMA_MINOR_LEGACY;
     header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
     header.validity = OIR_VALIDITY_VALID;
     header.job_id = 501u;
@@ -456,7 +456,7 @@ static int build_cfg_module_artifact(uint8_t** out, size_t* out_length, int vari
     header.container_minor = OIR_CONTAINER_MINOR;
     header.artifact_kind = OIR_KIND_MODULE;
     header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
-    header.payload_schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    header.payload_schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
     header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
     header.validity = OIR_VALIDITY_VALID;
     header.job_id = 502u + (uint32_t)variant;
@@ -537,7 +537,7 @@ int main(int argc, char** argv) {
     free(input_snapshot); input_snapshot = NULL;
     assert(artifact.header.artifact_kind == OIR_KIND_MODULE);
     assert(artifact.header.payload_schema_major == OIR_MODULE_SCHEMA_MAJOR);
-    assert(artifact.header.payload_schema_minor == OIR_MODULE_SCHEMA_MINOR);
+    assert(artifact.header.payload_schema_minor == OIR_MODULE_SCHEMA_MINOR_LEGACY);
     assert(artifact.header.producer_stage_id == OCC_STAGE_OIR_VERIFY);
     assert(artifact.header.validity == OIR_VALIDITY_VALID);
     assert(artifact.header.job_id == 501u);
