@@ -81,7 +81,7 @@ Bu bölüm, önceki çalışmalarda ertelenmiş ve OIR'ın daha ileri özellikle
 - [ ] C API sınırlarında UTF-8 buffer + explicit length sözleşmesini; NUL-terminated yardımcıların kısıtlarını belgele.
 - [ ] ASCII, Türkçe çok-byte karakterler, bozuk UTF-8, escape, embedded NUL, kesilmiş sequence, sınır ve round-trip testlerini ekle.
 
-**Mevcut kod bulgusu (uygulama işi açık):** Lexer `TOKEN_STRING` ve `TOKEN_CHAR` tokenlarını ayırır. İlk `char` adımında tek-byte sınırı, ASCII dışı UTF-8 literal reddi, bilinen escape listesi ve tam iki haneli `\\xHH` kontrolü eklendi; bu adım için regresyon testleri yazıldı. `rune` Semantic primitive type kaydı ve function-parameter test fixture'ı eklendi. Ancak Parser hâlâ literal'ın ham kaynak aralığını (tırnaklar dahil) AST string alanına kopyalar. Decoded byte/scalar payload, explicit AST byte length, UTF-8 validation ve rune literal decoding henüz tamamlanmamıştır.
+**Mevcut kod bulgusu (uygulama işi açık):** Lexer `TOKEN_STRING` ve `TOKEN_CHAR` tokenlarını ayırır. İlk `char` adımında tek-byte sınırı, ASCII dışı UTF-8 literal reddi, bilinen escape listesi ve tam iki haneli `\\xHH` kontrolü eklendi. `rune` Semantic primitive type kaydı ve function-parameter test fixture'ı eklendi. ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bunları serialize eder ve v1–v8 akışları legacy biçimde okumayı sürdürür. Parser şimdilik ham literal yazımının byte uzunluğunu saklar; decoded byte/scalar payload, UTF-8 validation, embedded-NUL taşıma ve rune literal decoding sonraki işlerdir.
 
 ### 3.2 Ownership, move/copy ve yaşam süresi
 
