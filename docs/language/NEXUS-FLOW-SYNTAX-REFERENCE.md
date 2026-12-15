@@ -448,6 +448,20 @@ v:sonuc = topla(a:10, b:20);
 - Karakter literalinde ters eğik çizgi, sonraki karakteri kaçışlı karakter olarak tüketir. Eksik literal veya EOF ile biten kaçış Lexer hatasıdır.
 - Parser, string/char literal'larını decoded byte payload ve explicit byte length olarak aktarır; rune literal'ı scalar değeriyle AST'ye aktarılır. String/char escape kümesi `\\`, `\'`, `\"`, `\n`, `\r`, `\t`, `\0` ve tam iki haneli `\xHH` biçimleridir. String ve rune ayrıca `\u{H...}` (1–6 hex digit) kabul eder; Unicode scalar UTF-8'e kodlanır. Bilinmeyen/bozuk escape, surrogate ve U+10FFFF üzeri değer reddedilir. Char tam bir decoded byte olmalıdır.
 
+**String byte indexing ve iteration:**
+
+```nxf
+v:text!str = "Türkçe 🌍";
+v:first_byte!byte = text[0];
+loop(v:item!byte in text) {
+    # item UTF-8 byte değeridir; rune değildir.
+}
+```
+
+- `len(text)` UTF-8 byte sayısını döndürür. `text[index]` sıfır tabanlı byte offset kullanır ve `byte` verir.
+- `loop(item in text)` byte byte ilerler; çok byte'lı UTF-8 karakter birden fazla iterasyon üretir.
+- Rune/code point ve grapheme iteration bu core byte işlemlerinden ayrıdır; explicit String API tasarımına bırakılmıştır. String slicing için henüz normatif dönüş tipi/UTF-8 sınır kuralı yoktur.
+
 **Char / Rune açık dönüşümleri:**
 
 ```nxf
