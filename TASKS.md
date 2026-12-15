@@ -14,11 +14,12 @@
 - [x] CI run 49544495165: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind başarılı.
 - [x] CALL 1.3 test kapanışı ve OIR signature doküman eşitlemesi tamamlandı. Parametre SSA origin ve CALL lowering hâlâ kapsam dışıdır.
 - [x] Dil kararı: `str` UTF-8 byte sequence; `char` tek byte (0–255); `rune` Unicode scalar value (surrogate aralığı hariç).
-- [ ] String/Char/Rune kalan işleri: rune literal syntax/decode, source-wide UTF-8 policy, Unicode escapes, index/iteration semantics and external API boundaries.
+- [ ] String/Char/Rune kalan işleri: rune literal syntax/decode, kaynak genelinde UTF-8 doğrulaması, Unicode escapes, Semantic char conversion/range, indexing/iteration ve external API boundaries.
 - [x] ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bu alanları serialize/deserialize ediyor, v1–v8 eski akışlar okunmaya devam ediyor.
-- [x] Parser mevcut literal kaynak byte uzunluğunu AST'ye yazıyor; string/char/empty literal ve AST round-trip testi eklendi.
-- [ ] AST byte length şu anda ham literal yazımının uzunluğudur; sonraki adımda decoded payload uzunluğuna geçirilecek. Rune literal decode henüz yok.
-- [ ] AST v9, legacy v1–v8 ve yeni parser testlerinin CI run `49555256688` sonucunu bekle; Ubuntu, Windows ve ASan/UBSan başarılı; macOS ve Valgrind sürüyor.
+- [x] Parser string/char escape decoding yapıyor; AST decoded byte payload ve explicit `string_length` saklıyor. Empty string, `\\n`, `\\x00`, embedded NUL ve AST v9 round-trip testleri eklendi.
+- [x] `char` literal'ı `lit_type=3` ve unsigned `int_value` ile 0–255 byte değerini taşıyor; `\\xFF` → 255 sınır testi eklendi.
+- [x] AST v9 CI run `49555256688`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind başarılı.
+- [x] Decoded string/char CI run `49562275661`: Ubuntu, Windows, ASan/UBSan ve Valgrind başarılı; macOS işi son kontrolde queued idi, nihai durum ayrıca kontrol edilecek.
 - [x] Lexer ilk adımı: `char` literal'ı için tek byte sınırı, bilinmeyen escape reddi ve `\\xHH` iki haneli byte escape biçimi eklendi; ASCII dışı UTF-8 literal doğrudan `char` olarak reddediliyor.
 - [x] Char Lexer değişikliği Windows/Ubuntu/macOS, ASan/UBSan ve Valgrind CI doğrulamasından geçti (run `49547076698`).
 - [x] Semantic tür çözümleyicisine `rune` primitive kaydı eklendi; rune function-parameter type kabulü için regresyon testi eklendi.
