@@ -1,6 +1,6 @@
 # OIR_MODULE — Lowered Intermediate Representation
 
-**Status:** Opcode registry 1.2, OIR_MODULE payload codec 1.2, independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. OCC runs the verifier after lowering and before Codegen. The lowerer emits a bounded scalar subset with straight-line SSA and restricted return-only `if` CFG. Full function signatures, source maps, conversions, calls, multi-function lowering, general control-flow lowering and complete memory semantics remain future work.  
+**Status:** Opcode registry 1.2; OIR_MODULE codec supports schema 1.1, 1.2 and 1.3; independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. OCC runs the verifier after lowering and before Codegen. The lowerer emits a bounded scalar subset with straight-line SSA and restricted return-only `if` CFG. Schema 1.3 function-signature and parameter-type tables are implemented and structurally validated by the codec. CALL semantic verification, parameter SSA origins, source maps, conversions, multi-function lowering, general control-flow lowering and complete memory semantics remain future work.  
 **Artifact kind:** `OIR_KIND_MODULE` (stable kind ID 5)  
 **Producer:** IR lowering stage  
 **Input:** one validated `OIR_KIND_SEMANTIC_AST` artifact  
@@ -29,7 +29,7 @@ verified OIR_MODULE
 TARGET_IR or ASSEMBLY
 ```
 
-The new lowering stage exists as an independent shared module: it consumes `SEMANTIC_AST` and emits an OIR container carrying an `OIR_MODULE` 1.2 payload. The OCC CLI invokes it after Semantic DLL, passes its output through the independent OIR Verifier DLL, and gives only the verifier-produced artifact to the new Codegen DLL. The tested source subset includes nested `if` / `elsif` / `els` return branches, lowered into explicit multi-block CFG. `parser_save_ir()` / `ast_serialize()` remains only as a temporary compatibility path for the legacy AST-based `codegen_run` bridge; that native-layout AST serializer is not an `OIR_MODULE`. The new stage chain is integrated, while parity between the new and legacy Codegen outputs is still pending.
+The new lowering stage exists as an independent shared module: it consumes `SEMANTIC_AST` and emits an OIR container carrying an `OIR_MODULE` 1.2 payload until lowering emits schema 1.3 signatures. The OCC CLI invokes it after Semantic DLL, passes its output through the independent OIR Verifier DLL, and gives only the verifier-produced artifact to the new Codegen DLL. The tested source subset includes nested `if` / `elsif` / `els` return branches, lowered into explicit multi-block CFG. `parser_save_ir()` / `ast_serialize()` remains only as a temporary compatibility path for the legacy AST-based `codegen_run` bridge; that native-layout AST serializer is not an `OIR_MODULE`. The new stage chain is integrated, while parity between the new and legacy Codegen outputs is still pending.
 
 ## Current lowering support
 
