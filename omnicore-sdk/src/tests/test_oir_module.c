@@ -191,8 +191,18 @@ int main(void) {
     }
 
     /* New type kinds are not legal under the old 1.1 schema minor. */
-    payload[2] = 1u;
-    payload[3] = 0u;
-    assert(oir_module_open(payload, written, &view) == OIR_STATUS_INVALID_SECTION);
+    {
+        OirModuleInput schema11_input = input;
+        schema11_input.schema_minor = 2u;
+        schema11_input.function_signatures = NULL;
+        schema11_input.function_signature_count = 0u;
+        schema11_input.parameter_type_ids = NULL;
+        schema11_input.parameter_type_count = 0u;
+        assert(oir_module_write(legacy_payload, sizeof(legacy_payload),
+            &schema11_input, &legacy_written) == OIR_STATUS_OK);
+        legacy_payload[2] = 1u;
+        legacy_payload[3] = 0u;
+        assert(oir_module_open(legacy_payload, legacy_written, &view) == OIR_STATUS_INVALID_SECTION);
+    }
     return 0;
 }
