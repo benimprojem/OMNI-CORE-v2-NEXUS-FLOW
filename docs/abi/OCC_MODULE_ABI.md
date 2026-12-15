@@ -268,3 +268,16 @@ The module writes the OIR_MODULE payload into a temporary per-call buffer, wraps
 CTest `semantic_ast_local_ssa_lowering` now loads the real DLL through `occ_module_loader`, forces the output-buffer retry from a 64-byte initial buffer, validates the OIR_MODULE envelope and payload for the supported scalar fixtures, and verifies malformed input is rejected. CI run `41365084763` passed on Windows, Ubuntu and macOS; Ubuntu ASan/UBSan and Valgrind passed.
 
 **Integration boundary:** the module is independently built and tested, but `main.c` does not yet invoke it. OCC still materializes the parser AST for the legacy Codegen entry point. The next task is the host-side SEMANTIC_AST → lowering DLL → OIR_MODULE handoff; Codegen migration follows separately.
+
+## 14. AST string-view C API boundary
+
+The AST C API exposes `ASTStringView` through `ast_literal_string_view()`. This is a read-only, borrowed view over an AST-owned string literal payload; it is not an owning handle and does not transfer allocation responsibility.
+
+- The returned pointer and byte length are valid only while the owning AST remains alive.
+- The caller must not free or retain the pointer beyond the AST lifetime.
+- A caller that needs persistence must allocate its own buffer and copy exactly `length` bytes. The copied buffer is then caller-owned and must be released by that caller using its own allocator.
+- The view is pointer-plus-length, not NUL-terminated-string semantics. Embedded NUL bytes are preserved and included in `length`.
+- A failed call returns zero and clears the output view when an output pointer is supplied.
+- This API does not alter the stage-module ABI ownership rules: OIR artifact input/output spans remain invocation-scoped borrowed memory.
+
+The parser regression verifies that caller source storage can be changed after `parser_init_source()`, that the AST view retains the decoded embedded-NUL payload, that invalid arguments are rejected, and that an explicit caller-owned copy remains valid after `parser_destroy()`. CI verification is pending.
