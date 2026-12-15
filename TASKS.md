@@ -18,7 +18,9 @@
 - [x] Source-wide UTF-8 CI run `49590637988`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind başarılı.
 - [x] Lexer/Parser rune literal (`r'…'`) ve string/rune `\\u{...}` scalar escape desteği eklendi; AST v9 mevcut `rune_value` alanını kullanır, Semantic scalar/payload invariant'ını doğrular.
 - [ ] Rune literal, Unicode escape sınırları, bozuk escape ve AST round-trip regresyonlarının yeni CI doğrulamasını tamamla.
-- [ ] String/Char/Rune kalan işleri: char/rune conversion/range, indexing/iteration ve external API boundaries.
+- [x] `cast(value, type)` için açık char/rune ↔ integer dönüşümleri ve compile-time aralık kontrolleri eklendi; örtük dönüşüm ve arithmetic promotion kapalı.
+- [ ] Scalar cast testlerini tüm CI işlerinde doğrula; runtime-known range check'in OIR fault contract'ını belirle.
+- [ ] String/Char/Rune kalan işleri: indexing/iteration ve external API boundaries.
 - [x] Semantic AST tüketiminde parser üretimli `char` literal invariants kontrolü: explicit length=1, unsigned value 0–255 ve payload byte eşitliği.
 - [x] ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bu alanları serialize/deserialize ediyor, v1–v8 eski akışlar okunmaya devam ediyor.
 - [x] Parser string/char escape decoding yapıyor; AST decoded byte payload ve explicit `string_length` saklıyor. Empty string, `\\n`, `\\x00`, embedded NUL ve AST v9 round-trip testleri eklendi.
