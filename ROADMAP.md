@@ -1,235 +1,211 @@
-# OmniCore SDK — Geliştirme Yol Haritası
-
-**Yön:** C-only compiler workspace  
-**Belge türü:** Canlı plan; her fazın çıkışı testlerle doğrulandıkça güncellenecek.
-
-## Hedef
-
-NexusFlow'u Windows, Linux ve macOS üzerinde çalıştırabilen; bu sistemler için farklı işlemci mimarilerini ve isteğe bağlı CPU yeteneklerini hedefleyebilen taşınabilir bir derleyici zinciri oluşturmak.
-
-## Şu an neredeyiz?
-
-- **C hattı:** C11 tabanlı frontend (lexer/parser/AST/semantic), OCC CLI ve ayrı yüklenebilir codegen modülü mevcut. AST deserializer güvenlik kontrolleri, tüm AST tag'leri ve her düğüm ailesinin serialized alanları için byte-equality round-trip matrisi, AST_EXTERN_DECL/AST_LITERAL regresyonları ve yazma hata yayılımı eklendi. Sanitizer doğrulaması sırada.
-- **Ara temsil:** C AST serialization mevcut; kanonik, sürümlenmiş OIR sözleşmesi henüz tamamlanmadı.
-- **Build/test:** CMake tabanlı C build'i, Windows/Linux/macOS CI matrisi ve CTest hattı mevcut. Son CI koşusunda Windows, Ubuntu ve macOS üzerinde 10/10 CTest başarılı; target parser doğrulaması da bu kapsama dahil.
-- **Backend:** Target descriptor parser mevcut tanımları doğrulayabiliyor; gerçek C backend şu an yalnızca x86-64/64-bit/little-endian/bare-metal/raw profili destekliyor. Diğer tanımların okunabilmesi codegen desteği anlamına gelmiyor.
-- **Dil doğruluğu:** Dokümanlardaki tüm özelliklerin C uygulamasında desteklendiğini gösteren kapsamlı test matrisi henüz yok.
-
-Proje şu an **prototip / entegrasyon aşamasında**. Yüzde tamamlanma yerine modül bazlı doğrulama kullanılacak.
-
-## Öncelik sırası
-
-~~~text
-0. Kaynak envanteri ve tekrarlanabilir build
-1. C frontend: lexer + parser + AST
-2. Semantik: type / scope / ownership / control-flow
-3. Kanonik OIR v1: writer + reader + doğrulama
-4. Optimizer altyapısı
-5. Backend sözleşmesi ve ARM64
-6. x86-64 backend (Windows ABI ve test ortamı)
-7. Linker / paketleme / SDK dağıtımı
-8. IDE, runtime, debugger ve ileride tanımlanabilecek özel işlemci backend'leri
-~~~
-
-## Faz 0 — Envanter ve tekrarlanabilir build
-
-**Öncelik:** P0
-
-- [ ] C kaynak dosyalarının tam bağımlılık ve include envanterini çıkar.
-- [x] CMake içinde frontend statik kütüphanesi, codegen shared library ve OCC executable hedeflerini ayır.
-- [x] CMake'in Debug/Release yapılandırmalarını desteklemesi; mevcut sarmalayıcıların Release build kullanması.
-- [x] Windows ve Unix build sarmalayıcılarında alt işlem hata kodlarını kontrol et.
-- [ ] Kaynak, test girdisi, test çıktısı ve binary dosyalarını fiziksel olarak ayır.
-- [x] Temiz checkout build/test akışını Windows, Ubuntu ve macOS CI üzerinde doğrula (10/10 CTest başarılı).
-- [ ] Build ve derleyici sürümünü tanı çıktısına ekle.
-
-**Çıkış ölçütü:** Temiz checkout'tan tekrarlanabilir build; hata durumunda sıfır olmayan çıkış kodu.
-
-## Faz 1 — C frontend'i sabitle
-
-**Öncelik:** P0
-
-- [ ] Token envanterini nfsyntax.md ve lexer ile karşılaştır.
-- [ ] The 15 Keys ve bileşik operatörler için çakışma/öncelik testleri yaz.
-- [ ] String, escape, sayı, yorum, Unicode ve satır/sütun konumlarını test et.
-- [ ] AST düğüm türlerini ve sahiplik/free kurallarını belgeleyip uygula.
-- [ ] Parser hata toparlama ve diagnostic konumlarını test et.
-- [ ] Her syntax özelliği için geçerli ve geçersiz örnekler ekle.
-
-**Çıkış ölçütü:** Tanımlı syntax kapsamı için otomatik testlerin geçmesi; AST'nin deterministik üretilmesi ve çökme/sızıntı olmaması.
-
-## Faz 2 — Semantik analiz
-
-**Öncelik:** P0
-
-- [ ] Scope ve symbol table yaşam döngüsünü netleştir.
-- [ ] Tip sistemi, numeric promotion ve dönüşüm kurallarını tek tabloda tanımla.
-- [ ] Handler/masa sahipliği, transfer ve erişim kurallarını formelleştir.
-- [ ] ->, >>, <-, _> ve benzeri operatörlerin AST/semantik anlamlarını ayır.
-- [ ] Kontrol akışı, return ve erişilemeyen kod analizini ekle.
-- [ ] Hata ve uyarıları tek diagnostic API üzerinden üret.
-
-**Çıkış ölçütü:** Pozitif/negatif semantik testleri; hatalı programların codegen'e geçmemesi.
-
-## Çapraz aşama işi — Metin ve karakter kodlama sözleşmesi (ertelendi)
-
-**Durum:** Planlandı; SEM-008/SEM-009 veya mevcut Semantic sırası kesilmeyecek. Bu iş, mevcut AST/Semantic görevleri kapatıldıktan sonra ve OIR/Verifier veri sözleşmesi kesinleştirilmeden önce ele alınacak.
-
-- [ ] Nexus Flow kaynak metni ve tüm string literal değerleri için UTF-8 kodlama sözleşmesini tanımla; lexer, parser, AST, artifact/serialization ve runtime sınırlarında aynı byte-level sözleşmeyi koru.
-- [ ] UTF-8 geçerlilik politikası belirle: geçersiz byte dizileri, NUL, BOM, escape dizileri, byte uzunluğu ve Unicode code point sayımı.
-- [ ] `char` tipinin tek byte mı (0–255) yoksa Unicode code point mi temsil edeceğine karar ver; `str` ile karıştırma. Gerekirse byte-char ile Unicode scalar/rune tiplerini ayır.
-- [ ] String indeksleme, dilimleme, iterasyon ve uzunluk API'lerinin byte/code point/grapheme semantiğini açıkça tanımla.
-- [ ] C API sınırlarında UTF-8 buffer + açık byte length kullanımını ve NUL-terminated yardımcı API'lerin sınırlarını belgele.
-- [ ] ASCII uyumluluğu, çok byte'lı Türkçe/diğer Unicode karakterler, bozuk UTF-8, sınır kesilmesi, round-trip ve OOM testlerini ekle.
-
-**İlke:** `str` için UTF-8 hedeflenir. `char` semantiği test ve dil sözleşmesi kararı verilene kadar kesinleştirilmez; ASCII varsayımı sessizce Unicode karakter semantiği gibi sunulmaz.
-
----
-
-## Faz 3 — Kanonik OIR v1
-
-**Öncelik:** P0
-
-- [ ] OIR v1 format belgesini onayla.
-- [ ] AST serialization ile OIR'ı ayrı isimlendir ve ayrı API'ler kullan.
-- [ ] C OIR writer/reader geliştir.
-- [ ] Header, offset, length, count, alignment ve integer overflow kontrolleri ekle.
-- [ ] Truncated, bozuk, bilinmeyen opcode ve sürüm testleri yaz.
-- [ ] Source map ve debug/release farkını tanımla.
-
-**Çıkış ölçütü:** Writer-reader round-trip ve bozuk dosya testleri; OIR sürüm uyumluluğu açıkça tanımlı.
-
-## Faz 3.5 — AST / Semantic AST / OIR tamamlanması (Codegen kapısı)
-
-**Öncelik:** P0 — Codegen kapsamından önce zorunlu
-
-AST, semantic ve lowering/OIR eksikleri tamamlanmadan backend geliştirmesi genişletilmeyecek. Bu faz; node/field/ownership sözleşmesini, semantic type/scope/function/control-flow kurallarını, AST → OIR kapsamını, opcode semantics ve Verifier test matrisini kapatır.
-
-Ayrıntılı görev ve çıkış ölçütleri: [AST_OIR_COMPLETION_PLAN.md](AST_OIR_COMPLETION_PLAN.md).
-
-**Çıkış ölçütü:** AST/semantic/lowering coverage matrisi tamam; desteklenmeyen özellikler fail-closed; OIR Verifier bütün invariantları kontrol ediyor; invalid ara ürün Codegen'e ulaşmıyor; desteklenen örnekler uçtan uca testli.
-
-## Faz 4 — Optimizer
-
-**Öncelik:** P1
-
-- [ ] OIR doğrulayıcı ve pass altyapısı.
-- [ ] Constant folding.
-- [ ] Dead code elimination.
-- [ ] Basit common subexpression elimination.
-- [ ] Her pass için önce/sonra eşdeğerlik testleri.
-- [ ] Ownership ve side-effect kurallarını ihlal etmeme.
-
-## Faz 5 — Target modeli ve backend sözleşmesi
-
-**Öncelik:** P1
-
-- [ ] Target tanımını mimari, ABI, object format ve özellikler olarak ayrıştır.
-- [ ] Target tanımını OS, ABI, CPU architecture, CPU model/features, object format ve toolchain alanlarına ayır.
-- [ ] Windows, Linux ve macOS hedeflerinin platform/ABI farklarını tanımla.
-- [ ] Genel CPU mimarisi hedefi ile belirli CPU modeli hedefini ayır.
-- [ ] CPU feature seçimini (ör. SIMD/vektör uzantıları) backend capability kontrolüne bağla.
-- [ ] Varsayılan hedefi host OS + host architecture olarak belirle; cross-compile seçeneğini açık tut.
-- [ ] İlk backend hedefini ve desteklenen OIR alt kümesini testlerle seç.
-- [ ] Desteklenmeyen OS/ABI/CPU feature kombinasyonlarında açık hata üret.
-
-**Çıkış ölçütü:** Target çözümleme tablosu ve en az bir host hedefinde küçük programların derlenip çalıştırılması. Diğer platformlar ancak kendi CI/test kanıtlarıyla desteklenmiş sayılır.
-
-## Faz 6 — Platform/CPU backend'leri
-
-**Öncelik:** P1
-
-- [ ] x86-64 Windows (Microsoft x64 ABI) backend'i.
-- [ ] x86-64 Linux (System V ABI) backend'i.
-- [ ] x86-64 macOS (Mach-O ve platform ABI) backend'i.
-- [ ] AArch64/ARM64 için Windows, Linux ve macOS ABI profilleri.
-- [ ] Register allocation, spill ve CPU feature seçimi.
-- [ ] Her platform için object format, assembler/linker ve debug symbol entegrasyonu.
-- [ ] Tüm backend'ler için ortak codegen test sözleşmesi.
-
-## Faz 7 — SDK paketleme ve araçlar
-
-**Öncelik:** P2
-
-- [ ] occ CLI argüman ayrıştırma ve config okuma.
-- [ ] .ocf ve .nxr dosyalarının resmi grameri.
-- [ ] Bağımlılık çözümleme ve dpslib entegrasyonu.
-- [ ] Runtime/stdlib sınırları.
-- [ ] Kurulum, örnek proje ve temizleme komutları.
-- [ ] CI üzerinde test/build.
-
-## Faz 8 — IDE, debugger ve isteğe bağlı özel işlemci hedefleri
-
-**Öncelik:** P2/P3
-
-- [ ] IDE'nin compiler API'sine bağlanması.
-- [ ] Debugger, source map ve OIR inceleyici.
-- [ ] Runtime/threading doğrulaması.
-- [ ] Özel işlemci hedefi tanımlanırsa target descriptor ve backend eklentisi.
-- [ ] FPGA/simulator test yolu, yalnızca somut bir işlemci hedefi olduğunda.
-
-## Sıradaki işler
-
-1. Valgrind çalıştırma altyapısı ekle; GCC ASan/UBSan CI artık 10/10 testle başarılı. İlk sanitizer koşusunda bulunan semantic scope slot type_name sızıntısı ortak destroy_slot() ile giderildi.
-2. Lexer/parser/semantic için ayrı, küçük ve izole test kümeleri kur.
-3. C AST serialization ile kanonik OIR v1 sözleşmesinin sınırlarını netleştir ve C writer/reader tasarımını tamamla.
-
-## İlerleme raporu formatı
-
-Her faz için şu alanlar tutulacak:
-
-- **Durum:** Planlandı / Devam ediyor / Kodlandı / Test edildi / Tamamlandı
-- **Kanıt:** Build logu, test adı veya örnek çıktı
-- **Bilinen sınırlamalar:** Henüz desteklenmeyen özellikler
-- **Sonraki adım:** Tek ve ölçülebilir iş
-
-Kod yazılmış olması tek başına "Tamamlandı" sayılmayacaktır.
-
-
-## Target çözümleme ilkesi
-
-Derleme hedefi tek bir "CPU adı" değildir. En az şu bileşenlerden oluşur:
-
-- **OS:** windows / linux / macos
-- **Architecture:** x86_64 / aarch64 ve ileride eklenebilecek mimariler
-- **ABI:** platform çağrı kuralı ve binary arayüzü
-- **CPU model:** isteğe bağlı, belirli işlemci ailesi/modeli
-- **Features:** isteğe bağlı SIMD, vektör ve diğer ISA yetenekleri
-- **Object format/toolchain:** PE/COFF, ELF, Mach-O ve assembler/linker seçimi
-
-Hedef verilmezse host OS + host architecture algılanır. Kullanıcı genel mimari hedefi seçip CPU özelliklerini ayrıca belirtebilir. Belirli CPU modeli seçimi, uyumlu feature kümesini ve backend'in gerçekten desteklediği komutları sınırlandırır. Bir target dosyasının bulunması tek başına codegen desteği anlamına gelmez.
-
-**Not:** Derleyicinin üzerinde çalıştığı host ile üretilen programın target'ı farklı olabilir. Varsayılan host hedefi yalnızca kullanıcı target belirtmediğinde kullanılır; açık target seçimi host varsayımını geçersiz kılar.
-
-
-## Yeni mimari yön — modüler pipeline
-
-**Karar:** Her derleme aşaması bağımsız bir shared library modülü olacak; OCC yalnızca pipeline orkestrasyonu, modül yükleme, artifact aktarımı ve raporlama görevlerini üstlenecek. Ayrıntılı sözleşme: [COMPILER_PIPELINE.md](COMPILER_PIPELINE.md).
-
-### Aşamalar
-1. Lexer
-2. Parser
-3. Semantic analyzer
-4. IR lowering ve OIR validation
-5. Bağımsız optimizer pass modülleri
-6. Target çözümleme ve backend capability doğrulama
-7. Backend/codegen
-8. Assembler
-9. Linker/packager
-
-### Geliştirme sırası
-- [ ] Ortak diagnostic modeli ve derleme başına context.
-- [ ] Artifact türü/sürümü/geçerlilik/ownership sözleşmesi.
-- [ ] Sürümlenmiş C module ABI ve platform bağımsız DLL/SO/dylib loader.
-- [ ] Mevcut codegen modülünü ortak ABI'ye taşı.
-- [ ] Lexer, parser ve semantic analyzer'ı ayrı shared library'lere ayır.
-- [ ] Pipeline orkestratörü, stop-after ve checkpoint çıktıları.
-- [ ] Hata toparlama, kısmi artifact ve final-output gate.
-- [ ] Çoklu derleme işi, kuyruk/back-pressure ve paralellik izolasyonu.
-- [ ] IR/optimizer/target/assembler/linker modüllerini ayır.
-
-### Diagnostic / çıktı kuralı
-Hatalar ve uyarılar aşama çalışmasını mümkün olduğunca durdurmaz; bağımsız kontroller sürdürülür ve rapor en sonda toplu sunulur. Varsayılan katı çıktı kapısı, en az bir hata veya uyarı varsa final artifact yayımlamaz. İstenen ara çıktılar diagnostic ve geçerlilik metadata'sıyla alınabilir. Modül yükleme/ABI/çalışma zamanı gibi altyapı arızalarında güvenli biçimde çalışamayacak bağımlı aşamalar atlanır.
-
-### Durum sınırı
-Bu mimari kabul edilmiştir ve belgelendirilmiştir; henüz uygulanmış değildir. Mevcut C hattında yalnızca codegen ayrı shared library'dir; lexer/parser/semantic birleşik frontend yapısındadır. Genel stop-after/checkpoint ve multi-job scheduler henüz yoktur.
+# OCC — Geliştirme Yol Haritası
+
+**Proje:** OMNI CORE Compiler (OCC) / NEXUS Flow  
+**Uygulama dili:** C11 (C-only)  
+**Aktif geliştirme dalı:** `refactor/c-core-roadmap`  
+**Yayın dalı:** `main` — bu çalışma sırasında değiştirilmez.  
+**Belge türü:** Güncel, kanıta dayalı geliştirme planı  
+**Son güncelleme:** 15 Aralık 2026
+
+> Temel kural: Bir özelliğin syntax referansında, AST'de veya kaynak kodda bulunması tek başına tamamlandığı anlamına gelmez. Tamamlanma için modül sorumluluğu, pozitif/negatif testler, platform CI ve ilgili belge uyumu gerekir.
+
+## 1. Hedef mimari ve sıra
+
+OCC, NEXUS Flow kaynak kodunu hedef mimariden bağımsız bir ara temsile ve daha sonra hedef makine koduna dönüştüren modüler C derleyicisidir.
+
+```text
+NEXUS Flow
+    |
+Lexer / Parser
+    |
+AST
+    |
+Semantic
+    |
+OIR Lowering
+    |
+Independent OIR Verifier
+    |
+[Optional OIR Optimizer -> Independent OIR Verifier]
+    |
+Codegen backend
+    |
+Assembler / Linker / Artifact
+```
+
+Zorunlu geliştirme sırası:
+
+1. AST ve syntax sözleşmesi
+2. Semantic analiz ve dilin veri/ownership kuralları
+3. OIR öncesi dil ve veri modeli kapanış kapısı
+4. OIR formatı, lowering ve bağımsız Verifier
+5. Modüller arası entegrasyon ve uçtan uca doğrulama
+6. Codegen backend'leri
+
+AST ve Semantic için temel altyapı oluşturulmuştur. Ancak daha önce ertelenmiş dil/veri modeli kararları kapanmadan OIR'ın yeni kapsamı (özellikle parametreli fonksiyonlar, aggregate ve bellek işlemleri) genişletilmeyecektir. Mevcut OIR/Verifier çalışmaları korunur; OIR'ın tamamlandığı varsayılmaz.
+
+## 2. Güncel durum özeti
+
+| Alan | Durum | Gerçek kapsam / sınır |
+|---|---|---|
+| C build ve CI | Doğrulanmış temel | Windows, Ubuntu, macOS; Ubuntu ASan/UBSan ve Valgrind işleri mevcut. Son CI sonucu commit'e göre değerlendirilir. |
+| Lexer / Parser / AST | Temel altyapı tamamlandı | AST lifecycle/codec, geniş node envanteri, source span ve syntax regresyonları mevcut. Normatif syntax ile uygulama sınırları ayrı tutulur. |
+| Semantic | Temel analiz tamamlandı; kapanış işleri var | Scope, type, control-flow, ownership/borrow ve aggregate davranışlarının tümü aynı olgunlukta değildir. Bölüm 3'teki ön koşullar kapanmalıdır. |
+| OIR codec | Şema 1.1/1.2/1.3 mevcut | 1.3 function signature ve parameter-type tabloları; eski 1.1/1.2 payload desteği korunur. |
+| OIR Verifier | Bağımsız modül mevcut | CFG, SSA, dominance, opcode/type ve schema 1.3 CALL imza kontrollerinin uygulanan alt kümesi mevcut. |
+| OIR lowering | Kısıtlı alt küme | Tek fonksiyon/parametresiz scalar ve belirli straight-line/return-only CFG kapsamı. Parametreli fonksiyon, genel çağrı lowering'i, aggregate ve genel loop lowering'i tamamlanmış değildir. |
+| Codegen | Kısıtlı backend | Mevcut x86-64 NASM profili dışında genel platform/ABI desteği varsayılmaz. |
+| Optimizer | Politika tanımlı, entegrasyon bekliyor | Optimizasyon varsayılan olarak atlanır; her optimizer çıktısı yeniden Verifier'dan geçmelidir. |
+
+## 3. OIR öncesi kapanış kapısı — aktif öncelik
+
+Bu bölüm, önceki çalışmalarda ertelenmiş ve OIR'ın daha ileri özelliklerine geçmeden önce netleştirilmesi gereken işleri toplar.
+
+### 3.1 String, Char ve metin kodlama sözleşmesi
+
+**Karar / hedef:**
+- Kaynak dosyaları ve `str` değerleri UTF-8 byte dizileri olarak ele alınır.
+- `char` tek byte'lık değer olarak tanımlanması için adaydır (0–255); UTF-8 karakteri veya Unicode code point ile karıştırılmaz.
+- Unicode scalar/code point işlemleri gerekiyorsa `rune` veya `uchar` ayrı tür olarak tasarlanır. Bu türün kesin adı ve kabul edilen Unicode aralığı ayrıca karara bağlanır.
+- String uzunluğu byte uzunluğu olarak ayrı tutulur. Code point/grapheme sayımı ayrı API/işlem olur; tek bir `len` anlamına örtük biçimde yüklenmez.
+
+**Yapılacaklar:**
+- [ ] UTF-8 geçerlilik politikası: kaynak girdisi, string literal, dış API ve runtime sınırlarında malformed sequence davranışı.
+- [ ] String escape gramerini tanımla ve lexer/parser/AST sınırında kaçışları gerçek byte değerlerine dönüştür; ham kaynak yazımı ile decoded payload'ı ayır.
+- [ ] `\\0`, quote, backslash, newline, tab, hex ve Unicode escape desteğini tanımla; desteklenmeyen escape'leri sessizce kabul etme.
+- [ ] Embedded NUL ve uzunluğu sıfır byte ile sonlandırmadan ayır; string verisini pointer + açık byte length ile taşı.
+- [ ] `char` için tek-byte aralığı, escape çözümleme, literal sınırı ve numeric dönüşüm kurallarını kesinleştir.
+- [ ] `rune`/`uchar` ihtiyacını ve Unicode scalar aralığını karara bağla; UTF-8 çok byte karakterlerin `char` literal'ı gibi yanlışlıkla kabul edilmesini engelle.
+- [ ] String index/slice/iteration semantiğini byte, code point veya grapheme bazında açıkça tanımla.
+- [ ] C API sınırlarında UTF-8 buffer + explicit length sözleşmesini; NUL-terminated yardımcıların kısıtlarını belgele.
+- [ ] ASCII, Türkçe çok-byte karakterler, bozuk UTF-8, escape, embedded NUL, kesilmiş sequence, sınır ve round-trip testlerini ekle.
+
+**Mevcut kod bulgusu:** Lexer `TOKEN_STRING` ve `TOKEN_CHAR` tokenlarını ayırır. Char literal'ı şu an tek kaynak byte'ı veya tek escape byte'ı biçiminde taranır; escape decode edilmez. Parser literal'ın ham kaynak aralığını (tırnaklar dahil) AST string alanına kopyalar. Dolayısıyla UTF-8/escape/decoded value sözleşmesi henüz tamamlanmış değildir.
+
+### 3.2 Ownership, move/copy ve yaşam süresi
+
+- [ ] Her değer kategorisi için copy, move, borrow ve destroy davranışını tanımla: scalar, string, array/dynamic array, map, struct/union, pointer/reference, closure ve resource handle.
+- [ ] Atama, parametre aktarımı, dönüş, capture ve aggregate içine yerleştirme davranışını aynı ownership tablosuna bağla.
+- [ ] `_>` relocation ile açık `copy` işleminin farkını ve kaynak kimliğinin ne zaman geçersizleştiğini kesinleştir.
+- [ ] Scope kapanışında deterministik cleanup sırasını; `defer`, `free`, `?;` ve `}?;` etkileşimini tanımla.
+- [ ] Use-after-release, dangling alias/projection, owner invalidation ve control-flow merge kontrollerinin kalan Semantic testlerini kapat.
+- [ ] Runtime promotion ve dinamik büyüme durumlarında stack-to-heap geçişinin identity/ownership davranışını tanımla.
+- [ ] GC veya zorunlu reference counting eklemeden NEXUS Hybrid Memory modelini uygulama sınırlarıyla belgeleyip test et.
+
+### 3.3 area / zone ve soyut bellek modeli
+
+- [ ] `area` ve `zone` için allocation, sharing, locality ve lifetime kurallarını dil seviyesinde kesinleştir.
+- [ ] `area >> zone` ve `area << zone` aktarımının atomik all-or-nothing davranışını doğrula.
+- [ ] `release(addr(x))`, `free`, scope cleanup ve Halt cleanup arasındaki kaynak yaşam döngüsünü tek sözleşmede birleştir.
+- [ ] Fiziksel cache/NUMA eşlemesini dil semantiğinden ayır; hedef/runtime katmanına bırak.
+- [ ] OIR'a taşınacak memory/effect/provenance metadata'sının minimum alanlarını belirle.
+
+### 3.4 Tür sistemi ve veri yapıları
+
+- [ ] Primitive type registry için `bit`, `byte`, `char`, `bool`, integer, float, decimal ve pointer/reference ayrımlarını; width, signedness ve representation kurallarıyla sabitle.
+- [ ] Numeric promotion, explicit cast, forced-width, overflow ve literal typing kurallarını tek normatif tabloda topla.
+- [ ] Return conversion ve operand/result representation kurallarını Semantic ile uyumlu hale getir.
+- [ ] Array, dynamic array ve Map için element/key/value type, indexing, growth, copy/move ve ownership davranışını kapat.
+- [ ] Nested array element type ve dimension bilgisinin SemanticResult'ta kaybolmamasını sağla.
+- [ ] Vec2/Vec3/Vec4 boyut ve SIMD kurallarını tanımla; desteklenmeyen işlemleri fail-closed yap.
+- [ ] Function pointer/closure type ve callback saklama/çağırma modelini, canonical type syntax netleşmeden OIR'a taşımama.
+
+**Kapsam dışı / bilinçli erteleme:** 128/256-bit taşınabilir literal evaluator, f128/d128 geniş literal çözümleme, runtime overflow mekanizması ve henüz normatif AST sözleşmesi olmayan Hard-L davranışları ayrı iş olarak tutulur. Bunlar bu kapanış kapısına otomatik eklenmez; gereksinim ve test planı olmadan mevcut 64-bit Semantic davranışı değiştirilmez.
+
+### 3.5 Semantic kural sırası ve kontrol akışı
+
+- [ ] Semantic rule execution order'ı belirle: symbol/scope resolution, type resolution, expression typing/conversion, ownership/borrow, control-flow merge ve final consistency.
+- [ ] Her kuralın ön koşulunu, ürettiği metadata'yı ve bağımlı kontrolleri belgele.
+- [ ] Jump hedef etiketi, label scope/duplicate ve unreachable davranışlarını aynı control-flow sözleşmesinde doğrula.
+- [ ] Loop/range/select/scan için Semantic kapsamı ile AST'nin koruduğu bilgiyi karşılaştır; eksik guard/exhaustiveness/lifetime testlerini tamamla.
+- [ ] Hatalı SemanticResult'ın OIR lowering'e geçmesini engelleyen host gate testlerini koru.
+
+**Çıkış ölçütü:** String/Char, ownership/memory, type representation ve rule order sözleşmeleri normatif dokümanlarda tanımlı; ilgili pozitif/negatif C testleri ve sanitizer/Valgrind CI sonuçları yeşil; AST/Semantic artifact alanları OIR'ın ihtiyaç duyacağı anlamı kayıpsız taşıyor.
+
+## 4. CALL ve OIR 1.3 kapanışı
+
+OIR 1.3 function signature codec ve Verifier CALL semantiği uygulanmıştır. Bu iş, OIR'ın tamamlandığı veya parameterized lowering'in hazır olduğu anlamına gelmez.
+
+- [x] Schema 1.3 function signature ve parameter type table codec.
+- [x] FUNCTION type/signature eşleşmesi, return/parameter type, calling convention, range/overlap ve unreferenced entry kontrolleri.
+- [x] Schema 1.1/1.2 okuma uyumluluğu.
+- [x] Verifier'da callee function, signature, argument arity/type ve result/return type kontrolü.
+- [x] Geçerli direct CALL, argument type/arity ve result type negatif testleri.
+- [x] Void signature ile CALL result bulunması ve non-void signature ile result bulunmaması için ek test fixture'ları yazıldı.
+- [ ] Son ek CALL sınır testlerinin CI matrisini tamamla; tüm platformlar ve ASan/UBSan/Valgrind yeşil olmadan CALL kapanışını ilan etme.
+- [ ] OIR 1.3 function signature belgesi, module codec ve verifier spec arasındaki sürüm/durum ifadelerini aynı hale getir.
+
+**Sınır:** Schema 1.3 parametre türlerini tanımlar; fonksiyon gövdesinde incoming parameter SSA value origin henüz temsil edilmez. Parametreleri sahte constant, synthetic instruction veya undocumented entry-block operand olarak kodlamak yasaktır.
+
+## 5. OIR geliştirme — ön koşul kapısı sonrasında
+
+### 5.1 Format ve codec
+- [x] Sürümlenmiş OIR_MODULE 1.1/1.2/1.3 codec ve sınır kontrolleri.
+- [x] Signature tabloları ve public lookup API.
+- [ ] String/Char ve primitive representation kararları sonrasında OIR type registry'yi güncelle.
+- [ ] Aggregate, array/map, pointer/reference, memory/effect ve debug/source-map tablolarını ayrı, sürümlü artışlarla tasarla.
+- [ ] Parametre SSA origin ve block parameter/phi modelini canonical SSA yaklaşımıyla tasarla.
+
+### 5.2 Lowering
+- [x] Desteklenen parametresiz scalar function ve sınırlı CFG lowering dilimini fail-closed biçimde uygula.
+- [ ] Parametre SSA origin ve verifier kontrolü tamamlanmadan parameterized lowering açma.
+- [ ] Multi-function, CALL lowering ve external/import resolution sözleşmesini ekle.
+- [ ] Branch içi assignment, SSA merge/phi ve structured loop CFG lowering'i ekle.
+- [ ] Array/map/aggregate ve memory operations lowering'ini ancak semantic metadata hazır olduktan sonra ekle.
+- [ ] Her genişletmede destek matrisi ve pozitif/negatif lowering testlerini güncelle.
+
+### 5.3 Independent Verifier
+- [x] Bağımsız shared library ve ortak `OccStageModuleV1` ABI.
+- [x] Structural, CFG, terminator, SSA definition/use ve dominance kontrolleri.
+- [x] Schema 1.3 signature ve CALL arity/type/result kontrolleri.
+- [ ] Yeni OIR tabloları geldikçe ilgili invariant ve fail-closed testlerini ekle.
+- [ ] Optimizer entegre edildiğinde yalnızca kayıtlı OIR producer stage ID'lerini kabul et.
+- [ ] Bellek/effect, aggregate, parameter SSA ve block parameter kontrollerini ekle.
+
+**OIR çıkış ölçütü:** Codec, lowering ve Verifier aynı normatif şemayı uygular; her desteklenen AST/Semantic yapısı için round-trip/lowering/Verifier testleri vardır; desteklenmeyen yapılar açık hata üretir; invalid artifact Codegen'e ulaşamaz.
+
+## 6. Codegen, Optimizer ve hedefler
+
+- [ ] OIR ve Verifier çıkış ölçütleri kapanmadan backend kapsamını genişletme.
+- [ ] Optimizer pass ABI, profile parser ve pass sıralamasını tanımla; her pass sonrasında Verifier çalıştır.
+- [ ] Target modelini OS, architecture, ABI, CPU features, object format ve toolchain olarak ayır.
+- [ ] x86-64 Windows/System V/macOS ABI backend'lerini ayrı doğrula.
+- [ ] AArch64 backend'i ayrı codegen ve runtime testleriyle geliştir.
+- [ ] Assembler/linker/packager ve external symbol resolution sözleşmelerini tamamla.
+- [ ] NEXSUS özel işlemci backend'ini yalnızca ISA/ABI/register/execution modeli somutlaştığında başlat.
+
+**Mevcut sınır:** C backend'in desteklediği x86-64/NASM profili dışındaki target descriptor'ların parse edilebilmesi, o target için makine kodu desteği olduğu anlamına gelmez. NEXSUS CPU ISA henüz derleyici backend ön koşulu değildir.
+
+## 7. Modüler mimari ve kalite kuralları
+
+- AST, Semantic, OIR, Verifier ve Codegen ayrı sorumluluklara ve açık C arayüzlerine sahip olmalıdır.
+- OIR modüller arası standart aktarım katmanıdır.
+- Genel doğrulama Codegen içine taşınmaz; Verifier bağımsız kalır.
+- C++ kaynak, C++ modül veya C++ build katmanı bu çalışma alanının kapsamında değildir.
+- Her yeni özellik için pozitif, negatif, sınır ve gerektiğinde allocation-failure testleri eklenir.
+- Build, test, sanitizer ve Valgrind sonuçları birbirinden ayrı raporlanır.
+- Kodlanmış fakat CI'da doğrulanmamış özellik tamamlandı sayılmaz.
+- Değişiklikler küçük ve izlenebilir commit'lerle yalnızca `refactor/c-core-roadmap` dalında yapılır; `main` ancak kullanıcı tarafından belirlenen entegrasyon aşamasında ele alınır.
+
+## 8. Yakın çalışma sırası
+
+1. CALL 1.3 ek sınır testlerinin son CI koşusunu kapat.
+2. String/Char sözleşmesini kesinleştir ve lexer → AST → Semantic veri akışını düzelt.
+3. UTF-8/escape/byte-length/char boundary testlerini tamamla.
+4. Ownership/move/copy ve area/zone bellek sözleşmesindeki ertelenmiş Semantic kontrollerini kapat.
+5. Primitive representation, array/dynamic array/Map ve Semantic rule order kapanışlarını tamamla.
+6. OIR schema/Verifier belgelerini bu kapanmış sözleşmelere göre güncelle.
+7. Parametre SSA modeli ve OIR 1.4 tasarımına geç; uygulama ve lowering'i ancak model doğrulandıktan sonra başlat.
+
+## 9. Tamamlanma raporu
+
+Her iş için şu kanıtlar tutulur:
+
+- **Durum:** Planlandı / Devam ediyor / Kodlandı / CI doğrulandı / Tamamlandı
+- **Kod:** Etkilenen C modülleri ve commit
+- **Test:** İlgili test adı ve sonucu
+- **CI:** Commit'e bağlı Windows/Ubuntu/macOS ve sanitizer/Valgrind sonucu
+- **Sınır:** Desteklenmeyen veya ertelenen davranış
+- **Sonraki adım:** Tek, ölçülebilir iş
+
+Yüzde tamamlanma kullanılmaz. Test edilmemiş işler tamamlandı olarak işaretlenmez.
