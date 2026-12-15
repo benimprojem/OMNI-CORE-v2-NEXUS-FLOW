@@ -70,18 +70,18 @@ Bu bölüm, önceki çalışmalarda ertelenmiş ve OIR'ın daha ileri özellikle
 - `str` UTF-8 byte dizisidir. Byte length, Unicode scalar/code point count ve grapheme count ayrı kavramlardır; `len` için hangi birimin kullanılacağı açık API sözleşmesiyle tanımlanır.
 
 **Yapılacaklar:**
-- [ ] UTF-8 geçerlilik politikası: kaynak girdisi, string literal, dış API ve runtime sınırlarında malformed sequence davranışı.
-- [ ] String escape gramerini tanımla ve lexer/parser/AST sınırında kaçışları gerçek byte değerlerine dönüştür; ham kaynak yazımı ile decoded payload'ı ayır.
-- [ ] `\\0`, quote, backslash, newline, tab, hex ve Unicode escape desteğini tanımla; desteklenmeyen escape'leri sessizce kabul etme.
-- [ ] Embedded NUL ve uzunluğu sıfır byte ile sonlandırmadan ayır; string verisini pointer + açık byte length ile taşı.
+- [ ] UTF-8 geçerlilik politikası: kaynak girdisinin tamamı, dış API ve runtime sınırlarında malformed sequence davranışı. Decoded string literal payload doğrulaması eklendi.
+- [x] String/char escape kümesini `\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0`, `\\xHH` olarak uygula; Parser decoded payload üretir, ham source span ayrı kalır. Unicode escape henüz tanımlı değil.
+- [x] `\\0`, quote, backslash, newline, tab ve iki haneli hex escape decoding; unknown escape reddi. Unicode escape ertelendi.
+- [x] Embedded NUL ile byte length ayrımı: AST `string_value` + `string_length`; AST v9 codec embedded NUL byte'larını korur.
 - [x] `char` tek byte (0–255) olarak kararlaştırıldı; UTF-8 çok byte karakter `char` literal'ı olarak kabul edilmeyecek.
 - [x] `rune` türü Unicode scalar value olarak kararlaştırıldı; surrogate aralığı dışlanacak.
-- [ ] `char` ve `rune` literal escape decode, literal sınırı, numeric dönüşüm ve AST/Semantic representation kurallarını uygula ve test et.
+- [ ] `char` decoded tek-byte payload Parser/AST'de uygulanıyor; Semantic numeric conversion/range davranışı ve `rune` literal syntax/decode hâlâ açık.
 - [ ] String index/slice/iteration semantiğini byte, code point veya grapheme bazında açıkça tanımla.
 - [ ] C API sınırlarında UTF-8 buffer + explicit length sözleşmesini; NUL-terminated yardımcıların kısıtlarını belgele.
-- [ ] ASCII, Türkçe çok-byte karakterler, bozuk UTF-8, escape, embedded NUL, kesilmiş sequence, sınır ve round-trip testlerini ekle.
+- [ ] ASCII/Türkçe, bozuk UTF-8, escape, embedded NUL ve AST round-trip testleri eklendi; yeni testlerin platform/sanitizer CI doğrulaması bekleniyor. Kesilmiş UTF-8 ve rune sınır testleri açık.
 
-**Mevcut kod bulgusu (uygulama işi açık):** Lexer `TOKEN_STRING` ve `TOKEN_CHAR` tokenlarını ayırır. İlk `char` adımında tek-byte sınırı, ASCII dışı UTF-8 literal reddi, bilinen escape listesi ve tam iki haneli `\\xHH` kontrolü eklendi. `rune` Semantic primitive type kaydı ve function-parameter test fixture'ı eklendi. ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bunları serialize eder ve v1–v8 akışları legacy biçimde okumayı sürdürür. Parser şimdilik ham literal yazımının byte uzunluğunu saklar; decoded byte/scalar payload, UTF-8 validation, embedded-NUL taşıma ve rune literal decoding sonraki işlerdir.
+**Mevcut kod bulgusu:** Lexer `TOKEN_STRING` ve `TOKEN_CHAR` tokenlarını ayırır; `char` için tek-byte kaynak sınırı ve escape şekli kontrolü vardır. Parser string/char escape'lerini decoded byte payload'a dönüştürür, unknown escape'i reddeder ve string payload'ını UTF-8 olarak doğrular. `ASTLiteral.string_value` decoded byte'ları, `string_length` açık uzunluğu taşır; embedded NUL korunur. AST debug printer de açık uzunluğu kullanır. AST stream v9 bu alanları serialize eder; legacy v1–v8 okunur. Semantic ASM label çözümlemesi decoded string payload'a uyarlandı. Rune primitive type kaydı ve parametre tipi testi vardır; rune literal syntax/decode yoktur. Yeni Parser/AST/Semantic değişiklikleri için CI doğrulaması henüz tamamlanmamıştır.
 
 ### 3.2 Ownership, move/copy ve yaşam süresi
 
