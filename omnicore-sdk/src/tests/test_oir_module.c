@@ -94,6 +94,9 @@ int main(void) {
         uint32_t parameter_type_id = 0u;
         assert(oir_module_get_function_signature(&view, 0u, &signature) == OIR_STATUS_OK);
         assert(signature.function_type_id == 4u && signature.return_type_id == 1u);
+        memset(&signature, 0, sizeof(signature));
+        assert(oir_module_find_function_signature(&view, 4u, &signature) == OIR_STATUS_OK);
+        assert(signature.function_type_id == 4u && signature.parameter_count == 1u);
         assert(signature.parameter_count == 1u && signature.calling_convention ==
             OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL);
         assert(oir_module_get_parameter_type_id(&view, 0u, &parameter_type_id) == OIR_STATUS_OK);
