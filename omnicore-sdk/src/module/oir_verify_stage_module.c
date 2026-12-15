@@ -49,6 +49,10 @@ static int get_type(const OirModuleView* m, uint32_t id, OirModuleType* out) {
     return id != 0u && id <= m->type_count &&
         oir_module_get_type(m, id - 1u, out) == OIR_STATUS_OK && out->id == id;
 }
+static int get_function(const OirModuleView* m, uint32_t id, OirModuleFunction* out) {
+    return id != 0u && id <= m->function_count &&
+        oir_module_get_function(m, id - 1u, out) == OIR_STATUS_OK && out->id == id;
+}
 static int get_value(const OirModuleView* m, uint32_t id, OirModuleValue* out) {
     return id != 0u && id <= m->value_count &&
         oir_module_get_value(m, id - 1u, out) == OIR_STATUS_OK && out->id == id;
@@ -149,10 +153,37 @@ static int validate_instruction_type_contract(const OirModuleView* m, const OirM
             OirModuleType cast_type;
             return ins->result_value_id != 0u && get_value(m, ins->result_value_id, &result) && get_type(m, result.type_id, &rt) && rt.kind != OIR_MODULE_TYPE_FUNCTION && get_value_operand(m, ins, 0u, &a) && get_operand(m, ins, 1u, &target_type) && target_type.kind == OIR_OPERAND_TYPE && target_type.reference_id == result.type_id && get_type(m, target_type.reference_id, &cast_type) && cast_type.kind != OIR_MODULE_TYPE_FUNCTION;
         }
-        /* CALL remains fail-closed until signature/argument/result semantics are
-           validated here; codec-level signatures alone do not authorize calls. */
-        case OIR_OP_CALL:
-            return 0;
+        case OIR_OP_CALL: {
+            OirModuleOperand callee_operand;
+            OirModuleFunction callee;
+            OirModuleFunctionSignature signature;
+            uint32_t i;
+            if (m->schema_minor < 3u || ins->operand_count == 0u ||
+                !get_operand(m, ins, 0u, &callee_operand) ||
+                callee_operand.kind != OIR_OPERAND_FUNCTION ||
+                !get_function(m, callee_operand.reference_id, &callee) ||
+                oir_module_find_function_signature(m, callee.function_type_id,
+                    &signature) != OIR_STATUS_OK ||
+                signature.calling_convention !=
+                    OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL ||
+                ins->operand_count != signature.parameter_count + 1u)
+                return 0;
+            for (i = 0u; i < signature.parameter_count; ++i) {
+                OirModuleValue argument;
+                uint32_t expected_type;
+                if (!get_value_operand(m, ins, i + 1u, &argument) ||
+                    oir_module_get_parameter_type_id(m,
+                        signature.first_parameter_type + i,
+                        &expected_type) != OIR_STATUS_OK ||
+                    argument.type_id != expected_type)
+                    return 0;
+            }
+            if (signature.return_type_id == 0u)
+                return ins->result_value_id == 0u;
+            return ins->result_value_id != 0u &&
+                get_value(m, ins->result_value_id, &result) &&
+                result.type_id == signature.return_type_id;
+        }
         default: return 1;
     }
 }
