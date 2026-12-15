@@ -448,6 +448,21 @@ v:sonuc = topla(a:10, b:20);
 - Karakter literalinde ters eğik çizgi, sonraki karakteri kaçışlı karakter olarak tüketir. Eksik literal veya EOF ile biten kaçış Lexer hatasıdır.
 - Parser, string/char literal'larını decoded byte payload ve explicit byte length olarak aktarır; rune literal'ı scalar değeriyle AST'ye aktarılır. String/char escape kümesi `\\`, `\'`, `\"`, `\n`, `\r`, `\t`, `\0` ve tam iki haneli `\xHH` biçimleridir. String ve rune ayrıca `\u{H...}` (1–6 hex digit) kabul eder; Unicode scalar UTF-8'e kodlanır. Bilinmeyen/bozuk escape, surrogate ve U+10FFFF üzeri değer reddedilir. Char tam bir decoded byte olmalıdır.
 
+**Char / Rune açık dönüşümleri:**
+
+```nxf
+v:code!u32 = cast('A', u32);             # char byte değeri
+v:scalar!u32 = cast(r'🌍', u32);         # Unicode scalar değeri
+v:letter!rune = cast('A', rune);         # U+0041
+v:ascii!char = cast(r'\u{41}', char);    # yalnızca U+00FF'e kadar
+```
+
+- `char` ve `rune` örtük dönüştürülmez ve aritmetik promotion'a katılmaz. Dönüşüm `cast(value, type)` ile açık olmalıdır.
+- `char` → integer byte değerini; `rune` → Unicode scalar sayısal değerini verir.
+- Integer → `char` aralığı 0..255; integer → `rune` aralığı geçerli Unicode scalar değerleridir.
+- `char` → `rune` her zaman aynı sayısal değeri korur. `rune` → `char` yalnızca U+00FF ve altı için geçerlidir.
+- Float ↔ `char`/`rune` dönüşümü bu sözleşmede yoktur. Derleme zamanında bilinen aralık hataları Semantic tarafından reddedilir. Runtime değeri için checked conversion gerekir; runtime hata temsili OIR aşamasında tanımlanacaktır.
+
 **Intrinsic biçimleri:**
 
 ```nxf
