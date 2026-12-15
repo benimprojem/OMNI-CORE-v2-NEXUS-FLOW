@@ -656,12 +656,12 @@ Token lexer_next_token(ParserContext* ctx) {
         if (peek(ctx) == '\0' || peek(ctx) == '\n' || peek(ctx) == '\r') {
             return error_token(ctx, "Unterminated character literal");
         }
-        if (peek(ctx) == '\\\\') {
+        if (peek(ctx) == '\\') {
             advance(ctx);
             value = advance(ctx);
             if (value == '\0') return error_token(ctx, "Unterminated character literal");
             switch (value) {
-                case '\\\\': case '\\'': case '"':
+                case '\\': case '\'': case '"':
                 case 'n': case 'r': case 't': case '0':
                     break;
                 case 'x': {
