@@ -106,7 +106,7 @@ This must be designed with the canonical block-parameter SSA model. Do not encod
 
 Therefore schema 1.3 signature records can be implemented and verified independently, but parameterized function lowering must remain disabled until parameter SSA origins are added and verified.
 
-## 8. Implementation and remaining tests
+## 8. Implementation status and remaining tests
 
 ### Codec tests
 
@@ -134,12 +134,13 @@ Therefore schema 1.3 signature records can be implemented and verified independe
 
 ## 9. Remaining implementation sequence
 
-1. Implement schema 1.3 header/count handling and signature/parameter table codec.
-2. Add codec-level structural validation and backward-compatibility tests.
-3. Add signature lookup accessors and exact function-type-to-signature validation.
-4. Extend the independent Verifier with signature-table checks.
-5. Add CALL type/arity/result validation.
-6. Add parameter SSA origins in a separate schema increment before enabling parameterized lowering.
-7. Only then enable direct-call lowering and multi-function modules.
+1. ~~Implement schema 1.3 header/count handling and signature/parameter table codec.~~
+2. ~~Add codec-level structural validation and backward-compatibility tests.~~
+3. ~~Add signature lookup accessors and exact function-type-to-signature validation.~~
+4. ~~Extend the independent Verifier with signature-table checks.~~
+5. ~~Add CALL type/arity/result validation.~~
+6. Complete the remaining negative and compatibility tests listed above.
+7. Design and implement parameter SSA origins in a separate schema increment before enabling parameterized lowering.
+8. Only then enable parameterized direct-call lowering and multi-function modules.
 
 No step may bypass the independent Verifier. Codegen remains downstream and is not changed as part of this schema work.
