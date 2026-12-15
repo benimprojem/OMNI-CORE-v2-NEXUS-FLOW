@@ -5178,15 +5178,15 @@ static int test_rejects_invalid_string_escapes_and_utf8(void) {
 
 static int test_source_wide_utf8_validation(void) {
     static const unsigned char invalid_comment[] = {
-        '/', '/', ' ', 0xc0u, '\n',
+        '#', ' ', 0xc0u, '\n',
         'f', ':', 'm', 'a', 'i', 'n', '(', ')', ' ', '{', '}'
     };
     static const unsigned char invalid_continuation[] = {
-        '/', '/', ' ', 0xe2u, 0x28u, 0xa1u, '\n',
+        '#', ' ', 0xe2u, 0x28u, 0xa1u, '\n',
         'f', ':', 'm', 'a', 'i', 'n', '(', ')', ' ', '{', '}'
     };
     static const char valid_turkish_comment[] =
-        "// Türkçe açıklama: ğüşiöç\n"
+        "# Türkçe açıklama: ğüşiöç\n"
         "f:main() {}";
     ParserContext* parser;
     int valid = 1;
