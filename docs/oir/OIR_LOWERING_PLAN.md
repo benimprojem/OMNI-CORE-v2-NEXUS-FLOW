@@ -1,6 +1,6 @@
 # OIR Lowering — staged implementation plan
 
-**Status:** Implementation in progress; scalar literals, recursive arithmetic, initialized local-variable reads and straight-line assignment SSA versioning are implemented, with parser-to-semantic-to-OIR integration coverage added (build/test execution still pending)  
+**Status:** A bounded executable slice is implemented in the C lowering stage and integrated as a DLL/SO/dylib pipeline stage. It covers one parameterless scalar function, initialized scalar locals, straight-line local reassignment, supported scalar expressions, and a restricted return-only `if` tree. The independent OIR Verifier is a mandatory downstream gate. This status describes source-level implementation; CI/test evidence must be checked for the exact branch commit before claiming a verified release.  
 **Input:** validated `OIR_KIND_SEMANTIC_AST`  
 **Output:** validated `OIR_KIND_MODULE`  
 **Module:** independent IR Lowering DLL/SO/dylib, invoked by OCC  
@@ -10,7 +10,13 @@
 
 This plan defines a safe route from the current semantic artifact to canonical OIR. It does not treat the existing AST-walking code generator as a design constraint. The lowering stage will consume only the validated semantic artifact and produce a target-independent SSA module.
 
-The first implementation is deliberately small and verifiable. The current executable slice accepts one non-extern, parameterless function with a straight-line sequence of initialized scalar local declarations and simple assignments to previously declared mutable locals, followed by exactly one return. Local initializers, assignment right-hand sides and the return expression may contain annotated integer, floating-point or boolean literals, supported arithmetic expressions, and reads of previously declared locals. Local variables are promoted directly to SSA values; each simple reassignment creates a new SSA value and updates the symbol-to-value mapping. This slice does not yet emit memory loads/stores for locals. The supported binary operators are +, -, *, /. Every other shape is rejected; unsupported AST nodes are never silently skipped, approximated or emitted as no-ops.
+The executable slice remains deliberately small and fail-closed. It accepts one non-extern, parameterless scalar function. Its body may contain initialized scalar local declarations and simple assignments to previously declared mutable locals, followed by either a direct return or a restricted `if` tree whose terminal branches return. Local initializers, assignment right-hand sides, conditions and return expressions are lowered from semantic annotations. The expression walker currently accepts scalar literals, reads of previously declared locals, and supported binary operators: arithmetic (`+`, `-`, `*`, `/`), comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`), bitwise (`&`, `|`, `^`) and shifts (`<<`, `>>`). Local variables are promoted directly to SSA values; each simple reassignment creates a new SSA value and updates the symbol-to-value mapping. This slice does not emit memory loads/stores for locals. Unary expressions, calls, parameters, multiple functions, loops, branch-local statement sequences, branch assignments/SSA merges, aggregates, arrays and all other unsupported shapes remain rejected; unsupported AST nodes are never silently skipped, approximated or emitted as no-ops.
+
+## 1.1 Current source-level implementation boundary (15 December 2026)
+
+The current implementation can be traced through `omnicore-sdk/src/module/oir_lowering_stage_module.c` → `oir_lower_semantic_ast_return()` in `omnicore-sdk/src/oir/oir_lowering_expr.c` → `oir_module_write()`. The driver in `omnicore-sdk/src/driver/main.c` loads the lowering stage, validates its `OIR_MODULE` output, invokes the independent Verifier, validates the verifier output, and only then passes the verified module to Codegen. The stage integration test is `omnicore-sdk/src/tests/test_oir_lowering.c`; the independent verifier tests are in `test_oir_verify_stage_module.c`.
+
+The source audit confirms that the lowerer supports a limited `if`/return CFG path in addition to straight-line scalar SSA. It does **not** establish full language coverage, full semantic-to-OIR coverage, or production backend readiness. The exact supported subset remains bounded by the implementation and tests; all unsupported AST forms must continue to fail closed.
 
 ## 2. Preconditions before executable lowering
 
@@ -86,7 +92,7 @@ The active C frontend now distinguishes three forms without merging their source
 
 Parser regression tests verify `break`, `continue`, `ret` conditional actions and ensure an ordinary `a == b -> target` expression remains an `AST_NEXUS_PIPE`. Semantic tests verify that conditional `break`/`continue` are accepted inside loops and rejected outside loops. CI run `41364158463` passed on Windows, Ubuntu and macOS, including Ubuntu ASan/UBSan and Valgrind jobs.
 
-**Remaining control-flow gap:** the current OIR lowerer does not yet lower `AST_IF`, loops, conditional branches or loop-control statements into CFG blocks. Semantic annotations/merge information for all control-flow nodes, short-circuit logical operators, block parameters and predecessor-aware verification remain prerequisites. No control-flow construct is advertised as supported by the OIR lowerer until the full parser → semantic artifact → CFG lowering path is tested.
+**Remaining control-flow gap:** the lowerer now emits basic blocks and `COND_BRANCH` for a restricted `AST_IF` tree, with return-only terminal branches. It does not yet lower loops, `break`/`continue`, short-circuit logical operators, arbitrary branch-local statement sequences, branch assignments or SSA merge/block parameters. Semantic annotations and definite-assignment/merge information for those constructs, plus predecessor-aware verification, remain prerequisites. The supported `if` subset must be treated as a narrow implementation slice, not general structured-control-flow support.
 
 Implementation order:
 1. Complete semantic annotations and definite-assignment/merge rules for branches and loops.
