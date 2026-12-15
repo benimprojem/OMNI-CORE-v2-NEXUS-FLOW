@@ -3,6 +3,7 @@
 #include "lexer.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int write_invalid_source(const char* path) {
