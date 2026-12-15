@@ -4454,7 +4454,7 @@ static const char* get_expr_type(SemanticContext* ctx, ASTNode* node) {
             size_t vector_dimension = 0u;
             const char* representation_element =
                 semantic_representation_element_type(target_type);
-            if (semantic_is_string_type_name(normalized_target_type)) {
+            if (semantic_is_string_type_name(target_type)) {
                 /* Nexus str indexing is byte-oriented; UTF-8 scalar iteration
                    is a separate operation and never inferred from [index]. */
                 element_type = "byte";
