@@ -176,7 +176,7 @@ typedef struct {
 typedef struct {
     ASTNode base;
     OmniTokenType type;     // TOKEN_NUMBER, TOKEN_STRING
-    int lit_type;       // 0: Int, 1: Float, 2: String, 3: Char, 4: Bool
+    int lit_type;       // 0: Int, 1: Float, 2: String, 3: Char, 4: Bool, 5: Rune
     long long int_value;
     double float_value;
     char* string_value; // Owned literal bytes; not necessarily NUL-free.
