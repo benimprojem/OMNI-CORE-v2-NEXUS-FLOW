@@ -258,6 +258,30 @@ static void print_indent(int level) {
     for (int i = 0; i < level; i++) printf("  ");
 }
 
+static void ast_print_literal_payload(const ASTLiteral* literal) {
+    size_t i, length;
+    if (!literal || !literal->string_value) return;
+    length = literal->string_length;
+    if (length == 0u && literal->string_value[0] != '\0')
+        length = strlen(literal->string_value);
+    for (i = 0u; i < length; ++i) {
+        unsigned char byte = (unsigned char)literal->string_value[i];
+        switch (byte) {
+            case '\0': fputs("\\0", stdout); break;
+            case '\n': fputs("\\n", stdout); break;
+            case '\r': fputs("\\r", stdout); break;
+            case '\t': fputs("\\t", stdout); break;
+            case '\\': fputs("\\\\", stdout); break;
+            default:
+                if (byte < 0x20u || byte == 0x7fu)
+                    printf("\\x%02X", (unsigned)byte);
+                else
+                    putchar((int)byte);
+                break;
+        }
+    }
+}
+
 static void ast_print_recursive(ASTNode* node, int level) {
     while (node) {
         print_indent(level);
@@ -370,7 +394,9 @@ static void ast_print_recursive(ASTNode* node, int level) {
             }
             case AST_LITERAL: {
                 ASTLiteral* lit = (ASTLiteral*)node;
-                printf("LITERAL: %s\n", lit->string_value);
+                fputs("LITERAL: ", stdout);
+                ast_print_literal_payload(lit);
+                putchar('\n');
                 break;
             }
             case AST_IDENTIFIER: {
