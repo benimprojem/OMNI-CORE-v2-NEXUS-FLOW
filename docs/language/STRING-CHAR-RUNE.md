@@ -1,6 +1,6 @@
 # NEXUS Flow — String / Char / Rune Contract
 
-**Status:** Normative type decisions; Parser decoding, AST explicit byte payload, Semantic char invariants and source-wide UTF-8 validation implemented. CI run `49590637988` passes Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+**Status:** Normative `str`/`char`/`rune` model. Rune literal and Unicode escape implementation is now in the frontend; its expanded regression suite is pending CI. Existing string/char and source-wide UTF-8 work passed CI run `49590637988` on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
 
 ## Canonical types
 
@@ -30,24 +30,29 @@ Byte length, Unicode scalar count and grapheme count are distinct quantities. St
 
 ## Literal requirements
 
-The frontend separates raw source spelling from decoded payload. Both string and char decoding support `\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0` and exactly two-digit `\\xHH`; unknown escapes are rejected. `char` accepts exactly one decoded byte and rejects raw multibyte UTF-8 source characters. `str` validates the decoded byte sequence as UTF-8; `\\xHH` sequences that create malformed UTF-8 are rejected, while `\\x00` is valid embedded data. Unicode escape syntax is not yet defined or accepted.
+The frontend separates raw source spelling from decoded payload. String/char decoding supports `\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0` and exactly two-digit `\\xHH`; unknown escapes are rejected. `char` accepts exactly one decoded byte and rejects raw multibyte UTF-8 source characters. `str` validates the decoded byte sequence as UTF-8; `\\xHH` sequences that create malformed UTF-8 are rejected, while `\\x00` is valid embedded data. Strings and rune literals additionally support `\\u{H...}` with one to six hexadecimal digits. The escape must resolve to a Unicode scalar value; surrogates and values above U+10FFFF are rejected. In `str`, the scalar is encoded into UTF-8 bytes. `r'…'` contains exactly one scalar; raw UTF-8 and `\\u{...}` spellings are accepted. `char` remains byte-only and does not accept `\\u{...}`.
 
-Tests must cover ASCII, Turkish and multibyte text, empty strings, embedded NUL, quote/backslash/control escapes, byte escapes, rune scalar boundaries, invalid escapes, malformed UTF-8, multi-byte input rejected as a single-byte `char`, and AST round-trip length preservation.
-
-Rune literal spelling and Unicode escape grammar remain undefined. They must be frozen in the syntax reference before implementation; undocumented spellings must not be accepted heuristically.
+Tests cover ASCII, Turkish and multibyte text, empty strings, embedded NUL, quote/backslash/control escapes, byte escapes, rune scalar boundaries, invalid escapes, malformed UTF-8, multi-byte input rejected as a single-byte `char`, and AST round-trip length preservation. Rune tests include U+0000, U+10FFFF, surrogate rejection, out-of-range rejection, empty/multiple-scalar rejection and malformed Unicode escapes.
 
 ## Implementation sequence
 
-1. [x] Freeze string/char escape grammar (`\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0`, `\\xHH`); rune literal spelling remains an explicit open decision.
+1. [x] Freeze string/char escape grammar (`\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0`, `\\xHH`) and rune spelling (`r'…'`) / Unicode scalar escape (`\\u{...}`).
 2. [x] Add bounded escape decoding and decoded UTF-8 validation at the C Parser/AST boundary.
 3. [x] Keep raw source spans in Token; Parser owns decoded AST payload.
 4. [x] Extend AST literal storage with explicit byte length and rune scalar field; update binary codec with version 9 and preserve legacy version reads.
 5. [x] Decode string/char source spelling into AST-owned byte payload; explicit length preserves embedded NUL; AST debug printing uses that length.
 6. [x] Validate parser-produced `char` AST invariants in Semantic: byte length exactly one, numeric value 0–255 and payload byte equality.
 7. [x] Validate complete source UTF-8 before parsing, including comments; test malformed lead/continuation bytes, byte-based diagnostic positions and valid Turkish source comments.
-8. [x] Add positive, negative, boundary, malformed-input and AST round-trip tests for current string/char forms.
-9. Update OIR type registry only after frontend and Semantic contracts are stable.
+8. [ ] Validate rune AST invariants in Semantic and run the expanded rune/string Unicode escape matrix across all CI platforms.
+9. [ ] Add char/rune numeric conversion rules and tests; define string byte/scalar indexing and iteration units.
+10. Update OIR type registry only after frontend and Semantic contracts are stable.
 
-## Current implementation gap
+## Current implementation status
 
-Lexer distinguishes string and char tokens and enforces the char source boundary. Parser validates the complete source as UTF-8 before lexing, including comments, and reports the offending byte location. It decodes the supported string/char escape set, rejects unknown escapes and independently validates decoded string payloads as UTF-8. ASTLiteral.string_value stores decoded bytes with explicit string_length; embedded NUL survives AST v9 serialization/deserialization. Semantic validates parser-produced char byte length/value/payload invariants. CI run `49590637988` passes Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. Rune literal syntax/decoding, Unicode escapes, char/rune numeric conversion, string indexing/iteration and external API boundary rules remain open.
+Lexer now recognizes `r'…'` as an append-only `TOKEN_RUNE`. Parser decodes raw UTF-8 rune literals and `\\u{...}` scalar escapes, stores the scalar in `ASTLiteral.rune_value`, encodes rune/string Unicode escapes as UTF-8 payload, and rejects invalid scalar values. AST stream v9 already carries `rune_value`; no stream version bump was needed. Semantic validates the rune scalar and its exact UTF-8 payload. The new regression tests are committed but their CI result is still pending; do not mark this increment complete until all CI jobs pass. Existing string/char/source-wide UTF-8 CI run `49590637988` passed all five jobs. Remaining work: char/rune numeric conversion, string indexing/iteration units and external API boundaries.
+
+## Optional encoded-string module — reserved design
+
+`str` remains UTF-8 in the language core. UTF-16/UTF-32 support is not a required OCC core type and may later live in an optional String module or interoperability library.
+
+Reserved proposals only (not implemented and not currently valid source syntax): `str16`, `str32`, `to_utf16`, `to_utf32`, `from_utf16` and `from_utf32`. If introduced, `str16` length is measured in 16-bit code units and must validate surrogate pairs; `str32` length is measured in 32-bit code units and every value must be a Unicode scalar. Conversions must be explicit, length-aware and must not depend on platform `wchar_t` or perform hidden implicit conversions/allocations. Revisit this design when the optional String module is planned; do not add these names to the core type registry now.
