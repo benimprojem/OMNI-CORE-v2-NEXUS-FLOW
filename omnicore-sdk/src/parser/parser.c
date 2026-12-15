@@ -1085,7 +1085,6 @@ static char* parser_decode_quoted_literal(
                     encoded_length = parser_encode_utf8_scalar(scalar, encoded);
                     for (j = 0u; j < encoded_length; ++j)
                         decoded[output++] = encoded[j];
-                    input = input; /* The loop increment advances past the closing brace. */
                     continue;
                 }
                 default: goto invalid;
