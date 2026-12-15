@@ -315,12 +315,43 @@ Current implementation covers standalone `t` parameter unification and return in
 
 - `char`, Unicode karakteri anlamına gelmez. UTF-8 çok-byte kaynak karakteri doğrudan tek bir `char` literal'ı olamaz.
 - `rune`, tek Unicode scalar value temsil eder; UTF-16 surrogate aralığı U+D800–U+DFFF geçersizdir.
-- `str` uzunluğu byte cinsindendir. Unicode scalar sayısı ve grapheme sayısı ayrı işlemlerdir.
-- Embedded NUL geçerli string verisidir; C API sınırlarında pointer + explicit byte length esas alınır.
-- Kaynak dosyaları UTF-8 olmalıdır. Malformed veya kesilmiş UTF-8 sequence'leri sessizce normalize edilmez.
-- Rune literal yüzey sözdizimi ve escape grameri uygulama öncesinde ayrıca sabitlenecektir.
+- `str` uzunluğu byte cinsindendir. Unicode scalar sayısı ve grapheme sayısı ayrı işlemlerdir; bu üç ölçü birbirinin yerine kullanılamaz.
+- Embedded NUL geçerli string verisidir. Mantıksal uzunluk her zaman açık byte length alanıdır; `strlen` bu uzunluğun yerine geçmez.
+- Kaynak dosyasının tamamı UTF-8 olmalıdır. Kontrol; kod, string/char literal, yorum ve Lexer'ın yok saydığı diğer kaynak byte'larını kapsar. Malformed, overlong, surrogate, out-of-range ve kesilmiş sequence'ler reddedilir.
+- C API sınırlarında UTF-8 pointer + explicit byte length kullanılır. NUL-terminated C string yalnızca ayrıca tanımlanmış interoperability sınırında kullanılabilir.
+- Rune primitive türü Semantic'te tanımlıdır; rune literal yazımı ve Unicode escape grameri henüz tanımlı değildir. Rune literal'ı varmış gibi tek tırnak veya tahmini prefix biçimleri kullanılmamalıdır.
 
-**Literal uygulama durumu:** Parser string/char escape decoding yapar; AST decoded byte payload ve explicit byte length saklar, embedded NUL korunur. String payload UTF-8 olarak doğrulanır; unknown escape ve malformed UTF-8 reddedilir. `char` tek decoded byte için 0–255 sayısal değer taşır. `rune` primitive türü Semantic'te tanımlıdır; rune literal syntax/decode henüz tanımlanmamıştır. Kaynak genelinde UTF-8 doğrulaması ve string indexing/iteration kuralları açık işlerdir.
+**Geçerli string / char örnekleri:**
+
+```nexus
+v:greeting!str = "Merhaba, dünya";
+v:empty!str = "";
+v:embedded_nul!str = "A\\0B";
+v:escaped!str = "Satır 1\\nSatır 2";
+v:turkish_letter!str = "\\xC3\\xA7"; // UTF-8: ç
+v:letter!char = 'A';
+v:newline!char = '\\n';
+v:zero_byte!char = '\\0';
+v:last_byte!char = '\\xFF'; // char değeri 255
+```
+
+**Geçersiz veya desteklenmeyen örnekler:**
+
+```nexus
+v:multi_byte!char = 'ç';       // UTF-8 karakteri iki byte: char olamaz
+v:two_bytes!char = 'AB';       // char tam bir decoded byte olmalı
+v:bad_string!str = "\\xC3"; // tek başına geçersiz UTF-8 byte dizisi
+v:unknown_escape!str = "\\q"; // tanımsız escape
+v:rune_value!rune = 'ç';       // char literal rune literal değildir
+```
+
+Notlar:
+- `'\\xFF'` geçerli bir tek-byte `char` değeridir; `"\\xFF"` ise geçerli UTF-8 oluşturmadığı için reddedilir.
+- `"\\xC3\\xA7"` geçerlidir; iki byte birlikte UTF-8 `ç` karakterini oluşturur.
+- String byte length, Unicode scalar count ve grapheme count farklıdır. String indexing/iteration API'sinin birimi ayrıca tanımlanana kadar bu işlemler için birim varsayılmamalıdır.
+- `rune` literal ve Unicode escape biçimi bu aşamada desteklenmez; `rune` türünü parametre/tür bildirimlerinde kullanmak, rune literal sözdiziminin var olduğu anlamına gelmez.
+
+**Uygulama durumu:** Lexer string/char tokenlarını ayırır; Parser desteklenen escape'leri decoded byte payload'a çevirir; AST explicit byte length saklar ve embedded NUL'u korur. String payload UTF-8 doğrulamasından geçer. Kaynak genelinde UTF-8 kontrolü Parser girişinde, yorumlar dahil tüm kaynak byte'larına uygulanır ve hatalı byte konumunu bildirir. Semantic, parser üretimli `char` AST invariants'larını doğrular. Rune literal/decode, Unicode escape, char/rune numeric conversion ve string indexing/iteration hâlâ açık işlerdir.
 
 Ayrıntılı uygulama kapısı: [String / Char / Rune implementation contract](STRING-CHAR-RUNE.md).
 
@@ -407,7 +438,7 @@ v:sonuc = topla(a:10, b:20);
 - Karakter literal tek tırnakla yazılır: `'A'`.
 - String içinde ters eğik çizgi (`\`) kendisinden sonraki karakterin kapanış tırnağı olarak yorumlanmasını engeller. Örneğin `"a\\\"b"` tek bir string tokenıdır.
 - Karakter literalinde ters eğik çizgi, sonraki karakteri kaçışlı karakter olarak tüketir. Eksik literal veya EOF ile biten kaçış Lexer hatasıdır.
-- Lexer şu aşamada literal içeriğini ham yazımıyla AST'ye aktarır; kaçış dizilerinin çalışma zamanı değerine dönüştürülmesi bu sözdizimi kuralından ayrı bir aşamadır.
+- Parser, string ve char literal'larını AST'ye decoded byte payload ve explicit byte length olarak aktarır. Desteklenen escape kümesi `\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0` ve tam iki haneli `\\xHH` biçimleridir; bilinmeyen escape reddedilir. String decoded payload UTF-8 olmalıdır; char decoded payload tam bir byte olmalıdır.
 
 **Intrinsic biçimleri:**
 
