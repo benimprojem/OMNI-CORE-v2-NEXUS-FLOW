@@ -5309,6 +5309,21 @@ static int test_rejects_invalid_string_escapes_and_utf8(void) {
     return rejected_escape && rejected_utf8;
 }
 
+static int test_parser_source_length_is_authoritative(void) {
+    static const uint8_t source_bytes[] = {
+        'f', ':', 'm', 'a', 'i', 'n', '(', ')', ' ', '{', '}', 'X'
+    };
+    ParserContext* parser = parser_init_source(
+        "explicit-source-length.nxf", source_bytes,
+        sizeof(source_bytes) - 1u);
+    int ok;
+    if (!parser) return 0;
+    ok = parser_run(parser) == PARSER_STATUS_OK &&
+        parser->error_count == 0 && parser->ast_root != NULL;
+    parser_destroy(parser);
+    return ok;
+}
+
 static int test_source_wide_utf8_validation(void) {
     static const unsigned char invalid_comment[] = {
         '#', ' ', 0xc0u, '\n',
@@ -7866,6 +7881,11 @@ generic_type_done:
 
     if (!test_rune_literals_and_unicode_string_escapes()) {
         fprintf(stderr, "Rune literal/Unicode escape Parser coverage failed.\\n");
+        FAIL_PARSER_TEST();
+    }
+
+    if (!test_parser_source_length_is_authoritative()) {
+        fprintf(stderr, "Parser ignored the explicit source byte length.\\n");
         FAIL_PARSER_TEST();
     }
 
