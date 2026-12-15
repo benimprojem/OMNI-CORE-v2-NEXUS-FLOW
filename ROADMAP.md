@@ -65,22 +65,23 @@ Bu bölüm, önceki çalışmalarda ertelenmiş ve OIR'ın daha ileri özellikle
 
 **Karar / hedef:**
 - Kaynak dosyaları ve `str` değerleri UTF-8 byte dizileri olarak ele alınır.
-- `char` tek byte'lık değer olarak tanımlanması için adaydır (0–255); UTF-8 karakteri veya Unicode code point ile karıştırılmaz.
-- Unicode scalar/code point işlemleri gerekiyorsa `rune` veya `uchar` ayrı tür olarak tasarlanır. Bu türün kesin adı ve kabul edilen Unicode aralığı ayrıca karara bağlanır.
-- String uzunluğu byte uzunluğu olarak ayrı tutulur. Code point/grapheme sayımı ayrı API/işlem olur; tek bir `len` anlamına örtük biçimde yüklenmez.
+- `char` kesin olarak tek byte'lık değerdir; geçerli aralığı 0–255'tir. UTF-8 karakteri veya Unicode code point anlamına gelmez.
+- `rune` kesin olarak bir Unicode scalar value temsil eder; surrogate aralığı (`U+D800–U+DFFF`) geçersizdir. UTF-8 kaynak/literal decode işlemleri `rune` üretimine uygun olmalıdır.
+- `str` UTF-8 byte dizisidir. Byte length, Unicode scalar/code point count ve grapheme count ayrı kavramlardır; `len` için hangi birimin kullanılacağı açık API sözleşmesiyle tanımlanır.
 
 **Yapılacaklar:**
 - [ ] UTF-8 geçerlilik politikası: kaynak girdisi, string literal, dış API ve runtime sınırlarında malformed sequence davranışı.
 - [ ] String escape gramerini tanımla ve lexer/parser/AST sınırında kaçışları gerçek byte değerlerine dönüştür; ham kaynak yazımı ile decoded payload'ı ayır.
 - [ ] `\\0`, quote, backslash, newline, tab, hex ve Unicode escape desteğini tanımla; desteklenmeyen escape'leri sessizce kabul etme.
 - [ ] Embedded NUL ve uzunluğu sıfır byte ile sonlandırmadan ayır; string verisini pointer + açık byte length ile taşı.
-- [ ] `char` için tek-byte aralığı, escape çözümleme, literal sınırı ve numeric dönüşüm kurallarını kesinleştir.
-- [ ] `rune`/`uchar` ihtiyacını ve Unicode scalar aralığını karara bağla; UTF-8 çok byte karakterlerin `char` literal'ı gibi yanlışlıkla kabul edilmesini engelle.
+- [x] `char` tek byte (0–255) olarak kararlaştırıldı; UTF-8 çok byte karakter `char` literal'ı olarak kabul edilmeyecek.
+- [x] `rune` türü Unicode scalar value olarak kararlaştırıldı; surrogate aralığı dışlanacak.
+- [ ] `char` ve `rune` literal escape decode, literal sınırı, numeric dönüşüm ve AST/Semantic representation kurallarını uygula ve test et.
 - [ ] String index/slice/iteration semantiğini byte, code point veya grapheme bazında açıkça tanımla.
 - [ ] C API sınırlarında UTF-8 buffer + explicit length sözleşmesini; NUL-terminated yardımcıların kısıtlarını belgele.
 - [ ] ASCII, Türkçe çok-byte karakterler, bozuk UTF-8, escape, embedded NUL, kesilmiş sequence, sınır ve round-trip testlerini ekle.
 
-**Mevcut kod bulgusu:** Lexer `TOKEN_STRING` ve `TOKEN_CHAR` tokenlarını ayırır. Char literal'ı şu an tek kaynak byte'ı veya tek escape byte'ı biçiminde taranır; escape decode edilmez. Parser literal'ın ham kaynak aralığını (tırnaklar dahil) AST string alanına kopyalar. Dolayısıyla UTF-8/escape/decoded value sözleşmesi henüz tamamlanmış değildir.
+**Mevcut kod bulgusu (uygulama işi açık):** Lexer `TOKEN_STRING` ve `TOKEN_CHAR` tokenlarını ayırır. Char literal'ı şu an tek kaynak byte'ı veya tek escape byte'ı biçiminde taranır; escape decode edilmez. Parser literal'ın ham kaynak aralığını (tırnaklar dahil) AST string alanına kopyalar. Dolayısıyla kararlaştırılan `str`/`char`/`rune` sözleşmesi henüz Lexer → AST → Semantic veri akışında uygulanmış değildir.
 
 ### 3.2 Ownership, move/copy ve yaşam süresi
 
@@ -132,8 +133,8 @@ OIR 1.3 function signature codec ve Verifier CALL semantiği uygulanmıştır. B
 - [x] Verifier'da callee function, signature, argument arity/type ve result/return type kontrolü.
 - [x] Geçerli direct CALL, argument type/arity ve result type negatif testleri.
 - [x] Void signature ile CALL result bulunması ve non-void signature ile result bulunmaması için ek test fixture'ları yazıldı.
-- [ ] Son ek CALL sınır testlerinin CI matrisini tamamla; tüm platformlar ve ASan/UBSan/Valgrind yeşil olmadan CALL kapanışını ilan etme.
-- [ ] OIR 1.3 function signature belgesi, module codec ve verifier spec arasındaki sürüm/durum ifadelerini aynı hale getir.
+- [x] Son ek CALL sınır testleri CI run `49544495165` ile doğrulandı: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind başarılı.
+- [x] OIR 1.3 function signature belgesi, module codec ve verifier spec arasındaki sürüm/durum ifadeleri güncellendi.
 
 **Sınır:** Schema 1.3 parametre türlerini tanımlar; fonksiyon gövdesinde incoming parameter SSA value origin henüz temsil edilmez. Parametreleri sahte constant, synthetic instruction veya undocumented entry-block operand olarak kodlamak yasaktır.
 
@@ -189,13 +190,12 @@ OIR 1.3 function signature codec ve Verifier CALL semantiği uygulanmıştır. B
 
 ## 8. Yakın çalışma sırası
 
-1. CALL 1.3 ek sınır testlerinin son CI koşusunu kapat.
-2. String/Char sözleşmesini kesinleştir ve lexer → AST → Semantic veri akışını düzelt.
-3. UTF-8/escape/byte-length/char boundary testlerini tamamla.
-4. Ownership/move/copy ve area/zone bellek sözleşmesindeki ertelenmiş Semantic kontrollerini kapat.
-5. Primitive representation, array/dynamic array/Map ve Semantic rule order kapanışlarını tamamla.
-6. OIR schema/Verifier belgelerini bu kapanmış sözleşmelere göre güncelle.
-7. Parametre SSA modeli ve OIR 1.4 tasarımına geç; uygulama ve lowering'i ancak model doğrulandıktan sonra başlat.
+1. `char`/`rune`/UTF-8 `str` sözleşmesini Lexer → AST → Semantic veri akışında uygula.
+2. Escape decoding, explicit byte length, embedded NUL, UTF-8 validation ve byte/code point indexing testlerini tamamla.
+3. Ownership/move/copy ve area/zone bellek sözleşmesindeki ertelenmiş Semantic kontrollerini kapat.
+4. Primitive representation, array/dynamic array/Map ve Semantic rule order kapanışlarını tamamla.
+5. OIR schema/Verifier belgelerini kapanmış dil/veri sözleşmelerine göre güncelle.
+6. Parametre SSA modeli ve OIR 1.4 tasarımına geç; uygulama ve lowering'i ancak model doğrulandıktan sonra başlat.
 
 ## 9. Tamamlanma raporu
 
