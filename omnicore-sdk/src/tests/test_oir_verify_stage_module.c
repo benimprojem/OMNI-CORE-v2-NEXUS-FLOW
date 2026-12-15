@@ -604,11 +604,11 @@ int main(int argc, char** argv) {
     assert_last_diagnostic_code(&diagnostics, 8616u, "instruction=3");
     free(input); input = NULL; input_length = 0u;
 
-    /* CALL rejects argument-count and return-result mismatches. */
+    /* CALL rejects argument-count, return-type/result-presence and bad-callee cases. */
     {
-        const int variants[] = {5, 6};
+        const int variants[] = {5, 6, 7, 8, 9};
         size_t k;
-        for (k = 0u; k < 2u; ++k) {
+        for (k = 0u; k < 5u; ++k) {
             OccModuleArtifactInputV1 stage_input;
             assert(build_module_artifact(&input, &input_length, variants[k]));
             memset(&stage_input, 0, sizeof(stage_input));
