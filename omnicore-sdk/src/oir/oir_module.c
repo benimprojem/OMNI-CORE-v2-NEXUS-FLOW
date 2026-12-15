@@ -66,7 +66,7 @@ OirStatus oir_module_write(uint8_t*out,size_t cap,const OirModuleInput*in,size_t
  schema_minor=in->schema_minor?in->schema_minor:OIR_MODULE_SCHEMA_MINOR_LEGACY;if(schema_minor<1u||schema_minor>OIR_MODULE_SCHEMA_MINOR)return OIR_STATUS_INVALID_ARGUMENT;
  if(schema_minor<3u&&(in->function_signature_count||in->parameter_type_count||in->function_signatures||in->parameter_type_ids))return OIR_STATUS_INVALID_ARGUMENT;
  if(schema_minor>=3u&&((in->function_signature_count&&!in->function_signatures)||(in->parameter_type_count&&!in->parameter_type_ids)))return OIR_STATUS_INVALID_ARGUMENT;
- total=(schema_minor>=3u?44u:36u)+(uint64_t)in->type_count*12+(uint64_t)in->function_count*20+(uint64_t)in->block_count*16+(uint64_t)in->value_count*16+(uint64_t)in->instruction_count*16+(uint64_t)in->operand_count*16+in->strings_length;
+ total=(schema_minor>=3u?44u:36u)+(uint64_t)in->type_count*12+(uint64_t)in->function_count*20+(uint64_t)in->block_count*16+(uint64_t)in->value_count*16+(uint64_t)in->instruction_count*24+(uint64_t)in->operand_count*16+in->strings_length;
  if(schema_minor>=3u)total+=(uint64_t)in->function_signature_count*24+(uint64_t)in->parameter_type_count*4;
  if(total>cap)return OIR_STATUS_BUFFER_TOO_SMALL;
  p16(out,OIR_MODULE_SCHEMA_MAJOR);p16(out+2,schema_minor);p32(out+4,0);p32(out+8,in->type_count);p32(out+12,in->function_count);p32(out+16,in->block_count);p32(out+20,in->value_count);p32(out+24,in->instruction_count);p32(out+28,in->operand_count);p32(out+32,in->strings_length);if(schema_minor>=3u){p32(out+36,in->function_signature_count);p32(out+40,in->parameter_type_count);}at=schema_minor>=3u?44u:36u;
