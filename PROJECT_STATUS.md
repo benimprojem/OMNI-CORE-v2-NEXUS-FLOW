@@ -1,5 +1,7 @@
 # OmniCore SDK — Başlangıç Durum Raporu
 
+> **Tarihsel kayıt notu (15 Aralık 2026):** Bu rapor 30 Ekim 2026 tarihli başlangıç envanterini korur; içindeki klasör yolları ve teknik durum ifadeleri o tarihin fotoğrafıdır. Güncel C kaynak kökü `omnicore-sdk/src/`, güncel teknik belge konumu `docs/` dizinidir. Güncel geliştirme öncelikleri için kök `ROADMAP.md` ve `TASKS.md` dosyalarını esas alın.
+
 **Değerlendirme tarihi:** 30 Ekim 2026  
 **İncelenen dal:** main  
 **Çalışma dalı:** refactor/c-core-roadmap  
