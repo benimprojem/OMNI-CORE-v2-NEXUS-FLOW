@@ -4179,7 +4179,8 @@ static int semantic_scalar_cast_constant_in_range(
     int64_t value;
     if (!semantic_is_char_or_rune_type(target_type) ||
         !semantic_eval_char_rune_constant(expression, &value)) return 1;
-    if (strcmp(target_type, "char") == 0 || strcmp(target_type, "!char") == 0)
+    if (*target_type == '!') ++target_type;
+    if (strcmp(target_type, "char") == 0)
         return value >= 0 && value <= 255;
     return value >= 0 && value <= 0x10ffff &&
         !(value >= 0xd800 && value <= 0xdfff);
@@ -5295,14 +5296,17 @@ static void semantic_record_explicit_cast_conversion(
     destination_is_integer = semantic_integer_type_width(
         destination_type, &destination_width, &destination_unsigned);
     if (!source_is_integer && semantic_is_char_or_rune_type(source_type)) {
+        const char* scalar_type = *source_type == '!' ? source_type + 1 : source_type;
         source_is_integer = 1;
-        source_width = strcmp(source_type, "char") == 0 ? 8u : 32u;
+        source_width = strcmp(scalar_type, "char") == 0 ? 8u : 32u;
         source_unsigned = 1;
     }
     if (!destination_is_integer &&
         semantic_is_char_or_rune_type(destination_type)) {
+        const char* scalar_type =
+            *destination_type == '!' ? destination_type + 1 : destination_type;
         destination_is_integer = 1;
-        destination_width = strcmp(destination_type, "char") == 0 ? 8u : 32u;
+        destination_width = strcmp(scalar_type, "char") == 0 ? 8u : 32u;
         destination_unsigned = 1;
     }
     source_is_float = semantic_float_family_width(
