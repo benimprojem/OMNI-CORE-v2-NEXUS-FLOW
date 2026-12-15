@@ -8409,8 +8409,32 @@ static int check_nexus_catch_error_binding_scope(void) {
     return 1;
 }
 
+static int check_rune_primitive_type(void) {
+    static const char source[] =
+        "f:accept_scalar(value!rune) { }"
+        "f:main() { }";
+    ParserContext* parser = parser_init_source(
+        "semantic-rune-type.nxf",
+        (const uint8_t*)source, sizeof(source) - 1u);
+    SemanticContext semantic;
+    int ok;
+    if (!parser || parser_run(parser) != PARSER_STATUS_OK || !parser->ast_root) {
+        if (parser) parser_destroy(parser);
+        fprintf(stderr, "Rune primitive type parser fixture failed.\\n");
+        return 0;
+    }
+    semantic_init(&semantic, "semantic-rune-type.nxf", NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+    ok = semantic.error_count == 0;
+    if (!ok) fprintf(stderr, "Rune primitive type was rejected (errors=%d).\\n",
+        semantic.error_count);
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
 int main(int argc, char** argv) {
-    /* CTest runs from the package root where src/c/lang is staged. */
+    if (!check_rune_primitive_type()) return 1;\n    /* CTest runs from the package root where src/c/lang is staged. */
     msg_init("lang/messages_en.conf");
     (void)atexit(msg_destroy);
     if (!check_semantic_diagnostic_span_forwarding()) {
