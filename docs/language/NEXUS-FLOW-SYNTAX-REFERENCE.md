@@ -326,23 +326,23 @@ Current implementation covers standalone `t` parameter unification and return in
 ```nexus
 v:greeting!str = "Merhaba, dünya";
 v:empty!str = "";
-v:embedded_nul!str = "A\\0B";
-v:escaped!str = "Satır 1\\nSatır 2";
-v:turkish_letter!str = "\\xC3\\xA7"; // UTF-8: ç
+v:embedded_nul!str = "A\0B";
+v:escaped!str = "Satır 1\nSatır 2";
+v:turkish_letter!str = "\xC3\xA7"; # UTF-8: ç
 v:letter!char = 'A';
-v:newline!char = '\\n';
-v:zero_byte!char = '\\0';
-v:last_byte!char = '\\xFF'; // char değeri 255
+v:newline!char = '\n';
+v:zero_byte!char = '\0';
+v:last_byte!char = '\xFF'; # char değeri 255
 ```
 
 **Geçersiz veya desteklenmeyen örnekler:**
 
 ```nexus
-v:multi_byte!char = 'ç';       // UTF-8 karakteri iki byte: char olamaz
-v:two_bytes!char = 'AB';       // char tam bir decoded byte olmalı
-v:bad_string!str = "\\xC3"; // tek başına geçersiz UTF-8 byte dizisi
-v:unknown_escape!str = "\\q"; // tanımsız escape
-v:rune_value!rune = 'ç';       // char literal rune literal değildir
+v:multi_byte!char = 'ç';       # UTF-8 karakteri iki byte: char olamaz
+v:two_bytes!char = 'AB';       # char tam bir decoded byte olmalı
+v:bad_string!str = "\xC3"; # tek başına geçersiz UTF-8 byte dizisi
+v:unknown_escape!str = "\q"; # tanımsız escape
+v:rune_value!rune = 'ç';       # char literal rune literal değildir
 ```
 
 Notlar:
