@@ -650,23 +650,51 @@ Token lexer_next_token(ParserContext* ctx) {
         return make_token(ctx, TOKEN_STRING, start, length);
     }
 
-    // --- Karakterler ---
+    // --- Karakterler: exactly one byte (0..255) ---
     if (c == '\'') {
-        if (peek(ctx) == '\0') return error_token(ctx, "Unterminated character literal");
-        if (peek(ctx) == '\\') {
-            advance(ctx); // Escape character.
-            if (peek(ctx) == '\0') return error_token(ctx, "Unterminated character literal");
-            advance(ctx); // Escaped character, including an escaped quote.
+        char value;
+        if (peek(ctx) == '\0' || peek(ctx) == '\n' || peek(ctx) == '\r') {
+            return error_token(ctx, "Unterminated character literal");
+        }
+        if (peek(ctx) == '\\\\') {
+            advance(ctx);
+            value = advance(ctx);
+            if (value == '\0') return error_token(ctx, "Unterminated character literal");
+            switch (value) {
+                case '\\\\': case '\\'': case '"':
+                case 'n': case 'r': case 't': case '0':
+                    break;
+                case 'x': {
+                    int i;
+                    for (i = 0; i < 2; ++i) {
+                        unsigned char digit = (unsigned char)peek(ctx);
+                        if (!((digit >= '0' && digit <= '9') ||
+                              (digit >= 'a' && digit <= 'f') ||
+                              (digit >= 'A' && digit <= 'F'))) {
+                            return error_token(ctx, "Character hex escape requires exactly two hexadecimal digits");
+                        }
+                        advance(ctx);
+                    }
+                    break;
+                }
+                default:
+                    return error_token(ctx, "Unsupported character escape");
+            }
         } else {
-            advance(ctx); // Normal karakter
+            value = advance(ctx);
+            if ((unsigned char)value >= 0x80u) {
+                return error_token(ctx, "A char literal is one byte; use a byte escape for values above ASCII");
+            }
         }
 
-        if (peek(ctx) == '\'') {
-            advance(ctx); // Kapanış tırnağı
+        if (peek(ctx) != '\'') {
+            return error_token(ctx, "Character literal must contain exactly one byte");
+        }
+        advance(ctx);
+        {
             size_t length = (size_t)(&ctx->source_buffer[ctx->pos] - start);
             return make_token(ctx, TOKEN_CHAR, start, length);
         }
-        return error_token(ctx, "Unterminated character literal");
     }
 
     // --- Operatörler ---
