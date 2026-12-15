@@ -235,7 +235,8 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     output_header.container_minor = OIR_CONTAINER_MINOR;
     output_header.artifact_kind = OIR_KIND_MODULE;
     output_header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
-    output_header.payload_schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    /* The current lowering slice does not yet emit function signatures. */
+    output_header.payload_schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
     output_header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
     output_header.validity = OIR_VALIDITY_VALID;
     output_header.job_id = invocation->job_id;
