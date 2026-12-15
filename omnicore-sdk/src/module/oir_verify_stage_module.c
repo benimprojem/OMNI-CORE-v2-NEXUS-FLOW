@@ -887,7 +887,8 @@ static uint32_t OCC_MODULE_CALL oir_verify_process(
         (size_t)invocation->inputs[0].length, &input);
     if (status != OIR_STATUS_OK || input.header.artifact_kind != OIR_KIND_MODULE ||
         input.header.payload_schema_major != OIR_MODULE_SCHEMA_MAJOR ||
-        input.header.payload_schema_minor != OIR_MODULE_SCHEMA_MINOR ||
+        input.header.payload_schema_minor < OIR_MODULE_SCHEMA_MINOR_LEGACY ||
+        input.header.payload_schema_minor > OIR_MODULE_SCHEMA_MINOR ||
         input.header.producer_stage_id != OCC_STAGE_OIR_LOWERING ||
         input.header.validity != OIR_VALIDITY_VALID ||
         input.header.job_id != invocation->job_id)
@@ -906,7 +907,8 @@ static uint32_t OCC_MODULE_CALL oir_verify_process(
                 section.length > (uint64_t)SIZE_MAX)
                 return report_verify_error(invocation, result, 8603u,
                     "OIR_MODULE payload section metadata is invalid.", NULL);
-            if (oir_module_open(section.data, (size_t)section.length, &module) != OIR_STATUS_OK)
+            if (oir_module_open(section.data, (size_t)section.length, &module) != OIR_STATUS_OK ||
+                module.schema_minor != input.header.payload_schema_minor)
                 return report_verify_error(invocation, result, OIR_VERIFY_DIAG_PAYLOAD_DECODE,
                     "OIR_MODULE payload could not be decoded.", NULL);
             {
