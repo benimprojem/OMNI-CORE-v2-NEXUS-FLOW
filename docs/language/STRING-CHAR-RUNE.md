@@ -29,7 +29,9 @@ Byte length, Unicode scalar count and grapheme count are distinct quantities. St
 
 ## Literal requirements
 
-The frontend must separate raw source spelling from decoded payload. Tests must cover ASCII, Turkish and multibyte text, empty strings, embedded NUL, quote/backslash/control escapes, byte escapes, rune scalar boundaries, invalid escapes, malformed UTF-8, multi-byte input rejected as a single-byte `char`, and AST round-trip length preservation.
+The frontend must separate raw source spelling from decoded payload. The initial Lexer contract for `char` accepts raw single-byte ASCII and the escapes `\\`, `\\'`, `\\\"`, `\\n`, `\\r`, `\\t`, `\\0` and exactly two-digit `\\xHH`. Unknown escapes and multi-byte UTF-8 source characters are rejected as `char`. This is lexical validation only; decoding the byte value into the AST/Semantic representation remains pending.
+
+Tests must cover ASCII, Turkish and multibyte text, empty strings, embedded NUL, quote/backslash/control escapes, byte escapes, rune scalar boundaries, invalid escapes, malformed UTF-8, multi-byte input rejected as a single-byte `char`, and AST round-trip length preservation.
 
 Rune literal spelling and the exact escape grammar must be frozen in the syntax reference before parser implementation; undocumented spellings must not be accepted heuristically.
 
