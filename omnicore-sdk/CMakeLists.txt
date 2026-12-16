@@ -635,6 +635,7 @@ target_link_libraries(occ_oir_verify_stage PRIVATE
     occ_module_abi
     occ_oir
     occ_oir_module
+    occ_oir_runtime_check_registry
 )
 set_target_properties(occ_oir_verify_stage PROPERTIES
     OUTPUT_NAME "occ_oir_verify_stage"

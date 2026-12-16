@@ -1,7 +1,7 @@
 # OIR Verifier Specification
 
 **Document ID:** OC2-OIR-VERIFIER-001  
-**Status:** Accepted design; initial independent stage implemented; extended validation remains in progress  
+**Status:** Accepted design; independent stage implemented; schema 1.4 runtime-check proof pass implemented and awaiting CI verification  
 **Date:** 2 November 2026  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_FORMAT.md](OIR_FORMAT.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md), [OCC_MODULE_ABI.md](../abi/OCC_MODULE_ABI.md)
 
@@ -66,13 +66,13 @@ Every public ABI structure follows the common ABI versioning and `struct_size` r
 Exactly one OIR container carrying:
 
 - Artifact kind: `OIR_KIND_MODULE` (stable kind ID 5)
-- Payload schema: OIR_MODULE 1.2 or 1.3; schema 1.3 signature records receive codec-level structural validation and CALL argument/return signature semantics are checked by the independent Verifier
+- Payload schema: OIR_MODULE 1.2, 1.3 or 1.4; schema 1.3 signature records receive codec-level structural validation and CALL argument/return signature semantics are checked by the independent Verifier; schema 1.4 runtime-check obligations are validated against executable guards
 - Validity: `VALID`
 - Matching compilation job identity
 
 **Current implementation restriction:** the verifier currently accepts only `OCC_STAGE_OIR_LOWERING` as the producer stage. When the Optimizer is integrated, this input gate must be extended to accept only explicitly registered OIR-producing stages, including the Optimizer stage. It must not accept arbitrary producer IDs.
 
-The verifier independently validates the envelope and payload, including schema 1.3 signature-table structure. It validates CALL callee references, argument arity/types, return/result compatibility and calling convention. Parameter SSA origins for parameterized function definitions remain unimplemented. A host-provided artifact-kind hint is not a substitute for reading the artifact.
+The verifier independently validates the envelope and payload, including schema 1.3 signature-table structure and schema 1.4 runtime-check obligation provenance. It validates CALL callee references, argument arity/types, return/result compatibility and calling convention. Parameter SSA origins for parameterized function definitions remain unimplemented. A host-provided artifact-kind hint is not a substitute for reading the artifact.
 
 ### Output
 
@@ -206,6 +206,7 @@ Implemented and tested:
 - Complete non-overlapping instruction-range validation
 - Dependency-ordered internal validation passes: independent type-record validation, independent SSA value-record validation, structural records, SSA definition cross-checks, opcode/type plus CFG-edge checks, terminators, dominance/reachability and SSA uses
 - Terminator, same-function CFG edge, opcode-shape and implemented scalar type checks
+- OIR_MODULE 1.4 runtime-check proof: supported registry revisions, CHECK descriptor/operand identity, true-success/false-failure branch polarity, protected subject operand, dominance, terminal failure TRAP and exact fault payload mapping
 - Unique SSA definitions, same-block use order and cross-block dominance
 - No silent repair or mutation; regression test proves input-buffer immutability and byte-for-byte preservation of payload plus metadata section data; verifier-produced artifact required by Codegen
 - Advisory unused-SSA-value warnings are emitted only after all validity passes succeed; the Verifier still writes a valid OIR artifact, while the existing strict compilation warning gate may suppress final publication

@@ -615,3 +615,11 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 
 
 - [x] Tasarım kararı: UTF-16/UTF-32 zorunlu OCC core özelliği değil; ileride opsiyonel String modülü veya interoperability kütüphanesine bırakıldı. `str` daima UTF-8.
+
+
+## OIR Verifier — schema 1.4 runtime-check enforcement
+
+- [x] Accept OIR_MODULE schema 1.4 in the independent Verifier.
+- [x] Validate CHECK/TRAP descriptors and bind each required obligation to its exact CHECK, COND_BRANCH, protected operand and terminal TRAP.
+- [x] Reject unsupported registry revisions/IDs, missing obligations, detached guards, reversed branch polarity and mismatched fault payloads.
+- [ ] Run cross-platform, ASan/UBSan and Valgrind CI for this Verifier pass.

@@ -1,5 +1,6 @@
 #include "occ_module_loader.h"
 #include "oir_module.h"
+#include "oir_runtime_check_registry.h"
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -523,6 +524,168 @@ static void assert_last_diagnostic_hint(const OccDiagnosticCollector* diagnostic
     assert(strstr(view.hint, expected_hint) != NULL);
 }
 
+
+static int build_runtime_check_artifact(uint8_t** out, size_t* out_length,
+    int variant) {
+    static const uint8_t strings[] = "main";
+    OirModuleType types[4];
+    OirModuleFunction functions[1];
+    OirModuleBlock blocks[3];
+    OirModuleValue values[3];
+    OirModuleInstruction instructions[6];
+    OirModuleOperand operands[13];
+    OirModuleFunctionSignature signatures[1];
+    OirModuleRuntimeCheckObligation obligation;
+    OirModuleInput input;
+    OirArtifactHeader header;
+    OirSectionInput section;
+    uint8_t module_bytes[2048];
+    uint8_t* artifact;
+    size_t module_length = 0u, artifact_capacity;
+
+    memset(types, 0, sizeof(types));
+    types[0].id = 1u; types[0].kind = OIR_MODULE_TYPE_INTEGER;
+    types[0].bit_width = 32u; types[0].flags = OIR_MODULE_TYPE_FLAG_SIGNED;
+    types[1].id = 2u; types[1].kind = OIR_MODULE_TYPE_BOOLEAN;
+    types[1].bit_width = 1u;
+    types[2].id = 3u; types[2].kind = OIR_MODULE_TYPE_FUNCTION;
+    types[3].id = 4u; types[3].kind = OIR_MODULE_TYPE_BYTE;
+    types[3].bit_width = 8u;
+
+    memset(functions, 0, sizeof(functions));
+    functions[0].id = 1u; functions[0].name_length = 4u;
+    functions[0].function_type_id = 3u; functions[0].entry_block_id = 1u;
+
+    memset(blocks, 0, sizeof(blocks));
+    blocks[0].id = 1u; blocks[0].function_id = 1u;
+    blocks[0].first_instruction = 0u; blocks[0].instruction_count = 3u;
+    blocks[1].id = 2u; blocks[1].function_id = 1u;
+    blocks[1].first_instruction = 3u; blocks[1].instruction_count = 2u;
+    blocks[2].id = 3u; blocks[2].function_id = 1u;
+    blocks[2].first_instruction = 5u; blocks[2].instruction_count = 1u;
+
+    memset(values, 0, sizeof(values));
+    values[0].id = 1u; values[0].type_id = 1u; values[0].defining_instruction_id = 1u;
+    values[1].id = 2u; values[1].type_id = 2u; values[1].defining_instruction_id = 2u;
+    values[2].id = 3u; values[2].type_id = 4u; values[2].defining_instruction_id = 4u;
+
+    memset(instructions, 0, sizeof(instructions));
+    instructions[0].id = 1u; instructions[0].block_id = 1u;
+    instructions[0].opcode_id = OIR_OP_CONST_INT; instructions[0].result_value_id = 1u;
+    instructions[0].first_operand = 0u; instructions[0].operand_count = 1u;
+    instructions[1].id = 2u; instructions[1].block_id = 1u;
+    instructions[1].opcode_id = OIR_OP_CHECK; instructions[1].result_value_id = 2u;
+    instructions[1].first_operand = 1u; instructions[1].operand_count = 3u;
+    instructions[2].id = 3u; instructions[2].block_id = 1u;
+    instructions[2].opcode_id = OIR_OP_COND_BRANCH;
+    instructions[2].first_operand = 4u; instructions[2].operand_count = 3u;
+    instructions[3].id = 4u; instructions[3].block_id = 2u;
+    instructions[3].opcode_id = OIR_OP_CAST; instructions[3].result_value_id = 3u;
+    instructions[3].first_operand = 7u; instructions[3].operand_count = 2u;
+    instructions[4].id = 5u; instructions[4].block_id = 2u;
+    instructions[4].opcode_id = OIR_OP_RETURN;
+    instructions[4].first_operand = 9u; instructions[4].operand_count = 1u;
+    instructions[5].id = 6u; instructions[5].block_id = 3u;
+    instructions[5].opcode_id = OIR_OP_TRAP;
+    instructions[5].first_operand = 10u; instructions[5].operand_count = 3u;
+
+    memset(operands, 0, sizeof(operands));
+    operands[0].kind = OIR_OPERAND_INTEGER_IMMEDIATE; operands[0].immediate = 42u;
+    operands[1].kind = OIR_OPERAND_INTEGER_IMMEDIATE; operands[1].immediate = OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE;
+    operands[2].kind = OIR_OPERAND_VALUE; operands[2].reference_id = 1u;
+    operands[3].kind = OIR_OPERAND_TYPE; operands[3].reference_id = 4u;
+    operands[4].kind = OIR_OPERAND_VALUE; operands[4].reference_id = 2u;
+    operands[5].kind = OIR_OPERAND_BLOCK; operands[5].reference_id = 2u;
+    operands[6].kind = OIR_OPERAND_BLOCK; operands[6].reference_id = 3u;
+    operands[7].kind = OIR_OPERAND_VALUE; operands[7].reference_id = 1u;
+    operands[8].kind = OIR_OPERAND_TYPE; operands[8].reference_id = 4u;
+    operands[9].kind = OIR_OPERAND_VALUE; operands[9].reference_id = 3u;
+    operands[10].kind = OIR_OPERAND_INTEGER_IMMEDIATE; operands[10].immediate = OIR_RUNTIME_FAULT_INVALID_SCALAR_VALUE;
+    operands[11].kind = OIR_OPERAND_INTEGER_IMMEDIATE; operands[11].immediate = OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE;
+    operands[12].kind = OIR_OPERAND_VALUE; operands[12].reference_id = 1u;
+
+    memset(signatures, 0, sizeof(signatures));
+    signatures[0].function_type_id = 3u;
+    signatures[0].return_type_id = 4u;
+    signatures[0].calling_convention = OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
+
+    memset(&obligation, 0, sizeof(obligation));
+    obligation.obligation_id = 1u;
+    obligation.check_kind_id = OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE;
+    obligation.flags = OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED;
+    obligation.source_node_id = 17u;
+    obligation.subject_instruction_id = 4u;
+    obligation.subject_operand_ordinal = 0u;
+    obligation.checked_value_id = 1u;
+    obligation.constraint_type_id = 4u;
+    obligation.check_instruction_id = 2u;
+    obligation.branch_instruction_id = 3u;
+    obligation.trap_instruction_id = 6u;
+
+    if (variant == 1) obligation.checked_value_id = 3u;
+    if (variant == 2) obligation.branch_instruction_id = 4u;
+    if (variant == 3) {
+        operands[5].reference_id = 3u;
+        operands[6].reference_id = 2u;
+    }
+    if (variant == 4) operands[10].immediate = OIR_RUNTIME_FAULT_STRING_INDEX_OUT_OF_BOUNDS;
+    if (variant == 6) operands[12].reference_id = 3u;
+    if (variant == 7) {
+        operands[1].immediate = 999u;
+        operands[11].immediate = 999u;
+        obligation.check_kind_id = 999u;
+    }
+    if (variant == 9) obligation.subject_operand_ordinal = 1u;
+    if (variant == 10) {
+        instructions[5].opcode_id = OIR_OP_UNREACHABLE;
+        instructions[5].first_operand = 0u;
+        instructions[5].operand_count = 0u;
+    }
+
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = 4u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 3u;
+    input.values = values; input.value_count = 3u;
+    input.instructions = instructions; input.instruction_count = 6u;
+    input.operands = operands; input.operand_count = 13u;
+    input.strings = strings; input.strings_length = 4u;
+    input.schema_minor = 4u;
+    input.function_signatures = signatures; input.function_signature_count = 1u;
+    input.runtime_check_obligations = variant == 5 ? NULL : &obligation;
+    input.runtime_check_obligation_count = variant == 5 ? 0u : 1u;
+    input.check_registry_major = variant == 5 ? 0u : (variant == 8 ? 2u : 1u);
+    input.check_registry_minor = variant == 5 ? 0u : 0u;
+    input.fault_registry_major = variant == 5 ? 0u : 1u;
+    input.fault_registry_minor = variant == 5 ? 0u : 0u;
+
+    assert(oir_module_write(module_bytes, sizeof(module_bytes), &input,
+        &module_length) == OIR_STATUS_OK);
+    artifact_capacity = OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE + module_length;
+    artifact = (uint8_t*)malloc(artifact_capacity);
+    if (!artifact) return 0;
+    memset(&header, 0, sizeof(header));
+    header.container_major = OIR_CONTAINER_MAJOR;
+    header.container_minor = OIR_CONTAINER_MINOR;
+    header.artifact_kind = OIR_KIND_MODULE;
+    header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
+    header.payload_schema_minor = 4u;
+    header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
+    header.validity = OIR_VALIDITY_VALID;
+    header.job_id = 700u + (uint32_t)variant;
+    memset(&section, 0, sizeof(section));
+    section.type = OIR_SECTION_PAYLOAD;
+    section.version = 1u;
+    section.flags = OIR_SECTION_FLAG_REQUIRED;
+    section.data = module_bytes;
+    section.length = module_length;
+    *out = artifact;
+    *out_length = artifact_capacity;
+    assert(oir_artifact_write(artifact, artifact_capacity, &header,
+        &section, 1u, out_length) == OIR_STATUS_OK);
+    return 1;
+}
+
 int main(int argc, char** argv) {
     OccLoadedStageModule loaded;
     OccDiagnosticCollector diagnostics;
@@ -889,6 +1052,43 @@ int main(int argc, char** argv) {
         assert(occ_diagnostics_count(&diagnostics) == diagnostics_before + 1u);
         assert_last_diagnostic_code(&diagnostics, 8616u, "instruction=3");
         free(input); input = NULL; input_length = 0u;
+    }
+
+    /* Schema 1.4 runtime-check obligations bind CHECK, branch polarity,
+       the protected operand and the matching terminal TRAP. */
+    {
+        const int variants[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+        size_t k;
+        OccModuleArtifactInputV1 stage_input;
+        size_t diagnostics_before;
+        assert(build_runtime_check_artifact(&input, &input_length, 0));
+        memset(&stage_input, 0, sizeof(stage_input));
+        stage_input.bytes = input; stage_input.length = input_length;
+        diagnostics_before = occ_diagnostics_count(&diagnostics);
+        assert(occ_module_loader_invoke(&loaded, &stage_input, 1u, 700u,
+            &diagnostics, 256u, 1024u * 1024u, &output, &output_length) ==
+            OCC_MODULE_LOADER_OK);
+        assert(output != NULL && output_length != 0u);
+        assert(occ_diagnostics_count(&diagnostics) == diagnostics_before);
+        assert(oir_artifact_open(output, output_length, &artifact) == OIR_STATUS_OK);
+        assert(artifact.header.payload_schema_minor == 4u);
+        free(input); input = NULL; input_length = 0u;
+        free(output); output = NULL; output_length = 0u;
+        for (k = 0u; k < sizeof(variants) / sizeof(variants[0]); ++k) {
+            assert(build_runtime_check_artifact(&input, &input_length, variants[k]));
+            memset(&stage_input, 0, sizeof(stage_input));
+            stage_input.bytes = input; stage_input.length = input_length;
+            diagnostics_before = occ_diagnostics_count(&diagnostics);
+            assert(occ_module_loader_invoke(&loaded, &stage_input, 1u,
+                700u + (uint32_t)variants[k], &diagnostics, 256u,
+                1024u * 1024u, &output, &output_length) ==
+                OCC_MODULE_LOADER_INVOKE_FAILED);
+            assert(output == NULL && output_length == 0u);
+            assert(occ_diagnostics_count(&diagnostics) == diagnostics_before + 1u);
+            assert_last_diagnostic_code(&diagnostics, 8626u, NULL);
+            free(input); input = NULL; input_length = 0u;
+            free(output); output = NULL; output_length = 0u;
+        }
     }
 
     /* An unused SSA result is advisory: warn, but still emit valid OIR. */

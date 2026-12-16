@@ -1,5 +1,6 @@
 #include "occ_module_api.h"
 #include "oir_module.h"
+#include "oir_runtime_check_registry.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,7 +32,8 @@ enum {
     OIR_VERIFY_NOTE_UNUSED_VALUE_LIMIT = 8622u,
     OIR_VERIFY_DIAG_TYPE_ERROR_LIMIT = 8623u,
     OIR_VERIFY_DIAG_SSA_DEFINITION_ERROR_LIMIT = 8624u,
-    OIR_VERIFY_DIAG_OPCODE_TYPE_ERROR_LIMIT = 8625u
+    OIR_VERIFY_DIAG_OPCODE_TYPE_ERROR_LIMIT = 8625u,
+    OIR_VERIFY_DIAG_RUNTIME_CHECK = 8626u
 };
 
 typedef struct OirVerifyFailure {
@@ -492,6 +494,26 @@ static int validate_instructions(const OirModuleView* m,
                 bit_set(pred + (size_t)target_a * words, ins.block_id);
                 bit_set(pred + (size_t)target_b * words, ins.block_id);
                 break;
+            case OIR_OP_CHECK: {
+                OirModuleOperand kind_operand;
+                if (!ins.result_value_id ||
+                    !get_type(m, result.type_id, &rt) ||
+                    rt.kind != OIR_MODULE_TYPE_BOOLEAN ||
+                    !get_operand(m, &ins, 0u, &kind_operand) ||
+                    kind_operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE)
+                    return 0;
+                break;
+            }
+            case OIR_OP_TRAP: {
+                OirModuleOperand fault_operand, kind_operand;
+                if (ins.result_value_id ||
+                    !get_operand(m, &ins, 0u, &fault_operand) ||
+                    !get_operand(m, &ins, 1u, &kind_operand) ||
+                    fault_operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
+                    kind_operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE)
+                    return 0;
+                break;
+            }
             case OIR_OP_RETURN:
             case OIR_OP_UNREACHABLE:
                 if (ins.result_value_id) return 0;
@@ -658,6 +680,287 @@ static int validate_ssa_uses(const OirModuleView* m,
     return 1;
 }
 
+
+static int runtime_check_failure(OirVerifyFailure* failure,
+    uint32_t instruction_id, uint32_t block_id) {
+    if (failure) {
+        memset(failure, 0, sizeof(*failure));
+        failure->code = OIR_VERIFY_DIAG_RUNTIME_CHECK;
+        failure->instruction_id = instruction_id;
+        failure->block_id = block_id;
+    }
+    return 0;
+}
+
+/* Runtime checks are verified only after CFG, dominance and SSA are valid.
+   The failure edge terminates directly in TRAP, so it cannot rejoin the
+   protected path. Existing predecessor/dominator data is reused unchanged. */
+static int validate_runtime_check_obligations(const OirModuleView* m,
+    const uint32_t* block_function, const uint64_t* dom, size_t words,
+    const uint32_t* use_count, OirVerifyFailure* failure) {
+    uint8_t* guard_owner = NULL;
+    uint32_t i;
+    int ok = 0;
+
+    if (!m || !block_function || !dom || !use_count || m->schema_minor < 4u)
+        return runtime_check_failure(failure, 0u, 0u);
+
+    if (m->runtime_check_obligation_count == 0u) {
+        for (i = 0u; i < m->instruction_count; ++i) {
+            OirModuleInstruction ins;
+            if (oir_module_get_instruction(m, i, &ins) != OIR_STATUS_OK)
+                return runtime_check_failure(failure, i + 1u, 0u);
+            if (ins.opcode_id == OIR_OP_CHECK || ins.opcode_id == OIR_OP_TRAP)
+                return runtime_check_failure(failure, ins.id, ins.block_id);
+        }
+        return 1;
+    }
+
+    if (m->check_registry_major != OIR_RUNTIME_CHECK_REGISTRY_MAJOR ||
+        m->check_registry_minor > OIR_RUNTIME_CHECK_REGISTRY_MINOR ||
+        m->fault_registry_major != OIR_RUNTIME_FAULT_REGISTRY_MAJOR ||
+        m->fault_registry_minor > OIR_RUNTIME_FAULT_REGISTRY_MINOR)
+        return runtime_check_failure(failure, 0u, 0u);
+
+    guard_owner = (uint8_t*)calloc((size_t)m->instruction_count + 1u, 1u);
+    if (!guard_owner) {
+        if (failure) {
+            memset(failure, 0, sizeof(*failure));
+            failure->code = OIR_VERIFY_DIAG_INTERNAL_WORKSPACE;
+        }
+        return 0;
+    }
+
+    for (i = 0u; i < m->runtime_check_obligation_count; ++i) {
+        OirModuleRuntimeCheckObligation obligation;
+        OirModuleInstruction check, branch, trap, subject;
+        OirModuleBlock success_block_record, failure_block_record;
+        OirModuleOperand operand, branch_condition, success_target, failure_target;
+        OirModuleOperand trap_fault, trap_kind;
+        const OirRuntimeCheckKindDescriptor* check_desc;
+        const OirRuntimeFaultDescriptor* fault_desc;
+        OirModuleValue checked_value, check_result;
+        OirModuleType checked_type, check_result_type;
+        uint32_t operand_kinds[OIR_RUNTIME_CHECK_MAX_OPERANDS];
+        uint32_t j, success_block, failure_block;
+        int valid = 1;
+
+        if (oir_module_get_runtime_check_obligation(m, i, &obligation) != OIR_STATUS_OK)
+            { runtime_check_failure(failure, 0u, 0u); goto done; }
+        check_desc = oir_runtime_check_kind_lookup(obligation.check_kind_id);
+        if (!check_desc ||
+            obligation.check_instruction_id == obligation.branch_instruction_id ||
+            obligation.check_instruction_id == obligation.trap_instruction_id ||
+            obligation.branch_instruction_id == obligation.trap_instruction_id ||
+            guard_owner[obligation.check_instruction_id] ||
+            guard_owner[obligation.branch_instruction_id] ||
+            guard_owner[obligation.trap_instruction_id]) {
+            runtime_check_failure(failure, obligation.check_instruction_id, 0u);
+            goto done;
+        }
+        if (oir_module_get_instruction(m, obligation.check_instruction_id - 1u,
+                &check) != OIR_STATUS_OK ||
+            oir_module_get_instruction(m, obligation.branch_instruction_id - 1u,
+                &branch) != OIR_STATUS_OK ||
+            oir_module_get_instruction(m, obligation.trap_instruction_id - 1u,
+                &trap) != OIR_STATUS_OK ||
+            oir_module_get_instruction(m, obligation.subject_instruction_id - 1u,
+                &subject) != OIR_STATUS_OK ||
+            check.opcode_id != OIR_OP_CHECK ||
+            branch.opcode_id != OIR_OP_COND_BRANCH ||
+            trap.opcode_id != OIR_OP_TRAP ||
+            subject.opcode_id == OIR_OP_CHECK || subject.opcode_id == OIR_OP_TRAP ||
+            subject.opcode_id == OIR_OP_COND_BRANCH) {
+            runtime_check_failure(failure, obligation.check_instruction_id, 0u);
+            goto done;
+        }
+        if (check.block_id != branch.block_id || check.id >= branch.id ||
+            check.operand_count < 2u ||
+            !get_operand(m, &check, 0u, &operand) ||
+            operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
+            operand.immediate != obligation.check_kind_id ||
+            check.operand_count != (uint32_t)check_desc->operand_count + 1u ||
+            !check.result_value_id ||
+            !get_value(m, check.result_value_id, &check_result) ||
+            !get_type(m, check_result.type_id, &check_result_type) ||
+            check_result_type.kind != OIR_MODULE_TYPE_BOOLEAN ||
+            use_count[check.result_value_id] != 1u ||
+            (check_desc->flags & OIR_RUNTIME_CHECK_FLAG_NON_TRAPPING_PREDICATE) == 0u) {
+            runtime_check_failure(failure, check.id, check.block_id);
+            goto done;
+        }
+        for (j = 0u; j < check_desc->operand_count; ++j) {
+            OirModuleOperand op;
+            if (!get_operand(m, &check, j + 1u, &op)) {
+                valid = 0;
+                break;
+            }
+            operand_kinds[j] = op.kind;
+        }
+        if (!valid || !oir_runtime_check_validate_shape(obligation.check_kind_id,
+                operand_kinds, check_desc->operand_count)) {
+            runtime_check_failure(failure, check.id, check.block_id);
+            goto done;
+        }
+        if (check_desc->checked_value_operand >= check_desc->operand_count ||
+            !get_operand(m, &check, (uint32_t)check_desc->checked_value_operand + 1u,
+                &operand) ||
+            operand.kind != OIR_OPERAND_VALUE ||
+            operand.reference_id != obligation.checked_value_id ||
+            !get_value(m, obligation.checked_value_id, &checked_value) ||
+            !get_type(m, checked_value.type_id, &checked_type)) {
+            runtime_check_failure(failure, check.id, check.block_id);
+            goto done;
+        }
+        if (check_desc->constraint_type_operand != OIR_RUNTIME_CHECK_NO_OPERAND) {
+            OirModuleType constraint_type;
+            if (!get_operand(m, &check,
+                    (uint32_t)check_desc->constraint_type_operand + 1u, &operand) ||
+                operand.kind != OIR_OPERAND_TYPE ||
+                operand.reference_id != obligation.constraint_type_id ||
+                !get_type(m, obligation.constraint_type_id, &constraint_type) ||
+                constraint_type.kind == OIR_MODULE_TYPE_FUNCTION) {
+                runtime_check_failure(failure, check.id, check.block_id);
+                goto done;
+            }
+        } else if (obligation.constraint_type_id != 0u) {
+            runtime_check_failure(failure, check.id, check.block_id);
+            goto done;
+        }
+        if (check_desc->constraint_type_value_operand != OIR_RUNTIME_CHECK_NO_OPERAND) {
+            if (!get_operand(m, &check,
+                    (uint32_t)check_desc->constraint_type_value_operand + 1u, &operand) ||
+                operand.kind != OIR_OPERAND_VALUE || obligation.constraint_type_id != 0u) {
+                runtime_check_failure(failure, check.id, check.block_id);
+                goto done;
+            }
+        }
+
+        /* Initial language-specific type rules. New checks must add an explicit
+           rule here before their registry IDs can be accepted as executable. */
+        if (obligation.check_kind_id == OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE) {
+            OirModuleType source_type, target_type;
+            if (!get_type(m, checked_value.type_id, &source_type) ||
+                (source_type.kind != OIR_MODULE_TYPE_INTEGER &&
+                 source_type.kind != OIR_MODULE_TYPE_BYTE) ||
+                !get_type(m, obligation.constraint_type_id, &target_type) ||
+                (target_type.kind != OIR_MODULE_TYPE_INTEGER &&
+                 target_type.kind != OIR_MODULE_TYPE_BYTE)) {
+                runtime_check_failure(failure, check.id, check.block_id);
+                goto done;
+            }
+        } else if (obligation.check_kind_id == OIR_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS) {
+            OirModuleOperand string_op, index_op;
+            OirModuleValue string_value, index_value;
+            OirModuleType string_type, index_type;
+            if (!get_operand(m, &check, 1u, &string_op) ||
+                !get_operand(m, &check, 2u, &index_op) ||
+                string_op.kind != OIR_OPERAND_VALUE ||
+                index_op.kind != OIR_OPERAND_VALUE ||
+                !get_value(m, string_op.reference_id, &string_value) ||
+                !get_value(m, index_op.reference_id, &index_value) ||
+                !get_type(m, string_value.type_id, &string_type) ||
+                string_type.kind == OIR_MODULE_TYPE_FUNCTION ||
+                !get_type(m, index_value.type_id, &index_type) ||
+                index_type.kind != OIR_MODULE_TYPE_INTEGER ||
+                (index_type.flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u) {
+                runtime_check_failure(failure, check.id, check.block_id);
+                goto done;
+            }
+        } else {
+            runtime_check_failure(failure, check.id, check.block_id);
+            goto done;
+        }
+
+        if (!get_operand(m, &branch, 0u, &branch_condition) ||
+            branch_condition.kind != OIR_OPERAND_VALUE ||
+            branch_condition.reference_id != check.result_value_id ||
+            !get_operand(m, &branch, 1u, &success_target) ||
+            !get_operand(m, &branch, 2u, &failure_target) ||
+            success_target.kind != OIR_OPERAND_BLOCK ||
+            failure_target.kind != OIR_OPERAND_BLOCK ||
+            success_target.reference_id == failure_target.reference_id) {
+            runtime_check_failure(failure, branch.id, branch.block_id);
+            goto done;
+        }
+        success_block = success_target.reference_id;
+        failure_block = failure_target.reference_id;
+        if (success_block == 0u || success_block > m->block_count ||
+            failure_block == 0u || failure_block > m->block_count ||
+            block_function[success_block] != block_function[branch.block_id] ||
+            block_function[failure_block] != block_function[branch.block_id] ||
+            !bit_get(dom + (size_t)success_block * words, branch.block_id) ||
+            !bit_get(dom + (size_t)subject.block_id * words, success_block) ||
+            block_function[subject.block_id] != block_function[branch.block_id] ||
+            !get_operand(m, &subject, obligation.subject_operand_ordinal, &operand) ||
+            operand.kind != OIR_OPERAND_VALUE ||
+            operand.reference_id != obligation.checked_value_id) {
+            runtime_check_failure(failure, subject.id, subject.block_id);
+            goto done;
+        }
+        if (oir_module_get_block(m, success_block - 1u, &success_block_record) != OIR_STATUS_OK ||
+            oir_module_get_block(m, failure_block - 1u, &failure_block_record) != OIR_STATUS_OK ||
+            trap.block_id != failure_block || failure_block_record.instruction_count != 1u ||
+            failure_block_record.first_instruction != trap.id - 1u ||
+            failure_block_record.function_id != block_function[branch.block_id] ||
+            success_block_record.function_id != block_function[branch.block_id]) {
+            runtime_check_failure(failure, trap.id, trap.block_id);
+            goto done;
+        }
+        if (!get_operand(m, &trap, 0u, &trap_fault) ||
+            !get_operand(m, &trap, 1u, &trap_kind) ||
+            trap_fault.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
+            trap_kind.kind != OIR_OPERAND_INTEGER_IMMEDIATE) {
+            runtime_check_failure(failure, trap.id, trap.block_id);
+            goto done;
+        }
+        fault_desc = oir_runtime_fault_lookup((uint32_t)trap_fault.immediate);
+        if (!fault_desc || trap_kind.immediate != obligation.check_kind_id ||
+            fault_desc->check_kind_id != obligation.check_kind_id ||
+            !oir_runtime_fault_validate_shape((uint32_t)trap_fault.immediate,
+                obligation.check_kind_id, trap.operand_count - 2u) ||
+            fault_desc->payload_value_count != trap.operand_count - 2u ||
+            obligation.payload_length != 0u) {
+            runtime_check_failure(failure, trap.id, trap.block_id);
+            goto done;
+        }
+        for (j = 0u; j < fault_desc->payload_value_count; ++j) {
+            OirModuleOperand payload, source;
+            uint8_t source_index = fault_desc->payload_source_operand[j];
+            if (source_index >= check_desc->operand_count ||
+                !get_operand(m, &trap, j + 2u, &payload) ||
+                !get_operand(m, &check, (uint32_t)source_index + 1u, &source) ||
+                payload.kind != OIR_OPERAND_VALUE ||
+                source.kind != OIR_OPERAND_VALUE ||
+                payload.reference_id != source.reference_id) {
+                runtime_check_failure(failure, trap.id, trap.block_id);
+                goto done;
+            }
+        }
+
+        guard_owner[check.id] = 1u;
+        guard_owner[branch.id] = 1u;
+        guard_owner[trap.id] = 1u;
+    }
+
+    for (i = 0u; i < m->instruction_count; ++i) {
+        OirModuleInstruction ins;
+        if (oir_module_get_instruction(m, i, &ins) != OIR_STATUS_OK) {
+            runtime_check_failure(failure, i + 1u, 0u);
+            goto done;
+        }
+        if ((ins.opcode_id == OIR_OP_CHECK || ins.opcode_id == OIR_OP_TRAP) &&
+            !guard_owner[ins.id]) {
+            runtime_check_failure(failure, ins.id, ins.block_id);
+            goto done;
+        }
+    }
+    ok = 1;
+done:
+    free(guard_owner);
+    return ok;
+}
+
 static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
     uint32_t** out_use_count) {
     uint32_t *block_function = NULL;
@@ -719,6 +1022,10 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
         !validate_ssa_uses(m, block_function, definition_instruction, definition_block, dom, words, use_count, failure))
         goto done;
 
+    if (!validate_runtime_check_obligations(m, block_function, dom, words,
+            use_count, failure))
+        goto done;
+
     ok = 1;
     *out_use_count = use_count;
     use_count = NULL;
@@ -770,6 +1077,7 @@ static uint32_t report_verify_error(const OccModuleInvocationV1* invocation,
         case OIR_VERIFY_DIAG_TYPE_ERROR_LIMIT: message = "Additional invalid OIR type records were omitted from diagnostics."; remediation = "Fix the reported type records, then rerun verification to reveal any remaining invalid entries."; break;
         case OIR_VERIFY_DIAG_SSA_DEFINITION_ERROR_LIMIT: message = "Additional inconsistent OIR SSA definition relationships were omitted from diagnostics."; remediation = "Fix the reported SSA value records and instruction result links, then rerun verification to reveal any remaining invalid relationships."; break;
         case OIR_VERIFY_DIAG_OPCODE_TYPE_ERROR_LIMIT: message = "Additional invalid record-local opcode type contracts were omitted from diagnostics."; remediation = "Fix the reported constant and arithmetic result/operand type contracts, then rerun verification to reveal any remaining invalid instructions."; break;
+        case OIR_VERIFY_DIAG_RUNTIME_CHECK: message = "OIR runtime-check obligation is missing, detached or inconsistent with its executable guard."; remediation = "Match the obligation to one CHECK, its true-success/false-failure COND_BRANCH, the exact protected operand and a matching terminal TRAP payload."; break;
         case OIR_VERIFY_DIAG_BLOCK_OWNERSHIP: message = "OIR block ownership or instruction range is invalid."; remediation = "Assign each block to an existing function and ensure its non-empty instruction range stays within the instruction table."; break;
         case OIR_VERIFY_DIAG_INSTRUCTION_COVERAGE: message = "OIR instruction coverage is incomplete, overlapping or inconsistent."; remediation = "Make block instruction ranges cover every instruction exactly once, without overlap, and ensure each instruction's block_id matches its owning block."; break;
         case OIR_VERIFY_DIAG_FUNCTION_ENTRY: message = "OIR function entry block or function type is invalid."; remediation = "Give the function a valid function-type record and an entry_block_id that names a block owned by that same function."; break;
@@ -799,6 +1107,8 @@ static uint32_t report_verify_error(const OccModuleInvocationV1* invocation,
         hint = "Dominance and SSA-use passes were skipped because terminator validation failed.";
     } else if (code == OIR_VERIFY_DIAG_DOMINANCE) {
         hint = "SSA-use validation was skipped because dominance analysis failed.";
+    } else if (code == OIR_VERIFY_DIAG_RUNTIME_CHECK) {
+        hint = "Runtime-check validation runs only after structural, CFG, dominance and SSA validation succeed.";
     }
     if (remediation) {
         if (hint) {
@@ -928,7 +1238,7 @@ static uint32_t OCC_MODULE_CALL oir_verify_process(
         input.header.validity != OIR_VALIDITY_VALID ||
         input.header.job_id != invocation->job_id)
         return report_verify_error(invocation, result, 8601u,
-            "OIR Verifier requires a valid OIR_MODULE 1.2 or 1.3 artifact from the lowering stage.", NULL);
+            "OIR Verifier requires a valid OIR_MODULE 1.2, 1.3 or 1.4 artifact from the lowering stage.", NULL);
 
     for (i = 0u; i < input.section_count; ++i) {
         OirSectionView section;
