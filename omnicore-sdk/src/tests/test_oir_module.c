@@ -147,7 +147,6 @@ int main(void) {
             sizeof(payload_bytes)) == 0);
 
         /* Payload spans must be packed, bounded, and start at offset zero. */
-        payload[44] = 1u; payload[48] = 3u;
         payload[60u + 8u*12u + 20u + 16u + 16u + 16u + 24u*2u +
             16u*2u + sizeof(name) + 24u + 4u + 44u] = 1u;
         assert(oir_module_open(payload, v14_written, &v14_view) == OIR_STATUS_INVALID_SECTION);
