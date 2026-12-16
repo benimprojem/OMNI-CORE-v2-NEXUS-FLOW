@@ -287,3 +287,11 @@ The verifier's shared `validate_instruction_type_contract()` helper also covers:
 - `CAST`: non-function result type, value source operand, and a type operand that resolves to the result type (also non-function).
 
 These checks are safe for bounded aggregation after the type, SSA-value and instruction-result tables pass. The preflight and full instruction pass call the same helper; they must not maintain separate opcode type rules. Up to 32 local errors use 8616; omitted records use 8625. CFG, terminator, dominance and SSA-use passes remain skipped when this preflight fails. LOAD/STORE and CALL semantic contracts remain deferred until their memory/signature prerequisites are modeled.
+
+
+### Runtime-check type support boundary
+
+- The independent Verifier currently accepts the scalar target-range check only when its source and target are representable by the existing integer/byte OIR types.
+- The string byte-index registry descriptor remains reserved, but executable string bounds guards are rejected until OIR defines a length-bearing UTF-8 string value/type. A fixed byte block or arbitrary non-function type is not sufficient to prove runtime byte length or embedded-NUL-safe bounds.
+- A failure TRAP block must have exactly one CFG predecessor: the failure edge of its associated COND_BRANCH. This prevents direct or alternate CFG entry into the fault path.
+- The TRAP fault ID must match both the selected fault descriptor and the check-kind descriptor's registered fault ID.

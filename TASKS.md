@@ -623,3 +623,6 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Validate CHECK/TRAP descriptors and bind each required obligation to its exact CHECK, COND_BRANCH, protected operand and terminal TRAP.
 - [x] Reject unsupported registry revisions/IDs, missing obligations, detached guards, reversed branch polarity and mismatched fault payloads.
 - [ ] Run cross-platform, ASan/UBSan and Valgrind CI for this Verifier pass.
+
+- [x] Tighten runtime-check proof: require unique failure-block predecessor and exact check-kind-to-fault registry linkage.
+- [ ] Keep string byte-index CHECK rejected until OIR has a length-bearing UTF-8 string representation.

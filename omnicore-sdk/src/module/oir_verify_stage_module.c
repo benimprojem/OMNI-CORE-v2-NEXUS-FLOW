@@ -696,13 +696,14 @@ static int runtime_check_failure(OirVerifyFailure* failure,
    The failure edge terminates directly in TRAP, so it cannot rejoin the
    protected path. Existing predecessor/dominator data is reused unchanged. */
 static int validate_runtime_check_obligations(const OirModuleView* m,
-    const uint32_t* block_function, const uint64_t* dom, size_t words,
+    const uint32_t* block_function, const uint64_t* pred,
+    const uint64_t* dom, size_t words,
     const uint32_t* use_count, OirVerifyFailure* failure) {
     uint8_t* guard_owner = NULL;
     uint32_t i;
     int ok = 0;
 
-    if (!m || !block_function || !dom || !use_count)
+    if (!m || !block_function || !pred || !dom || !use_count)
         return runtime_check_failure(failure, 0u, 0u);
 
     /* Legacy schemas cannot carry CHECK/TRAP provenance; their codec already
@@ -857,6 +858,8 @@ static int validate_runtime_check_obligations(const OirModuleView* m,
             OirModuleOperand string_op, index_op;
             OirModuleValue string_value, index_value;
             OirModuleType string_type, index_type;
+            /* OIR_MODULE currently has no length-bearing string type. A
+               byte block is not a substitute for a runtime-sized UTF-8 string. */
             if (!get_operand(m, &check, 1u, &string_op) ||
                 !get_operand(m, &check, 2u, &index_op) ||
                 string_op.kind != OIR_OPERAND_VALUE ||
@@ -864,7 +867,7 @@ static int validate_runtime_check_obligations(const OirModuleView* m,
                 !get_value(m, string_op.reference_id, &string_value) ||
                 !get_value(m, index_op.reference_id, &index_value) ||
                 !get_type(m, string_value.type_id, &string_type) ||
-                string_type.kind == OIR_MODULE_TYPE_FUNCTION ||
+                string_type.kind != 0u ||
                 !get_type(m, index_value.type_id, &index_type) ||
                 index_type.kind != OIR_MODULE_TYPE_INTEGER ||
                 (index_type.flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u) {
@@ -903,6 +906,22 @@ static int validate_runtime_check_obligations(const OirModuleView* m,
             runtime_check_failure(failure, subject.id, subject.block_id);
             goto done;
         }
+        {
+            size_t pred_word;
+            uint32_t predecessor_count = 0u;
+            for (pred_word = 0u; pred_word < words; ++pred_word) {
+                uint64_t bits = pred[(size_t)failure_block * words + pred_word];
+                while (bits) {
+                    bits &= bits - 1u;
+                    ++predecessor_count;
+                }
+            }
+            if (predecessor_count != 1u ||
+                !bit_get(pred + (size_t)failure_block * words, branch.block_id)) {
+                runtime_check_failure(failure, trap.id, trap.block_id);
+                goto done;
+            }
+        }
         if (oir_module_get_block(m, success_block - 1u, &success_block_record) != OIR_STATUS_OK ||
             oir_module_get_block(m, failure_block - 1u, &failure_block_record) != OIR_STATUS_OK ||
             trap.block_id != failure_block || failure_block_record.instruction_count != 1u ||
@@ -922,6 +941,7 @@ static int validate_runtime_check_obligations(const OirModuleView* m,
         fault_desc = oir_runtime_fault_lookup((uint32_t)trap_fault.immediate);
         if (trap_fault.immediate > UINT32_MAX || trap_kind.immediate > UINT32_MAX ||
             !fault_desc || trap_kind.immediate != obligation.check_kind_id ||
+            fault_desc->fault_id != check_desc->fault_id ||
             fault_desc->check_kind_id != obligation.check_kind_id ||
             !oir_runtime_fault_validate_shape((uint32_t)trap_fault.immediate,
                 obligation.check_kind_id, trap.operand_count - 2u) ||
@@ -1028,7 +1048,7 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
         !validate_ssa_uses(m, block_function, definition_instruction, definition_block, dom, words, use_count, failure))
         goto done;
 
-    if (!validate_runtime_check_obligations(m, block_function, dom, words,
+    if (!validate_runtime_check_obligations(m, block_function, pred, dom, words,
             use_count, failure))
         goto done;
 
