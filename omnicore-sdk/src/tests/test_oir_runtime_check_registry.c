@@ -13,6 +13,34 @@ int main(void) {
     const uint32_t bounds_operands[] = { OIR_OPERAND_VALUE, OIR_OPERAND_VALUE };
     const uint32_t invalid_operands[] = { OIR_OPERAND_TYPE, OIR_OPERAND_VALUE };
 
+    const uint32_t check_shape[] = {
+        OIR_OPERAND_INTEGER_IMMEDIATE, OIR_OPERAND_VALUE, OIR_OPERAND_TYPE
+    };
+    const uint32_t bounds_check_shape[] = {
+        OIR_OPERAND_INTEGER_IMMEDIATE, OIR_OPERAND_VALUE, OIR_OPERAND_VALUE
+    };
+    const uint32_t trap_shape[] = {
+        OIR_OPERAND_INTEGER_IMMEDIATE, OIR_OPERAND_INTEGER_IMMEDIATE,
+        OIR_OPERAND_VALUE
+    };
+    const uint32_t invalid_check_shape[] = {
+        OIR_OPERAND_INTEGER_IMMEDIATE, OIR_OPERAND_TYPE, OIR_OPERAND_VALUE
+    };
+
+    assert(oir_opcode_lookup(OIR_OP_CHECK) != NULL);
+    assert(oir_opcode_lookup(OIR_OP_TRAP) != NULL);
+    assert(oir_opcode_lookup_name("check") != NULL);
+    assert(oir_opcode_lookup_name("trap") != NULL);
+    assert(oir_opcode_validate_shape(OIR_OP_CHECK, check_shape, 3u, 1));
+    assert(oir_opcode_validate_shape(OIR_OP_CHECK, bounds_check_shape, 3u, 1));
+    assert(!oir_opcode_validate_shape(OIR_OP_CHECK, invalid_check_shape, 3u, 1));
+    assert(!oir_opcode_validate_shape(OIR_OP_CHECK, check_shape, 3u, 0));
+    assert(oir_opcode_validate_shape(OIR_OP_TRAP, trap_shape, 3u, 0));
+    assert(!oir_opcode_validate_shape(OIR_OP_TRAP, trap_shape, 3u, 1));
+    assert((oir_opcode_lookup(OIR_OP_CHECK)->flags & OIR_OPCODE_FLAG_PURE) == 0u);
+    assert((oir_opcode_lookup(OIR_OP_TRAP)->flags & OIR_OPCODE_FLAG_TERMINATOR) != 0u);
+    assert((oir_opcode_lookup(OIR_OP_TRAP)->flags & OIR_OPCODE_FLAG_MAY_TRAP) != 0u);
+
     assert(OIR_RUNTIME_CHECK_REGISTRY_MAJOR == 1u);
     assert(OIR_RUNTIME_CHECK_REGISTRY_MINOR == 0u);
     assert(OIR_RUNTIME_FAULT_REGISTRY_MAJOR == 1u);
