@@ -458,3 +458,54 @@ A CHECK with no matching obligation, an obligation without a CHECK, a branch who
 
 These are logical contracts for the next implementation increment. Opcode wire IDs, check/fault registry byte encodings, obligation record byte layout and OIR_MODULE schema-minor changes are assigned only when the codec and negative Verifier fixtures are implemented together.
 
+### 12.10 OIR_MODULE 1.4 wire-layout proposal
+
+The proposed wire extension preserves every existing record and appends the runtime-check data after the current schema 1.3 tables. It does not reinterpret the existing 1.3 header or change existing record widths.
+
+**Header compatibility:**
+
+| Schema | Header size | Header content |
+|---|---:|---|
+| 1.1 / 1.2 | 36 bytes | Original seven table counts |
+| 1.3 | 44 bytes | Original counts + function-signature and parameter-type counts |
+| 1.4 (proposed) | 60 bytes | 1.3 header + runtime-check counts and registry versions |
+
+Proposed schema 1.4 fields, all little-endian:
+
+| Offset | Size | Field |
+|---:|---:|---|
+| 44 | 4 | runtime-check obligation count |
+| 48 | 4 | runtime-check payload byte length |
+| 52 | 2 | check-kind registry major |
+| 54 | 2 | check-kind registry minor |
+| 56 | 2 | runtime-fault registry major |
+| 58 | 2 | runtime-fault registry minor |
+
+The table order remains the schema 1.3 order, followed by the fixed-width obligation table and then the bounded kind-specific payload byte area. The proposed obligation record is 52 bytes (13 little-endian u32 fields):
+
+| Field order | Meaning |
+|---|---|
+| obligation_id | 1-based unique record identity; canonical sequential order |
+| check_kind_id | stable check-kind registry ID |
+| flags | REQUIRED bit only in the initial registry; all unknown bits rejected |
+| source_node_id | originating Semantic AST node ID |
+| subject_instruction_id | protected operation |
+| subject_operand_ordinal | exact operand position being checked |
+| checked_value_id | exact SSA value being validated |
+| constraint_type_id | module type defining the constraint, or zero only when the kind descriptor explicitly permits no type constraint |
+| check_instruction_id | executable CHECK instruction |
+| branch_instruction_id | COND_BRANCH consuming the CHECK result |
+| trap_instruction_id | matching failure-path TRAP instruction |
+| payload_offset | byte offset into the module's runtime-check payload area |
+| payload_length | bounded kind-specific payload length |
+
+Obligations are sorted canonically by (subject_instruction_id, subject_operand_ordinal, check_kind_id). Duplicate tuples and duplicate obligation IDs are invalid. The record's CHECK/branch/TRAP references, subject operation, checked value, type and Semantic provenance must all resolve. Payload spans must be in bounds, non-overlapping and canonically packed; zero-length payloads use offset zero. The registry descriptor defines the payload version and interpretation.
+
+For schema 1.4 with no obligations, payload length and both registry versions are zero. If any obligation exists, the producer must declare supported nonzero major versions for both registries. A consumer rejects an unsupported required registry major or unknown required kind/fault ID. A registry minor may add IDs or optional descriptor capabilities without changing the common record. The initial table and payload limits use the existing OIR_MODULE bounded-count policy and a separately defined bounded payload maximum; no unbounded allocation is permitted.
+
+Schema 1.4 is required whenever CHECK, TRAP or obligation records are present. Schema 1.1–1.3 readers retain their existing header sizes and behavior; they must reject schema 1.4 rather than misread its extended header. Existing 1.1–1.3 artifacts remain readable by the updated reader. The writer must not silently emit schema 1.3 when runtime-check records or runtime-check opcodes are supplied.
+
+The independent Verifier is a separate pass after the existing structural, instruction, CFG, terminator, dominance and SSA prerequisites. Its pass consumes the obligation table and check/fault registries; it must not be folded into the generic codec or Codegen. The existing verifier already computes predecessor sets, reachability and dominators, so the new pass should reuse those validated CFG facts rather than implement a second inconsistent dominance algorithm. It must additionally validate the local CHECK→COND_BRANCH→TRAP pattern, true/false edge polarity, subject-operation dominance, exact SSA identity and fault payload schema.
+
+This is a concrete wire-layout proposal for implementation. It keeps the common obligation record fixed while allowing check-kind-specific payloads and independently versioned registries to grow. Opcode IDs for CHECK and TRAP are assigned in the opcode-registry implementation increment, not encoded as fields in this table.
+
