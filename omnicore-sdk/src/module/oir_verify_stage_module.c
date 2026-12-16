@@ -315,19 +315,22 @@ static int validate_structure(const OirModuleView* m,
     return 1;
 }
 
-static int find_block_parameter(const OirModuleView* m, uint32_t value_id,
-    OirModuleBlockParameter* out) {
-    uint32_t i, matches = 0u;
-    OirModuleBlockParameter found;
-    if (!m || m->schema_minor < 5u || !value_id) return 0;
-    for (i = 0u; i < m->block_parameter_count; ++i) {
-        OirModuleBlockParameter item;
-        if (oir_module_get_block_parameter(m, i, &item) != OIR_STATUS_OK) return 0;
-        if (item.value_id == value_id) { found = item; ++matches; }
+static int get_block_parameter_at(const OirModuleView* m, uint32_t block_id,
+    uint32_t parameter_index, OirModuleBlockParameter* out) {
+    uint32_t lo = 0u, hi;
+    if (!m || m->schema_minor < 5u || !out) return 0;
+    hi = m->block_parameter_count;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2u;
+        OirModuleBlockParameter p;
+        if (oir_module_get_block_parameter(m, mid, &p) != OIR_STATUS_OK) return 0;
+        if (p.block_id < block_id ||
+            (p.block_id == block_id && p.parameter_index < parameter_index)) lo = mid + 1u;
+        else hi = mid;
     }
-    if (matches != 1u) return 0;
-    if (out) *out = found;
-    return 1;
+    if (lo >= m->block_parameter_count ||
+        oir_module_get_block_parameter(m, lo, out) != OIR_STATUS_OK) return 0;
+    return out->block_id == block_id && out->parameter_index == parameter_index;
 }
 
 /* SSA value records can be checked independently once type records are valid.
@@ -335,7 +338,20 @@ static int find_block_parameter(const OirModuleView* m, uint32_t value_id,
 static uint32_t validate_ssa_value_records(const OirModuleView* m,
     OirVerifyFailure* failures, uint32_t capacity, uint32_t* omitted) {
     uint32_t i, count = 0u;
+    uint8_t* parameter_seen = NULL;
     if (omitted) *omitted = 0u;
+    if (m->schema_minor >= 5u) {
+        parameter_seen = (uint8_t*)calloc((size_t)m->value_count + 1u, 1u);
+        if (!parameter_seen) { if (omitted) *omitted = UINT32_MAX; return 0u; }
+        for (i = 0u; i < m->block_parameter_count; ++i) {
+            OirModuleBlockParameter p;
+            if (oir_module_get_block_parameter(m, i, &p) != OIR_STATUS_OK ||
+                p.value_id == 0u || p.value_id > m->value_count || parameter_seen[p.value_id]) {
+                free(parameter_seen); if (omitted) *omitted = UINT32_MAX; return 0u;
+            }
+            parameter_seen[p.value_id] = 1u;
+        }
+    }
     for (i = 0u; i < m->value_count; ++i) {
         OirModuleValue value;
         OirModuleType value_type;
@@ -345,7 +361,7 @@ static uint32_t validate_ssa_value_records(const OirModuleView* m,
             if (value.id == i + 1u && get_type(m, value.type_id, &value_type) &&
                 value_type.kind != OIR_MODULE_TYPE_FUNCTION) {
                 if (value.defining_instruction_id == 0u && m->schema_minor >= 5u) {
-                    valid = find_block_parameter(m, value.id, NULL);
+                    valid = parameter_seen && parameter_seen[value.id];
                 } else {
                     valid = value.defining_instruction_id != 0u &&
                         value.defining_instruction_id <= m->instruction_count &&
@@ -366,6 +382,7 @@ static uint32_t validate_ssa_value_records(const OirModuleView* m,
             }
         }
     }
+    free(parameter_seen);
     return count;
 }
 
@@ -404,6 +421,20 @@ static int validate_ssa_definitions(const OirModuleView* m,
     uint32_t* definition_instruction, uint32_t* definition_block,
     OirVerifyFailure* failure) {
     uint32_t i;
+    uint32_t* parameter_blocks = NULL;
+
+    if (m->schema_minor >= 5u) {
+        parameter_blocks = (uint32_t*)calloc((size_t)m->value_count + 1u, sizeof(uint32_t));
+        if (!parameter_blocks) return 0;
+        for (i = 0u; i < m->block_parameter_count; ++i) {
+            OirModuleBlockParameter p;
+            if (oir_module_get_block_parameter(m, i, &p) != OIR_STATUS_OK ||
+                !p.value_id || p.value_id > m->value_count || parameter_blocks[p.value_id]) {
+                free(parameter_blocks); return 0;
+            }
+            parameter_blocks[p.value_id] = p.block_id;
+        }
+    }
 
     /* Every value has exactly one matching definition record. */
     for (i = 0u; i < m->value_count; ++i) {
@@ -413,19 +444,23 @@ static int validate_ssa_definitions(const OirModuleView* m,
         OirModuleInstruction def;
         if (oir_module_get_value(m, i, &v) != OIR_STATUS_OK ||
             v.id != i + 1u || !get_type(m, v.type_id, &value_type) ||
-            value_type.kind == OIR_MODULE_TYPE_FUNCTION) return 0;
+            value_type.kind == OIR_MODULE_TYPE_FUNCTION) { free(parameter_blocks); return 0; }
         if (v.defining_instruction_id == 0u) {
             OirModuleBlockParameter parameter;
             OirModuleBlock owner;
-            if (m->schema_minor < 5u || !find_block_parameter(m, v.id, &parameter) ||
-                oir_module_get_block(m, parameter.block_id - 1u, &owner) != OIR_STATUS_OK)
-                return 0;
+            if (m->schema_minor < 5u || !parameter_blocks || !parameter_blocks[v.id]) {
+                free(parameter_blocks); return 0;
+            }
+            parameter.block_id = parameter_blocks[v.id];
+            if (oir_module_get_block(m, parameter.block_id - 1u, &owner) != OIR_STATUS_OK) {
+                free(parameter_blocks); return 0;
+            }
             definition_instruction[v.id] = 0u;
             definition_block[v.id] = parameter.block_id;
         } else {
             if (v.defining_instruction_id > m->instruction_count ||
                 oir_module_get_instruction(m, v.defining_instruction_id - 1u, &def) != OIR_STATUS_OK ||
-                def.result_value_id != v.id) return 0;
+                def.result_value_id != v.id) { free(parameter_blocks); return 0; }
             definition_instruction[v.id] = v.defining_instruction_id;
             definition_block[v.id] = def.block_id;
         }
@@ -441,6 +476,7 @@ static int validate_ssa_definitions(const OirModuleView* m,
         }
     }
 
+    free(parameter_blocks);
     return 1;
 }
 
@@ -559,13 +595,21 @@ static int validate_instructions(const OirModuleView* m,
 /* Pass 4a: validate block-parameter definitions, entry signatures and every
    predecessor edge's ordered arguments before dominance/use analysis. */
 static uint32_t block_parameter_count(const OirModuleView* m, uint32_t block_id) {
-    uint32_t i, count = 0u;
-    for (i = 0u; i < m->block_parameter_count; ++i) {
+    uint32_t lo = 0u, hi = m->block_parameter_count, first, count = 0u;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2u;
         OirModuleBlockParameter p;
-        if (oir_module_get_block_parameter(m, i, &p) != OIR_STATUS_OK) return UINT32_MAX;
-        if (p.block_id == block_id) ++count;
-        else if (p.block_id > block_id) break;
+        if (oir_module_get_block_parameter(m, mid, &p) != OIR_STATUS_OK) return UINT32_MAX;
+        if (p.block_id < block_id) lo = mid + 1u; else hi = mid;
     }
+    first = lo;
+    while (lo < m->block_parameter_count) {
+        OirModuleBlockParameter p;
+        if (oir_module_get_block_parameter(m, lo, &p) != OIR_STATUS_OK) return UINT32_MAX;
+        if (p.block_id != block_id) break;
+        ++count; ++lo;
+    }
+    (void)first;
     return count;
 }
 
@@ -604,17 +648,7 @@ static int validate_block_parameter_contracts(const OirModuleView* m,
             OirModuleBlockParameter p;
             OirModuleValue value;
             uint32_t expected_type = 0u;
-            if (oir_module_get_block_parameter(m, 0u, &p) != OIR_STATUS_OK) return 0;
-            /* Parameter tables are canonical by block and index. */
-            {
-                uint32_t k;
-                int found = 0;
-                for (k = 0u; k < m->block_parameter_count; ++k) {
-                    if (oir_module_get_block_parameter(m, k, &p) != OIR_STATUS_OK) return 0;
-                    if (p.block_id == fn.entry_block_id && p.parameter_index == j) { found = 1; break; }
-                }
-                if (!found) return 0;
-            }
+            if (!get_block_parameter_at(m, fn.entry_block_id, j, &p)) return 0;
             if (oir_module_get_value(m, p.value_id - 1u, &value) != OIR_STATUS_OK ||
                 oir_module_get_parameter_type_id(m, sig.first_parameter_type + j, &expected_type) != OIR_STATUS_OK ||
                 value.type_id != expected_type) {
@@ -631,13 +665,16 @@ static int validate_block_parameter_contracts(const OirModuleView* m,
         int has_predecessor = 0;
         if (count == UINT32_MAX || oir_module_get_block(m, i - 1u, &b) != OIR_STATUS_OK) return 0;
         for (j = 1u; j <= m->block_count; ++j) if (bit_get(predecessors, j)) { has_predecessor = 1; break; }
-        if (i != (uint32_t)0u && count && i != 0u) {
+        {
             OirModuleFunction owner;
-            if (!has_predecessor) {
-                int is_entry = 0;
-                if (oir_module_get_function(m, b.function_id - 1u, &owner) != OIR_STATUS_OK) return 0;
-                is_entry = owner.entry_block_id == i;
-                if (!is_entry) { if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_CFG_EDGE; failure->block_id=i; failure->function_id=b.function_id; } return 0; }
+            if (oir_module_get_function(m, b.function_id - 1u, &owner) != OIR_STATUS_OK) return 0;
+            if (owner.entry_block_id == i && has_predecessor) {
+                if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_CFG_EDGE; failure->block_id=i; failure->function_id=b.function_id; }
+                return 0;
+            }
+            if (count && !has_predecessor && owner.entry_block_id != i) {
+                if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_CFG_EDGE; failure->block_id=i; failure->function_id=b.function_id; }
+                return 0;
             }
         }
     }
@@ -662,12 +699,8 @@ static int validate_block_parameter_contracts(const OirModuleView* m,
                 {
                     OirModuleBlockParameter target_parameter;
                     OirModuleValue incoming, parameter_value;
-                    uint32_t k; int found = 0;
-                    for (k = 0u; k < m->block_parameter_count; ++k) {
-                        if (oir_module_get_block_parameter(m, k, &target_parameter) != OIR_STATUS_OK) return 0;
-                        if (target_parameter.block_id == target && target_parameter.parameter_index == arg) { found = 1; break; }
-                    }
-                    if (!found || oir_module_get_value(m, edge.value_id - 1u, &incoming) != OIR_STATUS_OK ||
+                    if (!get_block_parameter_at(m, target, arg, &target_parameter) ||
+                        oir_module_get_value(m, edge.value_id - 1u, &incoming) != OIR_STATUS_OK ||
                         oir_module_get_value(m, target_parameter.value_id - 1u, &parameter_value) != OIR_STATUS_OK ||
                         incoming.type_id != parameter_value.type_id) {
                         if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_CFG_EDGE; failure->instruction_id=term.id; failure->block_id=target; failure->value_id=edge.value_id; }
