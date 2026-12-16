@@ -16,13 +16,13 @@
 - [x] Runtime-check genişletilebilirlik mimarisi belgelendi: bağımsız check-kind registry, sabit ortak obligation envelope + kind-specific versioned payload, fail-closed unknown required checks ve obligation/guard ayrımı. Tasarım yönü kabul edildi; wire layout, OIR section/schema, opcode ve fault ABI henüz dondurulmadı.
 - [x] Runtime-check yürütme modeli kararı: CHECK(kind, operands...) → COND_BRANCH(true=success, false=failure) → TRAP(fault_id, kind_id, payload...). İlk check/fault eşleştirmeleri ve operand/payload sözleşmeleri docs/oir ve docs/semantic altında tanımlandı.
 - [x] OIR_MODULE 1.4 wire layout: 60-byte header extension, 52-byte fixed obligation records, bounded kind-specific payload area, independent check/fault registry revisions, 1.1–1.3 backward compatibility contract documented and implemented.
-- [ ] Verify independent C check-kind/fault registries (revision 1.0), descriptor-driven operand/fault payload shape validation, CMake target and CTest fixture. Source and tests are committed; sanitizer/Valgrind exposed an incorrect test expectation about generic-vs-descriptor validation, now corrected. Corrected project CI verification is pending.
+- [x] Independent C check-kind/fault registries (revision 1.0), descriptor-driven operand/fault payload validation, CMake target and CTest fixture implemented. Latest verifier CI run `49886507904`: Ubuntu, Windows, ASan/UBSan and Valgrind successful; macOS job cancelled (not a test failure, but platform validation remains open).
 - [x] OIR opcode registry 1.3: stable CHECK=100 / TRAP=101 IDs, generic bounded operand/result/terminator shape, and focused positive/negative shape assertions added.
 - [x] OIR_MODULE 1.1–1.3 reader/writer fail-closed gate: reject CHECK/TRAP until schema 1.4 carries the required runtime-check obligations; add a legacy-schema negative fixture.
 - [x] Implement OIR_MODULE 1.4 60-byte header, 52-byte fixed obligation table, bounded payload area, registry revisions, canonical-order/reference validation and obligation accessor; preserve 1.1–1.3 layouts. Positive round-trip and malformed payload-span fixtures added; CI pending.
 - [x] Add normative `docs/oir/OIR_RUNTIME_CHECKS.md`: Semantic acceptance/rejection, CHECK/COND_BRANCH/TRAP execution, operand and payload contracts, schema 1.4 layout, validation-layer rejection cases, extension procedure and implementation status; link from OIR_MODULE and Semantic runtime-check docs.
-- [ ] Verify and close the schema 1.4 exact-capacity writer regression fix with full project CI; the writer now accounts for the full 60-byte header and the fixture checks exact capacity plus one-byte-short rejection.
-- [ ] Extend independent OIR Verifier with a dedicated runtime-check pass after CFG/dominance/SSA prerequisites; test missing/duplicate/detached CHECK, wrong branch polarity, bypass edge, mismatched TRAP/fault/payload, and invalid obligation references.
+- [x] Schema 1.4 exact-capacity writer regression fixed: full 60-byte header is accounted for; tests cover exact capacity and one-byte-short rejection. Latest verifier CI run `49886507904` passes Ubuntu, Windows, ASan/UBSan and Valgrind; macOS job cancelled.
+- [x] Independent OIR Verifier runtime-check proof implemented after CFG/dominance/SSA prerequisites. Tests cover obligation references, detached/duplicate/missing guards, branch polarity, bypass paths, CHECK-to-CAST target-type mismatch, failure-block alternate predecessor and TRAP/fault/payload mapping. Latest CI run `49886507904`: Ubuntu, Windows, ASan/UBSan and Valgrind successful; macOS job cancelled.
 - [ ] Specify host runtime fault-event ABI and integrate runtime dispatch only after the OIR contract and independent Verifier are complete.
 - [x] Public AST C API `ASTStringView` borrowed-lifetime/copy-out ve bağımsız C consumer ownership regresyonları: CI run `49652580511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Ayrı C translation unit public `ast.h`/`parser.h` API'sini kullanır; parser yok edildikten sonra consumer-owned kopyanın geçerliliğini doğrular. Bu, harici DLL yükleme testi değildir.
 
@@ -625,7 +625,7 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [ ] Run cross-platform, ASan/UBSan and Valgrind CI for this Verifier pass.
 
 - [x] Tighten runtime-check proof: require unique failure-block predecessor and exact check-kind-to-fault registry linkage.
-- [ ] Keep string byte-index CHECK rejected until OIR has a length-bearing UTF-8 string representation.
+- [x] String byte-index CHECK remains intentionally fail-closed until OIR has a length-bearing UTF-8 string representation.
 
 
 ## Optimizer design gate
