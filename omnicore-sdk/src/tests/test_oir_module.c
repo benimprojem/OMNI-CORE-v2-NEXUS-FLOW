@@ -47,7 +47,7 @@ int main(void) {
         const OirOpcodeDescriptor* bit_not = oir_opcode_lookup(OIR_OP_BIT_NOT);
         const OirOpcodeDescriptor* bit_shl = oir_opcode_lookup(OIR_OP_BIT_SHL);
         const OirOpcodeDescriptor* bit_shr = oir_opcode_lookup(OIR_OP_BIT_SHR);
-        assert(OIR_OPCODE_REGISTRY_MAJOR == 1u && OIR_OPCODE_REGISTRY_MINOR == 2u);
+        assert(OIR_OPCODE_REGISTRY_MAJOR == 1u && OIR_OPCODE_REGISTRY_MINOR == 3u);
         assert(bit_and && strcmp(bit_and->name, "bit.and") == 0);
         assert(bit_or && strcmp(bit_or->name, "bit.or") == 0);
         assert(bit_xor && strcmp(bit_xor->name, "bit.xor") == 0);
@@ -69,6 +69,38 @@ int main(void) {
         assert(oir_opcode_validate_shape(OIR_OP_BIT_SHR, binary_kinds, 2u, 1));
         assert(!oir_opcode_validate_shape(OIR_OP_BIT_NOT, binary_kinds, 2u, 1));
         assert(!oir_opcode_validate_shape(OIR_OP_BIT_AND, unary_kinds, 1u, 1));
+    }
+
+    /* Runtime-check opcodes must never be serialized into legacy schema 1.3:
+       their required obligation/provenance table is introduced by schema 1.4. */
+    {
+        const OirModuleBlock check_block[] = { { 1u, 1u, 0u, 1u } };
+        const OirModuleValue check_value[] = { { 1u, 1u, 1u, 0u } };
+        const OirModuleInstruction check_instruction[] = {
+            { 1u, 1u, OIR_OP_CHECK, 0u, 1u, 0u, 3u }
+        };
+        const OirModuleOperand check_operands[] = {
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+            { OIR_OPERAND_VALUE, 1u, 0u },
+            { OIR_OPERAND_TYPE, 1u, 0u }
+        };
+        OirModuleInput legacy_check;
+        size_t legacy_check_written = 0u;
+        memset(&legacy_check, 0, sizeof(legacy_check));
+        legacy_check.types = types; legacy_check.type_count = 8u;
+        legacy_check.functions = functions; legacy_check.function_count = 1u;
+        legacy_check.blocks = check_block; legacy_check.block_count = 1u;
+        legacy_check.values = check_value; legacy_check.value_count = 1u;
+        legacy_check.instructions = check_instruction; legacy_check.instruction_count = 1u;
+        legacy_check.operands = check_operands; legacy_check.operand_count = 3u;
+        legacy_check.strings = name; legacy_check.strings_length = sizeof(name);
+        legacy_check.schema_minor = 3u;
+        legacy_check.function_signatures = signatures;
+        legacy_check.function_signature_count = 1u;
+        legacy_check.parameter_type_ids = parameter_type_ids;
+        legacy_check.parameter_type_count = 1u;
+        assert(oir_module_write(payload, sizeof(payload), &legacy_check,
+            &legacy_check_written) == OIR_STATUS_INVALID_SECTION);
     }
 
     memset(&input, 0, sizeof(input));
