@@ -139,8 +139,9 @@ Therefore schema 1.3 signature records can be implemented and verified independe
 3. ~~Add signature lookup accessors and exact function-type-to-signature validation.~~
 4. ~~Extend the independent Verifier with signature-table checks.~~
 5. ~~Add CALL type/arity/result validation.~~
-6. Record the final CI result for the CALL result-presence regression cases; then pause OIR feature expansion until the pre-OIR language/data-model gates in ROADMAP.md are closed.
-7. Design and implement parameter SSA origins in a separate schema increment before enabling parameterized lowering.
-8. Only then enable parameterized direct-call lowering and multi-function modules.
+6. ~~Record the final CI result for the CALL result-presence regression cases.~~ CI run 49544495165 passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+7. Evaluate the canonical block-parameter + edge-argument SSA design in [OIR_SSA_PARAMETERS.md](OIR_SSA_PARAMETERS.md). This is a draft design study; no wire layout or schema minor version is accepted yet.
+8. After the design decision, implement the versioned codec and independent Verifier invariants with positive/negative tests.
+9. Only after codec, Verifier and CI closure, enable parameterized direct-call lowering and multi-function modules.
 
 No step may bypass the independent Verifier. Codegen remains downstream and is not changed as part of this schema work.
