@@ -238,9 +238,9 @@ Do not allocate a new opcode when the generic CHECK/TRAP shape is sufficient. Do
 ## 9. Current implementation status
 
 - Semantic runtime-check records and SEMANTIC_AST 1.6 codec: implemented and previously CI-verified.
-- C check-kind/fault registries 1.0: source and tests committed; full project CI verification pending.
+- C check-kind/fault registries 1.0: source and tests committed. The first sanitizer/Valgrind run exposed a test that incorrectly expected the generic CHECK opcode layer to reject a descriptor-specific operand ordering; the test now assigns that rejection to the check-kind registry where it belongs. The corrected revision awaits CI.
 - OIR opcode registry 1.3 with CHECK=100 and TRAP=101: source and tests committed; full project CI verification pending.
-- OIR_MODULE schema 1.4 header, obligation records, payload area, accessor and basic structural validation: implemented in source. Full CI verification pending; the writer's header-capacity accounting regression is being corrected.
+- OIR_MODULE schema 1.4 header, obligation records, payload area, accessor and basic structural validation: implemented in source. A header-capacity accounting defect was fixed and an exact-capacity/one-byte-short regression was added; full CI verification is pending.
 - Runtime-check execution model and initial check/fault contracts: approved and documented.
 - Lowering of checked scalar conversions and `str[index]`: not implemented.
 - Independent Verifier runtime-check proof pass: not implemented.
