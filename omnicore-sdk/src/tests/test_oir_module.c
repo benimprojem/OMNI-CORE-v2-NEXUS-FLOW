@@ -72,6 +72,19 @@ int main(void) {
         assert(!oir_opcode_validate_shape(OIR_OP_BIT_AND, unary_kinds, 1u, 1));
     }
 
+    /* Initialize the shared fixture before the schema 1.4 round-trip below. */
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = 8u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 1u;
+    input.instructions = instructions; input.instruction_count = 2u;
+    input.operands = operands; input.operand_count = 2u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.schema_minor = 3u;
+    input.function_signatures = signatures; input.function_signature_count = 1u;
+    input.parameter_type_ids = parameter_type_ids; input.parameter_type_count = 1u;
+
     /* Schema 1.4 round-trips the fixed obligation envelope and bounded payload. */
     {
         OirModuleInput v14 = input;

@@ -510,6 +510,10 @@ static void assert_last_diagnostic_code(const OccDiagnosticCollector* diagnostic
     size_t count = occ_diagnostics_count(diagnostics);
     assert(count > 0u);
     assert(occ_diagnostics_get(diagnostics, count - 1u, &view));
+    if (view.record->code != expected_code) {
+        fprintf(stderr, "diagnostic mismatch: actual=%u expected=%u message=%s\\n",
+            view.record->code, expected_code, view.message ? view.message : "(null)");
+    }
     assert(view.record->code == expected_code);
     if (expected_context) assert(strstr(view.message, expected_context) != NULL);
 }
