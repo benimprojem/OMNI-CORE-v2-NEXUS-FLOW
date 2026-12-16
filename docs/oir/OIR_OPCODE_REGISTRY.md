@@ -66,3 +66,17 @@ The comparison family uses consecutive IDs: 32 equality, 33 inequality, 34 less-
 The 1.1 extension adds bitwise AND/OR/XOR/NOT with stable IDs 22–25. The 1.2 extension adds integer left/right shifts with stable IDs 26–27. Shift operands are both integer values; the left operand type must exactly match the result type, while the shift-count integer type may differ. The shift opcodes are marked PURE and MAY_TRAP because a negative dynamic count is a runtime trap under the language contract. Counts greater than or equal to the left operand width produce zero. Bitwise AND/OR/XOR/NOT accept integer and bit/byte representation types only when operand and result type IDs match exactly; bool and floating-point values are rejected. The current Semantic-to-OIR expression lowerer has a limited scalar configuration and does not yet provide general mixed-width operand lowering; 128-bit constant payload encoding is not defined by the current immediate record.
 
 This set still supports only the scalar-function foundation, bitwise instruction contracts and integer shift contracts. Switch, phi/block-parameter incoming-edge records, allocation/lifetime operations, aggregate operations, exceptions, NEXSUS Flow ownership operations and concurrency/hardware intrinsics are intentionally not registered until their semantics are specified.
+
+## Proposed runtime-check opcode extension (logical contract)
+
+The runtime-check design adds two generic operations to the registry without allocating one opcode per check kind:
+
+| Operation | Logical operands | Result | Control-flow/effect contract |
+|---|---|---|---|
+| `check` | integer-immediate check-kind ID, followed by descriptor-defined operands | Required boolean | Predicate only; check-kind descriptor defines operand types and dynamic effects |
+| `trap` | integer-immediate fault ID, integer-immediate check-kind ID, followed by fault-descriptor payload values | Forbidden | Non-returning terminator; dispatches a stable runtime fault event |
+
+These operations are used with the existing `cond.branch`: true selects the protected success block; false selects the failure block containing the matching `trap`. The generic opcode shape is deliberately independent of the semantic check-kind and fault registries. Detailed validation is the independent Verifier's responsibility.
+
+This is the accepted logical contract, not yet an assigned opcode-registry wire extension. Numeric opcode IDs and the registry minor version will be committed with the implementation and its codec/verifier fixtures. Existing opcode IDs and meanings remain unchanged. `MAY_TRAP` remains a coarse effect bit and is not redefined by this extension.
+
