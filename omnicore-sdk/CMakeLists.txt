@@ -104,6 +104,14 @@ target_include_directories(occ_oir_semantic_runtime_checks PUBLIC "${C_SOURCE_DI
 target_link_libraries(occ_oir_semantic_runtime_checks PUBLIC occ_oir)
 set_target_properties(occ_oir_semantic_runtime_checks PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Stable, independently versioned runtime-check-kind and runtime-fault registries.
+add_library(occ_oir_runtime_check_registry STATIC
+    "${C_SOURCE_DIR}/oir/oir_runtime_check_registry.c"
+)
+target_include_directories(occ_oir_runtime_check_registry PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_runtime_check_registry PUBLIC occ_oir_module_opcode)
+set_target_properties(occ_oir_runtime_check_registry PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Host-side validator for the versioned ABI used by independently loaded stages.
 add_library(occ_module_abi STATIC "${C_SOURCE_DIR}/module/occ_module_api.c")
 target_include_directories(occ_module_abi PUBLIC
@@ -1239,6 +1247,21 @@ if(BUILD_TESTING)
         target_compile_options(test_oir_module PRIVATE -Wall -Wextra)
     endif()
     add_test(NAME oir_module_payload_roundtrip_and_validation COMMAND test_oir_module)
+
+    add_executable(test_oir_runtime_check_registry
+        "${C_SOURCE_DIR}/tests/test_oir_runtime_check_registry.c"
+    )
+    target_link_libraries(test_oir_runtime_check_registry PRIVATE
+        occ_oir_runtime_check_registry
+    )
+    if(MSVC)
+        target_compile_options(test_oir_runtime_check_registry PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_runtime_check_registry PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_runtime_check_and_fault_registry_contract
+        COMMAND test_oir_runtime_check_registry
+    )
 
     add_executable(test_oir_type_map "${C_SOURCE_DIR}/tests/test_oir_type_map.c")
     target_link_libraries(test_oir_type_map PRIVATE occ_oir_type_map)
