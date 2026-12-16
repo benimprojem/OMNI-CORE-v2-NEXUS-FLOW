@@ -80,6 +80,16 @@ GET(oir_module_get_operand,OirModuleOperand,operands,operand_count,16,out->kind=
 OirStatus oir_module_get_function_signature(const OirModuleView*v,uint32_t i,OirModuleFunctionSignature*out){const uint8_t*p;if(!v||!out||v->schema_minor<3u||i>=v->function_signature_count||!v->function_signatures)return OIR_STATUS_INVALID_ARGUMENT;p=v->function_signatures+(size_t)i*24u;out->function_type_id=DEC32(p);out->return_type_id=DEC32(p+4);out->first_parameter_type=DEC32(p+8);out->parameter_count=DEC32(p+12);out->calling_convention=DEC32(p+16);out->flags=DEC32(p+20);return OIR_STATUS_OK;}
 OirStatus oir_module_find_function_signature(const OirModuleView*v,uint32_t function_type_id,OirModuleFunctionSignature*out){uint32_t i;if(!v||!out||v->schema_minor<3u||!function_type_id)return OIR_STATUS_INVALID_ARGUMENT;for(i=0;i<v->function_signature_count;i++){OirModuleFunctionSignature item;if(oir_module_get_function_signature(v,i,&item)!=OIR_STATUS_OK)return OIR_STATUS_INVALID_SECTION;if(item.function_type_id==function_type_id){*out=item;return OIR_STATUS_OK;}}return OIR_STATUS_INVALID_SECTION;}
 OirStatus oir_module_get_parameter_type_id(const OirModuleView*v,uint32_t i,uint32_t*out){if(!v||!out||v->schema_minor<3u||i>=v->parameter_type_count||!v->parameter_type_ids)return OIR_STATUS_INVALID_ARGUMENT;*out=DEC32(v->parameter_type_ids+(size_t)i*4u);return OIR_STATUS_OK;}
+OirStatus oir_module_get_runtime_check_obligation(const OirModuleView*v,uint32_t i,OirModuleRuntimeCheckObligation*out){
+ const uint8_t*p;
+ if(!v||!out||v->schema_minor<4u||i>=v->runtime_check_obligation_count||!v->runtime_check_obligations)return OIR_STATUS_INVALID_ARGUMENT;
+ p=v->runtime_check_obligations+(size_t)i*52u;
+ out->obligation_id=DEC32(p);out->check_kind_id=DEC32(p+4);out->flags=DEC32(p+8);out->source_node_id=DEC32(p+12);
+ out->subject_instruction_id=DEC32(p+16);out->subject_operand_ordinal=DEC32(p+20);out->checked_value_id=DEC32(p+24);
+ out->constraint_type_id=DEC32(p+28);out->check_instruction_id=DEC32(p+32);out->branch_instruction_id=DEC32(p+36);
+ out->trap_instruction_id=DEC32(p+40);out->payload_offset=DEC32(p+44);out->payload_length=DEC32(p+48);
+ return OIR_STATUS_OK;
+}
 OirStatus oir_module_write(uint8_t*out,size_t cap,const OirModuleInput*in,size_t*written){
  uint64_t total;size_t at;uint32_t i;uint16_t schema_minor;OirModuleView check;
  if(written)*written=0;if(!out||!in||!written)return OIR_STATUS_INVALID_ARGUMENT;
