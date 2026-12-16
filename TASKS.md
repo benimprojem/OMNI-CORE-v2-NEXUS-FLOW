@@ -7,7 +7,23 @@
 
 > Görevler yalnızca kod yazıldığı için tamamlandı sayılmaz. Build ve test kanıtı gereklidir. Eski yüzde tamamlanma iddiaları bu listede kullanılmamaktadır.
 
-## Güncel yürütme durumu — 16 Aralık 2026
+## Güncel yürütme durumu — 17 Aralık 2026
+
+### Aktif görev sırası
+
+Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonraki aşamaya ait işler, önceki aşamanın çıkış ölçütleri kapanmadan başlatılmaz.
+
+1. [x] **Semantic → OIR runtime-check aktarımı ve OIR 1.4 sözleşmesi:** SemanticResult kayıtları, SEMANTIC_AST 1.6 aktarımı, OIR 1.4 obligation envelope, CHECK/COND_BRANCH/TRAP kayıtları ve fail-closed codec kapısı tamamlandı.
+2. [x] **Bağımsız OIR Verifier temel doğrulaması:** CFG, SSA, dominance, opcode/type, CALL 1.3 ve runtime-check guard proof tamamlandı. CI run `49886507904` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde 5/5 başarılı.
+3. [ ] **Verifier kapsamının şema-bağımlı kalan invariants listesini kapat:** İlk alt görev, parametreli fonksiyonların giriş SSA değerlerinin OIR'de nasıl temsil edileceğini tasarlamak; mevcut 1.3 signature parametre türleri tek başına SSA origin sağlamıyor. Önce wire/model sözleşmesi ve negatif/pozitif test matrisi, ardından codec ve Verifier uygulaması.
+4. [ ] **Block parameter / phi-style merge sözleşmesi:** Parametre SSA origin kararıyla uyumlu model, dominance/use kuralları ve CFG birleşim testleri.
+5. [ ] **Memory/effect sözleşmesi:** LOAD/STORE için açık bellek metadata'sı ve opcode effect kuralları; model olmadan varsayımsal doğrulama yapılmayacak.
+6. [ ] **Dönüşüm/promotion ve source-map doğrulaması:** OIR'de açıkça temsil edilen kurallarla sınırlı kapsam ve test matrisi.
+7. [ ] **Optimizer öncesi Verifier çıkış kapısı:** Yukarıdaki mevcut-schema ve şema-bağımlı Verifier işleri kapandıktan sonra Optimizer pass envanteri hazırlanır; her pass için Verifier kabulü zorunlu olur. Optimizer kodu envanter değerlendirilmeden başlatılmaz.
+
+**Sınır:** Host runtime fault-event ABI/dispatch, runtime-check OIR proof'unun parçası değildir; OIR/Verifier sözleşmesi kararlı kaldıktan sonra ayrı runtime entegrasyon görevi olarak ele alınır.
+
+
 
 - [x] Son string/char/rune regresyon kapanışı: CI run `49615054511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Son commit `87574ef5` safe reference üzerinden string byte mutation girişimini de reddeden regresyonu içeriyor.
 - [x] Semantic runtime-check üretimi: değişken integer→char/rune, rune→char ve unsigned runtime str[index] için ayrı kayıt; char→rune güvenli dönüşümünde ve sabit değerlerde gereksiz kayıt yok. CI run `49737828443` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde 5/5 başarılı.
@@ -16,14 +32,14 @@
 - [x] Runtime-check genişletilebilirlik mimarisi belgelendi: bağımsız check-kind registry, sabit ortak obligation envelope + kind-specific versioned payload, fail-closed unknown required checks ve obligation/guard ayrımı. Tasarım yönü kabul edildi; wire layout, OIR section/schema, opcode ve fault ABI henüz dondurulmadı.
 - [x] Runtime-check yürütme modeli kararı: CHECK(kind, operands...) → COND_BRANCH(true=success, false=failure) → TRAP(fault_id, kind_id, payload...). İlk check/fault eşleştirmeleri ve operand/payload sözleşmeleri docs/oir ve docs/semantic altında tanımlandı.
 - [x] OIR_MODULE 1.4 wire layout: 60-byte header extension, 52-byte fixed obligation records, bounded kind-specific payload area, independent check/fault registry revisions, 1.1–1.3 backward compatibility contract documented and implemented.
-- [x] Independent C check-kind/fault registries (revision 1.0), descriptor-driven operand/fault payload validation, CMake target and CTest fixture implemented. Latest verifier CI run `49886507904`: Ubuntu, Windows, ASan/UBSan and Valgrind successful; macOS job cancelled (not a test failure, but platform validation remains open).
+- [x] Independent C check-kind/fault registries (revision 1.0), descriptor-driven operand/fault payload validation, CMake target and CTest fixture implemented. Latest verifier CI run `49886507904`: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind all successful (5/5).
 - [x] OIR opcode registry 1.3: stable CHECK=100 / TRAP=101 IDs, generic bounded operand/result/terminator shape, and focused positive/negative shape assertions added.
 - [x] OIR_MODULE 1.1–1.3 reader/writer fail-closed gate: reject CHECK/TRAP until schema 1.4 carries the required runtime-check obligations; add a legacy-schema negative fixture.
 - [x] Implement OIR_MODULE 1.4 60-byte header, 52-byte fixed obligation table, bounded payload area, registry revisions, canonical-order/reference validation and obligation accessor; preserve 1.1–1.3 layouts. Positive round-trip and malformed payload-span fixtures added; CI pending.
 - [x] Add normative `docs/oir/OIR_RUNTIME_CHECKS.md`: Semantic acceptance/rejection, CHECK/COND_BRANCH/TRAP execution, operand and payload contracts, schema 1.4 layout, validation-layer rejection cases, extension procedure and implementation status; link from OIR_MODULE and Semantic runtime-check docs.
-- [x] Schema 1.4 exact-capacity writer regression fixed: full 60-byte header is accounted for; tests cover exact capacity and one-byte-short rejection. Latest verifier CI run `49886507904` passes Ubuntu, Windows, ASan/UBSan and Valgrind; macOS job cancelled.
-- [x] Independent OIR Verifier runtime-check proof implemented after CFG/dominance/SSA prerequisites. Tests cover obligation references, detached/duplicate/missing guards, branch polarity, bypass paths, CHECK-to-CAST target-type mismatch, failure-block alternate predecessor and TRAP/fault/payload mapping. Latest CI run `49886507904`: Ubuntu, Windows, ASan/UBSan and Valgrind successful; macOS job cancelled.
-- [ ] Specify host runtime fault-event ABI and integrate runtime dispatch only after the OIR contract and independent Verifier are complete.
+- [x] Schema 1.4 exact-capacity writer regression fixed: full 60-byte header is accounted for; tests cover exact capacity and one-byte-short rejection. Latest verifier CI run `49886507904` passes Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
+- [x] Independent OIR Verifier runtime-check proof implemented after CFG/dominance/SSA prerequisites. Tests cover obligation references, detached/duplicate/missing guards, branch polarity, bypass paths, CHECK-to-CAST target-type mismatch, failure-block alternate predecessor and TRAP/fault/payload mapping. Latest CI run `49886507904`: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind successful (5/5).
+- [ ] Specify host runtime fault-event ABI and integrate runtime dispatch as a separate runtime/host integration task after the OIR contract and independent Verifier are complete.
 - [x] Public AST C API `ASTStringView` borrowed-lifetime/copy-out ve bağımsız C consumer ownership regresyonları: CI run `49652580511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Ayrı C translation unit public `ast.h`/`parser.h` API'sini kullanır; parser yok edildikten sonra consumer-owned kopyanın geçerliliğini doğrular. Bu, harici DLL yükleme testi değildir.
 
 - [x] OIR 1.3 CALL signature codec ve bağımsız Verifier kontrolleri: callee/signature, calling convention, argument arity/type ve result presence/type doğrulamaları mevcut.
@@ -52,7 +68,7 @@
 - [x] Rune Semantic testinin Windows/Ubuntu/macOS, ASan/UBSan ve Valgrind CI doğrulaması başarılı (run `49547724618`).
 - [ ] Ownership/move/copy ve area/zone ertelenmiş Semantic kontrolleri.
 - [ ] Primitive representation, array/dynamic array/Map ve Semantic rule order kapanışları.
-- [ ] Bu ön koşullar kapanmadan OIR 1.4, parametre SSA ve genel CALL lowering kapsamı genişletilmez.
+- [x] OIR 1.4 runtime-check obligation schema and scalar guard proof were completed as recorded above. Parameter SSA origins and general CALL lowering remain separate follow-up scope.
 
 > Aşağıdaki eski görev bölümleri tarihsel iş kayıtlarıdır. Güncel öncelik ve durum için önce bu bölüm ve `ROADMAP.md` esas alınır.
 
@@ -69,6 +85,8 @@
 - [x] Parser/semantic/codegen hata durumlarını OCC çıkış koduna aktar (kod yolu mevcut; codegen yükleme hatası için ayrı failure-injection testi bekliyor).
 - [x] Lexer, parser ve semantic için ayrı CTest programları ekle; token/konum, geçerli-geçersiz syntax, partial AST cleanup, geçerli program ve undefined symbol testlerini üç platformda doğrula (13/13).
 - [ ] AST ve semantic bellek sahipliği/free kurallarını doğrula.
+
+> Not: Bu bölümdeki eski geniş kapsamlı maddeler tarihsel başlangıç kontrol listesidir; güncel aktif sıra yukarıdaki "Aktif görev sırası" ve ilgili normatif spec/test kanıtları esas alınarak tek tek yeniden sınıflandırılır. Eski checkbox'lar tek başına güncel açık iş kanıtı değildir.
 
 ## P0 — Codegen öncesi AST / Semantic / OIR tamamlanması
 
