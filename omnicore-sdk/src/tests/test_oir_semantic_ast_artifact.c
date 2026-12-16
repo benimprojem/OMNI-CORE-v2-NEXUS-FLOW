@@ -159,7 +159,7 @@ int main(void) {
         &view.annotations, 0u, &decoded_annotation) == OIR_STATUS_OK);
     CHECK((decoded_annotation.flags &
         OIR_SEMANTIC_ANNOTATION_FLAG_MEMORY_DOMAIN_AREA) != 0u);
-    header.payload_schema_minor = OIR_SEMANTIC_AST_SCHEMA_MINOR - 1u;
+    header.payload_schema_minor = OIR_SEMANTIC_AST_SCHEMA_MINOR - 2u;
     CHECK(oir_artifact_write(artifact, sizeof(artifact), &header,
         sections, 6u, &artifact_written) == OIR_STATUS_OK);
     CHECK(oir_semantic_ast_artifact_open(artifact, artifact_written, &view,
@@ -206,6 +206,22 @@ int main(void) {
         decoded_runtime_check.source_type_id == 1u &&
         decoded_runtime_check.constraint_type_id == 1u &&
         decoded_runtime_check.kind == OIR_SEMANTIC_RUNTIME_CHECK_SCALAR_TARGET_RANGE);
+
+    /* Runtime-check records are a 1.6 extension and references must resolve. */
+    header.payload_schema_minor = OIR_SEMANTIC_AST_SCHEMA_MINOR - 1u;
+    CHECK(oir_artifact_write(artifact, sizeof(artifact), &header,
+        sections, 8u, &artifact_written) == OIR_STATUS_OK);
+    CHECK(oir_semantic_ast_artifact_open(artifact, artifact_written, &view,
+        incoming, 1u, visited, 1u, stack, 1u, owner_scope, 2u) ==
+        OIR_STATUS_INVALID_SECTION);
+    header.payload_schema_minor = OIR_SEMANTIC_AST_SCHEMA_MINOR;
+    runtime_checks[OIR_SEMANTIC_RUNTIME_CHECKS_HEADER_SIZE + 8u] = 2u;
+    CHECK(oir_artifact_write(artifact, sizeof(artifact), &header,
+        sections, 8u, &artifact_written) == OIR_STATUS_OK);
+    CHECK(oir_semantic_ast_artifact_open(artifact, artifact_written, &view,
+        incoming, 1u, visited, 1u, stack, 1u, owner_scope, 2u) ==
+        OIR_STATUS_INVALID_SECTION);
+    runtime_checks[OIR_SEMANTIC_RUNTIME_CHECKS_HEADER_SIZE + 8u] = 1u;
 
     /* Missing mandatory RELATIONS section. */
     CHECK(oir_artifact_write(artifact, sizeof(artifact), &header,
