@@ -82,6 +82,10 @@ int main(void) {
         OirModuleRuntimeCheckObligation decoded_obligation;
         const uint8_t payload_bytes[] = { 0x11u, 0x22u, 0x33u };
         size_t v14_written = 0u;
+        size_t v14_expected = 60u + 8u*12u + 20u + 16u + 16u +
+            24u*2u + 16u*2u + sizeof(name) + 24u + 4u + 52u +
+            sizeof(payload_bytes);
+        uint8_t undersized[512];
         v14.schema_minor = 4u;
         v14.runtime_check_obligations = &obligation;
         v14.runtime_check_obligation_count = 1u;
@@ -91,7 +95,12 @@ int main(void) {
         v14.check_registry_minor = 0u;
         v14.fault_registry_major = 1u;
         v14.fault_registry_minor = 0u;
-        assert(oir_module_write(payload, sizeof(payload), &v14, &v14_written) == OIR_STATUS_OK);
+        assert(oir_module_write(payload, v14_expected, &v14, &v14_written) == OIR_STATUS_OK);
+        assert(v14_written == v14_expected);
+        memset(undersized, 0xA5, sizeof(undersized));
+        assert(oir_module_write(undersized, v14_expected - 1u, &v14,
+            &v14_written) == OIR_STATUS_BUFFER_TOO_SMALL);
+        assert(undersized[0] == 0xA5u && undersized[v14_expected - 1u] == 0xA5u);
         assert(oir_module_open(payload, v14_written, &v14_view) == OIR_STATUS_OK);
         assert(v14_view.schema_minor == 4u && v14_view.runtime_check_obligation_count == 1u);
         assert(v14_view.runtime_check_payload_length == sizeof(payload_bytes));
