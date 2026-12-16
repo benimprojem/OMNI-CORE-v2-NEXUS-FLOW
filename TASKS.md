@@ -7,11 +7,11 @@
 
 > Görevler yalnızca kod yazıldığı için tamamlandı sayılmaz. Build ve test kanıtı gereklidir. Eski yüzde tamamlanma iddiaları bu listede kullanılmamaktadır.
 
-## Güncel yürütme durumu — 15 Aralık 2026
+## Güncel yürütme durumu — 16 Aralık 2026
 
 - [x] Son string/char/rune regresyon kapanışı: CI run `49615054511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Son commit `87574ef5` safe reference üzerinden string byte mutation girişimini de reddeden regresyonu içeriyor.
-- [x] Semantic runtime-check üretimi: değişken integer→char/rune, rune→char ve unsigned runtime str[index] için ayrı kayıt; char→rune güvenli dönüşümünde ve sabit değerlerde gereksiz kayıt yok. SemanticResult tablosu test kapsamı eklendi; CI doğrulaması bekleniyor.
-- [x] `SemanticResult` runtime-check tablosunun temel C modeli: ayrı kayıt türleri, deterministik sıralama, duplicate/type/node validation, bounded allocation, cleanup ve allocation-failure testi. Semantic üretimi ve codec entegrasyonu henüz açık.
+- [x] Semantic runtime-check üretimi: değişken integer→char/rune, rune→char ve unsigned runtime str[index] için ayrı kayıt; char→rune güvenli dönüşümünde ve sabit değerlerde gereksiz kayıt yok. CI run `49737828443` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde 5/5 başarılı.
+- [x] `SemanticResult` runtime-check tablosunun temel C modeli: ayrı kayıt türleri, deterministik sıralama, duplicate/type/node validation, bounded allocation, cleanup ve allocation-failure testi. Semantic üretimi CI run `49737828443` ile doğrulandı; SEMANTIC_AST codec aktarımı, OIR lowering, Verifier enforcement ve runtime fault contract açık.
 - [x] Public AST C API `ASTStringView` borrowed-lifetime/copy-out ve bağımsız C consumer ownership regresyonları: CI run `49652580511`, Windows/Ubuntu/macOS + ASan/UBSan + Valgrind, 5/5 başarılı. Ayrı C translation unit public `ast.h`/`parser.h` API'sini kullanır; parser yok edildikten sonra consumer-owned kopyanın geçerliliğini doğrular. Bu, harici DLL yükleme testi değildir.
 
 - [x] OIR 1.3 CALL signature codec ve bağımsız Verifier kontrolleri: callee/signature, calling convention, argument arity/type ve result presence/type doğrulamaları mevcut.
