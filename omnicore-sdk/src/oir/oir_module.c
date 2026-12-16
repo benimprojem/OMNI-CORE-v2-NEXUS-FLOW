@@ -51,7 +51,7 @@ OirStatus oir_module_open(const uint8_t*p,size_t n,OirModuleView*v){
    const uint8_t*x=v->runtime_check_obligations+(size_t)i*52u;
    uint32_t id=g32(x),kind=g32(x+4),flags=g32(x+8),node=g32(x+12),subject=g32(x+16),ordinal=g32(x+20);
    uint32_t checked=g32(x+24),constraint=g32(x+28),check=g32(x+32),branch=g32(x+36),trap=g32(x+40),off=g32(x+44),len=g32(x+48);
-   if(!id||!kind||(flags&~OIR_MODULE_RUNTIME_CHECK_KNOWN_FLAGS)||!(flags&OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED)||
+   if(id!=i+1u||!kind||(flags&~OIR_MODULE_RUNTIME_CHECK_KNOWN_FLAGS)||!(flags&OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED)||
       !node||!subject||subject>z[4]||!checked||checked>z[3]||(constraint>z[0])||
       !check||check>z[4]||!branch||branch>z[4]||!trap||trap>z[4]||
       (len==0u?off!=0u:off!=expected_payload_offset)||!range(off,len,z[10]))return OIR_STATUS_INVALID_SECTION;
