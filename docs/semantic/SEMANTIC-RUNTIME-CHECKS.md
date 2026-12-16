@@ -154,7 +154,7 @@ The Verifier must be able to reject a lowered artifact that omits a required che
 
 ## 8. Current status
 
-The existing constant checks and static string-index checks remain in place. The `SemanticResult` model has a separate runtime-check table with canonical `(node_id, operand_ordinal, kind)` ordering, duplicate rejection, type/node validation, bounded growth, cleanup, and allocation-failure coverage. Semantic analysis now emits records for non-constant integer-to-char/rune casts, rune-to-char casts, and dynamic unsigned `str[index]` access. The emission tests passed CI run `49737828443` on Windows, Ubuntu, macOS, ASan/UBSan, and Valgrind (5/5). The fixed-width SEMANTIC_AST 1.6 `RUNTIME_CHECKS` codec and artifact writer/reader integration are implemented, including AST-node/type reference checks and rejection of the section in pre-1.6 artifacts. Artifact-level and end-to-end writer round-trip CI verification is pending. OIR lowering, runtime fault behavior, Verifier enforcement, and Codegen support remain incomplete.
+The existing constant checks and static string-index checks remain in place. The `SemanticResult` model has a separate runtime-check table with canonical `(node_id, operand_ordinal, kind)` ordering, duplicate rejection, type/node validation, bounded growth, cleanup, and allocation-failure coverage. Semantic analysis now emits records for non-constant integer-to-char/rune casts, rune-to-char casts, and dynamic unsigned `str[index]` access. The emission tests passed CI run `49737828443` on Windows, Ubuntu, macOS, ASan/UBSan, and Valgrind (5/5). The fixed-width SEMANTIC_AST 1.6 `RUNTIME_CHECKS` codec and artifact writer/reader integration are implemented, including AST-node/type reference checks and rejection of the section in pre-1.6 artifacts. Artifact-level and SemanticResult-to-SEMANTIC_AST writer round-trip CI verification passed run `49760963215` on Windows, Ubuntu, macOS, ASan/UBSan, and Valgrind (5/5). OIR_MODULE lowering, runtime fault behavior, independent Verifier enforcement, and Codegen support remain incomplete.
 
 
 ## 9. Implemented SemanticResult record model
@@ -170,3 +170,19 @@ Semantic analysis now emits runtime-check records for:
 - non-constant str[index] byte access with an accepted unsigned index type.
 
 It intentionally emits no scalar guard for char-to-rune, char-to-char, or rune-to-rune. Compile-time-known scalar values and compile-time-known string indexes do not receive runtime records. A record is not a runtime check implementation: the downstream codec, lowering, verifier, and execution behavior remain outstanding.
+
+
+## 11. OIR boundary re-evaluation — 16 December 2026
+
+The current OIR lowering implementation consumes the validated SEMANTIC_AST view and emits the bounded OIR_MODULE scalar subset. It does not currently lower `str[index]` or checked `char`/`rune` conversions. The module schema has no runtime-check obligation table, and the opcode registry has no dedicated scalar-range or string-bounds operation. Therefore the SEMANTIC_AST records are now preserved in the semantic artifact, but are not yet represented in OIR_MODULE.
+
+The next design increment must define a target-neutral mapping from each semantic obligation to the exact lowered operation and evaluated operand. It must preserve:
+- check kind and constraint type;
+- the source AST node as provenance;
+- the lowered instruction/value identity to which the check applies;
+- the requirement that a string bounds check precede its byte load;
+- the requirement that a scalar range check precede the narrowed value's use.
+
+A metadata-only obligation is not sufficient evidence that executable checking occurs. The OIR design must distinguish (a) carrying a required-check obligation for independent verification from (b) emitting executable guard/failure control flow. The Verifier must reject missing, detached, duplicated, or incorrectly ordered obligations/guards. No opcode ID, `MAY_TRAP` meaning, trap ABI, or OIR_MODULE schema extension is frozen by this status note; these contracts must be designed together before implementation.
+
+The end-to-end SemanticResult writer round-trip is verified by CI run `49760963215` (5/5). The lowering/verifier/runtime portion remains open.
