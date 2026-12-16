@@ -1,7 +1,7 @@
 # OIR Verifier Specification
 
 **Document ID:** OC2-OIR-VERIFIER-001  
-**Status:** Accepted design; independent stage implemented; schema 1.4 runtime-check proof pass implemented and awaiting CI verification  
+**Status:** Accepted design; independent stage and schema 1.4 runtime-check proof implemented; CI run 49886507904 passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Remaining schema-dependent coverage is tracked in TASKS.md.  
 **Date:** 2 November 2026  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_FORMAT.md](OIR_FORMAT.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md), [OCC_MODULE_ABI.md](../abi/OCC_MODULE_ABI.md)
 
