@@ -511,7 +511,7 @@ static void assert_last_diagnostic_code(const OccDiagnosticCollector* diagnostic
     assert(count > 0u);
     assert(occ_diagnostics_get(diagnostics, count - 1u, &view));
     if (view.record->code != expected_code) {
-        fprintf(stderr, "diagnostic mismatch: actual=%u expected=%u message=%s\\n",
+        fprintf(stderr, "diagnostic mismatch: actual=%u expected=%u message=%s\n",
             view.record->code, expected_code, view.message ? view.message : "(null)");
     }
     assert(view.record->code == expected_code);
@@ -633,7 +633,7 @@ static int build_runtime_check_artifact(uint8_t** out, size_t* out_length,
         operands[6].reference_id = 2u;
     }
     if (variant == 4) operands[10].immediate = OIR_RUNTIME_FAULT_STRING_INDEX_OUT_OF_BOUNDS;
-    if (variant == 6) operands[12].reference_id = 3u;
+    if (variant == 6) operands[12].reference_id = 2u;
     if (variant == 7) {
         operands[1].immediate = 999u;
         operands[11].immediate = 999u;
