@@ -155,7 +155,7 @@ OIR 1.3 function signature codec ve Verifier CALL semantiği uygulanmıştır. B
 - [ ] String/Char ve primitive representation kararları sonrasında OIR type registry'yi güncelle.
 - [ ] Aggregate, array/map, pointer/reference, memory/effect ve debug/source-map tablolarını ayrı, sürümlü artışlarla tasarla.
 - [x] [OIR_SSA_PARAMETERS.md](OIR_SSA_PARAMETERS.md) canonical block-parameter/edge-argument modelini kabul et.
-- [ ] OIR_MODULE 1.5 codec + independent Verifier + positive/negative test/CI gate'ini kapat; parameterized lowering bu kapıdan önce etkinleştirilmez.
+- [ ] OIR_MODULE 1.5 codec + independent Verifier + positive/negative test/CI gate'ini kapat. Entry/edge temel kontrolleri ve diamond/loop fixture'ları eklendi; platform CI kapanışı bekleniyor. Parameterized lowering bu kapıdan önce etkinleştirilmez.
 
 ### 5.2 Lowering
 - [x] Desteklenen parametresiz scalar function ve sınırlı CFG lowering dilimini fail-closed biçimde uygula.
