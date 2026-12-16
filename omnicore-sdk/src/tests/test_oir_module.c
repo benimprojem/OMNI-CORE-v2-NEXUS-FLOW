@@ -2,6 +2,7 @@
 #include "oir_module_opcode.h"
 #include <assert.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 int main(void) {
@@ -95,8 +96,16 @@ int main(void) {
         v14.check_registry_minor = 0u;
         v14.fault_registry_major = 1u;
         v14.fault_registry_minor = 0u;
-        assert(oir_module_write(payload, v14_expected, &v14, &v14_written) == OIR_STATUS_OK);
-        assert(v14_written == v14_expected);
+        {
+            OirStatus write_status = oir_module_write(payload, sizeof(payload),
+                &v14, &v14_written);
+            if (write_status != OIR_STATUS_OK) {
+                fprintf(stderr, "OIR_MODULE 1.4 write failed: status=%u expected=%zu\\n",
+                    (unsigned)write_status, v14_expected);
+            }
+            assert(write_status == OIR_STATUS_OK);
+            assert(v14_written == v14_expected);
+        }
         memset(undersized, 0xA5, sizeof(undersized));
         assert(oir_module_write(undersized, v14_expected - 1u, &v14,
             &v14_written) == OIR_STATUS_BUFFER_TOO_SMALL);
