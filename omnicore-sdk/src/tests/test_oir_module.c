@@ -87,6 +87,16 @@ int main(void) {
             24u*2u + 16u*2u + sizeof(name) + 24u + 4u + 52u +
             sizeof(payload_bytes);
         uint8_t undersized[512];
+        {
+            OirModuleInput empty_v14 = input;
+            size_t empty_written = 0u;
+            empty_v14.schema_minor = 4u;
+            if (oir_module_write(payload, sizeof(payload), &empty_v14,
+                    &empty_written) != OIR_STATUS_OK) {
+                fprintf(stderr, "OIR_MODULE 1.4 empty envelope rejected\\n");
+                assert(0);
+            }
+        }
         v14.schema_minor = 4u;
         v14.runtime_check_obligations = &obligation;
         v14.runtime_check_obligation_count = 1u;
@@ -100,7 +110,7 @@ int main(void) {
             OirStatus write_status = oir_module_write(payload, sizeof(payload),
                 &v14, &v14_written);
             if (write_status != OIR_STATUS_OK) {
-                fprintf(stderr, "OIR_MODULE 1.4 write failed: status=%u expected=%zu\\n",
+                fprintf(stderr, "OIR_MODULE 1.4 write failed: status=%u expected=%zu\n",
                     (unsigned)write_status, v14_expected);
             }
             assert(write_status == OIR_STATUS_OK);
