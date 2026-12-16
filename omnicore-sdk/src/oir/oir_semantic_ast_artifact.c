@@ -48,6 +48,7 @@ OirStatus oir_semantic_ast_artifact_open(
     int symbols_seen = 0;
     int annotations_seen = 0;
     int relations_seen = 0;
+    int runtime_checks_seen = 0;
     OirStatus status;
 
     if (!out_view) return OIR_STATUS_INVALID_ARGUMENT;
@@ -154,6 +155,19 @@ OirStatus oir_semantic_ast_artifact_open(
                 if (status != OIR_STATUS_OK) return status;
                 break;
 
+            case OIR_SECTION_SEMANTIC_RUNTIME_CHECKS:
+                if (runtime_checks_seen || section.version != 1u ||
+                    (section.flags & OIR_SECTION_FLAG_REQUIRED) != 0u) {
+                    return OIR_STATUS_INVALID_SECTION;
+                }
+                runtime_checks_seen = 1;
+                result.has_runtime_checks = 1u;
+                status = oir_semantic_runtime_checks_open(
+                    section.data, (size_t)section.length,
+                    &result.runtime_checks);
+                if (status != OIR_STATUS_OK) return status;
+                break;
+
             default:
                 /* This stage may skip optional extensions, never required data it does not consume. */
                 if ((section.flags & OIR_SECTION_FLAG_REQUIRED) != 0u) {
@@ -230,6 +244,26 @@ OirStatus oir_semantic_ast_artifact_open(
         owner_scope_by_node,
         owner_scope_capacity);
     if (status != OIR_STATUS_OK) return status;
+
+    /* Runtime safety records must resolve to stable AST nodes and type IDs. */
+    if (result.has_runtime_checks) {
+        uint32_t check_index;
+        if (result.envelope.header.payload_schema_minor < 6u)
+            return OIR_STATUS_INVALID_SECTION;
+        for (check_index = 0u;
+             check_index < result.runtime_checks.record_count;
+             ++check_index) {
+            OirSemanticRuntimeCheck check;
+            status = oir_semantic_runtime_checks_get(
+                &result.runtime_checks, check_index, &check);
+            if (status != OIR_STATUS_OK ||
+                check.node_id > result.ast.node_count ||
+                check.source_type_id > result.types.record_count ||
+                check.constraint_type_id > result.types.record_count) {
+                return OIR_STATUS_INVALID_SECTION;
+            }
+        }
+    }
 
     /* Schema 1.1 reserved all annotation flags as zero. */
     if (result.envelope.header.payload_schema_minor < 2u) {
