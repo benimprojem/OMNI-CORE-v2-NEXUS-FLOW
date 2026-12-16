@@ -2,6 +2,7 @@
 #define OMNICORE_OIR_SEMANTIC_AST_ARTIFACT_H
 
 #include "oir_semantic_ast.h"
+#include "oir_semantic_runtime_checks.h"
 #include "oir_ast_graph.h"
 #include "oir_ast_field_schema.h"
 #include "semantic_result.h"
@@ -19,7 +20,9 @@ typedef struct OirSemanticAstArtifactView {
     OirSemanticAnnotationsView annotations;
     OirSemanticRelationsView relations;
     OirSemanticConversionsView conversions;
+    OirSemanticRuntimeChecksView runtime_checks;
     uint8_t has_conversions;
+    uint8_t has_runtime_checks;
 } OirSemanticAstArtifactView;
 
 /*
