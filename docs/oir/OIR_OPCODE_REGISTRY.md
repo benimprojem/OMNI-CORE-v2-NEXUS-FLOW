@@ -78,11 +78,11 @@ The runtime-check design adds two generic operations to the registry without all
 
 These operations are used with the existing `cond.branch`: true selects the protected success block; false selects the failure block containing the matching `trap`. The generic opcode shape is deliberately independent of the semantic check-kind and fault registries. Detailed validation is the independent Verifier's responsibility.
 
-This is the accepted logical contract, not yet an assigned opcode-registry wire extension. Numeric opcode IDs and the registry minor version will be committed with the implementation and its codec/verifier fixtures. Existing opcode IDs and meanings remain unchanged. `MAY_TRAP` remains a coarse effect bit and is not redefined by this extension.
+Opcode registry 1.3 assigns stable IDs 100 (`CHECK`) and 101 (`TRAP`). Existing opcode IDs and meanings remain unchanged. `CHECK` has a required boolean result and a leading integer-immediate check-kind ID; the remaining operands are validated against the independent check-kind descriptor. Its generic outer shape allows up to eight descriptor operands. It is deliberately not marked PURE: dynamic effects come from the check-kind descriptor. `TRAP` has no result, is a terminator and MAY_TRAP, and carries the fault ID, check-kind ID, then up to four VALUE payload operands. The opcode registry validates only this outer shape; the runtime registries and independent Verifier validate the detailed contract. `MAY_TRAP` remains a coarse effect bit and is not redefined by this extension.
 
 ## Runtime-check registries (separate from opcode registry)
 
 The first C registry implementation is in `src/oir/oir_runtime_check_registry.h/.c`. Check-kind registry 1.0 and runtime-fault registry 1.0 currently define stable IDs 1 and 2 for scalar target range / invalid scalar value and string byte-index bounds / out-of-bounds index. Descriptors define CHECK operand kinds, checked-value position, explicit or value-derived constraint type, predicate effects, fault mapping and fault-payload source operands.
 
-The registry is a separate CMake target with CTest coverage. It does not change opcode registry 1.2, OIR_MODULE schema 1.3, or the serialized module layout. CHECK/TRAP opcode registration and schema 1.4 codec support remain a later implementation step. The registry CTest is wired but awaits the full project CI result.
+The registry is a separate CMake target with CTest coverage. The CHECK/TRAP opcode extension is now registered in opcode registry 1.3. This does not yet change OIR_MODULE schema 1.3 or its serialized module layout; schema 1.4 obligation codec support and Verifier enforcement remain pending. The combined registry/opcode CTest is wired; full project CI verification is pending.
 
