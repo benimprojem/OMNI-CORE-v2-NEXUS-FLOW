@@ -1,6 +1,6 @@
 # OIR_MODULE — Lowered Intermediate Representation
 
-**Status:** Opcode registry 1.2; OIR_MODULE codec supports schema 1.1, 1.2 and 1.3; independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. OCC runs the verifier after lowering and before Codegen. The lowerer emits a bounded scalar subset with straight-line SSA and restricted return-only `if` CFG. Schema 1.3 function-signature and parameter-type tables are implemented and structurally validated by the codec. parameter SSA origins, source maps, conversions, multi-function lowering, general control-flow lowering and complete memory semantics remain future work.  
+**Status:** Opcode registry 1.3; OIR_MODULE codec supports schema 1.1, 1.2, 1.3 and 1.4; independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. OCC runs the verifier after lowering and before Codegen. The lowerer emits a bounded scalar subset with straight-line SSA and restricted return-only `if` CFG. Schema 1.3 function-signature and parameter-type tables are implemented and structurally validated by the codec. parameter SSA origins, source maps, conversions, multi-function lowering, general control-flow lowering and complete memory semantics remain future work.  
 **Artifact kind:** `OIR_KIND_MODULE` (stable kind ID 5)  
 **Producer:** IR lowering stage  
 **Input:** one validated `OIR_KIND_SEMANTIC_AST` artifact  
@@ -458,19 +458,19 @@ A CHECK with no matching obligation, an obligation without a CHECK, a branch who
 
 These are logical contracts for the next implementation increment. Opcode wire IDs, check/fault registry byte encodings, obligation record byte layout and OIR_MODULE schema-minor changes are assigned only when the codec and negative Verifier fixtures are implemented together.
 
-### 12.10 OIR_MODULE 1.4 wire-layout proposal
+### 12.10 OIR_MODULE 1.4 wire layout
 
 The proposed wire extension preserves every existing record and appends the runtime-check data after the current schema 1.3 tables. It does not reinterpret the existing 1.3 header or change existing record widths.
 
-**Header compatibility:**
+**Header compatibility (implemented):**
 
 | Schema | Header size | Header content |
 |---|---:|---|
 | 1.1 / 1.2 | 36 bytes | Original seven table counts |
 | 1.3 | 44 bytes | Original counts + function-signature and parameter-type counts |
-| 1.4 (proposed) | 60 bytes | 1.3 header + runtime-check counts and registry versions |
+| 1.4 | 60 bytes | 1.3 header + runtime-check counts and registry versions |
 
-Proposed schema 1.4 fields, all little-endian:
+Schema 1.4 fields, all little-endian:
 
 | Offset | Size | Field |
 |---:|---:|---|
@@ -481,7 +481,7 @@ Proposed schema 1.4 fields, all little-endian:
 | 56 | 2 | runtime-fault registry major |
 | 58 | 2 | runtime-fault registry minor |
 
-The table order remains the schema 1.3 order, followed by the fixed-width obligation table and then the bounded kind-specific payload byte area. The proposed obligation record is 52 bytes (13 little-endian u32 fields):
+The table order remains the schema 1.3 order, followed by the fixed-width obligation table and then the bounded kind-specific payload byte area. The obligation record is 52 bytes (13 little-endian u32 fields):
 
 | Field order | Meaning |
 |---|---|
@@ -507,5 +507,39 @@ Schema 1.4 is required whenever CHECK, TRAP or obligation records are present. S
 
 The independent Verifier is a separate pass after the existing structural, instruction, CFG, terminator, dominance and SSA prerequisites. Its pass consumes the obligation table and check/fault registries; it must not be folded into the generic codec or Codegen. The existing verifier already computes predecessor sets, reachability and dominators, so the new pass should reuse those validated CFG facts rather than implement a second inconsistent dominance algorithm. It must additionally validate the local CHECK→COND_BRANCH→TRAP pattern, true/false edge polarity, subject-operation dominance, exact SSA identity and fault payload schema.
 
-This is a concrete wire-layout proposal for implementation. It keeps the common obligation record fixed while allowing check-kind-specific payloads and independently versioned registries to grow. Opcode IDs for CHECK and TRAP are assigned in the opcode-registry implementation increment, not encoded as fields in this table.
+The C codec now reads and writes this schema and exposes decoded obligation records through `oir_module_get_runtime_check_obligation`. The common record remains fixed while the bounded payload area and independently versioned registries permit later check kinds to grow. Opcode IDs for CHECK and TRAP remain independently assigned in the opcode registry and are not duplicated in the obligation table.
 
+
+### 12.11 Runtime-check execution and validation contract
+
+Runtime checks are executable control-flow, not annotations that merely say a check should happen. A Semantic obligation is preserved in the schema 1.4 obligation table and must be matched to real OIR instructions by the independent Verifier.
+
+The required execution pattern is:
+
+```text
+%ok = CHECK(check_kind_id, descriptor_operands...)
+COND_BRANCH(%ok, success_block, failure_block)
+  success_block: protected operation may execute
+  failure_block: TRAP(fault_id, check_kind_id, payload...)
+```
+
+- `CHECK` evaluates a descriptor-defined predicate and returns a boolean. It does not dispatch a language fault and does not terminate control flow.
+- For the initial registry, CHECK predicates are total and non-trapping when supplied structurally valid, correctly typed operands. A false result is an ordinary predicate result and must flow to the failure edge.
+- `COND_BRANCH` true edge is the only success edge; false edge is the failure edge. The protected operation must not be reachable through a bypass path that avoids the successful check.
+- `TRAP` is a no-result terminator. It receives the matching fault ID and check-kind ID, followed by the descriptor-defined VALUE payload. It performs non-returning fault dispatch. Recovery, unwinding and language-level exception handlers are not part of this initial contract.
+- The opcode registry checks only generic operand count/kinds and result/terminator presence. The runtime registries define check-specific operand positions, operand kinds, metadata effects, fault mapping and payload source positions. The independent Verifier checks value types, exact SSA identity, obligation linkage, CFG polarity/dominance and fault/payload consistency.
+- The codec validates bounded records, required flags, canonical order, IDs/references and payload spans. It does not claim that a guard is executable or dominates the protected operation; that proof belongs to the independent Verifier.
+- Unknown required check kinds, fault IDs, required flags or unsupported registry major versions are rejected by the Verifier (fail closed). Unknown optional future capabilities may only be accepted when their registry/schema contract explicitly says they are safely ignorable.
+
+Initial built-in check kinds:
+
+| Check kind | CHECK operands after kind ID | Predicate / accepted input | Rejected condition | Fault and payload |
+|---|---|---|---|---|
+| 1 `SCALAR_TARGET_RANGE` | VALUE source, TYPE target | `char`: 0..255; `rune`: U+0000..U+D7FF or U+E000..U+10FFFF | Negative/out-of-range integer, surrogate rune, or value above target maximum | Fault 1 `INVALID_SCALAR_VALUE`; payload is offending source value |
+| 2 `STRING_BYTE_INDEX_BOUNDS` | VALUE string, VALUE unsigned index | Index is less than UTF-8 byte length; embedded NUL bytes count as ordinary bytes | Negative/signed index, index outside byte length, or an index not representable by the runtime size domain | Fault 2 `STRING_INDEX_OUT_OF_BOUNDS`; payload is offending index |
+
+The string bounds descriptor reads runtime string metadata. It measures UTF-8 bytes, not Unicode scalar values or grapheme clusters. The language's `str[index]` operation returns one byte. String indexing/slicing by rune or grapheme is a separate String API concern. The OIR type map and current lowerer do not yet support `str`; this registry entry specifies the future lowering contract and must not be represented as already lowered end-to-end.
+
+For scalar checks, `constraint_type_id` identifies the explicit target type. For string bounds checks, the constraint type is derived from the typed string operand, so the obligation's `constraint_type_id` is zero. The `checked_value_id` must identify the exact SSA value corresponding to the descriptor's checked operand and the subject operation's operand ordinal.
+
+The initial fault payload is the offending value, not a preformatted message. Human-readable diagnostics, source locations, process termination details and host-specific fault transport belong to the later runtime fault-event ABI. The host ABI must not be inferred from this wire contract.
