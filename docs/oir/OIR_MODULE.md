@@ -393,3 +393,68 @@ The first registered kinds remain:
 
 Future kinds can be added independently when their Semantic rule, exact operands, runtime predicate, failure class, OIR representation and verifier tests are specified. The first implementation must prove the extension mechanism with at least one later-added test check kind or a registry-level synthetic fixture, so extensibility is tested rather than merely claimed.
 
+### 12.7 CHECK instruction contract
+
+The approved target-neutral execution pattern is:
+
+`CHECK → COND_BRANCH → (success | TRAP)`
+
+`CHECK` is a value-producing predicate operation. Its operand zero is an `INTEGER_IMMEDIATE` containing the stable check-kind ID. Remaining operands are interpreted only by that check-kind descriptor. The result is a module-local boolean value. A false result is an ordinary predicate result; CHECK itself does not dispatch a language fault for a failed predicate.
+
+The check-kind descriptor defines, independently for every kind:
+- Operand count, order and operand kinds.
+- Required value types and the meaning of each operand.
+- Constraint/payload schema version.
+- Runtime predicate and integer-width/overflow-safe evaluation rules.
+- Dynamic effects (for example, reading string metadata).
+- The fault ID and TRAP payload schema used when the predicate is false.
+
+Initial logical operand contracts:
+
+| Check kind | CHECK operands after kind ID | Predicate |
+|---|---|---|
+| Scalar target range (ID 1) | source VALUE, target TYPE | Original source value is representable in the exact target scalar type, before narrowing |
+| String byte-index bounds (ID 2) | string VALUE, unsigned index VALUE | Index is less than the string's runtime UTF-8 byte length |
+
+The string length is the byte length, not Unicode scalar count, and must be independent of embedded NUL bytes. The string/index values used by CHECK must be the exact values used by the protected byte access. The string type/runtime representation is not yet implemented in OIR_MODULE; this row defines the required future contract, not current lowering support.
+
+The generic opcode descriptor validates the outer shape only: first operand is an integer immediate, at least one kind-specific operand follows, and the instruction has a boolean result. The check-kind registry performs the detailed arity, operand-kind, type and effect validation. A new check kind therefore does not require a new opcode or a change to the common OIR instruction record.
+
+The initial CHECK kinds are total predicates over valid, correctly typed operands: a false predicate does not itself trap. A future check kind whose predicate evaluation can fault (for example, because evaluating it requires dereferencing an untrusted pointer) must explicitly define that behavior and its verifier/runtime contract; it must not silently inherit the initial non-trapping rule. CHECK is not marked PURE merely because it returns a boolean; kind-specific effects are authoritative and are checked by the Verifier.
+
+### 12.8 Conditional edge and TRAP contract
+
+For a runtime-check branch, `COND_BRANCH(condition, success_block, failure_block)` has fixed polarity:
+- true successor: the protected operation may execute;
+- false successor: execution must reach the matching TRAP.
+
+The success edge must be dominated by the CHECK result and must dominate the protected operation. The protected operation must use the exact SSA values named by the obligation. No alternate predecessor may bypass the guard. The failure path may not rejoin the success path before fault dispatch.
+
+`TRAP` is a no-result terminator. Its logical operands are:
+1. `INTEGER_IMMEDIATE`: stable runtime fault ID;
+2. `INTEGER_IMMEDIATE`: originating check-kind ID;
+3. zero or more VALUE operands defined by that fault descriptor's payload schema.
+
+The fault registry is separate from the check-kind registry and opcode registry. Fault IDs are explicit, immutable wire identifiers and are not enum ordinals. Initial fault IDs:
+- 1 — invalid scalar target value (used by scalar target range check kind 1).
+- 2 — string byte index out of bounds (used by string byte-index check kind 2).
+
+Initial TRAP payloads carry the offending source scalar value or offending string index, respectively. Future fault classes may define additional typed payload values without changing the TRAP opcode shape. A fault descriptor defines the allowed check-kind mapping, payload arity/types and diagnostic meaning.
+
+TRAP dispatch is non-returning: after the runtime fault event is raised, execution of the current program does not continue. The host/runtime integration may implement this as process termination on hosted targets or a target-appropriate halt on embedded targets. Recoverable exceptions, language handlers, unwinding and continuation are not part of this initial contract. The exact host ABI representation of the fault event is a separate runtime interface specification; OIR carries stable fault/check IDs and typed payload values, not OS-specific error numbers.
+
+### 12.9 Required Verifier proof for a runtime-check pattern
+
+For each obligation, the independent Verifier must prove the complete chain:
+1. Exactly one supported CHECK references the required check-kind ID and exact source operands.
+2. CHECK produces a boolean SSA value consumed by the expected COND_BRANCH.
+3. The true edge is the only route to the protected operation and dominates its execution.
+4. The false edge reaches a TRAP whose fault ID and check-kind ID match the check-kind descriptor.
+5. TRAP payload operands satisfy the fault descriptor and refer to the values required by that check.
+6. The Semantic AST provenance and obligation record identify the same subject operation, operand ordinal and checked value.
+7. No bypass edge, alternate predecessor, duplicate guard, detached trap, missing trap or guard-after-use exists.
+
+A CHECK with no matching obligation, an obligation without a CHECK, a branch whose condition is unrelated to CHECK, a mismatched fault ID, or a TRAP reachable from the success edge is invalid. The Verifier must reject unknown required check/fault IDs and must not treat a metadata record as proof of execution.
+
+These are logical contracts for the next implementation increment. Opcode wire IDs, check/fault registry byte encodings, obligation record byte layout and OIR_MODULE schema-minor changes are assigned only when the codec and negative Verifier fixtures are implemented together.
+
