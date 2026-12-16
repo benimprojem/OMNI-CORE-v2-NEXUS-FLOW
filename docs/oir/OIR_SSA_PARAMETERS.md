@@ -1,7 +1,7 @@
 # OIR Function Parameters and Block-Parameter SSA — Design Study
 
 **Document ID:** OC2-OIR-SSA-PARAMETERS-001  
-**Status:** Draft design study; no wire-format or implementation decision is frozen  
+**Status:** Accepted canonical SSA design; OIR_MODULE schema 1.5 codec/API and initial independent Verifier implementation added; CI validation pending  
 **Scope:** Incoming function parameter values and SSA merge values at CFG joins  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md), [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md)
 
@@ -115,7 +115,7 @@ The current branch and conditional-branch operand layouts remain unchanged. Edge
 
 ## 5. Wire-format evolution
 
-The exact schema minor version is intentionally not frozen in this study. If accepted, add the two tables through a new OIR_MODULE schema minor increment, append their counts to the payload header and append the records after the existing schema 1.4 runtime-check payload. Do not change existing record widths or reinterpret schema 1.1–1.4 bytes.
+The accepted wire version is OIR_MODULE schema 1.5. The 68-byte header appends `block_parameter_count` at byte offset 60 and `edge_argument_count` at byte offset 64. The two 16-byte-record tables follow the existing schema 1.4 runtime-check payload, first block parameters then edge arguments. Existing record widths and schema 1.1–1.4 layouts remain unchanged.
 
 The codec must:
 - use checked arithmetic for table sizes and offsets;
@@ -177,12 +177,15 @@ All positive and negative cases must run through the independent OIR Verifier. C
 - Treat signature parameter types as implicit entry values: rejected because a type does not identify an SSA value or establish its definition/use/dominance.
 - Block parameters without explicit edge arguments: rejected because the Verifier cannot prove which predecessor value reaches a merge.
 
-## 9. Decision gate
+## 9. Accepted decision and implementation gate
 
-This document is a design study, not an accepted wire contract. Before implementation, review:
-- whether the block-parameter + edge-argument model is accepted as the canonical SSA form;
-- whether the candidate 16-byte record layouts and append-only table placement are suitable;
-- whether successor ordinals match all currently registered terminator contracts;
-- whether function declarations/imports need to be included in this schema increment or remain separately gated.
+The canonical block-parameter + edge-argument model and the 16-byte record layouts are accepted. Schema 1.5 is the selected wire increment. Successor ordinals follow the registered BRANCH and COND_BRANCH operand contracts. Function declarations/imports remain outside this increment; schema 1.5 models defined functions with entry blocks only.
 
-After those decisions are recorded, update OIR_MODULE, OIR_FUNCTION_SIGNATURES, OIR_VERIFIER_SPEC and TASKS.md together. Only then implement codec, Verifier and tests. Parameterized lowering remains disabled until all five layers pass CI.
+Implementation layers:
+1. [x] Append-only schema 1.5 header and table layout plus C input/view/accessor API.
+2. [x] Codec structural checks for canonical record order, ranges, unique parameter value origins and exact definition-origin correspondence.
+3. [ ] Independent Verifier entry signature/type matching, block ownership, incoming-edge arity/type and SSA availability/dominance rules.
+4. [ ] Positive and negative codec/Verifier fixtures, including diamond and loop backedge coverage.
+5. [ ] CI on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+
+Parameterized lowering remains disabled until all five layers pass CI. This schema increment does not enable general multi-function lowering or imports.
