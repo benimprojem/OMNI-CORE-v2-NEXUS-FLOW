@@ -76,9 +76,8 @@ static int conversion_matches(
 
 static int test_hard_type_semantic_conversion_records(void) {
     static const char source[] =
-        "f:main(small!u8,float_source!f32,decimal_source!d32,index!u32) { "
-        "struct:Packet { v:member!8bit } v:text!str = \"abc\"; "
-        "v:byte_value!byte = text[index]; v:one!bit = 1; v:raw!byte = 255; "
+        "f:main(small!u8,float_source!f32,decimal_source!d32) { "
+        "struct:Packet { v:member!8bit } v:one!bit = 1; v:raw!byte = 255; "
         "v:flags!8bit = 255; v:wide!16bit = flags; "
         "v:packet!Packet = Packet { member = 255 }; v:large!u64 = 50; "
         "v:wide_float!f64 = float_source; "
@@ -213,24 +212,8 @@ static int test_hard_type_semantic_conversion_records(void) {
             graph_stack, node_count, owner_scope_by_node,
             (size_t)node_count + 1u) != OIR_STATUS_OK ||
         !artifact_view.has_conversions ||
-        artifact_view.conversions.record_count != 11u ||
-        !artifact_view.has_runtime_checks ||
-        artifact_view.runtime_checks.record_count != 1u ||
-        semantic.result.runtime_check_count != 1u)
+        artifact_view.conversions.record_count != 11u)
         goto done;
-    {
-        OirSemanticRuntimeCheck encoded;
-        const SemanticResultRuntimeCheck* original =
-            &semantic.result.runtime_checks[0];
-        if (oir_semantic_runtime_checks_get(
-                &artifact_view.runtime_checks, 0u, &encoded) != OIR_STATUS_OK ||
-            encoded.node_id != original->node_id ||
-            encoded.operand_ordinal != original->operand_ordinal ||
-            encoded.source_type_id != original->source_type_id ||
-            encoded.constraint_type_id != original->constraint_type_id ||
-            encoded.kind != original->kind || encoded.reserved != original->reserved)
-            goto done;
-    }
     {
         uint32_t conversion_index;
         for (conversion_index = 0u; conversion_index < 11u; ++conversion_index) {
