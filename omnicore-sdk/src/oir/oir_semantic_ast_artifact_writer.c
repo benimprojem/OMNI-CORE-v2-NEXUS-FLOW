@@ -182,13 +182,14 @@ static OirStatus semantic_ast_artifact_write_impl(
 ) {
     OirStatus status = OIR_STATUS_INVALID_ARGUMENT;
     OirArtifactHeader header;
-    OirSectionInput sections[7];
+    OirSectionInput sections[8];
     OirSemanticScope* scope_records = NULL;
     OirSemanticType* type_records = NULL;
     OirSemanticSymbol* symbol_records = NULL;
     OirSemanticAnnotation* annotation_records = NULL;
     OirSemanticRelation* relation_records = NULL;
     OirSemanticConversion* conversion_records = NULL;
+    OirSemanticRuntimeCheck* runtime_check_records = NULL;
     uint8_t* type_strings = NULL;
     uint8_t* symbol_strings = NULL;
     uint8_t* relation_strings = NULL;
@@ -198,15 +199,18 @@ static OirStatus semantic_ast_artifact_write_impl(
     uint8_t* annotation_section = NULL;
     uint8_t* relation_section = NULL;
     uint8_t* conversion_section = NULL;
+    uint8_t* runtime_check_section = NULL;
     uint8_t* artifact_scratch = NULL;
     uint32_t type_string_length = 0u;
     uint32_t symbol_string_length = 0u;
     uint32_t relation_string_length = 0u;
     size_t scope_section_size, type_section_size, symbol_section_size;
     size_t annotation_section_size, relation_section_size, conversion_section_size = 0u;
+    size_t runtime_check_section_size = 0u;
     size_t total_size = OIR_HEADER_SIZE;
     size_t written = 0u;
     uint32_t section_count;
+    uint32_t section_index;
     uint32_t i;
     OirAstNodeTableView ast_view;
     OirSemanticAstArtifactView artifact_view;
@@ -227,12 +231,14 @@ static OirStatus semantic_ast_artifact_write_impl(
         semantic_result->annotation_count > OIR_SEMANTIC_MAX_ANNOTATION_COUNT ||
         semantic_result->relation_count > OIR_SEMANTIC_MAX_RELATION_COUNT ||
         semantic_result->conversion_count > OIR_SEMANTIC_MAX_CONVERSION_COUNT ||
+        semantic_result->runtime_check_count > OIR_SEMANTIC_MAX_RUNTIME_CHECK_COUNT ||
         !semantic_result->scopes ||
         (semantic_result->type_count && !semantic_result->types) ||
         (semantic_result->symbol_count && !semantic_result->symbols) ||
         (semantic_result->annotation_count && !semantic_result->annotations) ||
         (semantic_result->relation_count && !semantic_result->relations) ||
-        (semantic_result->conversion_count && !semantic_result->conversions)) {
+        (semantic_result->conversion_count && !semantic_result->conversions) ||
+        (semantic_result->runtime_check_count && !semantic_result->runtime_checks)) {
         return OIR_STATUS_INVALID_SECTION;
     }
 
@@ -255,13 +261,16 @@ static OirStatus semantic_ast_artifact_write_impl(
         control, semantic_result->relation_count, sizeof(*relation_records));
     conversion_records = (OirSemanticConversion*)allocate_array(
         control, semantic_result->conversion_count, sizeof(*conversion_records));
+    runtime_check_records = (OirSemanticRuntimeCheck*)allocate_array(
+        control, semantic_result->runtime_check_count, sizeof(*runtime_check_records));
 
     if (!scope_records ||
         (semantic_result->type_count && !type_records) ||
         (semantic_result->symbol_count && !symbol_records) ||
         (semantic_result->annotation_count && !annotation_records) ||
         (semantic_result->relation_count && !relation_records) ||
-        (semantic_result->conversion_count && !conversion_records)) {
+        (semantic_result->conversion_count && !conversion_records) ||
+        (semantic_result->runtime_check_count && !runtime_check_records)) {
         status = OIR_STATUS_OUT_OF_MEMORY;
         goto cleanup;
     }
@@ -301,6 +310,15 @@ static OirStatus semantic_ast_artifact_write_impl(
         conversion_records[i].kind = source->kind;
         conversion_records[i].flags = source->flags;
     }
+    for (i = 0u; i < semantic_result->runtime_check_count; ++i) {
+        const SemanticResultRuntimeCheck* source = &semantic_result->runtime_checks[i];
+        runtime_check_records[i].node_id = source->node_id;
+        runtime_check_records[i].operand_ordinal = source->operand_ordinal;
+        runtime_check_records[i].source_type_id = source->source_type_id;
+        runtime_check_records[i].constraint_type_id = source->constraint_type_id;
+        runtime_check_records[i].kind = source->kind;
+        runtime_check_records[i].reserved = source->reserved;
+    }
 
     scope_section_size = OIR_SEMANTIC_SCOPES_HEADER_SIZE +
         (size_t)semantic_result->scope_count * OIR_SEMANTIC_SCOPE_RECORD_SIZE;
@@ -320,6 +338,11 @@ static OirStatus semantic_ast_artifact_write_impl(
             (size_t)semantic_result->conversion_count *
                 OIR_SEMANTIC_CONVERSION_RECORD_SIZE;
     }
+    if (semantic_result->runtime_check_count != 0u) {
+        runtime_check_section_size = OIR_SEMANTIC_RUNTIME_CHECKS_HEADER_SIZE +
+            (size_t)semantic_result->runtime_check_count *
+                OIR_SEMANTIC_RUNTIME_CHECK_RECORD_SIZE;
+    }
 
     scope_section = (uint8_t*)writer_malloc(control, scope_section_size);
     type_section = (uint8_t*)writer_malloc(control, type_section_size);
@@ -327,9 +350,11 @@ static OirStatus semantic_ast_artifact_write_impl(
     annotation_section = (uint8_t*)writer_malloc(control, annotation_section_size);
     relation_section = (uint8_t*)writer_malloc(control, relation_section_size);
     if (conversion_section_size) conversion_section = (uint8_t*)writer_malloc(control, conversion_section_size);
+    if (runtime_check_section_size) runtime_check_section = (uint8_t*)writer_malloc(control, runtime_check_section_size);
     if (!scope_section || !type_section || !symbol_section ||
         !annotation_section || !relation_section ||
-        (conversion_section_size && !conversion_section)) {
+        (conversion_section_size && !conversion_section) ||
+        (runtime_check_section_size && !runtime_check_section)) {
         status = OIR_STATUS_OUT_OF_MEMORY;
         goto cleanup;
     }
@@ -380,13 +405,23 @@ static OirStatus semantic_ast_artifact_write_impl(
             conversion_section, conversion_section_size, conversion_records,
             semantic_result->conversion_count, &written);
         if (status != OIR_STATUS_OK) goto cleanup;
-    if (written != conversion_section_size) {
-        status = OIR_STATUS_INVALID_SECTION;
-        goto cleanup;
+        if (written != conversion_section_size) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto cleanup;
+        }
     }
+    if (runtime_check_section_size) {
+        status = oir_semantic_runtime_checks_write(
+            runtime_check_section, runtime_check_section_size,
+            runtime_check_records, semantic_result->runtime_check_count, &written);
+        if (status != OIR_STATUS_OK) goto cleanup;
+        if (written != runtime_check_section_size) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto cleanup;
+        }
     }
 
-    section_count = conversion_section_size ? 7u : 6u;
+    section_count = 6u;
     memset(sections, 0, sizeof(sections));
     sections[0].type = OIR_SECTION_PAYLOAD;
     sections[0].version = 1u;
@@ -424,13 +459,24 @@ static OirStatus semantic_ast_artifact_write_impl(
     sections[5].data = relation_section;
     sections[5].length = relation_section_size;
 
+    section_index = 6u;
     if (conversion_section_size) {
-        sections[6].type = OIR_SECTION_SEMANTIC_CONVERSIONS;
-        sections[6].version = 1u;
-        sections[6].flags = 0u;
-        sections[6].data = conversion_section;
-        sections[6].length = conversion_section_size;
+        sections[section_index].type = OIR_SECTION_SEMANTIC_CONVERSIONS;
+        sections[section_index].version = 1u;
+        sections[section_index].flags = 0u;
+        sections[section_index].data = conversion_section;
+        sections[section_index].length = conversion_section_size;
+        ++section_index;
     }
+    if (runtime_check_section_size) {
+        sections[section_index].type = OIR_SECTION_SEMANTIC_RUNTIME_CHECKS;
+        sections[section_index].version = 1u;
+        sections[section_index].flags = 0u;
+        sections[section_index].data = runtime_check_section;
+        sections[section_index].length = runtime_check_section_size;
+        ++section_index;
+    }
+    section_count = section_index;
 
     if (!add_size(&total_size, (size_t)section_count * OIR_SECTION_HEADER_SIZE) ||
         !add_size(&total_size, ast_payload_length) ||
@@ -439,7 +485,8 @@ static OirStatus semantic_ast_artifact_write_impl(
         !add_size(&total_size, symbol_section_size) ||
         !add_size(&total_size, annotation_section_size) ||
         !add_size(&total_size, relation_section_size) ||
-        (conversion_section_size && !add_size(&total_size, conversion_section_size))) {
+        (conversion_section_size && !add_size(&total_size, conversion_section_size)) ||
+        (runtime_check_section_size && !add_size(&total_size, runtime_check_section_size))) {
         status = OIR_STATUS_OVERFLOW;
         goto cleanup;
     }
@@ -500,6 +547,7 @@ cleanup:
     free(annotation_records);
     free(relation_records);
     free(conversion_records);
+    free(runtime_check_records);
     free(type_strings);
     free(symbol_strings);
     free(relation_strings);
@@ -509,6 +557,7 @@ cleanup:
     free(annotation_section);
     free(relation_section);
     free(conversion_section);
+    free(runtime_check_section);
     free(artifact_scratch);
     free(incoming_counts);
     free(visited);
