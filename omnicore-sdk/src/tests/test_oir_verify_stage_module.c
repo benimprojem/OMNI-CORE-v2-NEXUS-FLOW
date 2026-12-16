@@ -490,7 +490,7 @@ static int build_cfg_module_artifact(uint8_t** out, size_t* out_length, int vari
     header.container_minor = OIR_CONTAINER_MINOR;
     header.artifact_kind = OIR_KIND_MODULE;
     header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
-    header.payload_schema_minor = 4u;
+    header.payload_schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
     header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
     header.validity = OIR_VALIDITY_VALID;
     header.job_id = 502u + (uint32_t)variant;
