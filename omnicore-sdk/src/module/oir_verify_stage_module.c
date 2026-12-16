@@ -315,6 +315,21 @@ static int validate_structure(const OirModuleView* m,
     return 1;
 }
 
+static int find_block_parameter(const OirModuleView* m, uint32_t value_id,
+    OirModuleBlockParameter* out) {
+    uint32_t i, matches = 0u;
+    OirModuleBlockParameter found;
+    if (!m || m->schema_minor < 5u || !value_id) return 0;
+    for (i = 0u; i < m->block_parameter_count; ++i) {
+        OirModuleBlockParameter item;
+        if (oir_module_get_block_parameter(m, i, &item) != OIR_STATUS_OK) return 0;
+        if (item.value_id == value_id) { found = item; ++matches; }
+    }
+    if (matches != 1u) return 0;
+    if (out) *out = found;
+    return 1;
+}
+
 /* SSA value records can be checked independently once type records are valid.
    Collect bounded record-local errors before building definition lookup tables. */
 static uint32_t validate_ssa_value_records(const OirModuleView* m,
@@ -327,14 +342,18 @@ static uint32_t validate_ssa_value_records(const OirModuleView* m,
         OirModuleInstruction definition;
         int valid = oir_module_get_value(m, i, &value) == OIR_STATUS_OK;
         if (valid) {
-            valid = value.id == i + 1u &&
-                value.defining_instruction_id != 0u &&
-                value.defining_instruction_id <= m->instruction_count &&
-                get_type(m, value.type_id, &value_type) &&
-                value_type.kind != OIR_MODULE_TYPE_FUNCTION &&
-                oir_module_get_instruction(m,
-                    value.defining_instruction_id - 1u, &definition) == OIR_STATUS_OK &&
-                definition.result_value_id == value.id;
+            if (value.id == i + 1u && get_type(m, value.type_id, &value_type) &&
+                value_type.kind != OIR_MODULE_TYPE_FUNCTION) {
+                if (value.defining_instruction_id == 0u && m->schema_minor >= 5u) {
+                    valid = find_block_parameter(m, value.id, NULL);
+                } else {
+                    valid = value.defining_instruction_id != 0u &&
+                        value.defining_instruction_id <= m->instruction_count &&
+                        oir_module_get_instruction(m,
+                            value.defining_instruction_id - 1u, &definition) == OIR_STATUS_OK &&
+                        definition.result_value_id == value.id;
+                }
+            } else valid = 0;
         }
         if (!valid) {
             if (count < capacity) {
@@ -393,14 +412,23 @@ static int validate_ssa_definitions(const OirModuleView* m,
         OirModuleType value_type;
         OirModuleInstruction def;
         if (oir_module_get_value(m, i, &v) != OIR_STATUS_OK ||
-            v.id != i + 1u || v.defining_instruction_id == 0u ||
-            v.defining_instruction_id > m->instruction_count ||
-            !get_type(m, v.type_id, &value_type) ||
-            value_type.kind == OIR_MODULE_TYPE_FUNCTION ||
-            oir_module_get_instruction(m, v.defining_instruction_id - 1u, &def) != OIR_STATUS_OK ||
-            def.result_value_id != v.id) return 0;
-        definition_instruction[v.id] = v.defining_instruction_id;
-        definition_block[v.id] = def.block_id;
+            v.id != i + 1u || !get_type(m, v.type_id, &value_type) ||
+            value_type.kind == OIR_MODULE_TYPE_FUNCTION) return 0;
+        if (v.defining_instruction_id == 0u) {
+            OirModuleBlockParameter parameter;
+            OirModuleBlock owner;
+            if (m->schema_minor < 5u || !find_block_parameter(m, v.id, &parameter) ||
+                oir_module_get_block(m, parameter.block_id - 1u, &owner) != OIR_STATUS_OK)
+                return 0;
+            definition_instruction[v.id] = 0u;
+            definition_block[v.id] = parameter.block_id;
+        } else {
+            if (v.defining_instruction_id > m->instruction_count ||
+                oir_module_get_instruction(m, v.defining_instruction_id - 1u, &def) != OIR_STATUS_OK ||
+                def.result_value_id != v.id) return 0;
+            definition_instruction[v.id] = v.defining_instruction_id;
+            definition_block[v.id] = def.block_id;
+        }
     }
     for (i = 0u; i < m->instruction_count; ++i) {
         OirModuleInstruction ins;
@@ -527,6 +555,137 @@ static int validate_instructions(const OirModuleView* m,
     return 1;
 }
 
+
+/* Pass 4a: validate block-parameter definitions, entry signatures and every
+   predecessor edge's ordered arguments before dominance/use analysis. */
+static uint32_t block_parameter_count(const OirModuleView* m, uint32_t block_id) {
+    uint32_t i, count = 0u;
+    for (i = 0u; i < m->block_parameter_count; ++i) {
+        OirModuleBlockParameter p;
+        if (oir_module_get_block_parameter(m, i, &p) != OIR_STATUS_OK) return UINT32_MAX;
+        if (p.block_id == block_id) ++count;
+        else if (p.block_id > block_id) break;
+    }
+    return count;
+}
+
+static int validate_block_parameter_contracts(const OirModuleView* m,
+    const uint32_t* block_function, const uint64_t* pred, size_t words,
+    OirVerifyFailure* failure) {
+    uint32_t i, f, edge_index = 0u;
+    if (m->schema_minor < 5u) return 1;
+    for (i = 0u; i < m->block_parameter_count; ++i) {
+        OirModuleBlockParameter p;
+        OirModuleBlock block;
+        OirModuleValue value;
+        if (failure) { memset(failure, 0, sizeof(*failure)); failure->code = OIR_VERIFY_DIAG_SSA_DEFINITION; }
+        if (oir_module_get_block_parameter(m, i, &p) != OIR_STATUS_OK ||
+            p.block_id == 0u || p.block_id > m->block_count ||
+            p.value_id == 0u || p.value_id > m->value_count || p.flags != 0u ||
+            oir_module_get_block(m, p.block_id - 1u, &block) != OIR_STATUS_OK ||
+            oir_module_get_value(m, p.value_id - 1u, &value) != OIR_STATUS_OK ||
+            value.defining_instruction_id != 0u ||
+            block_function[p.block_id] != block.function_id) return 0;
+        if (failure) { failure->block_id = p.block_id; failure->function_id = block.function_id; failure->value_id = p.value_id; }
+    }
+    for (f = 0u; f < m->function_count; ++f) {
+        OirModuleFunction fn;
+        OirModuleFunctionSignature sig;
+        uint32_t count, j;
+        if (oir_module_get_function(m, f, &fn) != OIR_STATUS_OK ||
+            oir_module_find_function_signature(m, fn.function_type_id, &sig) != OIR_STATUS_OK)
+            return 0;
+        count = block_parameter_count(m, fn.entry_block_id);
+        if (count == UINT32_MAX || count != sig.parameter_count) {
+            if (failure) { memset(failure, 0, sizeof(*failure)); failure->code = OIR_VERIFY_DIAG_SSA_DEFINITION; failure->function_id = fn.id; failure->block_id = fn.entry_block_id; }
+            return 0;
+        }
+        for (j = 0u; j < count; ++j) {
+            OirModuleBlockParameter p;
+            OirModuleValue value;
+            uint32_t expected_type = 0u;
+            if (oir_module_get_block_parameter(m, 0u, &p) != OIR_STATUS_OK) return 0;
+            /* Parameter tables are canonical by block and index. */
+            {
+                uint32_t k;
+                int found = 0;
+                for (k = 0u; k < m->block_parameter_count; ++k) {
+                    if (oir_module_get_block_parameter(m, k, &p) != OIR_STATUS_OK) return 0;
+                    if (p.block_id == fn.entry_block_id && p.parameter_index == j) { found = 1; break; }
+                }
+                if (!found) return 0;
+            }
+            if (oir_module_get_value(m, p.value_id - 1u, &value) != OIR_STATUS_OK ||
+                oir_module_get_parameter_type_id(m, sig.first_parameter_type + j, &expected_type) != OIR_STATUS_OK ||
+                value.type_id != expected_type) {
+                if (failure) { memset(failure, 0, sizeof(*failure)); failure->code = OIR_VERIFY_DIAG_SSA_DEFINITION; failure->function_id = fn.id; failure->block_id = fn.entry_block_id; failure->value_id = p.value_id; }
+                return 0;
+            }
+        }
+    }
+    for (i = 1u; i <= m->block_count; ++i) {
+        OirModuleBlock b;
+        uint32_t count = block_parameter_count(m, i);
+        uint64_t* predecessors = (uint64_t*)(pred + (size_t)i * words);
+        uint32_t j;
+        int has_predecessor = 0;
+        if (count == UINT32_MAX || oir_module_get_block(m, i - 1u, &b) != OIR_STATUS_OK) return 0;
+        for (j = 1u; j <= m->block_count; ++j) if (bit_get(predecessors, j)) { has_predecessor = 1; break; }
+        if (i != (uint32_t)0u && count && i != 0u) {
+            OirModuleFunction owner;
+            if (!has_predecessor) {
+                int is_entry = 0;
+                if (oir_module_get_function(m, b.function_id - 1u, &owner) != OIR_STATUS_OK) return 0;
+                is_entry = owner.entry_block_id == i;
+                if (!is_entry) { if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_CFG_EDGE; failure->block_id=i; failure->function_id=b.function_id; } return 0; }
+            }
+        }
+    }
+    /* Every edge is visited in instruction/successor order; the encoded table
+       must contain exactly the target block's ordered parameter values. */
+    for (i = 0u; i < m->instruction_count; ++i) {
+        OirModuleInstruction term;
+        uint32_t succ_count = 0u, succ;
+        if (oir_module_get_instruction(m, i, &term) != OIR_STATUS_OK) return 0;
+        if (term.opcode_id == OIR_OP_BRANCH) succ_count = 1u;
+        else if (term.opcode_id == OIR_OP_COND_BRANCH) succ_count = 2u;
+        for (succ = 0u; succ < succ_count; ++succ) {
+            uint32_t target = 0u, expected, arg = 0u;
+            if (!get_block_operand(m, &term, term.opcode_id == OIR_OP_BRANCH ? 0u : succ + 1u, &target)) return 0;
+            expected = block_parameter_count(m, target);
+            if (expected == UINT32_MAX) return 0;
+            while (edge_index < m->edge_argument_count) {
+                OirModuleEdgeArgument edge;
+                if (oir_module_get_edge_argument(m, edge_index, &edge) != OIR_STATUS_OK) return 0;
+                if (edge.terminator_instruction_id != term.id || edge.successor_index != succ) break;
+                if (arg >= expected || edge.argument_index != arg) return 0;
+                {
+                    OirModuleBlockParameter target_parameter;
+                    OirModuleValue incoming, parameter_value;
+                    uint32_t k; int found = 0;
+                    for (k = 0u; k < m->block_parameter_count; ++k) {
+                        if (oir_module_get_block_parameter(m, k, &target_parameter) != OIR_STATUS_OK) return 0;
+                        if (target_parameter.block_id == target && target_parameter.parameter_index == arg) { found = 1; break; }
+                    }
+                    if (!found || oir_module_get_value(m, edge.value_id - 1u, &incoming) != OIR_STATUS_OK ||
+                        oir_module_get_value(m, target_parameter.value_id - 1u, &parameter_value) != OIR_STATUS_OK ||
+                        incoming.type_id != parameter_value.type_id) {
+                        if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_CFG_EDGE; failure->instruction_id=term.id; failure->block_id=target; failure->value_id=edge.value_id; }
+                        return 0;
+                    }
+                }
+                ++arg; ++edge_index;
+            }
+            if (arg != expected) { if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_CFG_EDGE; failure->instruction_id=term.id; failure->block_id=target; } return 0; }
+        }
+    }
+    if (edge_index != m->edge_argument_count) {
+        if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_CFG_EDGE; }
+        return 0;
+    }
+    return 1;
+}
+
 /* Pass 4: enforce exactly one final terminator in every basic block. */
 static int validate_terminators(const OirModuleView* m, OirVerifyFailure* failure) {
     uint32_t i, j;
@@ -638,6 +797,28 @@ static int validate_dominance(const OirModuleView* m,
         }
     }
 
+    /* Edge arguments are SSA uses at the end of their predecessor block. */
+    if (m->schema_minor >= 5u) {
+        uint32_t edge_index;
+        for (edge_index = 0u; edge_index < m->edge_argument_count; ++edge_index) {
+            OirModuleEdgeArgument edge;
+            OirModuleInstruction term;
+            OirModuleValue value;
+            uint32_t def_id, def_block;
+            if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_SSA_USE; }
+            if (oir_module_get_edge_argument(m, edge_index, &edge) != OIR_STATUS_OK ||
+                oir_module_get_instruction(m, edge.terminator_instruction_id - 1u, &term) != OIR_STATUS_OK ||
+                !get_value(m, edge.value_id, &value)) return 0;
+            if (failure) { failure->instruction_id=term.id; failure->block_id=term.block_id; failure->function_id=block_function[term.block_id]; failure->value_id=edge.value_id; }
+            def_id = definition_instruction[value.id];
+            def_block = definition_block[value.id];
+            if (def_id != 0u && def_block == term.block_id && def_id >= term.id) return 0;
+            if (def_block != term.block_id &&
+                !bit_get(dom + (size_t)term.block_id * words, def_block)) return 0;
+            if (use_count[value.id] == UINT32_MAX) return 0;
+            use_count[value.id]++;
+        }
+    }
     return 1;
 }
 
@@ -665,12 +846,9 @@ static int validate_ssa_uses(const OirModuleView* m,
                 if (!get_value(m, op.reference_id, &v)) return 0;
                 def_id = definition_instruction[v.id];
                 def_block = definition_block[v.id];
-                if (def_id == 0u || def_id >= ins.id) {
-                    if (def_block == ins.block_id || def_id == 0u) return 0;
-                }
+                if (def_id != 0u && def_block == ins.block_id && def_id >= ins.id) return 0;
                 if (def_block != ins.block_id &&
                     !bit_get(dom + (size_t)ins.block_id * words, def_block)) return 0;
-                if (def_block == ins.block_id && def_id >= ins.id) return 0;
                 if (use_count[op.reference_id] == UINT32_MAX) return 0;
                 use_count[op.reference_id]++;
             }
@@ -1036,6 +1214,8 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
         goto done;
 
     if (!validate_instructions(m, block_function, pred, words, failure)) goto done;
+
+    if (!validate_block_parameter_contracts(m, block_function, pred, words, failure)) goto done;
 
     if (!validate_terminators(m, failure)) goto done;
 
