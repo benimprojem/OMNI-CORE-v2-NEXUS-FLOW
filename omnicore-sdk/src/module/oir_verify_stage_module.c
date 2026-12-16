@@ -830,28 +830,6 @@ static int validate_dominance(const OirModuleView* m,
         }
     }
 
-    /* Edge arguments are SSA uses at the end of their predecessor block. */
-    if (m->schema_minor >= 5u) {
-        uint32_t edge_index;
-        for (edge_index = 0u; edge_index < m->edge_argument_count; ++edge_index) {
-            OirModuleEdgeArgument edge;
-            OirModuleInstruction term;
-            OirModuleValue value;
-            uint32_t def_id, def_block;
-            if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_SSA_USE; }
-            if (oir_module_get_edge_argument(m, edge_index, &edge) != OIR_STATUS_OK ||
-                oir_module_get_instruction(m, edge.terminator_instruction_id - 1u, &term) != OIR_STATUS_OK ||
-                !get_value(m, edge.value_id, &value)) return 0;
-            if (failure) { failure->instruction_id=term.id; failure->block_id=term.block_id; failure->function_id=block_function[term.block_id]; failure->value_id=edge.value_id; }
-            def_id = definition_instruction[value.id];
-            def_block = definition_block[value.id];
-            if (def_id != 0u && def_block == term.block_id && def_id >= term.id) return 0;
-            if (def_block != term.block_id &&
-                !bit_get(dom + (size_t)term.block_id * words, def_block)) return 0;
-            if (use_count[value.id] == UINT32_MAX) return 0;
-            use_count[value.id]++;
-        }
-    }
     return 1;
 }
 
@@ -888,6 +866,28 @@ static int validate_ssa_uses(const OirModuleView* m,
         }
     }
 
+    /* Edge arguments are SSA uses at the end of their predecessor block. */
+    if (m->schema_minor >= 5u) {
+        uint32_t edge_index;
+        for (edge_index = 0u; edge_index < m->edge_argument_count; ++edge_index) {
+            OirModuleEdgeArgument edge;
+            OirModuleInstruction term;
+            OirModuleValue value;
+            uint32_t def_id, def_block;
+            if (failure) { memset(failure,0,sizeof(*failure)); failure->code=OIR_VERIFY_DIAG_SSA_USE; }
+            if (oir_module_get_edge_argument(m, edge_index, &edge) != OIR_STATUS_OK ||
+                oir_module_get_instruction(m, edge.terminator_instruction_id - 1u, &term) != OIR_STATUS_OK ||
+                !get_value(m, edge.value_id, &value)) return 0;
+            if (failure) { failure->instruction_id=term.id; failure->block_id=term.block_id; failure->function_id=block_function[term.block_id]; failure->value_id=edge.value_id; }
+            def_id = definition_instruction[value.id];
+            def_block = definition_block[value.id];
+            if (def_id != 0u && def_block == term.block_id && def_id >= term.id) return 0;
+            if (def_block != term.block_id &&
+                !bit_get(dom + (size_t)term.block_id * words, def_block)) return 0;
+            if (use_count[value.id] == UINT32_MAX) return 0;
+            use_count[value.id]++;
+        }
+    }
     return 1;
 }
 
