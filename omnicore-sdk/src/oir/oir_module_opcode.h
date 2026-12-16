@@ -72,7 +72,11 @@ typedef enum OirOpcodeId {
     OIR_OP_BRANCH = 96,
     OIR_OP_COND_BRANCH = 97,
     OIR_OP_RETURN = 98,
-    OIR_OP_UNREACHABLE = 99
+    OIR_OP_UNREACHABLE = 99,
+
+    /* Runtime safety protocol; stable IDs are independent of check/fault IDs. */
+    OIR_OP_CHECK = 100,
+    OIR_OP_TRAP = 101
 } OirOpcodeId;
 
 typedef struct OirOpcodeDescriptor {
