@@ -1,7 +1,7 @@
 # OIR Verifier Specification
 
 **Document ID:** OC2-OIR-VERIFIER-001  
-**Status:** Accepted design; independent stage and schema 1.4 runtime-check proof implemented; CI run 49886507904 passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Remaining schema-dependent coverage is tracked in TASKS.md.  
+**Status:** Independent stage validates OIR_MODULE schemas 1.1–1.5. Schema 1.5 block-parameter/edge-argument SSA checks and focused positive/negative fixtures are implemented; CI validation for this increment is in progress. Prior schema 1.4/runtime-check CI run 49886507904 passed 5/5.  
 **Date:** 2 November 2026  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_FORMAT.md](OIR_FORMAT.md), [OIR_SSA_PARAMETERS.md](OIR_SSA_PARAMETERS.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md), [OCC_MODULE_ABI.md](../abi/OCC_MODULE_ABI.md)
 
@@ -66,13 +66,13 @@ Every public ABI structure follows the common ABI versioning and `struct_size` r
 Exactly one OIR container carrying:
 
 - Artifact kind: `OIR_KIND_MODULE` (stable kind ID 5)
-- Payload schema: OIR_MODULE 1.2, 1.3 or 1.4; schema 1.3 signature records receive codec-level structural validation and CALL argument/return signature semantics are checked by the independent Verifier; schema 1.4 runtime-check obligations are validated against executable guards
+- Payload schema: OIR_MODULE 1.2, 1.3, 1.4 or 1.5; schema 1.3 signature records receive codec-level structural validation and CALL argument/return signature semantics are checked by the independent Verifier; schema 1.4 runtime-check obligations are validated against executable guards
 - Validity: `VALID`
 - Matching compilation job identity
 
 **Current implementation restriction:** the verifier currently accepts only `OCC_STAGE_OIR_LOWERING` as the producer stage. When the Optimizer is integrated, this input gate must be extended to accept only explicitly registered OIR-producing stages, including the Optimizer stage. It must not accept arbitrary producer IDs.
 
-The verifier independently validates the envelope and payload, including schema 1.3 signature-table structure and schema 1.4 runtime-check obligation provenance. It validates CALL callee references, argument arity/types, return/result compatibility and calling convention. Parameter SSA origins for parameterized function definitions remain unimplemented. A host-provided artifact-kind hint is not a substitute for reading the artifact.
+The verifier independently validates the envelope and payload, including schema 1.3 signature-table structure, schema 1.4 runtime-check obligation provenance and schema 1.5 block-parameter/edge-argument SSA contracts. It validates CALL callee references, argument arity/types, return/result compatibility and calling convention. A host-provided artifact-kind hint is not a substitute for reading the artifact.
 
 ### Output
 
@@ -122,13 +122,34 @@ Validation is dependency-aware. A prerequisite failure must prevent unsafe downs
 - Unreachable blocks are not treated as reachable dominators
 - Values whose dominance cannot be proven are rejected
 
+### 5.4.1 Schema 1.5 block-parameter SSA
+
+Schema 1.5 represents function parameters and CFG merge values through one block-parameter model. A block parameter defines its SSA value at block entry; function entry block parameters correspond one-to-one with the function signature. Every incoming branch edge supplies ordered edge arguments for the target block parameters.
+
+The independent Verifier enforces:
+- Each parameter value has exactly one definition origin and no instruction result may also define it.
+- Entry parameter count and exact value types match the schema 1.3 function signature.
+- The entry block has no CFG predecessor; its values are supplied by invocation.
+- Every non-entry parameterized block has at least one structural predecessor.
+- Each BRANCH/COND_BRANCH successor edge supplies exactly the target block's parameter count, in zero-based order.
+- Each edge argument type exactly matches its target block parameter type.
+- Edge argument values are available at the predecessor terminator: instruction results must precede the terminator in the same block, while block parameters must dominate the predecessor block.
+- Structural predecessor edges are checked even when a predecessor is unreachable.
+- Detached edge records, non-branch terminator references, invalid successor ordinals, missing/excess arguments and type mismatches are rejected.
+
+The codec performs bounded table/range/canonical-order checks. The Verifier performs CFG, function-signature, type and SSA proof checks. The two responsibilities remain separate; Codegen does not perform or replace these checks. Parameterized lowering stays disabled until schema 1.5 tests pass on all CI platforms.
+
 ### 5.5 Type validation
 
 - Opcode operand and result types are compatible
 - Boolean conditions are boolean
 - Scalar operation types match the active opcode contract
 - Invalid signedness/type-kind combinations are rejected
-- Block-parameter and function-signature checks are added when those schema features are introduced
+- Schema 1.5 entry-block parameters match function signature parameter count and exact types
+- Every non-entry parameterized block has at least one structural predecessor
+- Every incoming CFG edge supplies exactly the target block parameter count and exact value types
+- Edge arguments are available at the predecessor terminator under SSA same-block ordering and dominance
+- Function entry blocks have no CFG predecessors; function invocation supplies their parameters
 
 The verifier must enforce only semantics represented by the active OIR schema and registered opcode contracts. It must not invent missing function signatures, conversions, memory effects or language promotion rules.
 
@@ -204,16 +225,18 @@ Implemented and tested:
 - OIR_MODULE 1.2 envelope and payload validation, including the schema-1.2 bit/byte representation type records
 - Function/block ownership and entry-block validation
 - Complete non-overlapping instruction-range validation
-- Dependency-ordered internal validation passes: independent type-record validation, independent SSA value-record validation, structural records, SSA definition cross-checks, opcode/type plus CFG-edge checks, terminators, dominance/reachability and SSA uses
+- Dependency-ordered internal validation passes: independent type-record validation, independent SSA value-record validation, structural records, SSA definition cross-checks, opcode/type plus CFG-edge checks, schema 1.5 block-parameter/edge-argument contracts, terminators, dominance/reachability and SSA uses
 - Terminator, same-function CFG edge, opcode-shape and implemented scalar type checks
 - OIR_MODULE 1.4 runtime-check proof: supported registry revisions, CHECK descriptor/operand identity, true-success/false-failure branch polarity, protected subject operand, dominance, terminal failure TRAP and exact fault payload mapping
-- Unique SSA definitions, same-block use order and cross-block dominance
+- Unique SSA definitions, block-parameter value origins, same-block use order, edge-argument availability and cross-block dominance
 - No silent repair or mutation; regression test proves input-buffer immutability and byte-for-byte preservation of payload plus metadata section data; verifier-produced artifact required by Codegen
 - Advisory unused-SSA-value warnings are emitted only after all validity passes succeed; the Verifier still writes a valid OIR artifact, while the existing strict compilation warning gate may suppress final publication
 - Independent type-record failures are aggregated (up to 32 individual diagnostics); overflow is reported with code 8623, and dependent validation passes are skipped
 - Independent SSA value-record and instruction-result reverse-link failures are aggregated (up to 32 individual diagnostics each); overflow is reported with code 8624, and dependent validation passes are skipped
 - Independent local type-contract failures for constant and arithmetic instructions are aggregated (up to 32 diagnostics, code 8616); overflow is reported with code 8625, and dependent structural/opcode/CFG/terminator/dominance/use passes are skipped
 - Negative tests for cross-function CFG edges, incorrect entry ownership, missing terminators, duplicate SSA definitions, use-before-definition and non-dominating definitions
+- Schema 1.5 tests: missing edge arguments, entry signature type mismatch, edge argument type mismatch, detached edge records and invalid successor ordinal
+- Schema 1.5 positive fixtures: entry parameter, one-predecessor edge, diamond merge and loop backedge
 - Windows, Ubuntu and macOS CI; Ubuntu ASan/UBSan and Valgrind
 - Current input producer gate accepts lowering-stage artifacts only; optimizer-stage producer support is pending
 - Stable verifier diagnostic codes 8607–8625 and numeric function/block/instruction/value/type context are implemented; representative exact-code regression cases are covered; warning code 8621 reports defined-but-unused SSA values with value ID context
