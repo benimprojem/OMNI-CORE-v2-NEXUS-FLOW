@@ -154,7 +154,7 @@ OIR 1.3 function signature codec ve Verifier CALL semantiği uygulanmıştır. B
 - [x] Signature tabloları ve public lookup API.
 - [ ] String/Char ve primitive representation kararları sonrasında OIR type registry'yi güncelle.
 - [ ] Aggregate, array/map, pointer/reference, memory/effect ve debug/source-map tablolarını ayrı, sürümlü artışlarla tasarla.
-- [ ] Parametre SSA origin ve block parameter/phi modelini canonical SSA yaklaşımıyla tasarla.
+- [ ] [OIR_SSA_PARAMETERS.md](OIR_SSA_PARAMETERS.md) tasarım çalışmasını değerlendir; block-parameter/edge-argument modeli kabul edilmeden schema ve lowering implementasyonuna geçme.
 
 ### 5.2 Lowering
 - [x] Desteklenen parametresiz scalar function ve sınırlı CFG lowering dilimini fail-closed biçimde uygula.
