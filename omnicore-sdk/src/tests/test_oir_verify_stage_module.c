@@ -580,7 +580,7 @@ static int build_block_parameter_artifact(uint8_t** out, size_t* out_length,
     block_parameters[0].block_id=1u; block_parameters[0].parameter_index=0u; block_parameters[0].value_id=1u;
     block_parameters[1].block_id=2u; block_parameters[1].parameter_index=0u; block_parameters[1].value_id=2u;
     memset(&edge_argument,0,sizeof(edge_argument));
-    edge_argument.terminator_instruction_id=1u; edge_argument.successor_index=0u;
+    edge_argument.terminator_instruction_id=variant==4 ? 2u : 1u; edge_argument.successor_index=variant==5 ? 1u : 0u;
     edge_argument.argument_index=0u; edge_argument.value_id=1u;
     memset(&input,0,sizeof(input));
     input.types=types; input.type_count=3u;
@@ -1159,8 +1159,8 @@ int main(int argc, char** argv) {
     {
         OccModuleArtifactInputV1 stage_input;
         size_t diagnostics_before;
-        const int invalid_variants[] = {1, 2, 3};
-        const uint32_t expected_codes[] = {8617u, 8614u, 8617u};
+        const int invalid_variants[] = {1, 2, 3, 4, 5};
+        const uint32_t expected_codes[] = {8617u, 8614u, 8617u, 8617u, 8617u};
         size_t k;
         assert(build_block_parameter_artifact(&input, &input_length, 0));
         memset(&stage_input, 0, sizeof(stage_input));
