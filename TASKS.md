@@ -626,3 +626,12 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 
 - [x] Tighten runtime-check proof: require unique failure-block predecessor and exact check-kind-to-fault registry linkage.
 - [ ] Keep string byte-index CHECK rejected until OIR has a length-bearing UTF-8 string representation.
+
+
+## Optimizer design gate
+
+- [ ] Before implementation, create a levelled optimization-algorithm inventory for `--o1` through `--o4`.
+- [ ] Record pass prerequisites, analysis dependencies/invalidations, required ordering, semantic-preservation conditions, determinism, risk and regression tests.
+- [ ] Reconcile existing optimizer draft documents against the accepted OIR model; do not treat unverified claims as implemented behavior.
+- [ ] Define the pass ABI and profile-to-pass ordering only after the inventory is evaluated.
+- [ ] Require independent OIR Verifier acceptance after every optimizer pass output.

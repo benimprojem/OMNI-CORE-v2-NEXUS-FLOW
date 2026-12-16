@@ -5,7 +5,7 @@
 **Aktif geliştirme dalı:** `refactor/c-core-roadmap`  
 **Yayın dalı:** `main` — bu çalışma sırasında değiştirilmez.  
 **Belge türü:** Güncel, kanıta dayalı geliştirme planı  
-**Son güncelleme:** 15 Aralık 2026
+**Son güncelleme:** 16 Aralık 2026
 
 > Temel kural: Bir özelliğin syntax referansında, AST'de veya kaynak kodda bulunması tek başına tamamlandığı anlamına gelmez. Tamamlanma için modül sorumluluğu, pozitif/negatif testler, platform CI ve ilgili belge uyumu gerekir.
 
@@ -40,7 +40,8 @@ Zorunlu geliştirme sırası:
 3. OIR öncesi dil ve veri modeli kapanış kapısı
 4. OIR formatı, lowering ve bağımsız Verifier
 5. Modüller arası entegrasyon ve uçtan uca doğrulama
-6. Codegen backend'leri
+6. Optimizer tasarımı ve entegrasyonu
+7. Codegen backend'leri
 
 AST ve Semantic için temel altyapı oluşturulmuştur. Ancak daha önce ertelenmiş dil/veri modeli kararları kapanmadan OIR'ın yeni kapsamı (özellikle parametreli fonksiyonlar, aggregate ve bellek işlemleri) genişletilmeyecektir. Mevcut OIR/Verifier çalışmaları korunur; OIR'ın tamamlandığı varsayılmaz.
 
@@ -51,11 +52,11 @@ AST ve Semantic için temel altyapı oluşturulmuştur. Ancak daha önce ertelen
 | C build ve CI | Doğrulanmış temel | Windows, Ubuntu, macOS; Ubuntu ASan/UBSan ve Valgrind işleri mevcut. Son CI sonucu commit'e göre değerlendirilir. |
 | Lexer / Parser / AST | Temel altyapı tamamlandı | AST lifecycle/codec, geniş node envanteri, source span ve syntax regresyonları mevcut. Normatif syntax ile uygulama sınırları ayrı tutulur. |
 | Semantic | Temel analiz tamamlandı; kapanış işleri var | Scope, type, control-flow, ownership/borrow ve aggregate davranışlarının tümü aynı olgunlukta değildir. Bölüm 3'teki ön koşullar kapanmalıdır. |
-| OIR codec | Şema 1.1/1.2/1.3 mevcut | 1.3 function signature ve parameter-type tabloları; eski 1.1/1.2 payload desteği korunur. |
-| OIR Verifier | Bağımsız modül mevcut | CFG, SSA, dominance, opcode/type ve schema 1.3 CALL imza kontrollerinin uygulanan alt kümesi mevcut. |
+| OIR codec | Şema 1.1–1.4 mevcut | 1.3 function signature/parameter-type tabloları; 1.4 runtime-check obligation envelope; eski şemalar için geriye dönük okuma korunur. |
+| OIR Verifier | Bağımsız modül; runtime-check proof eklendi | CFG, SSA, dominance, opcode/type, schema 1.3 CALL ve schema 1.4 scalar CHECK/COND_BRANCH/TRAP ilişkilendirme kontrolleri. String byte-index guard fail-closed; bellek/effect/aggregate/parameter SSA kapsamı tamamlanmış değildir. |
 | OIR lowering | Kısıtlı alt küme | Tek fonksiyon/parametresiz scalar ve belirli straight-line/return-only CFG kapsamı. Parametreli fonksiyon, genel çağrı lowering'i, aggregate ve genel loop lowering'i tamamlanmış değildir. |
 | Codegen | Kısıtlı backend | Mevcut x86-64 NASM profili dışında genel platform/ABI desteği varsayılmaz. |
-| Optimizer | Politika tanımlı, entegrasyon bekliyor | Optimizasyon varsayılan olarak atlanır; her optimizer çıktısı yeniden Verifier'dan geçmelidir. |
+| Optimizer | Tasarım kapısı bekliyor; uygulama yok | Varsayılan olarak atlanır. Uygulamadan önce algoritmalar seviyelere göre listelenir, önkoşul/bağımlılık/sıra ve doğrulama etkileri belirlenir; her pass çıktısı Verifier'dan geçer. |
 
 ## 3. OIR öncesi kapanış kapısı — aktif öncelik
 
@@ -173,10 +174,17 @@ OIR 1.3 function signature codec ve Verifier CALL semantiği uygulanmıştır. B
 
 **OIR çıkış ölçütü:** Codec, lowering ve Verifier aynı normatif şemayı uygular; her desteklenen AST/Semantic yapısı için round-trip/lowering/Verifier testleri vardır; desteklenmeyen yapılar açık hata üretir; invalid artifact Codegen'e ulaşamaz.
 
-## 6. Codegen, Optimizer ve hedefler
+## 6. Optimizer tasarımı, Codegen ve hedefler
 
+Optimizer geliştirmesine başlamadan önce ayrı bir algoritma envanteri hazırlanır. Bu envanter uygulama planı değil, önce değerlendirilecek ve sıralanacak tasarım listesidir.
+
+- [ ] Optimizasyon algoritmalarını `--o1` (temel), `--o2` (standart), `--o3` (ileri) ve `--o4` (agresif) seviyelerine göre sınıflandır.
+- [ ] Her algoritma için OIR önkoşullarını, bağımlı olduğu analizleri, önce/sonra çalışması gereken pass'leri, invalidated analysis verilerini ve etkileşimlerini kaydet.
+- [ ] Her pass için davranış koruma koşulunu, risk alanını, deterministik çıktı beklentisini ve pozitif/negatif testlerini belirle.
+- [ ] Mimari bağımsız OIR pass'lerini hedefe özel dönüşümlerden ayır; Codegen/target bilgisi gerektiren işleri OIR optimizer'a taşımama.
+- [ ] Mevcut optimizer taslak belgelerini bu envanterle uzlaştır; belgede yazıyor olması bir algoritmanın kabul edildiği veya uygulanacağı anlamına gelmez.
+- [ ] Pass ABI, profile parser ve kesin pass sıralamasını envanter onaylandıktan sonra tanımla; her pass çıktısını bağımsız Verifier'dan geçir.
 - [ ] OIR ve Verifier çıkış ölçütleri kapanmadan backend kapsamını genişletme.
-- [ ] Optimizer pass ABI, profile parser ve pass sıralamasını tanımla; her pass sonrasında Verifier çalıştır.
 - [ ] Target modelini OS, architecture, ABI, CPU features, object format ve toolchain olarak ayır.
 - [ ] x86-64 Windows/System V/macOS ABI backend'lerini ayrı doğrula.
 - [ ] AArch64 backend'i ayrı codegen ve runtime testleriyle geliştir.

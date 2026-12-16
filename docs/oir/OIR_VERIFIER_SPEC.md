@@ -270,8 +270,8 @@ Optimization must preserve observable program behavior. The OIR Verifier runs af
 - Input immutability / output payload preservation
 - Windows, Linux and macOS builds
 - ASan/UBSan and Valgrind where available
-- OCC pipeline test `occ_host_verifier_failure_blocks_codegen`, using a deliberately rejecting Verifier module and asserting that OIR_MODULE publication and Codegen outputs remain absent.
-- Optimizer integration test proving post-pass verification is mandatory and accepts only the registered Optimizer producer stage (deferred until the Optimizer stage exists).
+- OCC pipeline test proving invalid OIR cannot reach Optimizer or Codegen (not yet covered by a dedicated negative end-to-end test)
+- Optimizer integration test proving post-pass verification is mandatory and accepts only the registered Optimizer producer stage
 
 ## 12. Evolution rule
 
