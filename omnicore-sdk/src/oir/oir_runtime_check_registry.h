@@ -40,6 +40,7 @@ typedef struct OirRuntimeCheckKindDescriptor {
     uint8_t operand_count;
     uint8_t checked_value_operand;
     uint8_t constraint_type_operand;
+    uint8_t constraint_type_value_operand;
     uint8_t fault_id;
     uint32_t operand_kind_mask[OIR_RUNTIME_CHECK_MAX_OPERANDS];
     uint32_t flags;
