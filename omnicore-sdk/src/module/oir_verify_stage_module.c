@@ -363,6 +363,8 @@ static uint32_t validate_ssa_value_records(const OirModuleView* m,
                 if (value.defining_instruction_id == 0u && m->schema_minor >= 5u) {
                     valid = parameter_seen && parameter_seen[value.id];
                 } else {
+                    if (m->schema_minor >= 5u && parameter_seen && parameter_seen[value.id]) valid = 0;
+                    else
                     valid = value.defining_instruction_id != 0u &&
                         value.defining_instruction_id <= m->instruction_count &&
                         oir_module_get_instruction(m,
@@ -446,17 +448,12 @@ static int validate_ssa_definitions(const OirModuleView* m,
             v.id != i + 1u || !get_type(m, v.type_id, &value_type) ||
             value_type.kind == OIR_MODULE_TYPE_FUNCTION) { free(parameter_blocks); return 0; }
         if (v.defining_instruction_id == 0u) {
-            OirModuleBlockParameter parameter;
-            OirModuleBlock owner;
-            if (m->schema_minor < 5u || !parameter_blocks || !parameter_blocks[v.id]) {
-                free(parameter_blocks); return 0;
-            }
-            parameter.block_id = parameter_blocks[v.id];
-            if (oir_module_get_block(m, parameter.block_id - 1u, &owner) != OIR_STATUS_OK) {
+            uint32_t parameter_block = parameter_blocks ? parameter_blocks[v.id] : 0u;
+            if (m->schema_minor < 5u || !parameter_block || parameter_block > m->block_count) {
                 free(parameter_blocks); return 0;
             }
             definition_instruction[v.id] = 0u;
-            definition_block[v.id] = parameter.block_id;
+            definition_block[v.id] = parameter_block;
         } else {
             if (v.defining_instruction_id > m->instruction_count ||
                 oir_module_get_instruction(m, v.defining_instruction_id - 1u, &def) != OIR_STATUS_OK ||
@@ -468,11 +465,11 @@ static int validate_ssa_definitions(const OirModuleView* m,
     for (i = 0u; i < m->instruction_count; ++i) {
         OirModuleInstruction ins;
         OirModuleValue result;
-        if (oir_module_get_instruction(m, i, &ins) != OIR_STATUS_OK) return 0;
+        if (oir_module_get_instruction(m, i, &ins) != OIR_STATUS_OK) { free(parameter_blocks); return 0; }
         if (ins.result_value_id != 0u) {
             if (!get_value(m, ins.result_value_id, &result) ||
                 result.defining_instruction_id != ins.id ||
-                definition_instruction[ins.result_value_id] != ins.id) return 0;
+                definition_instruction[ins.result_value_id] != ins.id) { free(parameter_blocks); return 0; }
         }
     }
 
