@@ -320,3 +320,76 @@ The pass uses caller-owned arrays and buffers. It rejects extra functions, param
 The independent verifier module, current implementation boundary, common ABI rule, validation coverage, resource limits and deferred schema-dependent checks are specified in [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md).
 
 The verifier uses the shared `OccStageModuleV1` ABI; it must not introduce a parallel verifier-specific exported API. It accepts validated OIR_MODULE 1.2, checks the represented structural/CFG/SSA/type rules, and republishes the unchanged OIR sections with verifier producer metadata. It does not repair or optimize the module.
+
+## 12. Extensible runtime-check architecture (design proposal)
+
+**Status:** Architecture direction accepted; wire layout, opcode IDs and failure ABI are not frozen.
+
+Runtime checks are an extensible OIR capability, not a two-case feature tied permanently to scalar conversion and string indexing. Future checks may cover arithmetic overflow, division preconditions, shift counts, allocation sizes, bounds on other aggregates, pointer/reference validity, lifetime/ownership rules and target-independent language constraints. Each check kind must still have an explicit semantic definition; extensibility is not permission to infer behavior from a type name or a generic flag.
+
+### 12.1 Separate registries and responsibilities
+
+The design uses three distinct contracts:
+
+1. **Semantic check-kind registry:** stable wire IDs and normative meaning for each check kind. A descriptor defines the checked operation family, exact subject operands/types, constraint semantics, payload version, and required runtime behavior.
+2. **OIR obligation table:** records that a particular lowered operation still owes a particular check. It preserves Semantic provenance and binds the obligation to exact OIR instruction/value identities.
+3. **Executable guard/failure representation:** expresses the actual runtime predicate, success continuation and failure behavior. It is not satisfied by an obligation record or by a coarse opcode effect flag.
+
+The check-kind registry is separate from the opcode registry. A new semantic check kind must not require renumbering opcodes, and an opcode MAY_TRAP bit must not be treated as proof that a particular obligation is implemented.
+
+### 12.2 Common obligation envelope
+
+The proposed obligation record has a fixed common envelope containing:
+
+- Stable record ID and stable check-kind wire ID.
+- Required/known flags; reserved bits must be zero.
+- Original Semantic AST node ID.
+- Subject OIR instruction ID and subject operand ordinal.
+- Exact checked SSA value ID.
+- Constraint type ID, where the check kind uses a type constraint.
+- Executable guard instruction ID (or an explicitly defined guard binding); zero is not allowed for a check that requires a runtime guard.
+- Offset and length into a bounded check-kind-specific payload area.
+
+The common envelope is intended to remain stable as new check kinds are registered. Check-specific parameters belong in a versioned payload, not in newly appended fields that force every future check to revise the common record. The payload is interpreted only through the registered check-kind descriptor. Canonical ordering, unique record IDs, duplicate-obligation rejection, bounded payload spans and all cross-reference checks are required.
+
+This is a logical proposal, not a frozen byte layout. The exact field widths, record size, section ID, payload encoding and schema-minor compatibility policy must be finalized together before implementation.
+
+### 12.3 Registry evolution and fail-closed behavior
+
+- Check-kind IDs are explicit wire IDs, never enum ordinals; assigned IDs are immutable and never reused.
+- Registry versions are independent from OIR_MODULE schema versions and opcode-registry versions.
+- Adding a check kind with no change to the common envelope should require a registry extension, not an OIR schema rewrite.
+- A check kind that needs a new common field or changes the meaning of an existing field requires a schema evolution decision.
+- Unknown check kinds in a required obligation are rejected by the Verifier. They must never be skipped as if verified.
+- Unknown optional diagnostic metadata may be skipped only when the enclosing schema explicitly defines it as optional and non-semantic.
+- A consumer advertises the check-kind registry revision/features it supports; required unsupported features fail closed.
+
+### 12.4 Verifier obligations
+
+For every required obligation, the independent Verifier must establish all of the following:
+
+- The Semantic node, subject instruction, operand ordinal, checked SSA value and constraint type resolve and agree.
+- The subject operation is the operation family permitted by that check-kind descriptor.
+- The executable guard is registered, well-formed and bound to the exact checked value and constraint.
+- The guard's successful continuation dominates the operation that consumes the checked value.
+- For indexed reads, the guard is evaluated against the same runtime target and index and precedes the memory/byte load.
+- For checked conversions, the guard validates the original value before the narrowed result is consumed; a cast or truncation alone is not a guard.
+- Failure control flow reaches the registered runtime-failure operation with the correct fault class and cannot fall through to the protected operation.
+- No required obligation is missing, duplicated, detached, weakened or silently dropped by a transformation.
+
+The exact dominance and failure-edge algorithm depends on the selected executable guard representation. A metadata-only table cannot prove execution, and a MAY_TRAP flag cannot prove which condition is checked.
+
+### 12.5 Existing opcode flags are not a runtime-fault ABI
+
+The current opcode registry marks operations such as division, remainder, shifts, calls, loads, stores and UNREACHABLE with MAY_TRAP. This is a coarse effect declaration only. It does not specify a common fault code, trap payload, handler model, process-exit behavior or recoverability. In particular, UNREACHABLE is a terminator marker and must not be assumed to define the runtime failure ABI for semantic checks.
+
+Before executable guards are added, the design must settle whether a guard is represented as a check-producing instruction plus explicit success/failure CFG, as a dedicated checked operation, or through another explicit target-neutral form. The failure terminator/runtime-fault contract must be specified at the same time. No new opcode, MAY_TRAP reinterpretation, trap ABI or OIR_MODULE schema version is frozen by this proposal.
+
+### 12.6 Initial check kinds and future additions
+
+The first registered kinds remain:
+- Scalar target range (char/rune constraints).
+- String byte-index bounds (str byte length, embedded-NUL safe).
+
+Future kinds can be added independently when their Semantic rule, exact operands, runtime predicate, failure class, OIR representation and verifier tests are specified. The first implementation must prove the extension mechanism with at least one later-added test check kind or a registry-level synthetic fixture, so extensibility is tested rather than merely claimed.
+
