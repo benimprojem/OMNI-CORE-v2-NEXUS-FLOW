@@ -613,6 +613,147 @@ static int build_block_parameter_artifact(uint8_t** out, size_t* out_length,
     return 1;
 }
 
+static int build_block_parameter_cfg_artifact(uint8_t** out, size_t* out_length,
+    int loop_case) {
+    static const uint8_t strings[] = "main";
+    OirModuleType types[3];
+    OirModuleFunction function;
+    OirModuleBlock blocks[4];
+    OirModuleValue values[7];
+    OirModuleInstruction instructions[9];
+    OirModuleOperand operands[13];
+    OirModuleFunctionSignature signature;
+    uint32_t parameter_type=1u;
+    OirModuleBlockParameter block_parameters[2];
+    OirModuleEdgeArgument edge_arguments[2];
+    OirModuleInput input;
+    OirArtifactHeader header;
+    OirSectionInput section;
+    uint8_t module_bytes[4096];
+    uint8_t* artifact;
+    uint32_t block_count=loop_case?4u:4u;
+    uint32_t value_count=loop_case?5u:7u;
+    uint32_t instruction_count=loop_case?7u:9u;
+    uint32_t operand_count=loop_case?10u:13u;
+    size_t module_length=0u,artifact_capacity;
+
+    memset(types,0,sizeof(types));
+    types[0].id=1u; types[0].kind=OIR_MODULE_TYPE_INTEGER; types[0].bit_width=32u; types[0].flags=OIR_MODULE_TYPE_FLAG_SIGNED;
+    types[1].id=2u; types[1].kind=OIR_MODULE_TYPE_BOOLEAN; types[1].bit_width=1u;
+    types[2].id=3u; types[2].kind=OIR_MODULE_TYPE_FUNCTION;
+    memset(&function,0,sizeof(function));
+    function.id=1u; function.name_length=4u; function.function_type_id=3u; function.entry_block_id=1u;
+    memset(blocks,0,sizeof(blocks));
+    memset(values,0,sizeof(values));
+    memset(instructions,0,sizeof(instructions));
+    memset(operands,0,sizeof(operands));
+    memset(block_parameters,0,sizeof(block_parameters));
+    memset(edge_arguments,0,sizeof(edge_arguments));
+    memset(&signature,0,sizeof(signature));
+    signature.function_type_id=3u; signature.return_type_id=1u;
+    signature.first_parameter_type=0u; signature.parameter_count=1u;
+    signature.calling_convention=OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
+    block_parameters[0].block_id=1u; block_parameters[0].parameter_index=0u; block_parameters[0].value_id=1u;
+
+    if (!loop_case) {
+        blocks[0].id=1u; blocks[0].function_id=1u; blocks[0].first_instruction=0u; blocks[0].instruction_count=2u;
+        blocks[1].id=2u; blocks[1].function_id=1u; blocks[1].first_instruction=2u; blocks[1].instruction_count=3u;
+        blocks[2].id=3u; blocks[2].function_id=1u; blocks[2].first_instruction=5u; blocks[2].instruction_count=3u;
+        blocks[3].id=4u; blocks[3].function_id=1u; blocks[3].first_instruction=8u; blocks[3].instruction_count=1u;
+        values[0].id=1u; values[0].type_id=1u;
+        values[1].id=2u; values[1].type_id=2u; values[1].defining_instruction_id=1u;
+        values[2].id=3u; values[2].type_id=1u; values[2].defining_instruction_id=3u;
+        values[3].id=4u; values[3].type_id=1u; values[3].defining_instruction_id=4u;
+        values[4].id=5u; values[4].type_id=1u; values[4].defining_instruction_id=6u;
+        values[5].id=6u; values[5].type_id=1u; values[5].defining_instruction_id=7u;
+        values[6].id=7u; values[6].type_id=1u;
+        block_parameters[1].block_id=4u; block_parameters[1].parameter_index=0u; block_parameters[1].value_id=7u;
+        instructions[0]=(OirModuleInstruction){1u,1u,OIR_OP_CONST_BOOL,0u,2u,0u,1u};
+        instructions[1]=(OirModuleInstruction){2u,1u,OIR_OP_COND_BRANCH,0u,0u,1u,3u};
+        instructions[2]=(OirModuleInstruction){3u,2u,OIR_OP_CONST_INT,0u,3u,4u,1u};
+        instructions[3]=(OirModuleInstruction){4u,2u,OIR_OP_ADD,0u,4u,5u,2u};
+        instructions[4]=(OirModuleInstruction){5u,2u,OIR_OP_BRANCH,0u,0u,7u,1u};
+        instructions[5]=(OirModuleInstruction){6u,3u,OIR_OP_CONST_INT,0u,5u,8u,1u};
+        instructions[6]=(OirModuleInstruction){7u,3u,OIR_OP_ADD,0u,6u,9u,2u};
+        instructions[7]=(OirModuleInstruction){8u,3u,OIR_OP_BRANCH,0u,0u,11u,1u};
+        instructions[8]=(OirModuleInstruction){9u,4u,OIR_OP_RETURN,0u,0u,12u,1u};
+        operands[0]=(OirModuleOperand){OIR_OPERAND_INTEGER_IMMEDIATE,0u,1u};
+        operands[1]=(OirModuleOperand){OIR_OPERAND_VALUE,2u,0u};
+        operands[2]=(OirModuleOperand){OIR_OPERAND_BLOCK,2u,0u};
+        operands[3]=(OirModuleOperand){OIR_OPERAND_BLOCK,3u,0u};
+        operands[4]=(OirModuleOperand){OIR_OPERAND_INTEGER_IMMEDIATE,0u,10u};
+        operands[5]=(OirModuleOperand){OIR_OPERAND_VALUE,1u,0u};
+        operands[6]=(OirModuleOperand){OIR_OPERAND_VALUE,3u,0u};
+        operands[7]=(OirModuleOperand){OIR_OPERAND_BLOCK,4u,0u};
+        operands[8]=(OirModuleOperand){OIR_OPERAND_INTEGER_IMMEDIATE,0u,20u};
+        operands[9]=(OirModuleOperand){OIR_OPERAND_VALUE,1u,0u};
+        operands[10]=(OirModuleOperand){OIR_OPERAND_VALUE,5u,0u};
+        operands[11]=(OirModuleOperand){OIR_OPERAND_BLOCK,4u,0u};
+        operands[12]=(OirModuleOperand){OIR_OPERAND_VALUE,7u,0u};
+        edge_arguments[0]=(OirModuleEdgeArgument){5u,0u,0u,4u};
+        edge_arguments[1]=(OirModuleEdgeArgument){8u,0u,0u,6u};
+    } else {
+        blocks[0].id=1u; blocks[0].function_id=1u; blocks[0].first_instruction=0u; blocks[0].instruction_count=1u;
+        blocks[1].id=2u; blocks[1].function_id=1u; blocks[1].first_instruction=1u; blocks[1].instruction_count=2u;
+        blocks[2].id=3u; blocks[2].function_id=1u; blocks[2].first_instruction=3u; blocks[2].instruction_count=3u;
+        blocks[3].id=4u; blocks[3].function_id=1u; blocks[3].first_instruction=6u; blocks[3].instruction_count=1u;
+        values[0].id=1u; values[0].type_id=1u;
+        values[1].id=2u; values[1].type_id=2u; values[1].defining_instruction_id=2u;
+        values[2].id=3u; values[2].type_id=1u;
+        values[3].id=4u; values[3].type_id=1u; values[3].defining_instruction_id=4u;
+        values[4].id=5u; values[4].type_id=1u; values[4].defining_instruction_id=5u;
+        block_parameters[1].block_id=2u; block_parameters[1].parameter_index=0u; block_parameters[1].value_id=3u;
+        instructions[0]=(OirModuleInstruction){1u,1u,OIR_OP_BRANCH,0u,0u,0u,1u};
+        instructions[1]=(OirModuleInstruction){2u,2u,OIR_OP_CONST_BOOL,0u,2u,1u,1u};
+        instructions[2]=(OirModuleInstruction){3u,2u,OIR_OP_COND_BRANCH,0u,0u,2u,3u};
+        instructions[3]=(OirModuleInstruction){4u,3u,OIR_OP_CONST_INT,0u,4u,5u,1u};
+        instructions[4]=(OirModuleInstruction){5u,3u,OIR_OP_ADD,0u,5u,6u,2u};
+        instructions[5]=(OirModuleInstruction){6u,3u,OIR_OP_BRANCH,0u,0u,8u,1u};
+        instructions[6]=(OirModuleInstruction){7u,4u,OIR_OP_RETURN,0u,0u,9u,1u};
+        operands[0]=(OirModuleOperand){OIR_OPERAND_BLOCK,2u,0u};
+        operands[1]=(OirModuleOperand){OIR_OPERAND_INTEGER_IMMEDIATE,0u,0u};
+        operands[2]=(OirModuleOperand){OIR_OPERAND_VALUE,2u,0u};
+        operands[3]=(OirModuleOperand){OIR_OPERAND_BLOCK,3u,0u};
+        operands[4]=(OirModuleOperand){OIR_OPERAND_BLOCK,4u,0u};
+        operands[5]=(OirModuleOperand){OIR_OPERAND_INTEGER_IMMEDIATE,0u,1u};
+        operands[6]=(OirModuleOperand){OIR_OPERAND_VALUE,3u,0u};
+        operands[7]=(OirModuleOperand){OIR_OPERAND_VALUE,4u,0u};
+        operands[8]=(OirModuleOperand){OIR_OPERAND_BLOCK,2u,0u};
+        operands[9]=(OirModuleOperand){OIR_OPERAND_VALUE,3u,0u};
+        edge_arguments[0]=(OirModuleEdgeArgument){1u,0u,0u,1u};
+        edge_arguments[1]=(OirModuleEdgeArgument){6u,0u,0u,5u};
+    }
+
+    memset(&input,0,sizeof(input));
+    input.types=types; input.type_count=3u;
+    input.functions=&function; input.function_count=1u;
+    input.blocks=blocks; input.block_count=block_count;
+    input.values=values; input.value_count=value_count;
+    input.instructions=instructions; input.instruction_count=instruction_count;
+    input.operands=operands; input.operand_count=operand_count;
+    input.strings=strings; input.strings_length=4u;
+    input.schema_minor=5u;
+    input.function_signatures=&signature; input.function_signature_count=1u;
+    input.parameter_type_ids=&parameter_type; input.parameter_type_count=1u;
+    input.block_parameters=block_parameters; input.block_parameter_count=2u;
+    input.edge_arguments=edge_arguments; input.edge_argument_count=2u;
+    assert(oir_module_write(module_bytes,sizeof(module_bytes),&input,&module_length)==OIR_STATUS_OK);
+    artifact_capacity=OIR_HEADER_SIZE+OIR_SECTION_HEADER_SIZE+module_length;
+    artifact=(uint8_t*)malloc(artifact_capacity);
+    if(!artifact)return 0;
+    memset(&header,0,sizeof(header));
+    header.container_major=OIR_CONTAINER_MAJOR; header.container_minor=OIR_CONTAINER_MINOR;
+    header.artifact_kind=OIR_KIND_MODULE; header.payload_schema_major=OIR_MODULE_SCHEMA_MAJOR;
+    header.payload_schema_minor=5u; header.producer_stage_id=OCC_STAGE_OIR_LOWERING;
+    header.validity=OIR_VALIDITY_VALID; header.job_id=760u+(uint32_t)loop_case;
+    memset(&section,0,sizeof(section)); section.type=OIR_SECTION_PAYLOAD;
+    section.version=1u; section.flags=OIR_SECTION_FLAG_REQUIRED;
+    section.data=module_bytes; section.length=module_length;
+    *out=artifact; *out_length=artifact_capacity;
+    assert(oir_artifact_write(artifact,artifact_capacity,&header,&section,1u,out_length)==OIR_STATUS_OK);
+    return 1;
+}
+
 static int build_runtime_check_artifact(uint8_t** out, size_t* out_length,
     int variant) {
     static const uint8_t strings[] = "main";
