@@ -158,7 +158,7 @@ int main(void) {
 
     assert(oir_module_write(payload, sizeof(payload), &input, &written) == OIR_STATUS_OK);
     assert(oir_module_open(payload, written, &view) == OIR_STATUS_OK);
-    assert(payload[0] == OIR_MODULE_SCHEMA_MAJOR && payload[2] == OIR_MODULE_SCHEMA_MINOR);
+    assert(payload[0] == OIR_MODULE_SCHEMA_MAJOR && payload[2] == input.schema_minor);
     assert(view.type_count == 8u && view.function_count == 1u);
     assert(view.schema_minor == 3u && view.function_signature_count == 1u &&
         view.parameter_type_count == 1u);
