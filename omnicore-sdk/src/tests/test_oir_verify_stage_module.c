@@ -1156,6 +1156,39 @@ int main(int argc, char** argv) {
         free(input); input = NULL; input_length = 0u;
     }
 
+    /* Schema 1.5 treats function inputs and CFG merge values as block
+       parameters, with ordered arguments attached to every incoming edge. */
+    {
+        OccModuleArtifactInputV1 stage_input;
+        size_t diagnostics_before;
+        const int invalid_variants[] = {1, 2, 3};
+        const uint32_t expected_codes[] = {8617u, 8614u, 8617u};
+        size_t k;
+        assert(build_block_parameter_artifact(&input, &input_length, 0));
+        memset(&stage_input, 0, sizeof(stage_input));
+        stage_input.bytes=input; stage_input.length=input_length;
+        diagnostics_before=occ_diagnostics_count(&diagnostics);
+        assert(occ_module_loader_invoke(&loaded,&stage_input,1u,750u,&diagnostics,
+            256u,1024u*1024u,&output,&output_length)==OCC_MODULE_LOADER_OK);
+        assert(output!=NULL && output_length!=0u);
+        assert(occ_diagnostics_count(&diagnostics)==diagnostics_before);
+        free(input); input=NULL; input_length=0u;
+        free(output); output=NULL; output_length=0u;
+        for(k=0u;k<sizeof(invalid_variants)/sizeof(invalid_variants[0]);++k){
+            assert(build_block_parameter_artifact(&input,&input_length,invalid_variants[k]));
+            memset(&stage_input,0,sizeof(stage_input));
+            stage_input.bytes=input; stage_input.length=input_length;
+            diagnostics_before=occ_diagnostics_count(&diagnostics);
+            assert(occ_module_loader_invoke(&loaded,&stage_input,1u,
+                750u+(uint32_t)invalid_variants[k],&diagnostics,256u,1024u*1024u,
+                &output,&output_length)==OCC_MODULE_LOADER_INVOKE_FAILED);
+            assert(output==NULL && output_length==0u);
+            assert(occ_diagnostics_count(&diagnostics)==diagnostics_before+1u);
+            assert_last_diagnostic_code(&diagnostics,expected_codes[k],NULL);
+            free(input); input=NULL; input_length=0u;
+        }
+    }
+
     /* Schema 1.4 runtime-check obligations bind CHECK, branch polarity,
        the protected operand and the matching terminal TRAP. */
     {
