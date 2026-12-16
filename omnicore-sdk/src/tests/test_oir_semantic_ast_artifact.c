@@ -36,12 +36,13 @@ int main(void) {
         OIR_AST_NODE_RECORD_SIZE + sizeof(tlv_bytes)];
     uint8_t scopes[OIR_SEMANTIC_SCOPES_HEADER_SIZE +
         OIR_SEMANTIC_SCOPE_RECORD_SIZE];
-    uint8_t types[OIR_SEMANTIC_TYPES_HEADER_SIZE];
+    uint8_t types[OIR_SEMANTIC_TYPES_HEADER_SIZE + OIR_SEMANTIC_TYPE_RECORD_SIZE + 3u];
     uint8_t symbols[OIR_SEMANTIC_SYMBOLS_HEADER_SIZE];
     uint8_t annotations[OIR_SEMANTIC_ANNOTATIONS_HEADER_SIZE +
         OIR_SEMANTIC_ANNOTATION_RECORD_SIZE];
     uint8_t relations[OIR_SEMANTIC_RELATIONS_HEADER_SIZE];
     uint8_t conversions[OIR_SEMANTIC_CONVERSIONS_HEADER_SIZE];
+    uint8_t runtime_checks[OIR_SEMANTIC_RUNTIME_CHECKS_HEADER_SIZE + OIR_SEMANTIC_RUNTIME_CHECK_RECORD_SIZE];
     uint8_t artifact[2048];
     uint8_t mutated_artifact[2048];
     uint8_t bad_ast[sizeof(ast_payload)];
@@ -49,8 +50,12 @@ int main(void) {
     OirAstTlvWriter tlv_writer;
     OirAstNodeRecord root;
     OirArtifactHeader header;
-    OirSectionInput sections[7];
+    OirSectionInput sections[8];
     OirSemanticScope root_scope = { 1u, 0u, 0u, 0u, 0u };
+    OirSemanticType root_type = { 1u, OIR_SEMANTIC_TYPE_PRIMITIVE, 0u, 0u, 3u, 0u, 0u };
+    OirSemanticRuntimeCheck runtime_check = { 1u, 1u, 1u, 1u,
+        OIR_SEMANTIC_RUNTIME_CHECK_SCALAR_TARGET_RANGE, 0u };
+    OirSemanticRuntimeCheck decoded_runtime_check;
     OirSemanticAstArtifactView view;
     OirSemanticAnnotation capture_annotation = {
         1u, 1u, 0u, 0u, OIR_SEMANTIC_VALUE_LVALUE,
@@ -62,6 +67,7 @@ int main(void) {
     OirAstGraphStackEntry stack[1];
     size_t tlv_written = 0u, ast_written = 0u, scope_written = 0u;
     size_t type_written = 0u, symbol_written = 0u, annotation_written = 0u;
+    size_t runtime_check_written = 0u;
     size_t relation_written = 0u, conversion_written = 0u;
     size_t artifact_written = 0u;
 
@@ -81,7 +87,7 @@ int main(void) {
     CHECK(oir_semantic_scopes_write(scopes, sizeof(scopes),
         &root_scope, 1u, &scope_written) == OIR_STATUS_OK);
     CHECK(oir_semantic_types_write(types, sizeof(types),
-        NULL, 0u, NULL, 0u, &type_written) == OIR_STATUS_OK);
+        &root_type, 1u, (const uint8_t*)"u32", 3u, &type_written) == OIR_STATUS_OK);
     CHECK(oir_semantic_symbols_write(symbols, sizeof(symbols),
         NULL, 0u, NULL, 0u, &symbol_written) == OIR_STATUS_OK);
     CHECK(oir_semantic_annotations_write(annotations, sizeof(annotations),
@@ -90,6 +96,9 @@ int main(void) {
         NULL, 0u, NULL, 0u, &relation_written) == OIR_STATUS_OK);
     CHECK(oir_semantic_conversions_write(conversions, sizeof(conversions),
         NULL, 0u, &conversion_written) == OIR_STATUS_OK);
+    CHECK(oir_semantic_runtime_checks_write(runtime_checks,
+        sizeof(runtime_checks), &runtime_check, 1u,
+        &runtime_check_written) == OIR_STATUS_OK);
 
     memset(&header, 0, sizeof(header));
     header.container_major = OIR_CONTAINER_MAJOR;
@@ -115,6 +124,8 @@ int main(void) {
         OIR_SECTION_FLAG_REQUIRED, relations, relation_written);
     set_section(&sections[6], OIR_SECTION_SEMANTIC_CONVERSIONS, 1u,
         0u, conversions, conversion_written);
+    set_section(&sections[7], OIR_SECTION_SEMANTIC_RUNTIME_CHECKS, 1u,
+        0u, runtime_checks, runtime_check_written);
 
     CHECK(oir_artifact_write(artifact, sizeof(artifact), &header,
         sections, 6u, &artifact_written) == OIR_STATUS_OK);
@@ -123,9 +134,9 @@ int main(void) {
         OIR_STATUS_OK);
     CHECK(view.envelope.header.job_id == 42u &&
         view.ast.node_count == 1u && view.scopes.record_count == 1u &&
-        view.types.record_count == 0u && view.symbols.record_count == 0u &&
+        view.types.record_count == 1u && view.symbols.record_count == 0u &&
         view.annotations.record_count == 1u && view.relations.record_count == 0u &&
-        view.has_conversions == 0u);
+        view.has_conversions == 0u && view.has_runtime_checks == 0u);
     CHECK(oir_semantic_annotations_get(
         &view.annotations, 0u, &decoded_annotation) == OIR_STATUS_OK);
     CHECK(decoded_annotation.node_id == 1u &&
@@ -175,13 +186,26 @@ int main(void) {
         OIR_STATUS_OK);
     header.payload_schema_minor = OIR_SEMANTIC_AST_SCHEMA_MINOR;
 
-    /* The optional conversions section is accepted when present. */
+    /* Optional conversion and runtime-check sections are accepted. */
     CHECK(oir_artifact_write(artifact, sizeof(artifact), &header,
         sections, 7u, &artifact_written) == OIR_STATUS_OK);
     CHECK(oir_semantic_ast_artifact_open(artifact, artifact_written, &view,
         incoming, 1u, visited, 1u, stack, 1u, owner_scope, 2u) ==
         OIR_STATUS_OK);
     CHECK(view.has_conversions == 1u && view.conversions.record_count == 0u);
+    CHECK(oir_artifact_write(artifact, sizeof(artifact), &header,
+        sections, 8u, &artifact_written) == OIR_STATUS_OK);
+    CHECK(oir_semantic_ast_artifact_open(artifact, artifact_written, &view,
+        incoming, 1u, visited, 1u, stack, 1u, owner_scope, 2u) ==
+        OIR_STATUS_OK);
+    CHECK(view.has_runtime_checks == 1u &&
+        view.runtime_checks.record_count == 1u);
+    CHECK(oir_semantic_runtime_checks_get(&view.runtime_checks, 0u,
+        &decoded_runtime_check) == OIR_STATUS_OK);
+    CHECK(decoded_runtime_check.node_id == 1u &&
+        decoded_runtime_check.source_type_id == 1u &&
+        decoded_runtime_check.constraint_type_id == 1u &&
+        decoded_runtime_check.kind == OIR_SEMANTIC_RUNTIME_CHECK_SCALAR_TARGET_RANGE);
 
     /* Missing mandatory RELATIONS section. */
     CHECK(oir_artifact_write(artifact, sizeof(artifact), &header,
