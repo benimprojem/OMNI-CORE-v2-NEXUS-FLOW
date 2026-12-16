@@ -1,4 +1,4 @@
-# OIR SEMANTIC_AST — Draft schema 1.5
+# OIR SEMANTIC_AST — Draft schema 1.6
 
 **Status:** Design draft; not frozen  
 **Artifact kind:** `OIR_KIND_SEMANTIC_AST` (reserved stable kind ID 4)  
@@ -8,7 +8,7 @@
 
 This document defines the semantic handoff contract. It deliberately separates the wire format from the current C implementation's `SemanticContext`, `Slot`, `FieldInfo`, pointer values and enum layouts.
 
-**Implemented schema evolution:** 1.0 base scope/type/symbol/annotation/relation tables; 1.1 Group semantic extensions; 1.2 address-receiver/thread-capture annotation flags; 1.3 pointer/reference type records; 1.4 the distinct `IMMUTABLE` symbol flag for `m:` values; 1.5 allocation memory-domain annotation flags for `area` and `zone`. Readers accept older minor versions under their version-specific constraints.
+**Implemented schema evolution:** 1.0 base scope/type/symbol/annotation/relation tables; 1.1 Group semantic extensions; 1.2 address-receiver/thread-capture annotation flags; 1.3 pointer/reference type records; 1.4 the distinct `IMMUTABLE` symbol flag for `m:` values; 1.5 allocation memory-domain annotation flags for `area` and `zone`; 1.6 the optional `RUNTIME_CHECKS` section for checked scalar conversions and dynamic string byte indexing. Readers accept older minor versions under their version-specific constraints.
 
 ## 1. Design goals
 
@@ -27,7 +27,7 @@ The semantic stage must not rewrite or renumber AST nodes. A semantic annotation
 The outer container remains OIR v1.0:
 
 - Header artifact kind: `OIR_KIND_SEMANTIC_AST`.
-- Payload schema: major 1, minor 5 for the current implementation.
+- Payload schema: major 1, minor 6 for the current implementation.
 - Producer stage: semantic.
 - Job ID: exactly the input AST job ID.
 - Validity: `VALID` only when the stage has no output-blocking diagnostics. `PARTIAL` is reserved until recovery semantics are implemented and tested. No artifact is published on a failed invocation.
@@ -42,10 +42,10 @@ Sections:
 | `OIR_SECTION_SEMANTIC_SYMBOLS` | yes | Declared symbols and their stable IDs. |
 | `OIR_SECTION_SEMANTIC_ANNOTATIONS` | yes | Per-node scope, symbol/type resolution, value category and allocation memory-domain metadata. |
 | `OIR_SECTION_SEMANTIC_RELATIONS` | yes | Ordered function parameter, aggregate field and enum-variant relationships. |
-| `OIR_SECTION_SEMANTIC_CONVERSIONS` | optional | Explicit conversion/promotion decisions. Empty/absent means no conversion was inserted or recorded; it does not imply that promotion rules are complete. |
+| `OIR_SECTION_SEMANTIC_CONVERSIONS` | optional | Explicit conversion/promotion decisions. Empty/absent means no conversion was inserted or recorded; it does not imply that promotion rules are complete. |\n| `OIR_SECTION_SEMANTIC_RUNTIME_CHECKS` | optional | Runtime safety checks emitted by Semantic: scalar target-range checks and dynamic string byte-index bounds checks. |
 | `OIR_SECTION_DIAGNOSTICS` | optional | Serialized semantic diagnostics for checkpoint/replay inspection. The host callback remains authoritative for the live job collector. |
 
-The semantic section IDs are registered additions after the previously assigned OIR section IDs 1–6: SCOPES=7, TYPES=8, SYMBOLS=9, ANNOTATIONS=10, RELATIONS=11 and CONVERSIONS=12. A reader rejects unknown required sections and may skip unknown optional sections.
+The semantic section IDs are registered additions after the previously assigned OIR section IDs 1–6: SCOPES=7, TYPES=8, SYMBOLS=9, ANNOTATIONS=10, RELATIONS=11, CONVERSIONS=12 and RUNTIME_CHECKS=13. A reader rejects unknown required sections and may skip unknown optional sections.
 
 The AST payload is embedded as the payload section, not as a nested OIR container. This lets the existing AST node-table reader consume the exact payload slice and avoids duplicating the 44-byte OIR header.
 
@@ -54,7 +54,7 @@ The AST payload is embedded as the payload section, not as a nested OIR containe
 - All integers are unsigned or signed fixed-width values explicitly named by the field; little-endian.
 - No native C struct, pointer, `size_t`, C enum, padding or host ABI layout is serialized.
 - Each section has a schema version in its OIR section header.
-- Tables begin with a fixed-width little-endian schema header. The SCOPES section uses an 8-byte header (`record_count u32`, `record_size u32`) followed by fixed-width records. String-bearing tables additionally declare their string-table byte length in their table header. TYPES and SYMBOLS use a 12-byte header (`record_count u32`, `record_size u32`, `string_table_length u32`) followed by their fixed-width records and the exact UTF-8 string table. TYPES records are 24 bytes; SYMBOLS records are 36 bytes. ANNOTATIONS uses an 8-byte header (`record_count u32`, `record_size u32`) followed by 20-byte records. RELATIONS uses a 12-byte header (`record_count u32`, `record_size u32`, `string_table_length u32`) followed by 32-byte records and a UTF-8 string table. CONVERSIONS uses an 8-byte header (`record_count u32`, `record_size u32`) followed by 20-byte records. All header and record fields are encoded individually; section versions are carried by the outer OIR section header.
+- Tables begin with a fixed-width little-endian schema header. The SCOPES section uses an 8-byte header (`record_count u32`, `record_size u32`) followed by fixed-width records. String-bearing tables additionally declare their string-table byte length in their table header. TYPES and SYMBOLS use a 12-byte header (`record_count u32`, `record_size u32`, `string_table_length u32`) followed by their fixed-width records and the exact UTF-8 string table. TYPES records are 24 bytes; SYMBOLS records are 36 bytes. ANNOTATIONS uses an 8-byte header (`record_count u32`, `record_size u32`) followed by 20-byte records. RELATIONS uses a 12-byte header (`record_count u32`, `record_size u32`, `string_table_length u32`) followed by 32-byte records and a UTF-8 string table. CONVERSIONS uses an 8-byte header (`record_count u32`, `record_size u32`) followed by 20-byte records. RUNTIME_CHECKS uses the same 8-byte header and 20-byte records: `node_id u32`, `operand_ordinal u32`, `source_type_id u32`, `constraint_type_id u32`, `kind u16`, `reserved u16`. Runtime-check kinds are `1=SCALAR_TARGET_RANGE` and `2=STRING_BYTE_INDEX_BOUNDS`; `reserved` must be zero. Records are strictly ordered by `(node_id, operand_ordinal, kind)` and duplicates are invalid. All header and record fields are encoded individually; section versions are carried by the outer OIR section header.
 - Variable strings are UTF-8 byte spans with explicit 32-bit offset and length into a section-local string table. No NUL terminator is required; embedded NUL and invalid UTF-8 are rejected.
 - IDs are 1-based. Zero is the only null/not-present reference where the field permits it.
 - IDs are deterministic for a given AST and options: scopes are assigned in deterministic traversal order; symbols in declaration order within traversal; types in first-use order after canonicalization; annotations in AST node-ID order.
