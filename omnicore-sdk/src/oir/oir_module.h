@@ -6,10 +6,14 @@
 extern "C" {
 #endif
 #define OIR_MODULE_SCHEMA_MAJOR 1u
-#define OIR_MODULE_SCHEMA_MINOR 3u
+#define OIR_MODULE_SCHEMA_MINOR 4u
 #define OIR_MODULE_SCHEMA_MINOR_LEGACY 2u
-#define OIR_MODULE_HEADER_SIZE 44u
+#define OIR_MODULE_HEADER_SIZE 60u
 #define OIR_MODULE_HEADER_SIZE_LEGACY 36u
+#define OIR_MODULE_HEADER_SIZE_SCHEMA_13 44u
+#define OIR_MODULE_RUNTIME_CHECK_PAYLOAD_MAX 16777216u
+#define OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED 0x00000001u
+#define OIR_MODULE_RUNTIME_CHECK_KNOWN_FLAGS OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED
 #define OIR_MODULE_TABLE_COUNT_MAX 1000000u
 #define OIR_MODULE_STRING_BYTES_MAX 16777216u
 #define OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL 1u
@@ -25,6 +29,12 @@ typedef struct OirModuleValue { uint32_t id,type_id,defining_instruction_id,flag
 typedef struct OirModuleInstruction { uint32_t id,block_id; uint16_t opcode_id,reserved; uint32_t result_value_id,first_operand,operand_count; } OirModuleInstruction;
 typedef struct OirModuleOperand { uint32_t kind,reference_id; uint64_t immediate; } OirModuleOperand;
 typedef struct OirModuleFunctionSignature { uint32_t function_type_id,return_type_id,first_parameter_type,parameter_count,calling_convention,flags; } OirModuleFunctionSignature;
+typedef struct OirModuleRuntimeCheckObligation {
+ uint32_t obligation_id,check_kind_id,flags,source_node_id;
+ uint32_t subject_instruction_id,subject_operand_ordinal,checked_value_id;
+ uint32_t constraint_type_id,check_instruction_id,branch_instruction_id;
+ uint32_t trap_instruction_id,payload_offset,payload_length;
+} OirModuleRuntimeCheckObligation;
 typedef struct OirModuleInput {
  const OirModuleType* types; uint32_t type_count;
  const OirModuleFunction* functions; uint32_t function_count;
@@ -36,13 +46,22 @@ typedef struct OirModuleInput {
  uint16_t schema_minor;
  const OirModuleFunctionSignature* function_signatures; uint32_t function_signature_count;
  const uint32_t* parameter_type_ids; uint32_t parameter_type_count;
+ const OirModuleRuntimeCheckObligation* runtime_check_obligations;
+ uint32_t runtime_check_obligation_count;
+ const uint8_t* runtime_check_payload;
+ uint32_t runtime_check_payload_length;
+ uint16_t check_registry_major,check_registry_minor;
+ uint16_t fault_registry_major,fault_registry_minor;
 } OirModuleInput;
 typedef struct OirModuleView {
  uint16_t schema_minor;
  uint32_t type_count,function_count,block_count,value_count,instruction_count,operand_count,strings_length;
  uint32_t function_signature_count,parameter_type_count;
+ uint32_t runtime_check_obligation_count,runtime_check_payload_length;
+ uint16_t check_registry_major,check_registry_minor;
+ uint16_t fault_registry_major,fault_registry_minor;
  const uint8_t *types,*functions,*blocks,*values,*instructions,*operands,*strings;
- const uint8_t *function_signatures,*parameter_type_ids;
+ const uint8_t *function_signatures,*parameter_type_ids,*runtime_check_obligations,*runtime_check_payload;
 } OirModuleView;
 OirStatus oir_module_open(const uint8_t*,size_t,OirModuleView*);
 OirStatus oir_module_write(uint8_t*,size_t,const OirModuleInput*,size_t*);
