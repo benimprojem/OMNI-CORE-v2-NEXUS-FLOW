@@ -26,8 +26,10 @@ int main(void) {
     assert(bounds && strcmp(bounds->name, "string.byte.index.bounds") == 0);
     assert(scalar->operand_count == 2u && scalar->checked_value_operand == 0u);
     assert(scalar->constraint_type_operand == 1u);
+    assert(scalar->constraint_type_value_operand == OIR_RUNTIME_CHECK_NO_OPERAND);
     assert(bounds->operand_count == 2u && bounds->checked_value_operand == 1u);
     assert(bounds->constraint_type_operand == OIR_RUNTIME_CHECK_NO_OPERAND);
+    assert(bounds->constraint_type_value_operand == 0u);
     assert((bounds->flags & OIR_RUNTIME_CHECK_FLAG_READS_RUNTIME_METADATA) != 0u);
 
     assert(oir_runtime_check_validate_shape(
