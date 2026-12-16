@@ -1,6 +1,6 @@
 # OIR_MODULE — Lowered Intermediate Representation
 
-**Status:** Opcode registry 1.3; OIR_MODULE codec supports schema 1.1, 1.2, 1.3 and 1.4; independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. OCC runs the verifier after lowering and before Codegen. The lowerer emits a bounded scalar subset with straight-line SSA and restricted return-only `if` CFG. Schema 1.3 function-signature and parameter-type tables are implemented and structurally validated by the codec. parameter SSA origins, source maps, conversions, multi-function lowering, general control-flow lowering and complete memory semantics remain future work.  
+**Status:** Opcode registry 1.3; OIR_MODULE codec supports schema 1.1–1.5; independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. Schema 1.5 adds canonical block-parameter and edge-argument SSA tables; codec and initial Verifier rules are implemented, with CI validation pending. Parameterized lowering remains disabled until the complete schema 1.5 Verifier/test gate passes.  
 **Artifact kind:** `OIR_KIND_MODULE` (stable kind ID 5)  
 **Producer:** IR lowering stage  
 **Input:** one validated `OIR_KIND_SEMANTIC_AST` artifact  
@@ -545,3 +545,25 @@ The string bounds descriptor reads runtime string metadata. It measures UTF-8 by
 For scalar checks, `constraint_type_id` identifies the explicit target type. For string bounds checks, the constraint type is derived from the typed string operand, so the obligation's `constraint_type_id` is zero. The `checked_value_id` must identify the exact SSA value corresponding to the descriptor's checked operand and the subject operation's operand ordinal.
 
 The initial fault payload is the offending value, not a preformatted message. Human-readable diagnostics, source locations, process termination details and host-specific fault transport belong to the later runtime fault-event ABI. The host ABI must not be inferred from this wire contract.
+
+
+## Schema 1.5 — block-parameter SSA
+
+Schema 1.5 extends the 60-byte schema 1.4 header to 68 bytes by appending two 32-bit counts: `block_parameter_count` at offset 60 and `edge_argument_count` at offset 64. The two tables follow the schema 1.4 runtime-check obligation records and payload, in this order: block parameters, then edge arguments. Each record is 16 bytes and all fields are little-endian.
+
+| Table | Offset | Width | Field | Meaning |
+|---|---:|---:|---|---|
+| Block parameter | 0 | 4 | block_id | Owning block ID |
+| Block parameter | 4 | 4 | parameter_index | Zero-based index within the block |
+| Block parameter | 8 | 4 | value_id | SSA value defined at block entry |
+| Block parameter | 12 | 4 | flags | Reserved; must be zero |
+| Edge argument | 0 | 4 | terminator_instruction_id | Branch terminator supplying the value |
+| Edge argument | 4 | 4 | successor_index | BRANCH=0; COND_BRANCH true=0, false=1 |
+| Edge argument | 8 | 4 | argument_index | Zero-based target block parameter index |
+| Edge argument | 12 | 4 | value_id | SSA value supplied on this edge |
+
+Records are canonical: block parameters sort by (block_id, parameter_index), edge arguments by (terminator_instruction_id, successor_index, argument_index); indices are contiguous and start at zero. Every value has exactly one definition origin: an instruction result or one block parameter. In schema 1.5, a value with defining_instruction_id zero must be defined by exactly one block parameter, and a block-parameter value must have defining_instruction_id zero. The codec rejects duplicate origins, invalid references, nonzero reserved flags, malformed ordering and gaps in each record group.
+
+The independent Verifier additionally proves that entry-block parameters exactly match the function signature's parameter count and types; each non-entry parameterized block has structural predecessors; every incoming CFG edge supplies exactly the target parameter count and exact types; and each edge argument is available at the predecessor terminator under SSA dominance. The function entry block has no CFG predecessors: its parameters are supplied by the function invocation. These checks are not delegated to Codegen.
+
+Schema 1.1–1.4 header sizes, record widths and interpretation remain unchanged. Function declarations/imports are not introduced by schema 1.5. The lowerer must not emit parameterized function bodies or merge values until the independent Verifier and CI gates are complete.
