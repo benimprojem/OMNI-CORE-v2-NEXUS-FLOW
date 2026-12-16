@@ -39,7 +39,10 @@ OirStatus oir_module_open(const uint8_t*p,size_t n,OirModuleView*v){
  for(i=0;i<z[3];i++){const uint8_t*x=v->values+i*16;if(g32(x)!=i+1||!g32(x+4)||g32(x+4)>z[0]||g32(x+8)>z[4]||g32(x+12))return OIR_STATUS_INVALID_SECTION;}
  for(i=0;i<z[4];i++){const uint8_t*x=v->instructions+i*24;uint32_t a=g32(x+16),b=g32(x+20),k[255],res=g32(x+12);if(g32(x)!=i+1||!g32(x+4)||g32(x+4)>z[2]||g16(x+10)||res>z[3]||b>255||!range(a,b,z[5]))return OIR_STATUS_INVALID_SECTION;
  for(j=0;j<b;j++){const uint8_t*y=v->operands+(size_t)(a+j)*16;k[j]=g32(y);if(k[j]==OIR_OPERAND_VALUE){if(!g32(y+4)||g32(y+4)>z[3])return OIR_STATUS_INVALID_SECTION;}else if(k[j]==OIR_OPERAND_BLOCK){if(!g32(y+4)||g32(y+4)>z[2])return OIR_STATUS_INVALID_SECTION;}else if(k[j]==OIR_OPERAND_FUNCTION){if(!g32(y+4)||g32(y+4)>z[1])return OIR_STATUS_INVALID_SECTION;}else if(k[j]==OIR_OPERAND_TYPE){if(!g32(y+4)||g32(y+4)>z[0])return OIR_STATUS_INVALID_SECTION;}else if(k[j]!=OIR_OPERAND_INTEGER_IMMEDIATE&&k[j]!=OIR_OPERAND_FLOAT_IMMEDIATE)return OIR_STATUS_INVALID_SECTION;}
- if(!oir_opcode_validate_shape(g16(x+8),k,b,res!=0))return OIR_STATUS_INVALID_SECTION;}
+ if(!oir_opcode_validate_shape(g16(x+8),k,b,res!=0))return OIR_STATUS_INVALID_SECTION;
+ /* CHECK/TRAP require the schema 1.4 obligation envelope. Never accept them
+  * inside legacy 1.1-1.3 modules where their safety provenance is absent. */
+ if(schema_minor<4u&&(g16(x+8)==OIR_OP_CHECK||g16(x+8)==OIR_OP_TRAP))return OIR_STATUS_INVALID_SECTION;}
  for(i=0;i<z[5];i++){uint32_t k=g32(v->operands+(size_t)i*16);if(!k||(k&(k-1)))return OIR_STATUS_INVALID_SECTION;}
  return OIR_STATUS_OK;
 }
