@@ -154,7 +154,7 @@ The Verifier must be able to reject a lowered artifact that omits a required che
 
 ## 8. Current status
 
-The existing constant checks and static string-index checks remain in place. The `SemanticResult` model now has a separate runtime-check table with canonical `(node_id, operand_ordinal, kind)` ordering, duplicate rejection, type/node validation, bounded growth, cleanup, and allocation-failure coverage. Semantic analysis does not yet emit these records; the SEMANTIC_AST codec, OIR lowering, runtime fault behavior, Verifier enforcement, and Codegen support remain incomplete.
+The existing constant checks and static string-index checks remain in place. The `SemanticResult` model has a separate runtime-check table with canonical `(node_id, operand_ordinal, kind)` ordering, duplicate rejection, type/node validation, bounded growth, cleanup, and allocation-failure coverage. Semantic analysis now emits records for non-constant integer-to-char/rune casts, rune-to-char casts, and dynamic unsigned `str[index]` access. The emission tests passed CI run `49737828443` on Windows, Ubuntu, macOS, ASan/UBSan, and Valgrind (5/5). The SEMANTIC_AST codec, OIR lowering, runtime fault behavior, Verifier enforcement, and Codegen support remain incomplete.
 
 
 ## 9. Implemented SemanticResult record model
