@@ -199,3 +199,23 @@ The Verifier must prove the guard checks the exact runtime value and constraint,
 
 This is an architecture direction only. It does not freeze record byte layout, OIR section ID, registry wire format, opcode ID, MAY_TRAP semantics, trap/fault ABI or OIR_MODULE schema version. Those decisions require a single coherent proposal and negative verifier tests before implementation.
 
+## 13. Approved CHECK / COND_BRANCH / TRAP execution model — 16 December 2026
+
+The generic runtime-check execution model is approved:
+
+`CHECK(kind, operands...) -> bool`
+`COND_BRANCH(bool, success, failure)`
+`TRAP(fault_id, kind_id, payload...)`
+
+The first CHECK operand is the stable check-kind ID. The remaining operands are defined by that kind's registry descriptor. CHECK returns a boolean predicate; false is routed through the failure edge and does not itself dispatch a language fault. The true edge is the only path to the protected operation. TRAP is a non-returning terminator and carries a stable fault ID, originating check-kind ID and fault-descriptor-defined typed payload.
+
+Initial kind/fault mapping:
+- Check kind 1, scalar target range → fault ID 1, invalid scalar target value. CHECK operands: source value, target type. TRAP payload: offending source value.
+- Check kind 2, string byte-index bounds → fault ID 2, string byte index out of bounds. CHECK operands: string value, unsigned index value. TRAP payload: offending index. The predicate compares against UTF-8 byte length, including bytes after embedded NUL.
+
+Check-kind registry, fault registry and opcode registry are independent. Their explicit wire IDs are immutable and never reused. New kinds/faults use descriptor-defined operands/payloads; they do not require a new opcode when the common execution shape is sufficient. Unknown required IDs fail closed in the Verifier.
+
+The initial CHECK kinds are non-trapping predicates over valid typed operands. Kind-specific effects are declared in the check registry; CHECK is not assumed pure. TRAP dispatch is non-returning. Hosted runtime may terminate the process; embedded runtime may halt using its target integration. Recoverable exceptions and language-level handlers are deferred. The concrete host ABI for fault events remains a separate runtime-interface task.
+
+No opcode numeric IDs, registry byte format, obligation wire layout or OIR_MODULE schema version are assigned in this decision. They will be introduced together with codec round-trip tests and negative independent-Verifier tests.
+
