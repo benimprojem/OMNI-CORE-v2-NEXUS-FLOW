@@ -1313,6 +1313,23 @@ int main(int argc, char** argv) {
         assert(occ_diagnostics_count(&diagnostics)==diagnostics_before);
         free(input); input=NULL; input_length=0u;
         free(output); output=NULL; output_length=0u;
+        {
+            int cfg_cases[] = {0, 1};
+            size_t cfg_index;
+            for(cfg_index=0u;cfg_index<sizeof(cfg_cases)/sizeof(cfg_cases[0]);++cfg_index){
+                assert(build_block_parameter_cfg_artifact(&input,&input_length,cfg_cases[cfg_index]));
+                memset(&stage_input,0,sizeof(stage_input));
+                stage_input.bytes=input; stage_input.length=input_length;
+                diagnostics_before=occ_diagnostics_count(&diagnostics);
+                assert(occ_module_loader_invoke(&loaded,&stage_input,1u,
+                    760u+(uint32_t)cfg_cases[cfg_index],&diagnostics,256u,1024u*1024u,
+                    &output,&output_length)==OCC_MODULE_LOADER_OK);
+                assert(output!=NULL && output_length!=0u);
+                assert(occ_diagnostics_count(&diagnostics)==diagnostics_before);
+                free(input); input=NULL; input_length=0u;
+                free(output); output=NULL; output_length=0u;
+            }
+        }
         for(k=0u;k<sizeof(invalid_variants)/sizeof(invalid_variants[0]);++k){
             assert(build_block_parameter_artifact(&input,&input_length,invalid_variants[k]));
             memset(&stage_input,0,sizeof(stage_input));
