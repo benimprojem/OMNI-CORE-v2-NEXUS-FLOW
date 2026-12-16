@@ -41,6 +41,8 @@ int main(void) {
     assert((oir_opcode_lookup(OIR_OP_TRAP)->flags & OIR_OPCODE_FLAG_TERMINATOR) != 0u);
     assert((oir_opcode_lookup(OIR_OP_TRAP)->flags & OIR_OPCODE_FLAG_MAY_TRAP) != 0u);
 
+    assert(OIR_OPCODE_REGISTRY_MAJOR == 1u);
+    assert(OIR_OPCODE_REGISTRY_MINOR == 3u);
     assert(OIR_RUNTIME_CHECK_REGISTRY_MAJOR == 1u);
     assert(OIR_RUNTIME_CHECK_REGISTRY_MINOR == 0u);
     assert(OIR_RUNTIME_FAULT_REGISTRY_MAJOR == 1u);
