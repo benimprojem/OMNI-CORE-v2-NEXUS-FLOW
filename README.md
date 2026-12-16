@@ -40,7 +40,7 @@ The root `docs/` directory is the canonical location for compiler engineering do
 
 ## C implementation
 
-The compiler implementation is C-only. Its single source root is `omnicore-sdk/src/`; there is no `src/c/` layer.
+The compiler implementation is C-only. Its single source root is [`omnicore-sdk/src/`](omnicore-sdk/src/README.md); there is no `src/c/` layer. The source-tree index lists the current module directories and responsibilities.
 
 | Path | Responsibility |
 |---|---|
@@ -56,7 +56,7 @@ The compiler implementation is C-only. Its single source root is `omnicore-sdk/s
 | `omnicore-sdk/src/core/` | Compilation context, diagnostics and failure persistence |
 | `omnicore-sdk/src/tests/` | C tests and NEXUS Flow fixtures |
 
-Central library collections are under `omnicore-sdk/occ/libs/` (OCC-internal libraries) and `omnicore-sdk/occ/dsplibs/` (external dependencies). SDK installation, build and usage documentation remains in [omnicore-sdk/docs/](omnicore-sdk/docs/README.md). The separate OCE editor project is outside the compiler pipeline.
+Central library collections are under `omnicore-sdk/occ/libs/` (OCC-internal libraries) and `omnicore-sdk/occ/dsplibs/` (external dependencies). SDK installation, build and usage documentation remains in [omnicore-sdk/docs/](omnicore-sdk/docs/README.md); this is separate from the normative compiler specifications under `docs/`. The separate OCE editor project is outside the compiler pipeline.
 
 ## Project tracking
 
