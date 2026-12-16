@@ -219,3 +219,15 @@ The initial CHECK kinds are non-trapping predicates over valid typed operands. K
 
 No opcode numeric IDs, registry byte format, obligation wire layout or OIR_MODULE schema version are assigned in this decision. They will be introduced together with codec round-trip tests and negative independent-Verifier tests.
 
+## 14. Initial C registry implementation — CI pending
+
+The first C implementation increment now provides separate immutable registries for check kinds and runtime faults:
+- `omnicore-sdk/src/oir/oir_runtime_check_registry.h/.c`
+- Registry revisions: check-kind 1.0 and fault 1.0.
+- Stable IDs 1 and 2 for scalar target range and string byte-index bounds; stable fault IDs 1 and 2 for their corresponding failures.
+- Descriptor-driven CHECK operand kinds, checked-value operand positions, optional explicit constraint-type operand, kind effects, fault mapping and TRAP payload source positions.
+- Unknown IDs and malformed operand/fault shapes are rejected by lookup/validation APIs.
+- CTest fixture: `oir_runtime_check_and_fault_registry_contract`.
+
+The registry is deliberately independent from OIR_MODULE serialization and opcode registration. It does not yet add CHECK/TRAP opcodes, schema 1.4 records, lowering or Verifier enforcement. The CMake target and test are wired; CI must pass before this increment is considered verified.
+
