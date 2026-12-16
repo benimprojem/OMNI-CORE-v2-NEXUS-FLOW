@@ -1872,4 +1872,24 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME semantic_checker_persistent_result_integration
         COMMAND test_semantic_result_integration)
+
+    add_executable(test_semantic_runtime_check_artifact_writer
+        "${C_SOURCE_DIR}/tests/test_semantic_runtime_check_artifact_writer.c"
+    )
+    target_link_libraries(test_semantic_runtime_check_artifact_writer PRIVATE
+        occ_frontend
+        occ_oir_semantic_ast_artifact
+        occ_oir_ast_frontend_writer
+    )
+    target_include_directories(test_semantic_runtime_check_artifact_writer PRIVATE
+        "${C_SOURCE_DIR}/oir"
+        "${C_PARSER_DIR}"
+    )
+    if(MSVC)
+        target_compile_options(test_semantic_runtime_check_artifact_writer PRIVATE /W4)
+    else()
+        target_compile_options(test_semantic_runtime_check_artifact_writer PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME semantic_runtime_check_semantic_result_to_artifact_roundtrip
+        COMMAND test_semantic_runtime_check_artifact_writer)
 endif()
