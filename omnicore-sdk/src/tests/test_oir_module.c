@@ -85,6 +85,38 @@ int main(void) {
     input.function_signatures = signatures; input.function_signature_count = 1u;
     input.parameter_type_ids = parameter_type_ids; input.parameter_type_count = 1u;
 
+    /* Schema 1.5 round-trips canonical block-parameter SSA records while
+       retaining the preceding schema 1.4 layout as an unchanged prefix. */
+    {
+        OirModuleInput v15 = input;
+        OirModuleView v15_view;
+        OirModuleValue parameter_value = { 1u, 1u, 0u, 0u };
+        OirModuleBlockParameter parameter = { 1u, 0u, 1u, 0u };
+        OirModuleBlockParameter decoded_parameter;
+        size_t v15_written = 0u;
+        size_t expected = 68u + 8u*12u + 20u + 16u + 16u +
+            24u*2u + 16u*2u + sizeof(name) + 24u + 4u + 16u;
+        v15.schema_minor = 5u;
+        v15.values = &parameter_value;
+        v15.block_parameters = &parameter;
+        v15.block_parameter_count = 1u;
+        assert(oir_module_write(payload, sizeof(payload), &v15, &v15_written) == OIR_STATUS_OK);
+        assert(v15_written == expected);
+        assert(oir_module_open(payload, v15_written, &v15_view) == OIR_STATUS_OK);
+        assert(v15_view.schema_minor == 5u && v15_view.block_parameter_count == 1u);
+        assert(v15_view.edge_argument_count == 0u);
+        assert(oir_module_get_block_parameter(&v15_view, 0u, &decoded_parameter) == OIR_STATUS_OK);
+        assert(decoded_parameter.block_id == 1u && decoded_parameter.parameter_index == 0u &&
+            decoded_parameter.value_id == 1u && decoded_parameter.flags == 0u);
+        parameter.flags = 1u;
+        assert(oir_module_write(payload, sizeof(payload), &v15, &v15_written) ==
+            OIR_STATUS_INVALID_SECTION);
+        parameter.flags = 0u;
+        v15.block_parameters = NULL;
+        assert(oir_module_write(payload, sizeof(payload), &v15, &v15_written) ==
+            OIR_STATUS_INVALID_ARGUMENT);
+    }
+
     /* Schema 1.4 round-trips the fixed obligation envelope and bounded payload. */
     {
         OirModuleInput v14 = input;
