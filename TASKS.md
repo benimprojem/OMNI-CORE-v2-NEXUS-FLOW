@@ -17,7 +17,8 @@
 - [x] Runtime-check yürütme modeli kararı: CHECK(kind, operands...) → COND_BRANCH(true=success, false=failure) → TRAP(fault_id, kind_id, payload...). İlk check/fault eşleştirmeleri ve operand/payload sözleşmeleri docs/oir ve docs/semantic altında tanımlandı.
 - [x] OIR_MODULE 1.4 wire-layout proposal: 60-byte header extension, 52-byte fixed obligation records, bounded kind-specific payload area, independent check/fault registry revisions, 1.1–1.3 backward compatibility contract documented.
 - [ ] Add independent C check-kind/fault registries (revision 1.0), descriptor-driven operand/fault payload shape validation, CMake target and CTest fixture; source and tests are committed, but project CI verification is still pending.
-- [x] OIR opcode registry 1.3: stable CHECK=100 / TRAP=101 IDs, generic bounded operand/result/terminator shape, and focused positive/negative shape assertions added; full project CI still pending.
+- [x] OIR opcode registry 1.3: stable CHECK=100 / TRAP=101 IDs, generic bounded operand/result/terminator shape, and focused positive/negative shape assertions added.
+- [x] OIR_MODULE 1.1–1.3 reader/writer fail-closed gate: reject CHECK/TRAP until schema 1.4 carries the required runtime-check obligations; add a legacy-schema negative fixture. Full project CI still pending.
 - [ ] Implement OIR_MODULE 1.4 obligation codec; preserve 1.1–1.3 reader/writer behavior and add positive/negative round-trip fixtures.
 - [ ] Extend independent OIR Verifier with a dedicated runtime-check pass after CFG/dominance/SSA prerequisites; test missing/duplicate/detached CHECK, wrong branch polarity, bypass edge, mismatched TRAP/fault/payload, and invalid obligation references.
 - [ ] Specify host runtime fault-event ABI and integrate runtime dispatch only after the OIR contract and independent Verifier are complete.
