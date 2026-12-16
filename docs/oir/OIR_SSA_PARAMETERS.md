@@ -96,7 +96,9 @@ The current branch and conditional-branch operand layouts remain unchanged. Edge
 - Each edge-argument record references an existing terminator and a valid successor ordinal.
 - The terminator must actually target a block with the referenced parameter list.
 - For each edge, argument indices are contiguous from zero.
-- Every incoming edge to a parameterized block supplies exactly the target block's parameter count.
+- The function entry block is not a branch target; its parameters are supplied only by the function invocation.
+- Every non-entry block with parameters has at least one structural predecessor.
+- Every incoming edge to a parameterized non-entry block supplies exactly the target block's parameter count.
 - An edge to a block with no parameters supplies zero arguments.
 - Every edge argument value exists and has exactly the type of its corresponding target block parameter.
 - Duplicate, missing, excess, detached or non-canonical edge arguments are rejected.
