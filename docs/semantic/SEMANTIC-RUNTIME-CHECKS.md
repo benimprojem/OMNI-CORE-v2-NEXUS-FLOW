@@ -186,3 +186,16 @@ The next design increment must define a target-neutral mapping from each semanti
 A metadata-only obligation is not sufficient evidence that executable checking occurs. The OIR design must distinguish (a) carrying a required-check obligation for independent verification from (b) emitting executable guard/failure control flow. The Verifier must reject missing, detached, duplicated, or incorrectly ordered obligations/guards. No opcode ID, `MAY_TRAP` meaning, trap ABI, or OIR_MODULE schema extension is frozen by this status note; these contracts must be designed together before implementation.
 
 The end-to-end SemanticResult writer round-trip is verified by CI run `49760963215` (5/5). The lowering/verifier/runtime portion remains open.
+
+## 12. Extensible check-kind registry direction — 16 December 2026
+
+Runtime checks are a general Semantic-to-OIR contract and must not be permanently limited to the current scalar-range and string-byte-bounds cases. Future candidates include arithmetic overflow, division preconditions, shift-count validity, allocation-size bounds, aggregate indexing, pointer/reference validity and ownership/lifetime constraints. Each must be introduced only with an explicit language rule and runtime failure definition.
+
+The OIR design direction is a stable common obligation envelope plus a separately versioned check-kind registry and a kind-specific bounded payload. The envelope binds the Semantic node to the exact lowered subject instruction, operand ordinal, checked SSA value, constraint type and executable guard. Check-specific parameters belong in a versioned payload so new check kinds do not continually expand the common record.
+
+The check-kind registry is independent from both the OIR_MODULE schema and the opcode registry. Stable check IDs are never renumbered or reused. Unknown required check kinds fail closed in the independent Verifier; they are not treated as successfully skipped. Optional non-semantic diagnostic metadata is a separate concern and must not be confused with required obligations.
+
+The Verifier must prove the guard checks the exact runtime value and constraint, that its success path dominates the protected operation, and that its failure path reaches the defined runtime-fault behavior. MAY_TRAP remains only a coarse opcode effect flag; it does not prove a specific check. The existing UNREACHABLE terminator is not a runtime-fault ABI.
+
+This is an architecture direction only. It does not freeze record byte layout, OIR section ID, registry wire format, opcode ID, MAY_TRAP semantics, trap/fault ABI or OIR_MODULE schema version. Those decisions require a single coherent proposal and negative verifier tests before implementation.
+
