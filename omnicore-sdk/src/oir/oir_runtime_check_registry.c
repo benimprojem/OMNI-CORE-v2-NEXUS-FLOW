@@ -12,6 +12,7 @@ static const OirRuntimeCheckKindDescriptor g_check_kinds[] = {
         2u,
         0u,
         1u,
+        OIR_RUNTIME_CHECK_NO_OPERAND,
         OIR_RUNTIME_FAULT_INVALID_SCALAR_VALUE,
         { VALUE, TYPE, 0u, 0u, 0u, 0u, 0u, 0u },
         OIR_RUNTIME_CHECK_FLAG_NON_TRAPPING_PREDICATE
@@ -22,6 +23,7 @@ static const OirRuntimeCheckKindDescriptor g_check_kinds[] = {
         2u,
         1u,
         OIR_RUNTIME_CHECK_NO_OPERAND,
+        0u,
         OIR_RUNTIME_FAULT_STRING_INDEX_OUT_OF_BOUNDS,
         { VALUE, VALUE, 0u, 0u, 0u, 0u, 0u, 0u },
         OIR_RUNTIME_CHECK_FLAG_NON_TRAPPING_PREDICATE |
