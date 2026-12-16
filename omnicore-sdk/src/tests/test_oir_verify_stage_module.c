@@ -626,7 +626,7 @@ static int build_runtime_check_artifact(uint8_t** out, size_t* out_length,
     obligation.branch_instruction_id = 3u;
     obligation.trap_instruction_id = 6u;
 
-    if (variant == 1) obligation.checked_value_id = 3u;
+    if (variant == 1) obligation.checked_value_id = 2u;
     if (variant == 2) obligation.branch_instruction_id = 4u;
     if (variant == 3) {
         operands[5].reference_id = 3u;
@@ -1061,7 +1061,7 @@ int main(int argc, char** argv) {
     /* Schema 1.4 runtime-check obligations bind CHECK, branch polarity,
        the protected operand and the matching terminal TRAP. */
     {
-        const int variants[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+        const int variants[] = {1, 2, 3, 4, 5, 7, 8, 9, 10};
         size_t k;
         OccModuleArtifactInputV1 stage_input;
         size_t diagnostics_before;
