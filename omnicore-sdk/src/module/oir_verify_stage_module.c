@@ -845,7 +845,16 @@ static int validate_runtime_check_obligations(const OirModuleView* m,
            rule here before their registry IDs can be accepted as executable. */
         if (obligation.check_kind_id == OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE) {
             OirModuleType source_type, target_type;
-            if (!get_type(m, checked_value.type_id, &source_type) ||
+            OirModuleOperand cast_target_type;
+            /* The initial scalar obligation represents a checked conversion.
+               Bind the semantic target type to the exact CAST instruction;
+               merely checking the same source value is not sufficient. */
+            if (subject.opcode_id != OIR_OP_CAST ||
+                obligation.subject_operand_ordinal != 0u ||
+                !get_operand(m, &subject, 1u, &cast_target_type) ||
+                cast_target_type.kind != OIR_OPERAND_TYPE ||
+                cast_target_type.reference_id != obligation.constraint_type_id ||
+                !get_type(m, checked_value.type_id, &source_type) ||
                 (source_type.kind != OIR_MODULE_TYPE_INTEGER &&
                  source_type.kind != OIR_MODULE_TYPE_BYTE) ||
                 !get_type(m, obligation.constraint_type_id, &target_type) ||

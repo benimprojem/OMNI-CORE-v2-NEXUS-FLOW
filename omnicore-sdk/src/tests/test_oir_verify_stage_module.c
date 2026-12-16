@@ -645,6 +645,11 @@ static int build_runtime_check_artifact(uint8_t** out, size_t* out_length,
         instructions[5].first_operand = 0u;
         instructions[5].operand_count = 0u;
     }
+    if (variant == 11) {
+        /* CHECK's constraint type must match the protected CAST target type. */
+        operands[3].reference_id = 1u;
+        obligation.constraint_type_id = 1u;
+    }
 
     memset(&input, 0, sizeof(input));
     input.types = types; input.type_count = 4u;
@@ -1061,7 +1066,7 @@ int main(int argc, char** argv) {
     /* Schema 1.4 runtime-check obligations bind CHECK, branch polarity,
        the protected operand and the matching terminal TRAP. */
     {
-        const int variants[] = {1, 2, 3, 4, 5, 7, 8, 9, 10};
+        const int variants[] = {1, 2, 3, 4, 5, 7, 8, 9, 10, 11};
         size_t k;
         OccModuleArtifactInputV1 stage_input;
         size_t diagnostics_before;
