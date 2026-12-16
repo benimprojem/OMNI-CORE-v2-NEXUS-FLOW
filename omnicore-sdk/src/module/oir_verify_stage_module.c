@@ -855,25 +855,11 @@ static int validate_runtime_check_obligations(const OirModuleView* m,
                 goto done;
             }
         } else if (obligation.check_kind_id == OIR_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS) {
-            OirModuleOperand string_op, index_op;
-            OirModuleValue string_value, index_value;
-            OirModuleType string_type, index_type;
-            /* OIR_MODULE currently has no length-bearing string type. A
-               byte block is not a substitute for a runtime-sized UTF-8 string. */
-            if (!get_operand(m, &check, 1u, &string_op) ||
-                !get_operand(m, &check, 2u, &index_op) ||
-                string_op.kind != OIR_OPERAND_VALUE ||
-                index_op.kind != OIR_OPERAND_VALUE ||
-                !get_value(m, string_op.reference_id, &string_value) ||
-                !get_value(m, index_op.reference_id, &index_value) ||
-                !get_type(m, string_value.type_id, &string_type) ||
-                string_type.kind != 0u ||
-                !get_type(m, index_value.type_id, &index_type) ||
-                index_type.kind != OIR_MODULE_TYPE_INTEGER ||
-                (index_type.flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u) {
-                runtime_check_failure(failure, check.id, check.block_id);
-                goto done;
-            }
+            /* OIR_MODULE has no length-bearing UTF-8 string type yet. Reject
+               this descriptor until byte length and embedded-NUL semantics
+               can be proven from the value's declared representation. */
+            runtime_check_failure(failure, check.id, check.block_id);
+            goto done;
         } else {
             runtime_check_failure(failure, check.id, check.block_id);
             goto done;
