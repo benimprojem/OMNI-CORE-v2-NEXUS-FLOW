@@ -42,7 +42,8 @@ Sections:
 | `OIR_SECTION_SEMANTIC_SYMBOLS` | yes | Declared symbols and their stable IDs. |
 | `OIR_SECTION_SEMANTIC_ANNOTATIONS` | yes | Per-node scope, symbol/type resolution, value category and allocation memory-domain metadata. |
 | `OIR_SECTION_SEMANTIC_RELATIONS` | yes | Ordered function parameter, aggregate field and enum-variant relationships. |
-| `OIR_SECTION_SEMANTIC_CONVERSIONS` | optional | Explicit conversion/promotion decisions. Empty/absent means no conversion was inserted or recorded; it does not imply that promotion rules are complete. |\n| `OIR_SECTION_SEMANTIC_RUNTIME_CHECKS` | optional | Runtime safety checks emitted by Semantic: scalar target-range checks and dynamic string byte-index bounds checks. |
+| `OIR_SECTION_SEMANTIC_CONVERSIONS` | optional | Explicit conversion/promotion decisions. Empty/absent means no conversion was inserted or recorded; it does not imply that promotion rules are complete. |
+| `OIR_SECTION_SEMANTIC_RUNTIME_CHECKS` | optional | Runtime safety checks emitted by Semantic: scalar target-range checks and dynamic string byte-index bounds checks. |
 | `OIR_SECTION_DIAGNOSTICS` | optional | Serialized semantic diagnostics for checkpoint/replay inspection. The host callback remains authoritative for the live job collector. |
 
 The semantic section IDs are registered additions after the previously assigned OIR section IDs 1–6: SCOPES=7, TYPES=8, SYMBOLS=9, ANNOTATIONS=10, RELATIONS=11, CONVERSIONS=12 and RUNTIME_CHECKS=13. A reader rejects unknown required sections and may skip unknown optional sections.
