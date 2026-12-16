@@ -71,6 +71,47 @@ int main(void) {
         assert(!oir_opcode_validate_shape(OIR_OP_BIT_AND, unary_kinds, 1u, 1));
     }
 
+    /* Schema 1.4 round-trips the fixed obligation envelope and bounded payload. */
+    {
+        OirModuleInput v14 = input;
+        OirModuleView v14_view;
+        OirModuleRuntimeCheckObligation obligation = {
+            1u, 1u, OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED, 7u,
+            1u, 0u, 1u, 1u, 1u, 2u, 2u, 0u, 3u
+        };
+        OirModuleRuntimeCheckObligation decoded_obligation;
+        const uint8_t payload_bytes[] = { 0x11u, 0x22u, 0x33u };
+        size_t v14_written = 0u;
+        v14.schema_minor = 4u;
+        v14.runtime_check_obligations = &obligation;
+        v14.runtime_check_obligation_count = 1u;
+        v14.runtime_check_payload = payload_bytes;
+        v14.runtime_check_payload_length = sizeof(payload_bytes);
+        v14.check_registry_major = 1u;
+        v14.check_registry_minor = 0u;
+        v14.fault_registry_major = 1u;
+        v14.fault_registry_minor = 0u;
+        assert(oir_module_write(payload, sizeof(payload), &v14, &v14_written) == OIR_STATUS_OK);
+        assert(oir_module_open(payload, v14_written, &v14_view) == OIR_STATUS_OK);
+        assert(v14_view.schema_minor == 4u && v14_view.runtime_check_obligation_count == 1u);
+        assert(v14_view.runtime_check_payload_length == sizeof(payload_bytes));
+        assert(v14_view.check_registry_major == 1u && v14_view.fault_registry_major == 1u);
+        assert(oir_module_get_runtime_check_obligation(&v14_view, 0u,
+            &decoded_obligation) == OIR_STATUS_OK);
+        assert(decoded_obligation.obligation_id == 1u &&
+            decoded_obligation.check_kind_id == 1u &&
+            decoded_obligation.checked_value_id == 1u &&
+            decoded_obligation.payload_length == 3u);
+        assert(memcmp(v14_view.runtime_check_payload, payload_bytes,
+            sizeof(payload_bytes)) == 0);
+
+        /* Payload spans must be packed, bounded, and start at offset zero. */
+        payload[44] = 1u; payload[48] = 3u;
+        payload[60u + 8u*12u + 20u + 16u + 16u + 16u + 24u*2u +
+            16u*2u + sizeof(name) + 24u + 4u + 44u] = 1u;
+        assert(oir_module_open(payload, v14_written, &v14_view) == OIR_STATUS_INVALID_SECTION);
+    }
+
     /* Runtime-check opcodes must never be serialized into legacy schema 1.3:
        their required obligation/provenance table is introduced by schema 1.4. */
     {
