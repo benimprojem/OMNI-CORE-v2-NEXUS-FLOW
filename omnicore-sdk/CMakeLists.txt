@@ -302,6 +302,7 @@ target_include_directories(occ_oir_semantic_ast_artifact PUBLIC
 )
 target_link_libraries(occ_oir_semantic_ast_artifact PUBLIC
     occ_oir_semantic_ast
+    occ_oir_semantic_runtime_checks
     occ_oir_ast_graph
     occ_oir_ast_field_schema
     occ_oir
