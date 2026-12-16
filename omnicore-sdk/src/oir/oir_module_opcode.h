@@ -9,7 +9,7 @@ extern "C" {
 
 /* Initial OIR_MODULE opcode registry. IDs are wire identifiers, never C enum ordinals. */
 #define OIR_OPCODE_REGISTRY_MAJOR 1u
-#define OIR_OPCODE_REGISTRY_MINOR 2u
+#define OIR_OPCODE_REGISTRY_MINOR 3u
 #define OIR_OPCODE_MAX_FIXED_OPERANDS 3u
 
 typedef enum OirOperandKind {
