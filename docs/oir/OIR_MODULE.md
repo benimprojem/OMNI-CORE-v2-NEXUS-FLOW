@@ -5,7 +5,7 @@
 **Producer:** IR lowering stage  
 **Input:** one validated `OIR_KIND_SEMANTIC_AST` artifact  
 **Output:** one `OIR_KIND_MODULE` artifact  
-**Related:** [OIR_FORMAT.md](OIR_FORMAT.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md), [OIR_SEMANTIC_AST.md](OIR_SEMANTIC_AST.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md)
+**Related:** [OIR_FORMAT.md](OIR_FORMAT.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md), [OIR_SEMANTIC_AST.md](OIR_SEMANTIC_AST.md), [OIR_RUNTIME_CHECKS.md](OIR_RUNTIME_CHECKS.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md)
 
 ## 1. Purpose and boundary
 
@@ -511,6 +511,8 @@ The C codec now reads and writes this schema and exposes decoded obligation reco
 
 
 ### 12.11 Runtime-check execution and validation contract
+
+The complete normative explanation, including Semantic acceptance/rejection rules, operand contracts, schema 1.4 layout, validation-layer responsibilities, failure cases and extension procedure, is maintained in [OIR_RUNTIME_CHECKS.md](OIR_RUNTIME_CHECKS.md). This section is the concise OIR-level summary.
 
 Runtime checks are executable control-flow, not annotations that merely say a check should happen. A Semantic obligation is preserved in the schema 1.4 obligation table and must be matched to real OIR instructions by the independent Verifier.
 
