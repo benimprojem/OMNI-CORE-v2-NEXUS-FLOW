@@ -43,7 +43,7 @@ Zorunlu geliştirme sırası:
 6. Optimizer tasarımı ve entegrasyonu
 7. Codegen backend'leri
 
-AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanmıştır. OIR 1.4 ve bağımsız Verifier runtime-check proof'u uygulanmış ve CI ile doğrulanmıştır. Parametre SSA, block parameter/phi, memory/effect ve aggregate gibi yeni OIR kapsamları kendi veri modeli ön koşulları kapanmadan genişletilmez; bu sınırlar mevcut Verifier işini geriye dönük olarak açmaz.
+AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanmıştır. OIR 1.4 runtime-check proof'u CI ile doğrulanmıştır. OIR 1.5 canonical block-parameter/edge-argument modeli kabul edilmiş; codec ve bağımsız Verifier kontrolleri uygulanmış, genişletilmiş testler CI'da doğrulanmaktadır. Memory/effect ve aggregate kapsamları kendi veri modeli ön koşulları kapanmadan genişletilmez.
 
 ## 2. Güncel durum özeti
 
@@ -52,8 +52,8 @@ AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanm
 | C build ve CI | Doğrulanmış temel | Windows, Ubuntu, macOS; Ubuntu ASan/UBSan ve Valgrind işleri mevcut. Son CI sonucu commit'e göre değerlendirilir. |
 | Lexer / Parser / AST | Temel altyapı tamamlandı | AST lifecycle/codec, geniş node envanteri, source span ve syntax regresyonları mevcut. Normatif syntax ile uygulama sınırları ayrı tutulur. |
 | Semantic | Temel analiz tamamlandı; kapanış işleri var | Scope, type, control-flow, ownership/borrow ve aggregate davranışlarının tümü aynı olgunlukta değildir. Bölüm 3'teki ön koşullar kapanmalıdır. |
-| OIR codec | Şema 1.1–1.4 mevcut | 1.3 function signature/parameter-type tabloları; 1.4 runtime-check obligation envelope; eski şemalar için geriye dönük okuma korunur. |
-| OIR Verifier | Bağımsız modül; mevcut kapsam CI doğrulandı | CFG, SSA, dominance, opcode/type, schema 1.3 CALL ve schema 1.4 scalar CHECK/COND_BRANCH/TRAP proof. String byte-index guard fail-closed. Parameter SSA origin, block parameter/phi, memory/effect, aggregate ve source-map kapsamı yeni OIR modeline bağlı açık işlerdir. |
+| OIR codec | Şema 1.1–1.5 mevcut | 1.3 function signature/parameter-type tabloları; 1.4 runtime-check obligation envelope; 1.5 block-parameter + edge-argument SSA tabloları. Eski şemaların record layout'ları korunur. |
+| OIR Verifier | Bağımsız modül; schema 1.5 kontrolleri eklendi, CI kapanışı sürüyor | CFG, SSA, dominance, opcode/type, schema 1.3 CALL, schema 1.4 scalar runtime-check proof ve schema 1.5 entry parameter/signature + edge arity/type/availability proof. String byte-index guard fail-closed. Memory/effect, aggregate ve source-map kapsamı açık iştir. |
 | OIR lowering | Kısıtlı alt küme | Tek fonksiyon/parametresiz scalar ve belirli straight-line/return-only CFG kapsamı. Parametreli fonksiyon, genel çağrı lowering'i, aggregate ve genel loop lowering'i tamamlanmış değildir. |
 | Codegen | Kısıtlı backend | Mevcut x86-64 NASM profili dışında genel platform/ABI desteği varsayılmaz. |
 | Optimizer | Tasarım kapısı bekliyor; uygulama yok | Varsayılan olarak atlanır. Uygulamadan önce algoritmalar seviyelere göre listelenir, önkoşul/bağımlılık/sıra ve doğrulama etkileri belirlenir; her pass çıktısı Verifier'dan geçer. |
@@ -150,7 +150,7 @@ OIR 1.3 function signature codec ve Verifier CALL semantiği uygulanmıştır. B
 ## 5. OIR geliştirme — ön koşul kapısı sonrasında
 
 ### 5.1 Format ve codec
-- [x] Sürümlenmiş OIR_MODULE 1.1/1.2/1.3/1.4 codec ve sınır kontrolleri.
+- [x] Sürümlenmiş OIR_MODULE 1.1/1.2/1.3/1.4/1.5 codec ve sınır kontrolleri.
 - [x] Signature tabloları ve public lookup API.
 - [ ] String/Char ve primitive representation kararları sonrasında OIR type registry'yi güncelle.
 - [ ] Aggregate, array/map, pointer/reference, memory/effect ve debug/source-map tablolarını ayrı, sürümlü artışlarla tasarla.
@@ -213,7 +213,8 @@ Optimizer geliştirmesine başlamadan önce ayrı bir algoritma envanteri hazır
 
 1. [x] String/char/rune literal, escape, UTF-8 source validation, byte indexing ve scalar cast kapsamı; ilgili CI kayıtları TASKS.md içinde.
 2. [x] Semantic runtime-check üretimi → SEMANTIC_AST 1.6 → OIR 1.4 obligation aktarımı.
-3. [x] Bağımsız Verifier'ın mevcut CFG/SSA/type/CALL/runtime-check proof kapsamı; CI run 49886507904 tüm beş işte başarılı.
+3. [x] Bağımsız Verifier'ın CFG/SSA/type/CALL ve schema 1.4 runtime-check proof kapsamı; CI run 49886507904 tüm beş işte başarılı.
+4. [ ] Schema 1.5 block-parameter/edge-argument proof ve diamond/loop fixture'ları; genişletilmiş CI run 49933804777 Ubuntu, Windows ve ASan/UBSan'da başarılı, Valgrind sürüyor, macOS kuyruğa alınmış.
 4. [ ] Parameterized function için incoming parameter SSA origin veri modelini tasarla; wire format, codec, verifier invariant ve negatif/pozitif fixture matrisi kabul edilmeden lowering'e geçme.
 5. [ ] Block parameter/phi merge sözleşmesini parameter SSA modeliyle birlikte netleştir ve doğrula.
 6. [ ] Memory/effect metadata ve LOAD/STORE sözleşmesini tanımla; ardından Verifier testlerini ekle.
