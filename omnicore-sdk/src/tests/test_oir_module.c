@@ -95,7 +95,7 @@ int main(void) {
         };
         OirModuleRuntimeCheckObligation decoded_obligation;
         const uint8_t payload_bytes[] = { 0x11u, 0x22u, 0x33u };
-        size_t v14_written = 0u;
+        size_t v14_written = 0u, undersized_written = 0u;
         size_t v14_expected = 60u + 8u*12u + 20u + 16u + 16u +
             24u*2u + 16u*2u + sizeof(name) + 24u + 4u + 52u +
             sizeof(payload_bytes);
@@ -131,7 +131,7 @@ int main(void) {
         }
         memset(undersized, 0xA5, sizeof(undersized));
         assert(oir_module_write(undersized, v14_expected - 1u, &v14,
-            &v14_written) == OIR_STATUS_BUFFER_TOO_SMALL);
+            &undersized_written) == OIR_STATUS_BUFFER_TOO_SMALL);
         assert(undersized[0] == 0xA5u && undersized[v14_expected - 1u] == 0xA5u);
         assert(oir_module_open(payload, v14_written, &v14_view) == OIR_STATUS_OK);
         assert(v14_view.schema_minor == 4u && v14_view.runtime_check_obligation_count == 1u);
