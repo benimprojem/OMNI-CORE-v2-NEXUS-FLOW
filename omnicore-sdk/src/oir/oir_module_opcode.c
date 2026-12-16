@@ -77,7 +77,21 @@ static const OirOpcodeDescriptor g_opcodes[] = {
       OIR_OPCODE_FLAG_TERMINATOR, { VALUE, 0u, 0u }, 0u },
     { OIR_OP_UNREACHABLE, "unreachable", 0u, 0u, OIR_OPCODE_RESULT_FORBIDDEN, 0u,
       OIR_OPCODE_FLAG_TERMINATOR | OIR_OPCODE_FLAG_MAY_TRAP,
-      { 0u, 0u, 0u }, 0u }
+      { 0u, 0u, 0u }, 0u },
+
+    /* CHECK's leading immediate is a stable check-kind ID. The runtime-check
+     * registry validates the remaining descriptor-defined operands. */
+    { OIR_OP_CHECK, "check", 3u, 9u, OIR_OPCODE_RESULT_REQUIRED, 0u,
+      0u, { OIR_OPERAND_INTEGER_IMMEDIATE,
+            OIR_OPERAND_VALUE | OIR_OPERAND_TYPE,
+            OIR_OPERAND_VALUE | OIR_OPERAND_TYPE },
+      OIR_OPERAND_VALUE | OIR_OPERAND_TYPE },
+
+    /* TRAP is a no-result terminator: fault ID, check-kind ID, then payload. */
+    { OIR_OP_TRAP, "trap", 2u, 6u, OIR_OPCODE_RESULT_FORBIDDEN, 0u,
+      OIR_OPCODE_FLAG_TERMINATOR | OIR_OPCODE_FLAG_MAY_TRAP,
+      { OIR_OPERAND_INTEGER_IMMEDIATE, OIR_OPERAND_INTEGER_IMMEDIATE,
+        OIR_OPERAND_VALUE }, OIR_OPERAND_VALUE }
 };
 
 const OirOpcodeDescriptor* oir_opcode_lookup(uint16_t opcode_id) {
