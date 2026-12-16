@@ -15,7 +15,7 @@ Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonrak
 
 1. [x] **Semantic → OIR runtime-check aktarımı ve OIR 1.4 sözleşmesi:** SemanticResult kayıtları, SEMANTIC_AST 1.6 aktarımı, OIR 1.4 obligation envelope, CHECK/COND_BRANCH/TRAP kayıtları ve fail-closed codec kapısı tamamlandı.
 2. [x] **Bağımsız OIR Verifier temel doğrulaması:** CFG, SSA, dominance, opcode/type, CALL 1.3 ve runtime-check guard proof tamamlandı. CI run `49886507904` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde 5/5 başarılı.
-3. [ ] **Verifier kapsamının şema-bağımlı kalan invariants listesini kapat:** İlk alt görev, [OIR_SSA_PARAMETERS.md](docs/oir/OIR_SSA_PARAMETERS.md) tasarım çalışmasını değerlendirmek; block-parameter + edge-argument modeli henüz kabul edilmiş wire sözleşmesi değildir. Karar ve pozitif/negatif test matrisi kapanmadan codec/Verifier koduna veya parameterized lowering'e geçme.
+3. [ ] **Verifier kapsamının şema-bağımlı kalan invariants listesini kapat:** İlk alt görev, Kabul edilmiş [OIR_SSA_PARAMETERS.md](docs/oir/OIR_SSA_PARAMETERS.md) modelini OIR_MODULE 1.5 codec, bağımsız Verifier ve test matrisiyle tamamla. Codec tabloları ve başlangıç Verifier kontrolleri eklendi; CI kapanmadan parameterized lowering'e geçme.
 4. [ ] **Block parameter / phi-style merge sözleşmesi:** Parametre SSA origin kararıyla uyumlu model, dominance/use kuralları ve CFG birleşim testleri.
 5. [ ] **Memory/effect sözleşmesi:** LOAD/STORE için açık bellek metadata'sı ve opcode effect kuralları; model olmadan varsayımsal doğrulama yapılmayacak.
 6. [ ] **Dönüşüm/promotion ve source-map doğrulaması:** OIR'de açıkça temsil edilen kurallarla sınırlı kapsam ve test matrisi.
