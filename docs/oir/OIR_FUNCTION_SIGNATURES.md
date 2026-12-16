@@ -1,6 +1,6 @@
 # OIR Function Signatures — Schema 1.3
 
-**Status:** Schema 1.3 signature codec and CALL semantic verification implemented; parameter SSA origins remain pending  
+**Status:** Schema 1.3 signature/CALL contract remains stable; schema 1.5 block-parameter SSA representation is implemented in the codec and initial Verifier, with CI validation pending  
 **Scope:** Function type signatures and the prerequisites for verified `CALL` instructions  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_OPCODE_REGISTRY.md](OIR_OPCODE_REGISTRY.md), [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md)
 
@@ -55,7 +55,7 @@ Each entry is one 32-bit type ID. Parameter lists are slices into this table.
 - Unreferenced entries are invalid; the table is the canonical compact storage for signature parameters.
 - A zero-parameter signature has `parameter_count = 0` and `first_parameter_type = 0`.
 
-This table stores types only. Actual function parameter SSA values remain in the value table and require an explicit value-origin/parameter-index representation in a later, coordinated SSA schema increment. The signature table must not pretend that parameter values already exist.
+This table stores signature types only. Schema 1.5 pairs these types with entry-block parameters whose value origins and indices are explicit; the independent Verifier checks exact count and type correspondence.
 
 ## 5. Initial calling-convention registry
 
@@ -91,7 +91,7 @@ Verifier rules now implemented for CALL:
 
 No implicit conversions are performed by CALL. Required conversions must be explicit CAST/conversion instructions before the call.
 
-## 7. Parameter SSA values are a separate prerequisite
+## 7. Parameter SSA values are now represented by schema 1.5 block parameters
 
 A function signature describes the contract, not the incoming SSA values. Before lowering functions with parameters, OIR must add an explicit parameter-origin representation for SSA values, including:
 
@@ -104,7 +104,7 @@ A function signature describes the contract, not the incoming SSA values. Before
 
 This must be designed with the canonical block-parameter SSA model. Do not encode function parameters as fake constants, synthetic instructions or undocumented entry-block operands.
 
-Therefore schema 1.3 signature records can be implemented and verified independently, but parameterized function lowering must remain disabled until parameter SSA origins are added and verified.
+Schema 1.3 signatures remain backward-compatible. Schema 1.5 adds the canonical entry-block value origins and CFG edge arguments. Parameterized lowering remains disabled until the schema 1.5 Verifier and test matrix pass CI.
 
 ## 8. Implementation status and remaining tests
 
@@ -140,8 +140,8 @@ Therefore schema 1.3 signature records can be implemented and verified independe
 4. ~~Extend the independent Verifier with signature-table checks.~~
 5. ~~Add CALL type/arity/result validation.~~
 6. ~~Record the final CI result for the CALL result-presence regression cases.~~ CI run 49544495165 passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
-7. Evaluate the canonical block-parameter + edge-argument SSA design in [OIR_SSA_PARAMETERS.md](OIR_SSA_PARAMETERS.md). This is a draft design study; no wire layout or schema minor version is accepted yet.
-8. After the design decision, implement the versioned codec and independent Verifier invariants with positive/negative tests.
-9. Only after codec, Verifier and CI closure, enable parameterized direct-call lowering and multi-function modules.
+7. [x] Accept the canonical block-parameter + edge-argument SSA model and schema 1.5 wire layout; see [OIR_SSA_PARAMETERS.md](OIR_SSA_PARAMETERS.md).
+8. [ ] Complete independent Verifier invariants and positive/negative schema 1.5 tests; close CI across supported platforms.
+9. [ ] Only after codec, Verifier and CI closure, enable parameterized direct-call lowering and multi-function modules.
 
 No step may bypass the independent Verifier. Codegen remains downstream and is not changed as part of this schema work.
