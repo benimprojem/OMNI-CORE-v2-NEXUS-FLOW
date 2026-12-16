@@ -702,8 +702,12 @@ static int validate_runtime_check_obligations(const OirModuleView* m,
     uint32_t i;
     int ok = 0;
 
-    if (!m || !block_function || !dom || !use_count || m->schema_minor < 4u)
+    if (!m || !block_function || !dom || !use_count)
         return runtime_check_failure(failure, 0u, 0u);
+
+    /* Legacy schemas cannot carry CHECK/TRAP provenance; their codec already
+       rejects those opcodes. Keep their pre-runtime-check verification path. */
+    if (m->schema_minor < 4u) return 1;
 
     if (m->runtime_check_obligation_count == 0u) {
         for (i = 0u; i < m->instruction_count; ++i) {
@@ -885,7 +889,8 @@ static int validate_runtime_check_obligations(const OirModuleView* m,
         }
         success_block = success_target.reference_id;
         failure_block = failure_target.reference_id;
-        if (success_block == 0u || success_block > m->block_count ||
+        if (success_block == branch.block_id ||
+            success_block == 0u || success_block > m->block_count ||
             failure_block == 0u || failure_block > m->block_count ||
             block_function[success_block] != block_function[branch.block_id] ||
             block_function[failure_block] != block_function[branch.block_id] ||
@@ -915,7 +920,8 @@ static int validate_runtime_check_obligations(const OirModuleView* m,
             goto done;
         }
         fault_desc = oir_runtime_fault_lookup((uint32_t)trap_fault.immediate);
-        if (!fault_desc || trap_kind.immediate != obligation.check_kind_id ||
+        if (trap_fault.immediate > UINT32_MAX || trap_kind.immediate > UINT32_MAX ||
+            !fault_desc || trap_kind.immediate != obligation.check_kind_id ||
             fault_desc->check_kind_id != obligation.check_kind_id ||
             !oir_runtime_fault_validate_shape((uint32_t)trap_fault.immediate,
                 obligation.check_kind_id, trap.operand_count - 2u) ||
