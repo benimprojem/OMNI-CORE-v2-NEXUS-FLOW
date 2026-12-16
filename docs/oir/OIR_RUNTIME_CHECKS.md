@@ -52,7 +52,7 @@ Later runtime/backend integration
        dispatches the fault through a separately specified ABI
 ```
 
-The current lowerer does not yet emit the checked `char`/`rune` conversions or `str[index]` operation. The Verifier's dedicated runtime-check proof pass is also pending. Therefore, the stages above define the required pipeline, not a claim that every stage is already implemented.
+The current lowerer does not yet emit the checked `char`/`rune` conversions or `str[index]` operation. The independent Verifier implements the schema 1.4 runtime-check proof for the registered scalar target-range guard. Executable string byte-index guards remain rejected until OIR has a length-bearing UTF-8 string representation. Runtime fault dispatch/host ABI is not implemented.
 
 ## 3. What Semantic accepts, rejects and records
 
@@ -201,21 +201,23 @@ Reject:
 
 The codec is a structural decoder. It does not prove that CHECK tests the intended SSA value, that COND_BRANCH has correct edge polarity, or that TRAP is reachable only from the failure edge. Those are Verifier duties. The current codec's obligation checks must not be mistaken for full guard verification.
 
-### Independent Verifier layer — required, implementation pending
+### Independent Verifier layer — implemented for the supported scalar guard
 
 The dedicated pass must reject:
 - unknown required check-kind or fault IDs and unsupported registry major versions;
 - missing, duplicate, detached or incorrectly linked obligations;
 - CHECK with wrong check-kind ID, operand count, operand kinds or resolved types;
 - a checked value or constraint type that differs from the Semantic obligation;
+- a scalar-range CHECK whose constraint type does not exactly match the protected CAST target type;
 - CHECK whose boolean result is not the condition used by the linked COND_BRANCH;
 - reversed success/failure edge polarity;
 - a protected operation reachable through a path that bypasses the successful check;
+- a failure TRAP block with any predecessor other than the linked COND_BRANCH failure edge;
 - a guard that does not dominate the exact protected operation;
 - TRAP with mismatched fault ID, check-kind ID, payload count, payload type or payload SSA identity;
 - an obligation whose check, branch, trap or subject instruction IDs do not resolve to the exact expected instructions.
 
-The pass must reuse the validated CFG, predecessor, reachability, dominator and SSA data produced by earlier Verifier passes. It must not create a second inconsistent CFG/dominance implementation.
+The pass reuses the validated CFG, predecessor, reachability, dominator and SSA data produced by earlier Verifier passes. It does not create a second CFG/dominance implementation. The supported scalar guard also binds the obligation's constraint type to the exact type operand of the protected CAST.
 
 ### Runtime/backend layer — not implemented
 
