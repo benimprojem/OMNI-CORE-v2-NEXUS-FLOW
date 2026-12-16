@@ -33,7 +33,11 @@ int main(void) {
     assert(oir_opcode_lookup_name("trap") != NULL);
     assert(oir_opcode_validate_shape(OIR_OP_CHECK, check_shape, 3u, 1));
     assert(oir_opcode_validate_shape(OIR_OP_CHECK, bounds_check_shape, 3u, 1));
-    assert(!oir_opcode_validate_shape(OIR_OP_CHECK, invalid_check_shape, 3u, 1));
+    /* The opcode layer accepts the generic VALUE/TYPE envelope; the
+       selected check-kind descriptor rejects this reversed scalar shape. */
+    assert(oir_opcode_validate_shape(OIR_OP_CHECK, invalid_check_shape, 3u, 1));
+    assert(!oir_runtime_check_validate_shape(OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE,
+        &invalid_check_shape[1], 2u));
     assert(!oir_opcode_validate_shape(OIR_OP_CHECK, check_shape, 3u, 0));
     assert(oir_opcode_validate_shape(OIR_OP_TRAP, trap_shape, 3u, 0));
     assert(!oir_opcode_validate_shape(OIR_OP_TRAP, trap_shape, 3u, 1));
