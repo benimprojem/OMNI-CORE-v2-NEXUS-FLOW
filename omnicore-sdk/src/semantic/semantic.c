@@ -5316,6 +5316,34 @@ static int semantic_is_shift_value_type(const char* type_name) {
  * the source/target categories are not convertible, -1 for a constant value
  * outside the target range, and -2 when a runtime range check is required.
  */
+
+static void semantic_record_runtime_check(
+    SemanticContext* ctx,
+    ASTNode* node,
+    uint32_t operand_ordinal,
+    const char* source_type,
+    const char* constraint_type,
+    uint16_t kind
+) {
+    uint32_t node_id, source_type_id, constraint_type_id;
+    SemanticResultStatus status;
+    if (!ctx || !ctx->result_enabled ||
+        ctx->result_status != SEMANTIC_RESULT_OK ||
+        !node || !source_type || !constraint_type) return;
+
+    node_id = semantic_node_id(ctx, node);
+    source_type_id = semantic_type_id(ctx, source_type, 0);
+    constraint_type_id = semantic_type_id(ctx, constraint_type, 0);
+    if (!node_id || !source_type_id || !constraint_type_id) {
+        semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+        return;
+    }
+    status = semantic_result_add_runtime_check(
+        &ctx->result, node_id, operand_ordinal,
+        source_type_id, constraint_type_id, kind);
+    semantic_set_result_error(ctx, status);
+}
+
 static void semantic_record_explicit_cast_conversion(
     SemanticContext* ctx,
     ASTNode* cast_node,
@@ -12286,6 +12314,7 @@ static void semantic_check_node(
             const char* target_type;
             const char* index_type;
             int64_t constant_index=0;
+            int index_error_baseline = ctx->error_count;
             if (!access->target || !access->index) {
                 report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH,
                     "Array indexing requires both target and index.");
@@ -12426,6 +12455,14 @@ static void semantic_check_node(
                             ERR_SEMANTIC_TYPE_MISMATCH, message);
                     }
                 }
+            }
+            if (ctx->error_count == index_error_baseline &&
+                semantic_is_string_type_name(target_type) &&
+                !semantic_eval_integer_constant(access->index, &constant_index) &&
+                semantic_is_unsigned_integer_value_type(ctx, index_type)) {
+                semantic_record_runtime_check(
+                    ctx, node, 1u, index_type, target_type,
+                    SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS);
             }
             semantic_record_annotation(ctx, node, NULL,
                 get_expr_type(ctx, node), SEMANTIC_RESULT_VALUE_LVALUE);
@@ -16553,6 +16590,25 @@ static void semantic_check_node(
                     ctx->error_count == cast_error_baseline) {
                     semantic_record_explicit_cast_conversion(
                         ctx, node, source_type, target_name);
+                    if (semantic_is_char_or_rune_type(target_name) &&
+                        semantic_is_integer_scalar_cast_type(source_type)) {
+                        const char* source_scalar = source_type[0] == '!'
+                            ? source_type + 1 : source_type;
+                        const char* target_scalar = target_name[0] == '!'
+                            ? target_name + 1 : target_name;
+                        int safe_scalar_conversion =
+                            (strcmp(source_scalar, "char") == 0) ||
+                            (strcmp(source_scalar, "rune") == 0 &&
+                             strcmp(target_scalar, "rune") == 0);
+                        int64_t known_scalar_value = 0;
+                        if (!safe_scalar_conversion &&
+                            !semantic_eval_char_rune_constant(
+                                cast->value, &known_scalar_value)) {
+                            semantic_record_runtime_check(
+                                ctx, node, 0u, source_type, target_name,
+                                SEMANTIC_RESULT_RUNTIME_CHECK_SCALAR_TARGET_RANGE);
+                        }
+                    }
                 }
             } else {
                 report_error(ctx, node, ERR_SEMANTIC_UNKNOWN_TYPE,

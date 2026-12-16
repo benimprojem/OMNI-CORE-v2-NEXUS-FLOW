@@ -160,3 +160,13 @@ The existing constant checks and static string-index checks remain in place. The
 ## 9. Implemented SemanticResult record model
 
 The record table is an in-memory SemanticResult capability only. It does not change conversion flags, AST node IDs, the SEMANTIC_AST payload, or OIR schema. `source_type_id` identifies the checked operand type; `constraint_type_id` identifies the target constraint type (`char`/`rune` or `str`). Operand ordinals are assigned by the semantic producer and must identify the value being checked. The current API validates structural identity and ordering but does not infer source-language semantics from type names.
+
+
+## 10. Semantic runtime-check emission
+
+Semantic analysis now emits runtime-check records for:
+- non-constant integer-to-char and integer-to-rune casts;
+- non-constant rune-to-char casts;
+- non-constant str[index] byte access with an accepted unsigned index type.
+
+It intentionally emits no scalar guard for char-to-rune, char-to-char, or rune-to-rune. Compile-time-known scalar values and compile-time-known string indexes do not receive runtime records. A record is not a runtime check implementation: the downstream codec, lowering, verifier, and execution behavior remain outstanding.

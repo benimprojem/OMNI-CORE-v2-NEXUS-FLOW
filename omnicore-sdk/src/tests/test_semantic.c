@@ -2529,6 +2529,69 @@ static uint32_t semantic_test_pointer_node_id(
     return id ? id : 1u;
 }
 
+
+static int check_semantic_runtime_check_emission(void) {
+    const char* source =
+        "f:main(index!u32, code!u32, scalar!rune, ch!char) { "
+        "v:text!str = \"abc\"; "
+        "v:item!byte = text[index]; "
+        "v:as_char!char = cast(code, char); "
+        "v:as_rune!rune = cast(code, rune); "
+        "v:from_rune!char = cast(scalar, char); "
+        "v:from_char!rune = cast(ch, rune); "
+        "v:constant!byte = text[0]; "
+        "}";
+    ParserContext* parser = parser_init_source(
+        "semantic-runtime-check-emission.nxf",
+        (const uint8_t*)source, strlen(source));
+    SemanticContext semantic;
+    uint32_t i;
+    uint32_t scalar_checks = 0u, string_checks = 0u;
+    int records_valid = 1;
+    int ok;
+    if (!parser || parser_run(parser) != PARSER_STATUS_OK ||
+        !parser->ast_root) {
+        if (parser) parser_destroy(parser);
+        return 0;
+    }
+    semantic_init(&semantic, "semantic-runtime-check-emission.nxf", NULL);
+    semantic_attach_node_id_resolver(
+        &semantic, semantic_test_pointer_node_id, NULL);
+    semantic_check(&semantic, (ASTNode*)parser->ast_root);
+
+    for (i = 0u; i < semantic.result.runtime_check_count; ++i) {
+        const SemanticResultRuntimeCheck* check =
+            &semantic.result.runtime_checks[i];
+        const SemanticResultType* source_type =
+            &semantic.result.types[check->source_type_id - 1u];
+        const SemanticResultType* constraint_type =
+            &semantic.result.types[check->constraint_type_id - 1u];
+        if (check->kind ==
+                SEMANTIC_RESULT_RUNTIME_CHECK_SCALAR_TARGET_RANGE) {
+            ++scalar_checks;
+            if (strcmp(constraint_type->name, "char") != 0 &&
+                strcmp(constraint_type->name, "rune") != 0) records_valid = 0;
+            if (strcmp(source_type->name, "char") == 0 &&
+                strcmp(constraint_type->name, "rune") == 0) records_valid = 0;
+        } else if (check->kind ==
+                SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS) {
+            ++string_checks;
+            if (strcmp(source_type->name, "u32") != 0 ||
+                strcmp(constraint_type->name, "str") != 0 ||
+                check->operand_ordinal != 1u) records_valid = 0;
+        } else {
+            records_valid = 0;
+        }
+    }
+    ok = records_valid && semantic.error_count == 0 &&
+        semantic.result_status == SEMANTIC_RESULT_OK &&
+        scalar_checks == 3u && string_checks == 1u &&
+        semantic.result.runtime_check_count == 4u;
+    semantic_destroy(&semantic);
+    parser_destroy(parser);
+    return ok;
+}
+
 static int check_newtype_result_base_metadata(void) {
     const char* source =
         "nt:Base = u64; nt:Alias = Base; "
@@ -9012,6 +9075,10 @@ if (!check_call_temporary_borrow_semantics()) {
     }
     if (!check_array_literal_semantics()) {
         fprintf(stderr, "Array literal semantic checks failed.\n");
+        return 1;
+    }
+    if (!check_semantic_runtime_check_emission()) {
+        fprintf(stderr, "Semantic runtime-check emission tests failed.\\n");
         return 1;
     }
     if (!check_newtype_result_base_metadata()) {
