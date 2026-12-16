@@ -80,3 +80,9 @@ These operations are used with the existing `cond.branch`: true selects the prot
 
 This is the accepted logical contract, not yet an assigned opcode-registry wire extension. Numeric opcode IDs and the registry minor version will be committed with the implementation and its codec/verifier fixtures. Existing opcode IDs and meanings remain unchanged. `MAY_TRAP` remains a coarse effect bit and is not redefined by this extension.
 
+## Runtime-check registries (separate from opcode registry)
+
+The first C registry implementation is in `src/oir/oir_runtime_check_registry.h/.c`. Check-kind registry 1.0 and runtime-fault registry 1.0 currently define stable IDs 1 and 2 for scalar target range / invalid scalar value and string byte-index bounds / out-of-bounds index. Descriptors define CHECK operand kinds, checked-value position, explicit or value-derived constraint type, predicate effects, fault mapping and fault-payload source operands.
+
+The registry is a separate CMake target with CTest coverage. It does not change opcode registry 1.2, OIR_MODULE schema 1.3, or the serialized module layout. CHECK/TRAP opcode registration and schema 1.4 codec support remain a later implementation step. The registry CTest is wired but awaits the full project CI result.
+
