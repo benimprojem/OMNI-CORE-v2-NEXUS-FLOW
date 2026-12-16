@@ -1,6 +1,6 @@
 # Semantic Runtime-Check Requirements
 
-**Status:** Design draft. This document records frontend/Semantic requirements only. It does not freeze the OIR schema, define a machine opcode, or authorize Codegen work.
+**Status:** Normative Semantic-side requirements. OIR execution, schema and rejection behavior are specified in [OIR_RUNTIME_CHECKS.md](../oir/OIR_RUNTIME_CHECKS.md). This document remains the source-language/Semantic contract and does not authorize Codegen work.
 
 ## 1. Purpose
 
@@ -104,7 +104,7 @@ This is a semantic data-model proposal. Exact C field widths, flags, allocation 
 
 ## 6. OIR boundary
 
-No OIR opcode, `MAY_TRAP` interpretation, `UNREACHABLE` behavior, or SEMANTIC_AST schema change is authorized by this draft.
+The SemanticResult and SEMANTIC_AST runtime-check records are now implemented. OIR execution and wire behavior are defined in [OIR_RUNTIME_CHECKS.md](../oir/OIR_RUNTIME_CHECKS.md); Semantic records alone still do not prove executable guards.
 
 Before OIR changes:
 
@@ -183,7 +183,7 @@ The next design increment must define a target-neutral mapping from each semanti
 - the requirement that a string bounds check precede its byte load;
 - the requirement that a scalar range check precede the narrowed value's use.
 
-A metadata-only obligation is not sufficient evidence that executable checking occurs. The OIR design must distinguish (a) carrying a required-check obligation for independent verification from (b) emitting executable guard/failure control flow. The Verifier must reject missing, detached, duplicated, or incorrectly ordered obligations/guards. No opcode ID, `MAY_TRAP` meaning, trap ABI, or OIR_MODULE schema extension is frozen by this status note; these contracts must be designed together before implementation.
+A metadata-only obligation is not sufficient evidence that executable checking occurs. The OIR design must distinguish (a) carrying a required-check obligation for independent verification from (b) emitting executable guard/failure control flow. The Verifier must reject missing, detached, duplicated, or incorrectly ordered obligations/guards. The generic OIR execution model and initial stable IDs are now specified in [OIR_RUNTIME_CHECKS.md](../oir/OIR_RUNTIME_CHECKS.md). The independent Verifier proof pass, source lowering and host fault ABI remain incomplete.
 
 The end-to-end SemanticResult writer round-trip is verified by CI run `49760963215` (5/5). The lowering/verifier/runtime portion remains open.
 
@@ -217,11 +217,11 @@ Check-kind registry, fault registry and opcode registry are independent. Their e
 
 The initial CHECK kinds are non-trapping predicates over valid typed operands. Kind-specific effects are declared in the check registry; CHECK is not assumed pure. TRAP dispatch is non-returning. Hosted runtime may terminate the process; embedded runtime may halt using its target integration. Recoverable exceptions and language-level handlers are deferred. The concrete host ABI for fault events remains a separate runtime-interface task.
 
-No opcode numeric IDs, registry byte format, obligation wire layout or OIR_MODULE schema version are assigned in this decision. They will be introduced together with codec round-trip tests and negative independent-Verifier tests.
+The subsequent implementation assigns CHECK=100 and TRAP=101 in opcode registry 1.3 and adds the OIR_MODULE 1.4 obligation envelope. See [OIR_RUNTIME_CHECKS.md](../oir/OIR_RUNTIME_CHECKS.md) for the current wire contract and implementation status.
 
 ## 14. Initial C registry implementation — CI pending
 
-The first C implementation increment now provides separate immutable registries for check kinds and runtime faults:
+The C implementation provides separate immutable registries for check kinds and runtime faults:
 - `omnicore-sdk/src/oir/oir_runtime_check_registry.h/.c`
 - Registry revisions: check-kind 1.0 and fault 1.0.
 - Stable IDs 1 and 2 for scalar target range and string byte-index bounds; stable fault IDs 1 and 2 for their corresponding failures.
@@ -229,5 +229,5 @@ The first C implementation increment now provides separate immutable registries 
 - Unknown IDs and malformed operand/fault shapes are rejected by lookup/validation APIs.
 - CTest fixture: `oir_runtime_check_and_fault_registry_contract`.
 
-The registry is deliberately independent from OIR_MODULE serialization and opcode registration. It does not yet add CHECK/TRAP opcodes, schema 1.4 records, lowering or Verifier enforcement. The CMake target and test are wired; CI must pass before this increment is considered verified.
+The registry remains independent from OIR_MODULE serialization and opcode registration. CHECK/TRAP are registered in opcode registry 1.3, and OIR_MODULE schema 1.4 now carries obligation records. Lowering and Verifier enforcement remain pending. The CMake target and tests are wired; CI must pass before this increment is considered verified.
 
