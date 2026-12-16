@@ -96,6 +96,14 @@ target_include_directories(occ_oir_semantic_ast PUBLIC "${C_SOURCE_DIR}/oir")
 target_link_libraries(occ_oir_semantic_ast PUBLIC occ_oir)
 set_target_properties(occ_oir_semantic_ast PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Independent fixed-width codec for SemanticResult runtime safety checks.
+add_library(occ_oir_semantic_runtime_checks STATIC
+    "${C_SOURCE_DIR}/oir/oir_semantic_runtime_checks.c"
+)
+target_include_directories(occ_oir_semantic_runtime_checks PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_semantic_runtime_checks PUBLIC occ_oir)
+set_target_properties(occ_oir_semantic_runtime_checks PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Host-side validator for the versioned ABI used by independently loaded stages.
 add_library(occ_module_abi STATIC "${C_SOURCE_DIR}/module/occ_module_api.c")
 target_include_directories(occ_module_abi PUBLIC
@@ -1672,6 +1680,20 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME oir_semantic_ast_scope_codec_roundtrip_and_validation
         COMMAND test_oir_semantic_ast)
+
+    add_executable(test_oir_semantic_runtime_checks
+        "${C_SOURCE_DIR}/tests/test_oir_semantic_runtime_checks.c"
+    )
+    target_link_libraries(test_oir_semantic_runtime_checks PRIVATE
+        occ_oir_semantic_runtime_checks
+    )
+    if(MSVC)
+        target_compile_options(test_oir_semantic_runtime_checks PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_semantic_runtime_checks PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_semantic_runtime_check_codec_roundtrip_and_validation
+        COMMAND test_oir_semantic_runtime_checks)
 
     add_executable(test_oir_semantic_ast_refs
         "${C_SOURCE_DIR}/tests/test_oir_semantic_ast_refs.c"
