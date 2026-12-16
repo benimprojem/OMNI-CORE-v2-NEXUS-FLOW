@@ -492,7 +492,7 @@ The table order remains the schema 1.3 order, followed by the fixed-width obliga
 | subject_instruction_id | protected operation |
 | subject_operand_ordinal | exact operand position being checked |
 | checked_value_id | exact SSA value being validated |
-| constraint_type_id | module type defining the constraint, or zero only when the kind descriptor explicitly permits no type constraint |
+| constraint_type_id | module type defining the constraint, or zero when the kind descriptor derives the constraint from a typed subject operand |
 | check_instruction_id | executable CHECK instruction |
 | branch_instruction_id | COND_BRANCH consuming the CHECK result |
 | trap_instruction_id | matching failure-path TRAP instruction |
