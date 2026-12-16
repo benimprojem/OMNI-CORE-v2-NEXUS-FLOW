@@ -73,7 +73,8 @@ OirStatus oir_module_get_instruction(const OirModuleView*,uint32_t,OirModuleInst
 OirStatus oir_module_get_operand(const OirModuleView*,uint32_t,OirModuleOperand*);
 OirStatus oir_module_get_function_signature(const OirModuleView*,uint32_t,OirModuleFunctionSignature*);
 OirStatus oir_module_find_function_signature(const OirModuleView*,uint32_t,OirModuleFunctionSignature*);
-OirStatus oir_module_get_parameter_type_id(const OirModuleView*,uint32_t,uint32_t*);\nOirStatus oir_module_get_runtime_check_obligation(const OirModuleView*,uint32_t,OirModuleRuntimeCheckObligation*);
+OirStatus oir_module_get_parameter_type_id(const OirModuleView*,uint32_t,uint32_t*);
+OirStatus oir_module_get_runtime_check_obligation(const OirModuleView*,uint32_t,OirModuleRuntimeCheckObligation*);
 #ifdef __cplusplus
 }
 #endif
