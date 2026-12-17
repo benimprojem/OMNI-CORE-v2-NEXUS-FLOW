@@ -1,6 +1,6 @@
 # OIR_MODULE — Lowered Intermediate Representation
 
-**Status:** Opcode registry 1.3; OIR_MODULE codec supports schema 1.1–1.6; independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. Schema 1.6 memory/effect codec and Verifier pass are authored; cross-platform CI remains pending. Schema 1.5 canonical block-parameter and edge-argument SSA codec, Verifier contracts and positive/negative tests are complete. CI run `49933804777` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Parameterized lowering remains disabled pending its separate lowering implementation and integration tests.  
+**Status:** Opcode registry 1.3; OIR_MODULE codec supports schema 1.1–1.6; independent OIR-lowering DLL and independent OIR Verifier DLL are implemented. Schema 1.6 memory/effect codec, Verifier checks, recursive CALL-chain fixtures and malformed-input tests are CI-verified. CI run `50045286247` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Schema 1.5 canonical block-parameter and edge-argument SSA codec/Verifier remains CI-verified by run `49933804777`. Parameterized lowering remains disabled pending its separate lowering implementation and integration tests.  
 **Artifact kind:** `OIR_KIND_MODULE` (stable kind ID 5)  
 **Producer:** IR lowering stage  
 **Input:** one validated `OIR_KIND_SEMANTIC_AST` artifact  
