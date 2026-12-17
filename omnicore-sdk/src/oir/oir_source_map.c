@@ -170,10 +170,11 @@ OirStatus oir_source_map_open(const uint8_t* payload, size_t payload_length,
         entity.entity_kind = read_u16(p);
         entity.flags = read_u16(p + 2);
         entity.entity_id = read_u32(p + 4);
-        entity.ast_node_id = read_u32(p + 8);
+        entity.source_id = read_u32(p + 8);
+        entity.ast_node_id = read_u32(p + 12);
         if (entity.entity_kind != OIR_SOURCE_MAP_ENTITY_INSTRUCTION ||
             (entity.flags & ~OIR_SOURCE_MAP_ENTITY_KNOWN_FLAGS) != 0u ||
-            entity.entity_id == 0u || entity.ast_node_id == 0u)
+            entity.entity_id == 0u || entity.source_id == 0u || entity.ast_node_id == 0u)
             return OIR_STATUS_INVALID_SECTION;
         if (i != 0u) {
             const uint8_t* prev = p - OIR_SOURCE_MAP_ENTITY_RECORD_SIZE;
@@ -182,18 +183,9 @@ OirStatus oir_source_map_open(const uint8_t* payload, size_t payload_length,
                  entity.entity_id <= read_u32(prev + 4)))
                 return OIR_STATUS_INVALID_SECTION;
         }
-        {
-            uint32_t k, found = 0u;
-            for (k = 0u; k < span_count; ++k) {
-                const uint8_t* span = payload + view.spans_offset +
-                    (size_t)k * OIR_SOURCE_MAP_SPAN_RECORD_SIZE;
-                if (read_u32(span + 4) == entity.ast_node_id) {
-                    if (found != 0u) return OIR_STATUS_INVALID_SECTION;
-                    found = 1u;
-                }
-            }
-            if (!found) return OIR_STATUS_INVALID_SECTION;
-        }
+        if (!source_index(&view, entity.source_id, NULL) ||
+            !span_index(&view, entity.source_id, entity.ast_node_id, NULL))
+            return OIR_STATUS_INVALID_SECTION;
     }
 
     *out_view = view;
@@ -242,7 +234,8 @@ OirStatus oir_source_map_get_entity(const OirSourceMapView* view,
     out_entity->entity_kind = read_u16(p);
     out_entity->flags = read_u16(p + 2);
     out_entity->entity_id = read_u32(p + 4);
-    out_entity->ast_node_id = read_u32(p + 8);
+    out_entity->source_id = read_u32(p + 8);
+    out_entity->ast_node_id = read_u32(p + 12);
     return OIR_STATUS_OK;
 }
 
@@ -308,7 +301,8 @@ OirStatus oir_source_map_write(uint8_t* output, size_t capacity,
         write_u16(output + offset, entities[i].entity_kind);
         write_u16(output + offset + 2, entities[i].flags);
         write_u32(output + offset + 4, entities[i].entity_id);
-        write_u32(output + offset + 8, entities[i].ast_node_id);
+        write_u32(output + offset + 8, entities[i].source_id);
+        write_u32(output + offset + 12, entities[i].ast_node_id);
         offset += OIR_SOURCE_MAP_ENTITY_RECORD_SIZE;
     }
     status = oir_source_map_open(output, total, &validated);
