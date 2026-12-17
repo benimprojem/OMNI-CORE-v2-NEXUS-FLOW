@@ -193,12 +193,12 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
         module_status = OCC_MODULE_STATUS_INVALID_INVOCATION;
         goto cleanup;
     }
-    /* This scalar lowerer has no complete CAST provenance emission yet. */
-    if (semantic_artifact.has_conversions &&
-        semantic_artifact.conversions.record_count != 0u) {
+    /* Runtime-checked conversions remain fail-closed until CHECK/trap lowering is complete. */
+    if (semantic_artifact.has_runtime_checks &&
+        semantic_artifact.runtime_checks.record_count != 0u) {
         module_status = OCC_MODULE_STATUS_FAILED;
         (void)report_lowering_error(invocation, result, 8407u,
-            "Semantic conversions are not yet supported by this OIR lowering slice.");
+            "Runtime-checked conversions are not yet supported by this OIR lowering slice.");
         goto cleanup;
     }
 
