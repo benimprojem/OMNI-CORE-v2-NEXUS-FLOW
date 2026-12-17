@@ -635,7 +635,7 @@ OirStatus oir_lower_semantic_ast_return(
     const uint8_t *fname=NULL, *declared=NULL, *type_name=NULL;
     uint32_t fname_len=0u, declared_len=0u, decl=0u, body_id=0u;
     uint32_t statement_id=0u;
-    uint32_t type_off=0u, type_len, function_type_id;
+    uint32_t type_off=0u, type_len, function_type_id, module_type_count=0u;
     int hard=0;
     ExprState st;
     OirModuleInput m;
@@ -694,14 +694,58 @@ OirStatus oir_lower_semantic_ast_return(
     if (declared[0]=='!') { hard=1; type_off=1u; --type_len; }
     if (type_len!=ft.name_length || memcmp(declared+type_off,type_name,type_len) ||
         hard!=((ft.flags&OIR_SEMANTIC_TYPE_FLAG_HARD)!=0u)) return OIR_STATUS_INVALID_SECTION;
+    if (!w->semantic_type_to_module_type_ids ||
+        w->semantic_type_map_capacity <= a->types.record_count ||
+        w->type_capacity <= a->types.record_count)
+        return OIR_STATUS_BUFFER_TOO_SMALL;
     memset(w->types,0,(size_t)w->type_capacity*sizeof(w->types[0]));
-    if ((s=oir_type_map_primitive(&ft,type_name,ft.name_length,1u,&w->types[0]))!=OIR_STATUS_OK)
-        return s;
+    memset(w->semantic_type_to_module_type_ids,0,
+        (size_t)w->semantic_type_map_capacity*sizeof(w->semantic_type_to_module_type_ids[0]));
+    for (uint32_t type_index=0u;type_index<a->types.record_count;type_index++) {
+        OirSemanticType semantic_type;
+        const uint8_t* semantic_name=NULL;
+        OirModuleType mapped_type;
+        if (oir_semantic_types_get(&a->types,type_index,&semantic_type,
+                &semantic_name)!=OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+        if (semantic_type.kind!=OIR_SEMANTIC_TYPE_PRIMITIVE) continue;
+        if (semantic_type.type_id==0u ||
+            semantic_type.type_id>=w->semantic_type_map_capacity)
+            return OIR_STATUS_INVALID_SECTION;
+        if (oir_type_map_primitive(&semantic_type,semantic_name,
+                semantic_type.name_length,module_type_count+1u,&mapped_type)!=OIR_STATUS_OK)
+            continue; /* Unsupported, unreferenced primitive types remain unmapped. */
+        if (module_type_count+1u>=w->type_capacity)
+            return OIR_STATUS_BUFFER_TOO_SMALL;
+        w->types[module_type_count]=mapped_type;
+        w->semantic_type_to_module_type_ids[semantic_type.type_id]=module_type_count+1u;
+        if (semantic_type.name_length==4u &&
+            memcmp(semantic_name,"bool",4u)==0)
+            st.bool_type_id=module_type_count+1u;
+        ++module_type_count;
+    }
+    if (fa.resolved_type_id>=w->semantic_type_map_capacity ||
+        w->semantic_type_to_module_type_ids[fa.resolved_type_id]==0u)
+        return OIR_STATUS_INVALID_SECTION;
     memset(&st,0,sizeof(st));
-    st.artifact=a; st.ws=w; st.type_name=type_name; st.type_length=ft.name_length;
+    st.artifact=a; st.ws=w; st.module_type_count=module_type_count;
+    st.function_return_type_id=w->semantic_type_to_module_type_ids[fa.resolved_type_id];
     st.current_block_id=1u;
     st.block_count=1u;
-    if (w->types[0].kind==OIR_MODULE_TYPE_BOOLEAN) st.bool_type_id=1u;
+    {
+        uint32_t bool_type_id=0u;
+        for (uint32_t type_index=0u;type_index<a->types.record_count;type_index++) {
+            OirSemanticType semantic_type;
+            const uint8_t* semantic_name=NULL;
+            if (oir_semantic_types_get(&a->types,type_index,&semantic_type,&semantic_name)!=OIR_STATUS_OK)
+                return OIR_STATUS_INVALID_SECTION;
+            if (semantic_type.kind==OIR_SEMANTIC_TYPE_PRIMITIVE &&
+                semantic_type.name_length==4u &&
+                memcmp(semantic_name,"bool",4u)==0)
+                bool_type_id=w->semantic_type_to_module_type_ids[semantic_type.type_id];
+        }
+        st.bool_type_id=bool_type_id;
+    }
     if ((s=begin_block(&st,1u))!=OIR_STATUS_OK) return s;
 
     /* Straight-line scalar locals are promoted to SSA values; reassignment creates a new version. */
@@ -747,7 +791,7 @@ OirStatus oir_lower_semantic_ast_return(
         return OIR_STATUS_INVALID_SECTION;
     }
 
-    function_type_id = st.bool_type_id == 2u ? 3u : 2u;
+    function_type_id = st.module_type_count + 1u;
     if (w->type_capacity < function_type_id) return OIR_STATUS_BUFFER_TOO_SMALL;
     w->types[function_type_id - 1u].id=function_type_id;
     w->types[function_type_id - 1u].kind=OIR_MODULE_TYPE_FUNCTION;
@@ -766,7 +810,7 @@ OirStatus oir_lower_semantic_ast_return(
     m.schema_minor=OIR_MODULE_SCHEMA_MINOR;
     memset(&function_signature,0,sizeof(function_signature));
     function_signature.function_type_id=function_type_id;
-    function_signature.return_type_id=1u;
+    function_signature.return_type_id=st.function_return_type_id;
     function_signature.calling_convention=OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
     m.function_signatures=&function_signature;
     m.function_signature_count=1u;
