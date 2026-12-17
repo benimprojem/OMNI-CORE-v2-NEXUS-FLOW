@@ -139,7 +139,7 @@ OirStatus oir_ast_artifact_write_frontend_ast_with_source_map(
     if (out_required_capacity) *out_required_capacity = 0u;
     if (out_requirements) memset(out_requirements, 0, sizeof(*out_requirements));
     if (!out_written || !out_required_capacity || !records || !payload_scratch ||
-        !source_map_scratch || !artifact_output || !span_records || source_id == 0u)
+        !source_map_scratch || !artifact_output || !span_records)
         return OIR_STATUS_INVALID_ARGUMENT;
 
     status = oir_ast_frontend_measure(root, index_entries, index_capacity,
