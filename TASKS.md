@@ -20,6 +20,7 @@ Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonrak
 5. [ ] **Dönüşüm/promotion ve source-map doğrulaması:**
    - [x] SOURCE_MAP v1 ve CONVERSION_MAP v1 wire sözleşmeleri tanımlandı: [OIR_SOURCE_MAP_CONVERSION_MAP.md](docs/oir/OIR_SOURCE_MAP_CONVERSION_MAP.md). OIR_MODULE 1.6 payload değişmeden kalır; bağımsız Verifier, OIR_MODULE ile kaynak SEMANTIC_AST artifact'ini birlikte doğrular.
    - [ ] Conversion-map uygulamasında Semantic type tablosu ile OIR type ID eşlemesini doğrula; binary float (`f*`) ve decimal (`d*`) ailelerini ayır. `char`/`rune` dönüşümlerini mevcut runtime-check proof sözleşmesiyle tutarlı temsil et; desteklenmeyen türleri fail-closed bırak.
+   - [ ] OIR schema 1.7 type identity: `FLOAT_BINARY`/`FLOAT_DECIMAL`, `CHAR`/`RUNE` flags, i128/u128/f128/d32/d64/d128 primitive map ve 12-byte record uyumluluğu eklendi; CI pending. Schema 1.6 payload/semantics değiştirilmedi.
    - [x] Frontend SOURCE_MAP üretimi: source-unit byte length ve AST-node span tablosu AST artifact'ine yazılıyor; Semantic stage bölümü doğrulayarak byte-for-byte koruyor.
    - [x] Lowering SOURCE_MAP aktarımı: her OIR instruction için AST origin kaydı ve OIR_MODULE sidecar çıktısı eklendi; CI run `50085620439` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı.
    - [x] SOURCE_MAP v1 bounded C codec (source registry, AST span ve instruction mapping kayıtları), canonical ordering/reference/bounds validation ve pozitif/negatif testleri eklendi.
