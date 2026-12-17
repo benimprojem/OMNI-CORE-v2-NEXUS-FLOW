@@ -200,7 +200,7 @@ The following decisions are normative for the first memory/effect increment. The
 - Append OIR_MODULE_TYPE_POINTER = 9; existing type-kind IDs 1–8 and all old records remain unchanged.
 - A pointer type has zero bit width. Its pointee and address space are supplied by exactly one pointer descriptor.
 - Pointer descriptors are fixed-width 16-byte records: pointer_type_id, pointee_type_id, address_space_id, flags. Descriptor flags are zero-only in 1.6.
-- Pointee types must be supported non-FUNCTION object types. Function pointers, recursive/opaque pointers and inferred host pointers remain unsupported.
+- Pointee types must be supported non-FUNCTION, non-POINTER object types in schema 1.6; pointer-to-pointer, recursive and opaque pointer forms are excluded. Function pointers, recursive/opaque pointers and inferred host pointers remain unsupported.
 - Address-space IDs are global stable IDs; the module table contains only used IDs. Each descriptor is 16 bytes: address_space_id, zero-only flags, canonical capabilities, zero-only reserved.
 - Initial address-space IDs: 1 = PRIVATE (one execution agent can access the storage), 2 = SHARED (multiple execution agents may access the storage). ID zero and all other IDs are invalid until registered. Canonical capabilities are READ|WRITE for both; ATOMIC is additionally permitted for SHARED. The descriptor must exactly match the registry definition.
 - area and zone are Semantic allocation/lifetime concepts. They are not mechanically equated with PRIVATE/SHARED address spaces. Any mapping requires explicit Semantic provenance in a later increment.
