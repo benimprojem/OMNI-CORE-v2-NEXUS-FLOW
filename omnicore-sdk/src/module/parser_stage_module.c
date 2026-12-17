@@ -189,9 +189,11 @@ static uint32_t OCC_MODULE_CALL parser_stage_process(
     char* filename=NULL;
     OirAstPointerIndexEntry* index=NULL;
     OirAstNodeRecord* records=NULL;
-    uint8_t *field_data=NULL,*string_table=NULL,*payload=NULL;
-    size_t index_capacity=1024u, payload_capacity=0u, artifact_required=0u;
+    uint8_t *field_data=NULL,*string_table=NULL,*payload=NULL,*source_map_payload=NULL;
+    OirSourceMapSpan* source_spans=NULL;
+    size_t index_capacity=1024u, payload_capacity=0u, source_map_capacity=0u;
     size_t field_capacity=0u,string_capacity=0u, artifact_written=0u;
+    size_t artifact_required=0u, source_map_written=0u;
     uint32_t node_count=0u, diag_count=0u;
     OirAstFrontendRequirements requirements;
     ASTNode* root;
@@ -334,29 +336,37 @@ static uint32_t OCC_MODULE_CALL parser_stage_process(
     field_capacity=requirements.field_data_length;
     string_capacity=requirements.string_table_length;
     payload_capacity=requirements.payload_size;
-    if(payload_capacity>SIZE_MAX-OIR_HEADER_SIZE-OIR_SECTION_HEADER_SIZE)
+    if(node_count > (SIZE_MAX - OIR_SOURCE_MAP_HEADER_SIZE -
+            OIR_SOURCE_MAP_SOURCE_RECORD_SIZE) / OIR_SOURCE_MAP_SPAN_RECORD_SIZE)
         goto serialization_failure;
-    artifact_required=OIR_HEADER_SIZE+OIR_SECTION_HEADER_SIZE+payload_capacity;
-    result->required_output_capacity=(uint64_t)artifact_required;
-    if(invocation->output_capacity<(uint64_t)artifact_required) {
-        result->output_validity=OIR_VALIDITY_NONE;
-        result->failure_code=0u;
-        module_status=OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER;
-        goto cleanup;
-    }
+    source_map_capacity=OIR_SOURCE_MAP_HEADER_SIZE +
+        OIR_SOURCE_MAP_SOURCE_RECORD_SIZE +
+        (size_t)node_count * OIR_SOURCE_MAP_SPAN_RECORD_SIZE;
 
     records=(OirAstNodeRecord*)calloc(node_count,sizeof(*records));
     field_data=field_capacity?(uint8_t*)malloc(field_capacity):NULL;
     string_table=string_capacity?(uint8_t*)malloc(string_capacity):NULL;
     payload=(uint8_t*)malloc(payload_capacity);
+    source_spans=(OirSourceMapSpan*)calloc(node_count,sizeof(*source_spans));
+    source_map_payload=(uint8_t*)malloc(source_map_capacity);
     if(!records ||
-       (field_capacity&&!field_data) || (string_capacity&&!string_table) || !payload)
+       (field_capacity&&!field_data) || (string_capacity&&!string_table) || !payload ||
+       !source_spans || !source_map_payload)
         goto allocation_failure;
-    status=oir_ast_artifact_write_frontend_ast(root,index,index_capacity,node_count,
+    status=oir_ast_artifact_write_frontend_ast_with_source_map(
+        root,index,index_capacity,node_count,
         records,node_count,field_data,field_capacity,string_table,string_capacity,
-        payload,payload_capacity,invocation->output_buffer,
-        (size_t)invocation->output_capacity,invocation->job_id,
-        &artifact_written,&requirements);
+        payload,payload_capacity,source.source_id,source.source_length,
+        source_spans,node_count,source_map_payload,source_map_capacity,
+        invocation->output_buffer,(size_t)invocation->output_capacity,
+        invocation->job_id,&artifact_written,&artifact_required,&requirements);
+    if(status==OIR_STATUS_BUFFER_TOO_SMALL) {
+        result->required_output_capacity=(uint64_t)artifact_required;
+        result->output_validity=OIR_VALIDITY_NONE;
+        result->failure_code=0u;
+        module_status=OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER;
+        goto cleanup;
+    }
     if(status!=OIR_STATUS_OK) goto serialization_failure;
     /*
      * Report only after output capacity has been confirmed and the artifact
@@ -404,6 +414,8 @@ cleanup:
     if(field_data) free(field_data);
     if(string_table) free(string_table);
     if(payload) free(payload);
+    if(source_spans) free(source_spans);
+    if(source_map_payload) free(source_map_payload);
     occ_diagnostics_destroy(&lexer_diagnostics);
     return module_status;
 }
