@@ -1081,7 +1081,8 @@ OirStatus oir_lower_semantic_ast_return(
                 OirModuleOperand check_kind;
                 const OirRuntimeCheckKindDescriptor* check_descriptor;
                 if(instruction->operand_count==0u ||
-                   oir_module_get_operand(&(OirModuleView){0},0u,&check_kind)==OIR_STATUS_OK)
+                   instruction->first_operand>st.operands ||
+                   instruction->operand_count>st.operands-instruction->first_operand)
                     return OIR_STATUS_INVALID_SECTION;
                 check_kind=w->operands[instruction->first_operand];
                 if(check_kind.kind!=OIR_OPERAND_INTEGER_IMMEDIATE ||
