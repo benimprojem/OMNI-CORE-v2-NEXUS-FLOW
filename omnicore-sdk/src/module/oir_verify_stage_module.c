@@ -100,7 +100,7 @@ static int type_is_bitwise(const OirModuleType* t) {
    This subset is record-local once the type and SSA value tables are valid. */
 static int validate_instruction_type_contract(const OirModuleView* m, const OirModuleInstruction* ins) {
     OirModuleValue result, a, b;
-    OirModuleType rt;
+    OirModuleType rt, at;
     if (!m || !ins) return 0;
     switch (ins->opcode_id) {
         case OIR_OP_CONST_INT:
