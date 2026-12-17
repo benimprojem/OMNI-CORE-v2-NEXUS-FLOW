@@ -12862,9 +12862,11 @@ static void semantic_check_node(
                     report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH, message);
                 } else if (left_type &&
                            semantic_shift_value_width(left_type, &value_width)) {
-                    /* The left operand determines result width. A shift count
-                       greater than or equal to that width has the defined
-                       zero result; it is not a Semantic error. */
+                    /* The left operand determines the result representation.
+                       Preserve its Semantic promotion; the integer shift count
+                       remains independently typed. */
+                    semantic_record_operator_promotion(
+                        ctx,node,left_type,left_type,0u);
                     (void)shift_status;
                     (void)shift_amount;
                 }
