@@ -56,7 +56,7 @@ AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanm
 | OIR Verifier | Bağımsız modül; schema 1.5 doğrulandı | CFG, SSA, dominance, opcode/type, schema 1.3 CALL, schema 1.4 scalar runtime-check proof ve schema 1.5 entry parameter/signature + edge arity/type/availability proof. CI run `49933804777` 5/5 başarılı. String byte-index guard fail-closed. Memory/effect schema 1.6 kararları donduruldu; public C API/codec, bağımsız Verifier pass ve ilk test fixture'ları yazıldı. CALL-chain/recursive testleri ve 5/5 CI bekleniyor. Aggregate ve source-map kapsamı ayrı açık iştir. |
 | OIR lowering | Kısıtlı alt küme | Tek fonksiyon/parametresiz scalar ve belirli straight-line/return-only CFG kapsamı. Parametreli fonksiyon, genel çağrı lowering'i, aggregate ve genel loop lowering'i tamamlanmış değildir. |
 | Codegen | Kısıtlı backend | Mevcut x86-64 NASM profili dışında genel platform/ABI desteği varsayılmaz. |
-| Optimizer | Tasarım kapısı bekliyor; uygulama yok | Varsayılan olarak atlanır. Uygulamadan önce algoritmalar seviyelere göre listelenir, önkoşul/bağımlılık/sıra ve doğrulama etkileri belirlenir; her pass çıktısı Verifier'dan geçer. |
+| Optimizer | Tasarım kapısı bekliyor; uygulama yok | Varsayılan olarak atlanır. `--o1`–`--o4` pass envanteri ve bağımlılık sırası hazırlanacak. ZONE için 64-byte minimum hizalama adayı; hedef ABI/cache-line doğrulaması, false-sharing ve padding etkileriyle değerlendirilecek. 64-byte hizalama L2/L3'e doğrudan yerleşim veya residency garantisi değildir. Her pass çıktısı Verifier'dan geçer. |
 
 ## 3. Semantic dil/veri modeli — ertelenmiş kapsam ve ön koşullar
 
