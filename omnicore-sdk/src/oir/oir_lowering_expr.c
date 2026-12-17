@@ -309,10 +309,10 @@ static OirStatus apply_semantic_conversion(
     mapping->destination_semantic_type_id=conversion.destination_type_id;
     mapping->source_module_type_id=source_module_type_id;
     mapping->destination_module_type_id=destination_module_type_id;
-    mapping->conversion_kind=conversion.conversion_kind;
+    mapping->conversion_kind=conversion.kind;
     mapping->flags=conversion.flags;
 
-    if(conversion.conversion_kind==OIR_SEMANTIC_CONVERSION_IDENTITY) {
+    if(conversion.kind==OIR_SEMANTIC_CONVERSION_IDENTITY) {
         if(source_module_type_id!=destination_module_type_id||
            conversion.source_type_id!=conversion.destination_type_id)
             return OIR_STATUS_INVALID_SECTION;
@@ -323,31 +323,31 @@ static OirStatus apply_semantic_conversion(
            (conversion.flags!=OIR_SEMANTIC_CONVERSION_FLAG_IMPLICIT&&
             conversion.flags!=OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT))
             return OIR_STATUS_INVALID_SECTION;
-        if(conversion.conversion_kind==OIR_SEMANTIC_CONVERSION_WIDENING) {
+        if(conversion.kind==OIR_SEMANTIC_CONVERSION_WIDENING) {
             if(source_type.kind!=destination_type.kind||
                destination_type.bit_width<=source_type.bit_width||
                (source_type.kind==OIR_MODULE_TYPE_INTEGER&&
                 ((source_type.flags^destination_type.flags)&OIR_MODULE_TYPE_FLAG_SIGNED)!=0u))
                 return OIR_STATUS_INVALID_SECTION;
-        } else if(conversion.conversion_kind==OIR_SEMANTIC_CONVERSION_NARROWING) {
+        } else if(conversion.kind==OIR_SEMANTIC_CONVERSION_NARROWING) {
             if(conversion.flags==OIR_SEMANTIC_CONVERSION_FLAG_IMPLICIT||
                source_type.kind!=destination_type.kind||
                destination_type.bit_width>=source_type.bit_width||
                (source_type.kind==OIR_MODULE_TYPE_INTEGER&&
                 ((source_type.flags^destination_type.flags)&OIR_MODULE_TYPE_FLAG_SIGNED)!=0u))
                 return OIR_STATUS_INVALID_SECTION;
-        } else if(conversion.conversion_kind==OIR_SEMANTIC_CONVERSION_SIGNEDNESS) {
+        } else if(conversion.kind==OIR_SEMANTIC_CONVERSION_SIGNEDNESS) {
             if(source_type.kind!=OIR_MODULE_TYPE_INTEGER||
                destination_type.kind!=OIR_MODULE_TYPE_INTEGER||
                source_type.bit_width!=destination_type.bit_width||
                ((source_type.flags^destination_type.flags)&OIR_MODULE_TYPE_FLAG_SIGNED)==0u)
                 return OIR_STATUS_INVALID_SECTION;
-        } else if(conversion.conversion_kind==OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) {
+        } else if(conversion.kind==OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) {
             if(conversion.flags!=OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT||
                (source_type.kind!=OIR_MODULE_TYPE_INTEGER&&source_type.kind!=OIR_MODULE_TYPE_FLOAT)||
                (destination_type.kind!=OIR_MODULE_TYPE_INTEGER&&destination_type.kind!=OIR_MODULE_TYPE_FLOAT))
                 return OIR_STATUS_INVALID_SECTION;
-        } else if(conversion.conversion_kind==OIR_SEMANTIC_CONVERSION_HARD_TYPE) {
+        } else if(conversion.kind==OIR_SEMANTIC_CONVERSION_HARD_TYPE) {
             uint32_t hard_mask=OIR_MODULE_TYPE_FLAG_HARD;
             if(source_type.kind!=destination_type.kind||
                source_type.bit_width!=destination_type.bit_width||
