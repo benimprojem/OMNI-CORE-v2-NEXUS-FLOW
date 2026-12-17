@@ -1,7 +1,7 @@
 # OIR Memory and Effect Contracts — Design Proposal
 
 **Document ID:** OC2-OIR-MEMORY-EFFECTS-001  
-**Status:** OIR_MODULE schema 1.6 decisions frozen; public C records/accessors, bounded codec and independent Verifier pass implemented; initial codec/Verifier fixtures authored; cross-platform CI and CALL-chain test coverage pending  
+**Status:** OIR_MODULE schema 1.6 decisions frozen; public C records/accessors, bounded codec and independent Verifier pass implemented; initial codec/Verifier fixtures authored; recursive CALL-chain fixtures authored; cross-platform CI pending  
 **Scope:** Typed memory accesses, pointer/address-space identity, instruction effects and interprocedural effect summaries  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_OPCODE_REGISTRY.md](OIR_OPCODE_REGISTRY.md), [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md)
 
