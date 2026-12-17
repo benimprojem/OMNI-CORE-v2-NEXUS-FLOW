@@ -13,6 +13,21 @@ The opcode registry also carries coarse static effects. That is insufficient for
 
 This proposal defines the information the next OIR schema increment must carry. It does not authorize the Verifier to infer missing pointer, memory, ownership or call effects from source-language assumptions.
 
+## ZONE alignment note for the future Optimizer
+
+The ZONE memory model has a proposed minimum 64-byte alignment policy. This is a design item for the Optimizer/target-allocation inventory, not an OIR 1.6 memory-access rule and not an implemented guarantee.
+
+A 64-byte boundary is commonly useful as a cache-line alignment candidate on some targets, especially to reduce accidental sharing of adjacent independently updated data. It does **not** select L2 or L3, pin data in either cache, or guarantee residency. Cache hierarchy placement is controlled by the processor's cache-coherence, replacement and address-mapping behavior, not by alignment alone.
+
+Before adoption, the target ABI must state its required/preferred cache-line alignment. Evaluate:
+- whether ZONE allocation bases alone or individual objects/strides also require alignment;
+- false-sharing reduction versus padding and memory-footprint costs;
+- target cache-line size and portability across supported CPUs;
+- allocator guarantees and the exact OIR representation of requested versus guaranteed alignment;
+- benchmark evidence on representative workloads.
+
+Until this contract is specified and tested, keep 64 bytes as a candidate policy; do not silently rewrite existing alignment metadata or claim L2/L3 targeting.
+
 ## 2. Design goals and non-goals
 
 Goals:
