@@ -100,7 +100,7 @@ OirStatus oir_module_open(const uint8_t*p,size_t n,OirModuleView*v){
   for(i=0;i<z[14];i++){
    const uint8_t*x=v->pointer_descriptors+(size_t)i*16u;uint32_t pt=g32(x),pointee=g32(x+4),space=g32(x+8),flags=g32(x+12);
    if(!pt||pt>z[0]||pt<=previous||g16(v->types+(size_t)(pt-1u)*12u+4u)!=OIR_MODULE_TYPE_POINTER||
-      !pointee||pointee>z[0]||g16(v->types+(size_t)(pointee-1u)*12u+4u)==OIR_MODULE_TYPE_FUNCTION||
+      !pointee||pointee>z[0]||(g16(v->types+(size_t)(pointee-1u)*12u+4u)==OIR_MODULE_TYPE_FUNCTION||g16(v->types+(size_t)(pointee-1u)*12u+4u)==OIR_MODULE_TYPE_POINTER)||
       (space!=OIR_MODULE_ADDRESS_SPACE_PRIVATE&&space!=OIR_MODULE_ADDRESS_SPACE_SHARED)||!address_seen[space]||flags){
       free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
    pointer_seen[pt]=1u;previous=pt;
