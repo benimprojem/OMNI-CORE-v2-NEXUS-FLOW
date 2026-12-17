@@ -37,6 +37,7 @@ int main(int argc,char** argv) {
     const OccStageModuleV1* module=NULL;
     OirArtifactView output_view;
     OirSourceMapView source_map_view;
+    OirSourceMapSource source_map_source;
     OirSectionView source_map_section;
     uint32_t section_index;
     int source_map_found=0;
@@ -125,7 +126,8 @@ int main(int argc,char** argv) {
     CHECK(source_map_found);
     CHECK(source_map_view.source_count==1u);
     CHECK(oir_source_map_get_source(&source_map_view,0u,
-        &(OirSourceMapSource){0})==OIR_STATUS_OK);
+        &source_map_source)==OIR_STATUS_OK);
+    CHECK(source_map_source.source_id==0u);
     CHECK(source_map_view.span_count>0u);
     free(output);
     output=NULL;
