@@ -38,6 +38,20 @@ OirStatus oir_semantic_ast_artifact_write_test_fail_at(
     uint32_t fail_at, uint32_t* out_attempts
 );
 
+
+/* Preserve a validated frontend SOURCE_MAP v1 section while adding semantic tables. */
+OirStatus oir_semantic_ast_artifact_write_with_source_map(
+    const uint8_t* ast_payload,
+    size_t ast_payload_length,
+    const uint8_t* source_map_payload,
+    size_t source_map_payload_length,
+    const SemanticResult* semantic_result,
+    uint64_t job_id,
+    uint8_t* output,
+    size_t output_capacity,
+    size_t* out_written
+);
+
 OirStatus oir_semantic_ast_artifact_write(
     const uint8_t* ast_payload,
     size_t ast_payload_length,
