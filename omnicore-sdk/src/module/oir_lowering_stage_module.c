@@ -113,13 +113,15 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     OirSemanticAstArtifactView semantic_artifact;
     OirLoweringWorkspace workspace;
     OirArtifactHeader output_header;
-    OirSectionInput output_sections[2];
+    OirSectionInput output_sections[3];
     OirSourceMapSource* source_records = NULL;
     OirSourceMapSpan* span_records = NULL;
     OirSourceMapEntity* entity_records = NULL;
     uint8_t* source_map_bytes = NULL;
+    uint8_t* conversion_map_bytes = NULL;
     uint32_t* instruction_origins = NULL;
     size_t source_map_capacity = 0u, source_map_written = 0u;
+    size_t conversion_map_capacity = 0u, conversion_map_written = 0u;
     OirModuleView module_view;
     uint32_t *incoming = NULL, *owner_scope = NULL;
     uint8_t *visited = NULL, *module_bytes = NULL;
@@ -380,8 +382,34 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
             "OIR_MODULE artifact size overflow.");
         goto cleanup;
     }
-    artifact_required = OIR_HEADER_SIZE + 2u * OIR_SECTION_HEADER_SIZE +
-        module_written + source_map_written;
+    if (workspace.conversion_map_count != 0u) {
+        if (workspace.conversion_map_count >
+            (SIZE_MAX - OIR_CONVERSION_MAP_HEADER_SIZE) /
+                OIR_CONVERSION_MAP_RECORD_SIZE) {
+            module_status=OCC_MODULE_STATUS_FAILED;
+            (void)report_lowering_error(invocation,result,8408u,
+                "CONVERSION_MAP size exceeds the bounded artifact limit.");
+            goto cleanup;
+        }
+        conversion_map_capacity=OIR_CONVERSION_MAP_HEADER_SIZE+
+            (size_t)workspace.conversion_map_count*OIR_CONVERSION_MAP_RECORD_SIZE;
+        conversion_map_bytes=(uint8_t*)malloc(conversion_map_capacity);
+        if(!conversion_map_bytes) goto allocation_failure;
+        status=oir_conversion_map_write(conversion_map_bytes,conversion_map_capacity,
+            workspace.conversion_map_records,workspace.conversion_map_count,
+            semantic_artifact.has_conversions?
+                semantic_artifact.conversions.record_count:0u,
+            &conversion_map_written);
+        if(status!=OIR_STATUS_OK||conversion_map_written!=conversion_map_capacity) {
+            module_status=OCC_MODULE_STATUS_FAILED;
+            (void)report_lowering_error(invocation,result,8409u,
+                "CONVERSION_MAP encoding failed.");
+            goto cleanup;
+        }
+    }
+    artifact_required = OIR_HEADER_SIZE +
+        (2u + (workspace.conversion_map_count ? 1u : 0u)) * OIR_SECTION_HEADER_SIZE +
+        module_written + source_map_written + conversion_map_written;
     result->required_output_capacity = (uint64_t)artifact_required;
     if (invocation->output_capacity < (uint64_t)artifact_required) {
         module_status = OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER;
@@ -410,10 +438,18 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     output_sections[1].flags = OIR_SECTION_FLAG_REQUIRED;
     output_sections[1].data = source_map_bytes;
     output_sections[1].length = (uint64_t)source_map_written;
+    if(workspace.conversion_map_count) {
+        output_sections[2].type=OIR_SECTION_CONVERSION_MAP;
+        output_sections[2].version=OIR_CONVERSION_MAP_VERSION;
+        output_sections[2].flags=OIR_SECTION_FLAG_REQUIRED;
+        output_sections[2].data=conversion_map_bytes;
+        output_sections[2].length=(uint64_t)conversion_map_written;
+    }
     status = oir_artifact_write(
         invocation->output_buffer,
         (size_t)invocation->output_capacity,
-        &output_header, output_sections, 2u, &artifact_written);
+        &output_header, output_sections,
+        2u + (workspace.conversion_map_count ? 1u : 0u), &artifact_written);
     if (status != OIR_STATUS_OK || artifact_written != artifact_required) {
         result->required_output_capacity = 0u;
         module_status = OCC_MODULE_STATUS_FAILED;
@@ -461,6 +497,7 @@ cleanup:
     free(span_records);
     free(entity_records);
     free(source_map_bytes);
+    free(conversion_map_bytes);
     return module_status;
 }
 
