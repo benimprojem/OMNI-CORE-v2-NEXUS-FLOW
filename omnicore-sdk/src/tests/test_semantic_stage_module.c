@@ -147,6 +147,8 @@ int main(int argc,char** argv) {
     uint8_t *imports_artifact=NULL,*interface_artifact=NULL,*import_ast_artifact=NULL;
     size_t index_cap=256u,field_cap=0u,string_cap=0u,payload_cap=0u,artifact_len=0u;
     size_t source_map_capacity=0u,artifact_capacity=0u,artifact_required=0u;
+    const uint8_t* original_source_map=NULL;
+    size_t original_source_map_length=0u;
     size_t fields_len=0u,strings_len=0u,semantic_cap=16u*1024u*1024u,semantic_len=0u;
     size_t imports_len=0u,interface_len=0u,import_ast_len=0u;
     uint32_t node_count=0u; OirAstFrontendRequirements req;
@@ -195,6 +197,21 @@ int main(int argc,char** argv) {
     CHECK(occ_module_loader_open(&loaded,argv[1],loader_error,sizeof(loader_error))==OCC_MODULE_LOADER_OK);
     CHECK(loaded.module->descriptor.stage_id==OCC_STAGE_SEMANTIC);
     CHECK(loaded.module->descriptor.output_artifact_kind==OIR_KIND_SEMANTIC_AST);
+    {
+        OirArtifactView ast_envelope;
+        uint32_t section_index;
+        CHECK(oir_artifact_open(ast_artifact,artifact_len,&ast_envelope)==OIR_STATUS_OK);
+        for(section_index=0u;section_index<ast_envelope.section_count;section_index++) {
+            OirSectionView section;
+            CHECK(oir_artifact_get_section(&ast_envelope,section_index,&section)==OIR_STATUS_OK);
+            if(section.type==OIR_SECTION_SOURCE_MAP) {
+                CHECK(original_source_map==NULL);
+                original_source_map=section.data;
+                original_source_map_length=(size_t)section.length;
+            }
+        }
+        CHECK(original_source_map!=NULL&&original_source_map_length!=0u);
+    }
     input.bytes=ast_artifact; input.length=artifact_len; input.flags=0u; input.reserved=0u;
     /* The semantic DLL must reject AST artifacts not produced by Parser. */
     ast_artifact[20] ^= 0x01u;
@@ -235,6 +252,8 @@ int main(int argc,char** argv) {
         CHECK(view.has_source_map==1u);
         CHECK(view.source_map.source_count==1u);
         CHECK(view.source_map.span_count>0u);
+        CHECK(view.source_map.length==original_source_map_length);
+        CHECK(memcmp(view.source_map.bytes,original_source_map,original_source_map_length)==0);
         CHECK(view.scopes.record_count>=2u);
         CHECK(view.symbols.record_count>=3u);
         {
