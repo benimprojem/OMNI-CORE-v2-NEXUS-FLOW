@@ -85,6 +85,103 @@ int main(void) {
     input.function_signatures = signatures; input.function_signature_count = 1u;
     input.parameter_type_ids = parameter_type_ids; input.parameter_type_count = 1u;
 
+    /* Schema 1.6 round-trips typed pointers, address spaces, memory access
+       contracts and conservative per-function effect summaries. */
+    {
+        OirModuleInput v16 = input;
+        OirModuleView v16_view;
+        OirModuleType types16[9];
+        OirModuleBlock block16 = { 1u, 1u, 0u, 4u };
+        OirModuleValue values16[] = {
+            { 1u, 1u, 2u, 0u },
+            { 2u, 9u, 1u, 0u }
+        };
+        OirModuleInstruction instructions16[] = {
+            { 1u, 1u, OIR_OP_CONST_INT, 0u, 2u, 0u, 1u },
+            { 2u, 1u, OIR_OP_LOAD, 0u, 1u, 1u, 1u },
+            { 3u, 1u, OIR_OP_STORE, 0u, 0u, 2u, 2u },
+            { 4u, 1u, OIR_OP_RETURN, 0u, 0u, 4u, 1u }
+        };
+        OirModuleOperand operands16[] = {
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
+            { OIR_OPERAND_VALUE, 2u, 0u },
+            { OIR_OPERAND_VALUE, 2u, 0u },
+            { OIR_OPERAND_VALUE, 1u, 0u },
+            { OIR_OPERAND_VALUE, 1u, 0u }
+        };
+        OirModuleAddressSpace address_spaces16[] = {
+            { OIR_MODULE_ADDRESS_SPACE_SHARED, 0u,
+              OIR_MODULE_ADDRESS_CAP_READ | OIR_MODULE_ADDRESS_CAP_WRITE |
+              OIR_MODULE_ADDRESS_CAP_ATOMIC, 0u }
+        };
+        OirModulePointerDescriptor pointers16[] = { { 9u, 1u, 2u, 0u } };
+        OirModuleMemoryAccess accesses16[] = {
+            { 2u, 1u, 4u, 0u, OIR_MODULE_ATOMIC_ORDER_NONE, 0u },
+            { 3u, 1u, 4u, 0u, OIR_MODULE_ATOMIC_ORDER_NONE, 0u }
+        };
+        OirModuleFunctionEffect effects16[] = {
+            { 1u, OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY |
+                  OIR_MODULE_FUNCTION_EFFECT_WRITES_MEMORY |
+                  OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP, 0u }
+        };
+        OirModuleAddressSpace decoded_space;
+        OirModulePointerDescriptor decoded_pointer;
+        OirModuleMemoryAccess decoded_access;
+        OirModuleFunctionEffect decoded_effect;
+        size_t expected16, written16 = 0u;
+        memcpy(types16, types, sizeof(types));
+        types16[8] = (OirModuleType){ 9u, OIR_MODULE_TYPE_POINTER, 0u, 0u };
+        v16.schema_minor = 6u;
+        v16.types = types16; v16.type_count = 9u;
+        v16.blocks = &block16;
+        v16.values = values16; v16.value_count = 2u;
+        v16.instructions = instructions16; v16.instruction_count = 4u;
+        v16.operands = operands16; v16.operand_count = 5u;
+        v16.address_spaces = address_spaces16; v16.address_space_count = 1u;
+        v16.pointer_descriptors = pointers16; v16.pointer_descriptor_count = 1u;
+        v16.memory_accesses = accesses16; v16.memory_access_count = 2u;
+        v16.function_effects = effects16; v16.function_effect_count = 1u;
+        expected16 = 84u + 9u*12u + 20u + 16u + 2u*16u +
+            4u*24u + 5u*16u + sizeof(name) + 24u + 4u +
+            16u + 16u + 2u*24u + 12u;
+        assert(oir_module_write(payload, sizeof(payload), &v16, &written16) == OIR_STATUS_OK);
+        assert(written16 == expected16);
+        assert(oir_module_open(payload, written16, &v16_view) == OIR_STATUS_OK);
+        assert(v16_view.schema_minor == 6u && v16_view.address_space_count == 1u &&
+            v16_view.pointer_descriptor_count == 1u && v16_view.memory_access_count == 2u &&
+            v16_view.function_effect_count == 1u);
+        assert(oir_module_get_address_space(&v16_view, 0u, &decoded_space) == OIR_STATUS_OK);
+        assert(decoded_space.id == OIR_MODULE_ADDRESS_SPACE_SHARED &&
+            decoded_space.capabilities == address_spaces16[0].capabilities);
+        assert(oir_module_get_pointer_descriptor(&v16_view, 0u, &decoded_pointer) == OIR_STATUS_OK);
+        assert(decoded_pointer.pointer_type_id == 9u && decoded_pointer.pointee_type_id == 1u);
+        assert(oir_module_get_memory_access(&v16_view, 1u, &decoded_access) == OIR_STATUS_OK);
+        assert(decoded_access.instruction_id == 3u && decoded_access.access_type_id == 1u);
+        assert(oir_module_get_function_effect(&v16_view, 0u, &decoded_effect) == OIR_STATUS_OK);
+        assert(decoded_effect.function_id == 1u &&
+            decoded_effect.effect_flags == effects16[0].effect_flags);
+        pointers16[0].flags = 1u;
+        assert(oir_module_write(payload, sizeof(payload), &v16, &written16) ==
+            OIR_STATUS_INVALID_SECTION);
+        pointers16[0].flags = 0u;
+        accesses16[0].atomic_order = OIR_MODULE_ATOMIC_ORDER_RELEASE;
+        accesses16[0].flags = OIR_MODULE_MEMORY_ACCESS_ATOMIC;
+        accesses16[0].sync_scope_id = OIR_MODULE_SYNC_SCOPE_PROCESS;
+        assert(oir_module_write(payload, sizeof(payload), &v16, &written16) ==
+            OIR_STATUS_INVALID_SECTION);
+        accesses16[0].atomic_order = OIR_MODULE_ATOMIC_ORDER_NONE;
+        accesses16[0].flags = 0u;
+        accesses16[0].sync_scope_id = 0u;
+        effects16[0].effect_flags |= 0x80000000u;
+        assert(oir_module_write(payload, sizeof(payload), &v16, &written16) ==
+            OIR_STATUS_INVALID_SECTION);
+        effects16[0].effect_flags &= ~0x80000000u;
+        v16.function_effect_count = 0u;
+        v16.function_effects = NULL;
+        assert(oir_module_write(payload, sizeof(payload), &v16, &written16) ==
+            OIR_STATUS_INVALID_SECTION);
+    }
+
     /* Schema 1.5 round-trips canonical block-parameter SSA records while
        retaining the preceding schema 1.4 layout as an unchanged prefix. */
     {
