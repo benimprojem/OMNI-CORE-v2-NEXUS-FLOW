@@ -44,6 +44,7 @@ static uint32_t test_resolve_node_id(void* user_context, const ASTNode* node) {
 
 static int test_lowering_stage_module(
     const OccLoadedStageModule* loaded,
+    const OccLoadedStageModule* verifier_loaded,
     const uint8_t* semantic_bytes,
     size_t semantic_length,
     uint32_t expected_type_count,
@@ -53,7 +54,8 @@ static int test_lowering_stage_module(
     OccModuleArtifactInputV1 input;
     OccDiagnosticCollector diagnostics;
     uint8_t* output = NULL;
-    size_t output_length = 0u;
+    uint8_t* verified_output = NULL;
+    size_t output_length = 0u, verified_output_length = 0u;
     OirArtifactView envelope;
     OirSectionView payload = {0};
     OirModuleView module;
@@ -64,7 +66,7 @@ static int test_lowering_stage_module(
     int found_payload = 0, found_source_map = 0, found_conversion_map = 0;
     int ok = 0;
 
-    if (!loaded || !semantic_bytes || semantic_length == 0u) return 0;
+    if (!loaded || !verifier_loaded || !semantic_bytes || semantic_length == 0u) return 0;
     memset(&input, 0, sizeof(input));
     input.bytes = semantic_bytes;
     input.length = (uint64_t)semantic_length;
@@ -167,9 +169,30 @@ static int test_lowering_stage_module(
             }
         }
     }
+    {
+        OccModuleArtifactInputV1 verify_inputs[2];
+        OirArtifactView verified_envelope;
+        memset(verify_inputs,0,sizeof(verify_inputs));
+        verify_inputs[0].bytes=output;
+        verify_inputs[0].length=(uint64_t)output_length;
+        verify_inputs[1].bytes=semantic_bytes;
+        verify_inputs[1].length=(uint64_t)semantic_length;
+        if (occ_module_loader_invoke(verifier_loaded,verify_inputs,2u,1u,
+                &diagnostics,64u,16u*1024u*1024u,
+                &verified_output,&verified_output_length)!=OCC_MODULE_LOADER_OK ||
+            !verified_output || occ_diagnostics_count(&diagnostics)!=0u ||
+            oir_artifact_open(verified_output,verified_output_length,
+                &verified_envelope)!=OIR_STATUS_OK ||
+            verified_envelope.header.artifact_kind!=OIR_KIND_MODULE ||
+            verified_envelope.header.producer_stage_id!=OCC_STAGE_OIR_VERIFY ||
+            verified_envelope.header.validity!=OIR_VALIDITY_VALID ||
+            verified_envelope.header.job_id!=1u)
+            goto cleanup;
+    }
     ok = 1;
 
 cleanup:
+    free(verified_output);
     free(output);
     occ_diagnostics_destroy(&diagnostics);
     return ok;
@@ -486,7 +509,8 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                 goto cleanup;
         }
     }
-    if (!test_lowering_stage_module(stage_module, semantic_artifact, semantic_length,
+    if (!test_lowering_stage_module(&stage_module,&verifier_module,
+            semantic_artifact, semantic_length,
             module.type_count, module.block_count,
             artifact.has_conversions ? artifact.conversions.record_count : 0u)) {
         fprintf(stderr, "if fixture: direct lowerer passed but stage DLL invocation failed\\n");
@@ -503,12 +527,20 @@ cleanup:
 
 int main(int argc, char** argv) {
     OccLoadedStageModule stage_module;
+    OccLoadedStageModule verifier_module;
     char loader_error[512];
     memset(&stage_module, 0, sizeof(stage_module));
-    if (argc != 2) return 2;
+    memset(&verifier_module, 0, sizeof(verifier_module));
+    if (argc != 3) return 2;
     if (occ_module_loader_open(&stage_module, argv[1], loader_error,
             sizeof(loader_error)) != OCC_MODULE_LOADER_OK) {
         fprintf(stderr, "Could not load OIR lowering stage: %s\\n", loader_error);
+        return 1;
+    }
+    if (occ_module_loader_open(&verifier_module,argv[2],loader_error,
+            sizeof(loader_error))!=OCC_MODULE_LOADER_OK) {
+        fprintf(stderr,"Could not load OIR verifier stage: %s\\n",loader_error);
+        occ_module_loader_close(&stage_module);
         return 1;
     }
     uint8_t fields[256], ast_payload[1024], types_payload[128], annotations_payload[64];
@@ -658,6 +690,7 @@ int main(int argc, char** argv) {
         assert(test_real_frontend_to_module(&stage_module, bit_shift_right_source, sizeof(bit_shift_right_source)-1u, 9));
     }
     assert(test_lowering_stage_rejects_bad_input(&stage_module));
+    occ_module_loader_close(&verifier_module);
     occ_module_loader_close(&stage_module);
     return 0;
 }
