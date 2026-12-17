@@ -5636,61 +5636,62 @@ static void semantic_record_representation_conversion(
     const char* source_type,
     const char* destination_type
 ) {
-    uint32_t node_id, source_type_id, destination_type_id;
-    uint64_t source_bits = 0u, destination_bits = 0u;
-    int source_unsigned = 1, destination_unsigned = 1;
-    int source_is_representation, destination_is_representation;
-    int source_is_float, destination_is_float;
-    char source_family = 0, destination_family = 0;
-    uint16_t conversion_kind;
+    uint32_t node_id,source_type_id,destination_type_id;
+    const SemanticResultType* source_record;
+    const SemanticResultType* destination_record;
+    uint64_t source_bits=0u,destination_bits=0u;
+    int source_unsigned=0,destination_unsigned=0;
+    uint16_t conversion_kind=SEMANTIC_RESULT_CONVERSION_HARD_TYPE;
     SemanticResultStatus status;
-    if (!ctx || !ctx->result_enabled ||
-        ctx->result_status != SEMANTIC_RESULT_OK ||
-        !declaration_node || !source_type || !destination_type) return;
-
-    node_id = semantic_node_id(ctx, declaration_node);
-    source_type_id = semantic_type_id(ctx, source_type, 0);
-    destination_type_id = destination_slot && destination_slot->type_id
-        ? destination_slot->type_id
-        : semantic_type_id(ctx, destination_type, 1);
-    if (!node_id || !source_type_id || !destination_type_id) {
-        semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
+    if(!ctx||!ctx->result_enabled||ctx->result_status!=SEMANTIC_RESULT_OK||
+       !declaration_node||!source_type||!destination_type) return;
+    node_id=semantic_node_id(ctx,declaration_node);
+    source_type_id=semantic_type_id(ctx,source_type,0);
+    destination_type_id=destination_slot&&destination_slot->type_id ?
+        destination_slot->type_id : semantic_type_id(ctx,destination_type,1);
+    if(!node_id||!source_type_id||!destination_type_id) {
+        semantic_set_result_error(ctx,SEMANTIC_RESULT_INVALID_DATA);
         return;
     }
-
-    source_is_representation =
-        semantic_representation_bit_width(source_type, &source_bits);
-    source_is_float =
-        semantic_float_family_width(source_type, &source_family, &source_bits);
-    if (!source_is_representation && !source_is_float &&
-        !semantic_integer_type_width(
-            source_type, &source_bits, &source_unsigned)) return;
-    destination_is_representation =
-        semantic_representation_bit_width(destination_type, &destination_bits);
-    destination_is_float =
-        semantic_float_family_width(
-            destination_type, &destination_family, &destination_bits);
-    if (!destination_is_representation && !destination_is_float &&
-        !semantic_integer_type_width(
-            destination_type, &destination_bits, &destination_unsigned)) return;
-    if (source_is_float || destination_is_float) {
-        if (!source_is_float || !destination_is_float ||
-            source_family != destination_family) return;
+    if(source_type_id==destination_type_id) return;
+    if(source_type_id>ctx->result.type_count||
+       destination_type_id>ctx->result.type_count) {
+        semantic_set_result_error(ctx,SEMANTIC_RESULT_INVALID_DATA);
+        return;
     }
-
-    if (source_bits < destination_bits)
-        conversion_kind = SEMANTIC_RESULT_CONVERSION_WIDENING;
-    else if (source_bits > destination_bits)
-        conversion_kind = SEMANTIC_RESULT_CONVERSION_NARROWING;
-    else if (source_unsigned != destination_unsigned)
-        conversion_kind = SEMANTIC_RESULT_CONVERSION_SIGNEDNESS;
-    else
-        conversion_kind = SEMANTIC_RESULT_CONVERSION_EXPLICIT_CAST;
-
-    status = semantic_result_add_conversion(
-        &ctx->result, node_id, 0u, source_type_id, destination_type_id,
-        conversion_kind, SEMANTIC_RESULT_CONVERSION_FLAG_EXPLICIT);
-    semantic_set_result_error(ctx, status);
+    source_record=&ctx->result.types[source_type_id-1u];
+    destination_record=&ctx->result.types[destination_type_id-1u];
+    if(!(source_record->kind==destination_record->kind&&
+        (source_record->flags&(uint16_t)~SEMANTIC_RESULT_TYPE_FLAG_HARD)==
+            (destination_record->flags&(uint16_t)~SEMANTIC_RESULT_TYPE_FLAG_HARD)&&
+        source_record->referenced_symbol_id==destination_record->referenced_symbol_id&&
+        source_record->base_type_id==destination_record->base_type_id&&
+        source_record->name&&destination_record->name&&
+        strcmp(source_record->name,destination_record->name)==0)) {
+        if(semantic_integer_type_width(source_record->name,&source_bits,&source_unsigned)&&
+           semantic_integer_type_width(destination_record->name,&destination_bits,&destination_unsigned)) {
+            if(source_unsigned!=destination_unsigned)
+                conversion_kind=SEMANTIC_RESULT_CONVERSION_SIGNEDNESS;
+            else if(source_bits<destination_bits)
+                conversion_kind=SEMANTIC_RESULT_CONVERSION_WIDENING;
+            else if(source_bits>destination_bits)
+                conversion_kind=SEMANTIC_RESULT_CONVERSION_NARROWING;
+            else return;
+        } else {
+            char source_family=0,destination_family=0;
+            if(semantic_float_family_width(source_record->name,&source_family,&source_bits)&&
+               semantic_float_family_width(destination_record->name,&destination_family,&destination_bits)&&
+               source_family==destination_family&&source_bits!=destination_bits) {
+                conversion_kind=source_bits>destination_bits ?
+                    SEMANTIC_RESULT_CONVERSION_NARROWING :
+                    SEMANTIC_RESULT_CONVERSION_WIDENING;
+            } else return;
+        }
+    }
+    status=semantic_result_add_conversion(&ctx->result,node_id,0u,
+        source_type_id,destination_type_id,conversion_kind,
+        SEMANTIC_RESULT_CONVERSION_FLAG_IMPLICIT);
+    semantic_set_result_error(ctx,status);
 }
 static int is_type_defined(SemanticContext* ctx, const char* type_name) {
     if (!type_name) return 1; // Infer type or void
@@ -12290,6 +12291,11 @@ static void semantic_check_node(
                             report_issue(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH, buf,
                                 NULL, "İlgili veri tipini kontrol edin.", 0, 0);
                         }
+                    } else if (!named_function_initializer && declared_slot &&
+                        decl->is_hard_typed && init_type &&
+                        semantic_type_id(ctx,init_type,0)!=declared_slot->type_id) {
+                        semantic_record_representation_conversion(
+                            ctx,node,declared_slot,init_type,decl->type_name);
                     }
                 } else if (declared_slot && init_type && *init_type) {
                     char* inferred_name = semantic_duplicate(ctx, init_type);
@@ -13061,6 +13067,11 @@ static void semantic_check_node(
                                 id->name, slot->type_name);
                             report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH, message);
                         }
+                    } else if (!named_function_assignment && right_type &&
+                        destination_declaration && destination_declaration->is_hard_typed &&
+                        semantic_type_id(ctx,right_type,0)!=slot->type_id) {
+                        semantic_record_representation_conversion(
+                            ctx,node,slot,right_type,slot->type_name);
                     }
                 }
             } else if (assign->left->type == AST_INDEX_ACCESS) {
