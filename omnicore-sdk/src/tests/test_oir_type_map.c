@@ -26,10 +26,35 @@ int main(void) {
     assert(type.kind == OIR_MODULE_TYPE_INTEGER && type.bit_width == 32u);
     assert(type.flags == 0u);
 
+    assert(map_name("i128",0u,23u,&type)==OIR_STATUS_OK);
+    assert(type.kind==OIR_MODULE_TYPE_INTEGER&&type.bit_width==128u&&
+        type.flags==OIR_MODULE_TYPE_FLAG_SIGNED);
+    assert(map_name("u128",0u,24u,&type)==OIR_STATUS_OK);
+    assert(type.kind==OIR_MODULE_TYPE_INTEGER&&type.bit_width==128u&&type.flags==0u);
+
     assert(map_name("f64", OIR_SEMANTIC_TYPE_FLAG_HARD |
         OIR_SEMANTIC_TYPE_FLAG_CONST, 3u, &type) == OIR_STATUS_OK);
     assert(type.kind == OIR_MODULE_TYPE_FLOAT && type.bit_width == 64u);
-    assert(type.flags == (OIR_MODULE_TYPE_FLAG_HARD | OIR_MODULE_TYPE_FLAG_CONST));
+    assert(type.flags == (OIR_MODULE_TYPE_FLAG_FLOAT_BINARY |
+        OIR_MODULE_TYPE_FLAG_HARD | OIR_MODULE_TYPE_FLAG_CONST));
+    assert(map_name("f128",0u,25u,&type)==OIR_STATUS_OK);
+    assert(type.kind==OIR_MODULE_TYPE_FLOAT&&type.bit_width==128u&&
+        type.flags==OIR_MODULE_TYPE_FLAG_FLOAT_BINARY);
+    assert(map_name("d32",0u,26u,&type)==OIR_STATUS_OK);
+    assert(type.kind==OIR_MODULE_TYPE_FLOAT&&type.bit_width==32u&&
+        type.flags==OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL);
+    assert(map_name("d64",0u,27u,&type)==OIR_STATUS_OK);
+    assert(type.kind==OIR_MODULE_TYPE_FLOAT&&type.bit_width==64u&&
+        type.flags==OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL);
+    assert(map_name("d128",0u,28u,&type)==OIR_STATUS_OK);
+    assert(type.kind==OIR_MODULE_TYPE_FLOAT&&type.bit_width==128u&&
+        type.flags==OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL);
+    assert(map_name("char",0u,29u,&type)==OIR_STATUS_OK);
+    assert(type.kind==OIR_MODULE_TYPE_INTEGER&&type.bit_width==8u&&
+        type.flags==OIR_MODULE_TYPE_FLAG_CHAR);
+    assert(map_name("rune",0u,30u,&type)==OIR_STATUS_OK);
+    assert(type.kind==OIR_MODULE_TYPE_INTEGER&&type.bit_width==32u&&
+        type.flags==OIR_MODULE_TYPE_FLAG_RUNE);
 
     assert(map_name("bool", 0u, 4u, &type) == OIR_STATUS_OK);
     assert(type.kind == OIR_MODULE_TYPE_BOOLEAN && type.bit_width == 1u);
@@ -64,7 +89,6 @@ int main(void) {
     assert(type.flags == OIR_MODULE_TYPE_FLAG_CONST);
 
     assert(map_name("str", 0u, 17u, &type) == OIR_STATUS_INVALID_SECTION);
-    assert(map_name("char", 0u, 18u, &type) == OIR_STATUS_INVALID_SECTION);
     assert(map_name("void", 0u, 19u, &type) == OIR_STATUS_INVALID_SECTION);
     assert(map_name("any", 0u, 20u, &type) == OIR_STATUS_INVALID_SECTION);
     assert(map_name("9bit", 0u, 21u, &type) == OIR_STATUS_INVALID_SECTION);
