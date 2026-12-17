@@ -213,7 +213,15 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     string_capacity = ast_table.string_table_length;
     if (string_capacity == 0u) string_capacity = 1u;
 
-    workspace.type_capacity = 3u;
+    if (semantic_artifact.types.record_count >= OIR_MODULE_TABLE_COUNT_MAX) {
+        (void)report_lowering_error(invocation,result,8406u,
+            "Semantic type table exceeds the bounded OIR lowering limit.");
+        goto cleanup;
+    }
+    workspace.type_capacity = semantic_artifact.types.record_count + 1u;
+    workspace.semantic_type_map_capacity = semantic_artifact.types.record_count + 1u;
+    workspace.conversion_map_capacity = semantic_artifact.has_conversions ?
+        semantic_artifact.conversions.record_count : 0u;
     workspace.function_capacity = 1u;
     workspace.block_capacity = (uint32_t)node_count;
     workspace.value_capacity = (uint32_t)values_capacity;
@@ -224,6 +232,11 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     workspace.local_capacity = (uint32_t)node_count;
 
     workspace.types = (OirModuleType*)calloc(workspace.type_capacity, sizeof(*workspace.types));
+    workspace.semantic_type_to_module_type_ids = (uint32_t*)calloc(
+        workspace.semantic_type_map_capacity,sizeof(*workspace.semantic_type_to_module_type_ids));
+    workspace.conversion_map_records = workspace.conversion_map_capacity ?
+        (OirConversionMapRecord*)calloc(workspace.conversion_map_capacity,
+            sizeof(*workspace.conversion_map_records)) : NULL;
     workspace.functions = (OirModuleFunction*)calloc(workspace.function_capacity, sizeof(*workspace.functions));
     workspace.blocks = (OirModuleBlock*)calloc(workspace.block_capacity, sizeof(*workspace.blocks));
     workspace.values = (OirModuleValue*)calloc(workspace.value_capacity, sizeof(*workspace.values));
@@ -232,11 +245,15 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     workspace.operands = (OirModuleOperand*)calloc(workspace.operand_capacity, sizeof(*workspace.operands));
     workspace.strings = (uint8_t*)malloc(string_capacity);
     workspace.locals = (OirLoweringLocal*)calloc(workspace.local_capacity, sizeof(*workspace.locals));
-    if (!workspace.types || !workspace.functions || !workspace.blocks ||
+    if (!workspace.types || !workspace.semantic_type_to_module_type_ids ||
+        (workspace.conversion_map_capacity && !workspace.conversion_map_records) ||
+        !workspace.functions || !workspace.blocks ||
         !workspace.values || !workspace.instructions || !workspace.instruction_ast_node_ids || !workspace.operands ||
         !workspace.strings || !workspace.locals) goto allocation_failure;
 
     if (!add_array_bytes(&module_capacity, workspace.type_capacity, 12u) ||
+        !add_array_bytes(&module_capacity, 1u, 24u) ||
+        !add_array_bytes(&module_capacity, 1u, 12u) ||
         !add_array_bytes(&module_capacity, workspace.function_capacity, 20u) ||
         !add_array_bytes(&module_capacity, workspace.block_capacity, 16u) ||
         !add_array_bytes(&module_capacity, workspace.value_capacity, 16u) ||
@@ -429,6 +446,8 @@ cleanup:
     free(graph_stack);
     free(owner_scope);
     free(workspace.types);
+    free(workspace.semantic_type_to_module_type_ids);
+    free(workspace.conversion_map_records);
     free(workspace.functions);
     free(workspace.blocks);
     free(workspace.values);
