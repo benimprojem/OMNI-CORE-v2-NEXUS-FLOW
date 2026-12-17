@@ -3,6 +3,7 @@
 
 #include "oir_semantic_ast_artifact.h"
 #include "oir_module.h"
+#include "oir_conversion_map.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,6 +37,12 @@ typedef struct OirLoweringWorkspace {
     /* Optional per-instruction AST origin IDs, indexed by instruction_id - 1. */
     uint32_t* instruction_ast_node_ids;
     uint32_t instruction_origin_capacity;
+    /* Semantic type ID (1-based) -> OIR module type ID; zero means unsupported. */
+    uint32_t* semantic_type_to_module_type_ids;
+    uint32_t semantic_type_map_capacity;
+    OirConversionMapRecord* conversion_map_records;
+    uint32_t conversion_map_capacity;
+    uint32_t conversion_map_count;
     OirModuleOperand* operands;
     uint32_t operand_capacity;
     uint8_t* strings;
