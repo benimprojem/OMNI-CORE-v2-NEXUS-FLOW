@@ -35,7 +35,7 @@ int main(void) {
     OirModuleInput input;
     OirModuleView view;
     OirModuleInstruction decoded;
-    uint8_t payload[512], legacy_payload[512];
+    uint8_t payload[1024], legacy_payload[512];
     size_t written = 0, legacy_written = 0;
 
     /* Bitwise opcode IDs are stable wire identifiers with explicit shapes. */
