@@ -2,6 +2,8 @@
 #include "oir_lowering.h"
 #include "oir_semantic_ast_artifact.h"
 #include "oir_ast_node_table.h"
+#include "oir_source_map.h"
+#include "oir_conversion_map.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -34,6 +36,47 @@ static int add_array_bytes(size_t* total, size_t count, size_t element_size) {
     if (count * element_size > SIZE_MAX - *total) return 0;
     *total += count * element_size;
     return 1;
+}
+
+static uint32_t read_u32_le(const uint8_t* p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+        ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static OirStatus ast_node_source_id(
+    const OirAstNodeTableView* ast, uint32_t node_id, uint32_t* out_source_id
+) {
+    OirAstTlvField field;
+    OirStatus status;
+    if (!ast || !out_source_id || node_id == 0u || node_id > ast->node_count)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    status = oir_ast_node_table_get_field(ast, node_id - 1u, 0xFFF4u, &field);
+    if (status != OIR_STATUS_OK || field.value_type != OIR_AST_VALUE_U32 ||
+        field.value_length != 4u) return OIR_STATUS_INVALID_SECTION;
+    *out_source_id = read_u32_le(field.value);
+    return OIR_STATUS_OK;
+}
+
+static int source_map_has_span(
+    const OirSourceMapView* view, uint32_t source_id, uint32_t node_id
+) {
+    uint32_t lo = 0u, hi = view->span_count;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2u;
+        OirSourceMapSpan span;
+        if (oir_source_map_get_span(view, mid, &span) != OIR_STATUS_OK) return 0;
+        if (span.source_id < source_id ||
+            (span.source_id == source_id && span.ast_node_id < node_id))
+            lo = mid + 1u;
+        else
+            hi = mid;
+    }
+    if (lo >= view->span_count) return 0;
+    {
+        OirSourceMapSpan span;
+        return oir_source_map_get_span(view, lo, &span) == OIR_STATUS_OK &&
+            span.source_id == source_id && span.ast_node_id == node_id;
+    }
 }
 
 static int report_lowering_error(
@@ -70,7 +113,13 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     OirSemanticAstArtifactView semantic_artifact;
     OirLoweringWorkspace workspace;
     OirArtifactHeader output_header;
-    OirSectionInput output_section;
+    OirSectionInput output_sections[2];
+    OirSourceMapSource* source_records = NULL;
+    OirSourceMapSpan* span_records = NULL;
+    OirSourceMapEntity* entity_records = NULL;
+    uint8_t* source_map_bytes = NULL;
+    uint32_t* instruction_origins = NULL;
+    size_t source_map_capacity = 0u, source_map_written = 0u;
     OirModuleView module_view;
     uint32_t *incoming = NULL, *owner_scope = NULL;
     uint8_t *visited = NULL, *module_bytes = NULL;
@@ -140,8 +189,16 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
         visited, node_count,
         graph_stack, node_count,
         owner_scope, node_count + 1u);
-    if (status != OIR_STATUS_OK) {
+    if (status != OIR_STATUS_OK || !semantic_artifact.has_source_map) {
         module_status = OCC_MODULE_STATUS_INVALID_INVOCATION;
+        goto cleanup;
+    }
+    /* This scalar lowerer has no complete CAST provenance emission yet. */
+    if (semantic_artifact.has_conversions &&
+        semantic_artifact.conversions.record_count != 0u) {
+        module_status = OCC_MODULE_STATUS_FAILED;
+        (void)report_lowering_error(invocation, result, 8407u,
+            "Semantic conversions are not yet supported by this OIR lowering slice.");
         goto cleanup;
     }
 
@@ -161,6 +218,7 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     workspace.block_capacity = (uint32_t)node_count;
     workspace.value_capacity = (uint32_t)values_capacity;
     workspace.instruction_capacity = (uint32_t)instruction_capacity;
+    workspace.instruction_origin_capacity = (uint32_t)instruction_capacity;
     workspace.operand_capacity = (uint32_t)operand_capacity;
     workspace.string_capacity = (uint32_t)string_capacity;
     workspace.local_capacity = (uint32_t)node_count;
@@ -170,11 +228,12 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     workspace.blocks = (OirModuleBlock*)calloc(workspace.block_capacity, sizeof(*workspace.blocks));
     workspace.values = (OirModuleValue*)calloc(workspace.value_capacity, sizeof(*workspace.values));
     workspace.instructions = (OirModuleInstruction*)calloc(workspace.instruction_capacity, sizeof(*workspace.instructions));
+    workspace.instruction_ast_node_ids = (uint32_t*)calloc(workspace.instruction_origin_capacity, sizeof(*workspace.instruction_ast_node_ids));
     workspace.operands = (OirModuleOperand*)calloc(workspace.operand_capacity, sizeof(*workspace.operands));
     workspace.strings = (uint8_t*)malloc(string_capacity);
     workspace.locals = (OirLoweringLocal*)calloc(workspace.local_capacity, sizeof(*workspace.locals));
     if (!workspace.types || !workspace.functions || !workspace.blocks ||
-        !workspace.values || !workspace.instructions || !workspace.operands ||
+        !workspace.values || !workspace.instructions || !workspace.instruction_ast_node_ids || !workspace.operands ||
         !workspace.strings || !workspace.locals) goto allocation_failure;
 
     if (!add_array_bytes(&module_capacity, workspace.type_capacity, 12u) ||
@@ -217,13 +276,95 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
         goto cleanup;
     }
 
-    if (module_written > SIZE_MAX - OIR_HEADER_SIZE - OIR_SECTION_HEADER_SIZE) {
+    if (module_view.instruction_count == 0u ||
+        module_view.instruction_count > workspace.instruction_origin_capacity ||
+        semantic_artifact.source_map.source_count == 0u) {
+        module_status = OCC_MODULE_STATUS_FAILED;
+        (void)report_lowering_error(invocation, result, 8408u,
+            "The lowerer could not establish complete instruction source provenance.");
+        goto cleanup;
+    }
+    if (semantic_artifact.source_map.source_count >
+            SIZE_MAX / sizeof(*source_records) ||
+        semantic_artifact.source_map.span_count >
+            SIZE_MAX / sizeof(*span_records) ||
+        module_view.instruction_count > SIZE_MAX / sizeof(*entity_records) ||
+        OIR_SOURCE_MAP_HEADER_SIZE >
+            SIZE_MAX - (size_t)semantic_artifact.source_map.source_count * OIR_SOURCE_MAP_SOURCE_RECORD_SIZE ||
+        (size_t)semantic_artifact.source_map.span_count >
+            (SIZE_MAX - OIR_SOURCE_MAP_HEADER_SIZE -
+             (size_t)semantic_artifact.source_map.source_count * OIR_SOURCE_MAP_SOURCE_RECORD_SIZE) /
+                OIR_SOURCE_MAP_SPAN_RECORD_SIZE) {
+        module_status = OCC_MODULE_STATUS_FAILED;
+        (void)report_lowering_error(invocation, result, 8405u,
+            "SOURCE_MAP workspace size overflow.");
+        goto cleanup;
+    }
+    source_map_capacity = OIR_SOURCE_MAP_HEADER_SIZE +
+        (size_t)semantic_artifact.source_map.source_count * OIR_SOURCE_MAP_SOURCE_RECORD_SIZE +
+        (size_t)semantic_artifact.source_map.span_count * OIR_SOURCE_MAP_SPAN_RECORD_SIZE;
+    if ((size_t)module_view.instruction_count >
+        (SIZE_MAX - source_map_capacity) / OIR_SOURCE_MAP_ENTITY_RECORD_SIZE) {
+        module_status = OCC_MODULE_STATUS_FAILED;
+        (void)report_lowering_error(invocation, result, 8405u,
+            "SOURCE_MAP entity table size overflow.");
+        goto cleanup;
+    }
+    source_map_capacity +=
+        (size_t)module_view.instruction_count * OIR_SOURCE_MAP_ENTITY_RECORD_SIZE;
+    source_records = (OirSourceMapSource*)calloc(
+        semantic_artifact.source_map.source_count, sizeof(*source_records));
+    span_records = semantic_artifact.source_map.span_count
+        ? (OirSourceMapSpan*)calloc(semantic_artifact.source_map.span_count, sizeof(*span_records))
+        : NULL;
+    entity_records = (OirSourceMapEntity*)calloc(
+        module_view.instruction_count, sizeof(*entity_records));
+    source_map_bytes = (uint8_t*)malloc(source_map_capacity);
+    if (!source_records || (semantic_artifact.source_map.span_count && !span_records) ||
+        !entity_records || !source_map_bytes) goto allocation_failure;
+
+    {
+        uint32_t i;
+        for (i = 0u; i < semantic_artifact.source_map.source_count; ++i) {
+            if (oir_source_map_get_source(&semantic_artifact.source_map, i,
+                    &source_records[i]) != OIR_STATUS_OK) goto invalid_provenance;
+        }
+        for (i = 0u; i < semantic_artifact.source_map.span_count; ++i) {
+            if (oir_source_map_get_span(&semantic_artifact.source_map, i,
+                    &span_records[i]) != OIR_STATUS_OK) goto invalid_provenance;
+        }
+        for (i = 0u; i < module_view.instruction_count; ++i) {
+            uint32_t node_id = workspace.instruction_ast_node_ids[i];
+            uint32_t source_id = 0u;
+            if (node_id == 0u ||
+                ast_node_source_id(&semantic_artifact.ast, node_id, &source_id) != OIR_STATUS_OK ||
+                !source_map_has_span(&semantic_artifact.source_map, source_id, node_id)) {
+                goto invalid_provenance;
+            }
+            entity_records[i].entity_kind = OIR_SOURCE_MAP_ENTITY_INSTRUCTION;
+            entity_records[i].flags = 0u;
+            entity_records[i].entity_id = i + 1u;
+            entity_records[i].source_id = source_id;
+            entity_records[i].ast_node_id = node_id;
+        }
+    }
+    status = oir_source_map_write(source_map_bytes, source_map_capacity,
+        source_records, semantic_artifact.source_map.source_count,
+        span_records, semantic_artifact.source_map.span_count,
+        entity_records, module_view.instruction_count, &source_map_written);
+    if (status != OIR_STATUS_OK) goto invalid_provenance;
+
+    if (module_written > SIZE_MAX - OIR_HEADER_SIZE -
+            2u * OIR_SECTION_HEADER_SIZE ||
+        source_map_written > SIZE_MAX - OIR_HEADER_SIZE -
+            2u * OIR_SECTION_HEADER_SIZE - module_written) {
         module_status = OCC_MODULE_STATUS_FAILED;
         (void)report_lowering_error(invocation, result, 8405u,
             "OIR_MODULE artifact size overflow.");
         goto cleanup;
     }
-    artifact_required = OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE + module_written;
+    artifact_required = OIR_HEADER_SIZE + 2u * OIR_SECTION_HEADER_SIZE +
+        module_written + source_map_written;
     result->required_output_capacity = (uint64_t)artifact_required;
     if (invocation->output_capacity < (uint64_t)artifact_required) {
         module_status = OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER;
@@ -241,16 +382,21 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     output_header.validity = OIR_VALIDITY_VALID;
     output_header.job_id = invocation->job_id;
 
-    memset(&output_section, 0, sizeof(output_section));
-    output_section.type = OIR_SECTION_PAYLOAD;
-    output_section.version = 1u;
-    output_section.flags = OIR_SECTION_FLAG_REQUIRED;
-    output_section.data = module_bytes;
-    output_section.length = (uint64_t)module_written;
+    memset(output_sections, 0, sizeof(output_sections));
+    output_sections[0].type = OIR_SECTION_PAYLOAD;
+    output_sections[0].version = 1u;
+    output_sections[0].flags = OIR_SECTION_FLAG_REQUIRED;
+    output_sections[0].data = module_bytes;
+    output_sections[0].length = (uint64_t)module_written;
+    output_sections[1].type = OIR_SECTION_SOURCE_MAP;
+    output_sections[1].version = OIR_SOURCE_MAP_VERSION;
+    output_sections[1].flags = OIR_SECTION_FLAG_REQUIRED;
+    output_sections[1].data = source_map_bytes;
+    output_sections[1].length = (uint64_t)source_map_written;
     status = oir_artifact_write(
         invocation->output_buffer,
         (size_t)invocation->output_capacity,
-        &output_header, &output_section, 1u, &artifact_written);
+        &output_header, output_sections, 2u, &artifact_written);
     if (status != OIR_STATUS_OK || artifact_written != artifact_required) {
         result->required_output_capacity = 0u;
         module_status = OCC_MODULE_STATUS_FAILED;
@@ -264,6 +410,12 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     result->output_validity = OIR_VALIDITY_VALID;
     result->failure_code = 0u;
     module_status = OCC_MODULE_STATUS_OK;
+    goto cleanup;
+
+invalid_provenance:
+    module_status = OCC_MODULE_STATUS_FAILED;
+    (void)report_lowering_error(invocation, result, 8408u,
+        "SOURCE_MAP does not cover every lowered instruction with a valid AST origin.");
     goto cleanup;
 
 allocation_failure:
@@ -281,10 +433,15 @@ cleanup:
     free(workspace.blocks);
     free(workspace.values);
     free(workspace.instructions);
+    free(workspace.instruction_ast_node_ids);
     free(workspace.operands);
     free(workspace.strings);
     free(workspace.locals);
     free(module_bytes);
+    free(source_records);
+    free(span_records);
+    free(entity_records);
+    free(source_map_bytes);
     return module_status;
 }
 
