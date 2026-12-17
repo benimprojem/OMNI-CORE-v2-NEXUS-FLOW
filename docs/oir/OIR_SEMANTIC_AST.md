@@ -169,7 +169,7 @@ A conversion record is keyed by node ID and operand ordinal and includes:
 - conversion_kind (identity, widening, narrowing, signedness, explicit cast, hard-type enforcement, or future registered kind);
 - flags describing whether the conversion is implicit or explicit.
 
-This table is initially optional. The existing C semantic checker currently performs only limited string-equality compatibility checks (ignoring a leading hard-type marker); it does not yet implement a complete numeric promotion lattice. Therefore the first schema/codec must support conversion records without claiming that NEXSUS Flow promotion rules are already implemented. Promotion semantics will be specified and tested as a separate compiler-language task before emitting non-identity conversion records.
+The table remains optional for source operations that require no conversion. The current Semantic implementation emits records for supported integer/operator promotions, explicit casts and hard-representation conversions; the durable result and artifact writer preserve these records in canonical `(node_id, operand_ordinal)` order. SEM-004 tests cover the implemented integer width/signedness promotion rules, same-family `f*`/`d*` widening, rejection of mixed numeric families, and explicit cast/range behavior. This is not a claim that every source-language conversion is represented in OIR_MODULE: the independent OIR Verifier currently receives OIR_MODULE alone, while the Semantic conversion table is in the upstream SEMANTIC_AST artifact. The missing instruction/provenance link and target-type family details must be specified before claiming end-to-end conversion proof.
 
 ## 10. Diagnostics and validity
 
