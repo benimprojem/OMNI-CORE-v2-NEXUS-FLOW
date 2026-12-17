@@ -222,8 +222,21 @@ static int test_hard_type_semantic_conversion_records(void) {
         }
         if(!artifact_view.has_conversions ||
            artifact_view.conversions.record_count!=11u) {
+            uint32_t ci;
             fprintf(stderr,"hard-type artifact conversions: has=%u count=%u expected=11\\n",
-                artifact_view.has_conversions,artifact_view.conversions.record_count); goto done;
+                artifact_view.has_conversions,artifact_view.conversions.record_count);
+            for(ci=0u;ci<artifact_view.conversions.record_count;ci++) {
+                OirSemanticConversion cv;
+                OirSemanticType src,dst;
+                const uint8_t *src_name=NULL,*dst_name=NULL;
+                if(oir_semantic_conversions_get(&artifact_view.conversions,ci,&cv)==OIR_STATUS_OK &&
+                   oir_semantic_types_get(&artifact_view.types,cv.source_type_id-1u,&src,&src_name)==OIR_STATUS_OK &&
+                   oir_semantic_types_get(&artifact_view.types,cv.destination_type_id-1u,&dst,&dst_name)==OIR_STATUS_OK)
+                    fprintf(stderr," conversion[%u] node=%u operand=%u %.*s -> %.*s kind=%u flags=%u\\n",
+                        ci,cv.node_id,cv.operand_ordinal,(int)src.name_length,(const char*)src_name,
+                        (int)dst.name_length,(const char*)dst_name,cv.kind,cv.flags);
+            }
+            goto done;
         }
     }
     {
