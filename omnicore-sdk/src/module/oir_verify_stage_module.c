@@ -87,15 +87,21 @@ static int get_block_operand(const OirModuleView* m, const OirModuleInstruction*
 static int type_is_numeric(const OirModuleType* t) {
     if (!t) return 0;
     if (t->kind == OIR_MODULE_TYPE_INTEGER)
-        return t->bit_width == 8u || t->bit_width == 16u ||
-            t->bit_width == 32u || t->bit_width == 64u;
+        return (t->flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+            OIR_MODULE_TYPE_FLAG_RUNE)) == 0u &&
+            (t->bit_width == 8u || t->bit_width == 16u ||
+             t->bit_width == 32u || t->bit_width == 64u ||
+             t->bit_width == 128u);
     if (t->kind == OIR_MODULE_TYPE_FLOAT)
-        return t->bit_width == 32u || t->bit_width == 64u;
+        return t->bit_width == 32u || t->bit_width == 64u ||
+            t->bit_width == 128u;
     return 0;
 }
 static int type_is_bitwise(const OirModuleType* t) {
     if (!t) return 0;
-    return t->kind == OIR_MODULE_TYPE_INTEGER ||
+    return (t->kind == OIR_MODULE_TYPE_INTEGER &&
+            (t->flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+                OIR_MODULE_TYPE_FLAG_RUNE)) == 0u) ||
         t->kind == OIR_MODULE_TYPE_BIT ||
         t->kind == OIR_MODULE_TYPE_BYTE ||
         t->kind == OIR_MODULE_TYPE_BIT_VECTOR ||
@@ -108,8 +114,20 @@ static int validate_instruction_type_contract(const OirModuleView* m, const OirM
     OirModuleType rt, at;
     if (!m || !ins) return 0;
     switch (ins->opcode_id) {
-        case OIR_OP_CONST_INT:
-            return ins->result_value_id != 0u && get_value(m, ins->result_value_id, &result) && get_type(m, result.type_id, &rt) && rt.kind == OIR_MODULE_TYPE_INTEGER;
+        case OIR_OP_CONST_INT: {
+            OirModuleOperand immediate;
+            if (!ins->result_value_id || !get_value(m, ins->result_value_id, &result) ||
+                !get_type(m, result.type_id, &rt) || rt.kind != OIR_MODULE_TYPE_INTEGER ||
+                ins->operand_count != 1u || !get_operand(m, ins, 0u, &immediate) ||
+                immediate.kind != OIR_OPERAND_INTEGER_IMMEDIATE)
+                return 0;
+            if ((rt.flags & OIR_MODULE_TYPE_FLAG_CHAR) != 0u)
+                return immediate.immediate <= 255u;
+            if ((rt.flags & OIR_MODULE_TYPE_FLAG_RUNE) != 0u)
+                return immediate.immediate <= 0x10FFFFu &&
+                    !(immediate.immediate >= 0xD800u && immediate.immediate <= 0xDFFFu);
+            return 1;
+        }
         case OIR_OP_CONST_FLOAT:
             return ins->result_value_id != 0u && get_value(m, ins->result_value_id, &result) && get_type(m, result.type_id, &rt) && rt.kind == OIR_MODULE_TYPE_FLOAT;
         case OIR_OP_CONST_BOOL: {
@@ -250,11 +268,37 @@ static uint32_t validate_type_records(const OirModuleView* m,
         OirModuleType t;
         int valid = oir_module_get_type(m, i, &t) == OIR_STATUS_OK;
         if (valid) {
-            if (t.kind == OIR_MODULE_TYPE_INTEGER)
+            if (t.kind == OIR_MODULE_TYPE_INTEGER) {
+                uint32_t scalar_flags = t.flags & OIR_MODULE_TYPE_FLAG_SCHEMA_17;
                 valid = t.bit_width == 8u || t.bit_width == 16u ||
-                    t.bit_width == 32u || t.bit_width == 64u;
-            else if (t.kind == OIR_MODULE_TYPE_FLOAT)
-                valid = t.bit_width == 32u || t.bit_width == 64u;
+                    t.bit_width == 32u || t.bit_width == 64u ||
+                    (m->schema_minor >= 7u && t.bit_width == 128u);
+                if (m->schema_minor < 7u && scalar_flags != 0u) valid = 0;
+                if ((scalar_flags & (OIR_MODULE_TYPE_FLAG_FLOAT_BINARY |
+                        OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL)) != 0u ||
+                    (scalar_flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+                        OIR_MODULE_TYPE_FLAG_RUNE)) ==
+                        (OIR_MODULE_TYPE_FLAG_CHAR | OIR_MODULE_TYPE_FLAG_RUNE) ||
+                    ((scalar_flags & OIR_MODULE_TYPE_FLAG_CHAR) != 0u &&
+                        (t.bit_width != 8u ||
+                         (t.flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u)) ||
+                    ((scalar_flags & OIR_MODULE_TYPE_FLAG_RUNE) != 0u &&
+                        (t.bit_width != 32u ||
+                         (t.flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u)))
+                    valid = 0;
+            } else if (t.kind == OIR_MODULE_TYPE_FLOAT) {
+                uint32_t family_flags = t.flags & (OIR_MODULE_TYPE_FLAG_FLOAT_BINARY |
+                    OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL);
+                valid = t.bit_width == 32u || t.bit_width == 64u ||
+                    (m->schema_minor >= 7u && t.bit_width == 128u);
+                if (m->schema_minor >= 7u &&
+                    (family_flags == 0u ||
+                     family_flags == (OIR_MODULE_TYPE_FLAG_FLOAT_BINARY |
+                        OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL)))
+                    valid = 0;
+                if ((t.flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+                    OIR_MODULE_TYPE_FLAG_RUNE)) != 0u) valid = 0;
+            }
             else if (t.kind == OIR_MODULE_TYPE_BOOLEAN ||
                      t.kind == OIR_MODULE_TYPE_BIT)
                 valid = t.bit_width == 1u;
