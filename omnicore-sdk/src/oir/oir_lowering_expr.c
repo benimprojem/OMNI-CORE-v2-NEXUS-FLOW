@@ -282,8 +282,9 @@ static OirStatus apply_semantic_conversion(
     destination_module_type_id=
         st->ws->semantic_type_to_module_type_ids[conversion.destination_type_id];
     if(!source_module_type_id||!destination_module_type_id||
-       st->ws->values[source_value_id-1u].type_id!=source_module_type_id||
-       oir_module_get_type(st->ws->types,0u,&source_type)==OIR_STATUS_INVALID_ARGUMENT)
+       source_module_type_id>st->module_type_count||
+       destination_module_type_id>st->module_type_count||
+       st->ws->values[source_value_id-1u].type_id!=source_module_type_id)
         return OIR_STATUS_INVALID_SECTION;
     source_type=st->ws->types[source_module_type_id-1u];
     destination_type=st->ws->types[destination_module_type_id-1u];
