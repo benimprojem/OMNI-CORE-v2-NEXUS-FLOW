@@ -49,6 +49,7 @@ OirStatus oir_semantic_ast_artifact_open(
     int annotations_seen = 0;
     int relations_seen = 0;
     int runtime_checks_seen = 0;
+    int source_map_seen = 0;
     OirStatus status;
 
     if (!out_view) return OIR_STATUS_INVALID_ARGUMENT;
@@ -165,6 +166,19 @@ OirStatus oir_semantic_ast_artifact_open(
                 status = oir_semantic_runtime_checks_open(
                     section.data, (size_t)section.length,
                     &result.runtime_checks);
+                if (status != OIR_STATUS_OK) return status;
+                break;
+
+            case OIR_SECTION_SOURCE_MAP:
+                if (source_map_seen || section.version != OIR_SOURCE_MAP_VERSION ||
+                    (section.flags & OIR_SECTION_FLAG_REQUIRED) == 0u ||
+                    section.length > (uint64_t)SIZE_MAX) {
+                    return OIR_STATUS_INVALID_SECTION;
+                }
+                source_map_seen = 1;
+                result.has_source_map = 1u;
+                status = oir_source_map_open(section.data,
+                    (size_t)section.length, &result.source_map);
                 if (status != OIR_STATUS_OK) return status;
                 break;
 
