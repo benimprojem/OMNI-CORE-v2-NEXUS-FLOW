@@ -176,12 +176,17 @@ static OirStatus finish_block(ExprState* st, uint32_t block_id) {
     return block->instruction_count ? OIR_STATUS_OK : OIR_STATUS_INVALID_SECTION;
 }
 static OirStatus alloc_inst(ExprState* st, uint32_t operands,
-    uint32_t* id, uint32_t* first) {
+    uint32_t ast_node_id, uint32_t* id, uint32_t* first) {
     if (st->instructions >= st->ws->instruction_capacity ||
         st->operands > st->ws->operand_capacity ||
         operands > st->ws->operand_capacity - st->operands)
         return OIR_STATUS_BUFFER_TOO_SMALL;
     *id = ++st->instructions;
+    if (st->ws->instruction_ast_node_ids) {
+        if (st->ws->instruction_origin_capacity < *id || ast_node_id == 0u)
+            return OIR_STATUS_BUFFER_TOO_SMALL;
+        st->ws->instruction_ast_node_ids[*id - 1u] = ast_node_id;
+    }
     *first = st->operands;
     st->operands += operands;
     return OIR_STATUS_OK;
@@ -322,7 +327,7 @@ static OirStatus lower_literal(ExprState* st, const OirAstNodeRecord* n, uint32_
     }
 
     if (st->values >= st->ws->value_capacity) return OIR_STATUS_BUFFER_TOO_SMALL;
-    if ((s = alloc_inst(st, 1u, &iid, &first)) != OIR_STATUS_OK) return s;
+    if ((s = alloc_inst(st, 1u, n->node_id, &iid, &first)) != OIR_STATUS_OK) return s;
     vid = ++st->values;
     memset(&st->ws->instructions[iid-1u], 0, sizeof(st->ws->instructions[0]));
     st->ws->instructions[iid-1u].id = iid;
@@ -410,7 +415,7 @@ static OirStatus lower_binary(ExprState* st, const OirAstNodeRecord* n,
     if ((s = lower_expr(st, lid, &lv, depth+1u)) != OIR_STATUS_OK ||
         (s = lower_expr(st, rid, &rv, depth+1u)) != OIR_STATUS_OK) return s;
     if (st->values >= st->ws->value_capacity) return OIR_STATUS_BUFFER_TOO_SMALL;
-    if ((s = alloc_inst(st, 2u, &iid, &first)) != OIR_STATUS_OK) return s;
+    if ((s = alloc_inst(st, 2u, n->node_id, &iid, &first)) != OIR_STATUS_OK) return s;
     vid = ++st->values;
     memset(&st->ws->instructions[iid-1u], 0, sizeof(st->ws->instructions[0]));
     st->ws->instructions[iid-1u].id = iid;
@@ -473,7 +478,7 @@ static OirStatus lower_return_current_block(ExprState* st, uint32_t branch_node_
     if (value_id == 0u || value_id > st->values ||
         st->ws->values[value_id - 1u].type_id != 1u)
         return OIR_STATUS_INVALID_SECTION;
-    if ((status = alloc_inst(st, 1u, &ret_iid, &ret_first)) != OIR_STATUS_OK)
+    if ((status = alloc_inst(st, 1u, ret_id, &ret_iid, &ret_first)) != OIR_STATUS_OK)
         return status;
     memset(&st->ws->instructions[ret_iid - 1u], 0, sizeof(st->ws->instructions[0]));
     st->ws->instructions[ret_iid - 1u].id = ret_iid;
@@ -517,7 +522,7 @@ static OirStatus lower_if_tree(ExprState* st, uint32_t if_node_id) {
         st->ws->values[condition_value - 1u].type_id != st->bool_type_id)
         return OIR_STATUS_INVALID_SECTION;
 
-    if ((status = alloc_inst(st, 3u, &iid, &first)) != OIR_STATUS_OK)
+    if ((status = alloc_inst(st, 3u, if_node_id, &iid, &first)) != OIR_STATUS_OK)
         return status;
     memset(&st->ws->instructions[iid - 1u], 0, sizeof(st->ws->instructions[0]));
     st->ws->instructions[iid - 1u].id = iid;
