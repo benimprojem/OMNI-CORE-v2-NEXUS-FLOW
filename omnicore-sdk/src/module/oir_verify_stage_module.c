@@ -150,11 +150,24 @@ static int validate_instruction_type_contract(const OirModuleView* m, const OirM
         }
         case OIR_OP_CMP_EQ: case OIR_OP_CMP_NE: case OIR_OP_CMP_LT:
         case OIR_OP_CMP_LE: case OIR_OP_CMP_GT: case OIR_OP_CMP_GE:
-            return ins->result_value_id != 0u && get_value(m, ins->result_value_id, &result) && get_type(m, result.type_id, &rt) && rt.kind == OIR_MODULE_TYPE_BOOLEAN && get_value_operand(m, ins, 0u, &a) && get_value_operand(m, ins, 1u, &b) && a.type_id == b.type_id;
+            return ins->result_value_id != 0u && get_value(m, ins->result_value_id, &result) &&
+                get_type(m, result.type_id, &rt) && rt.kind == OIR_MODULE_TYPE_BOOLEAN &&
+                get_value_operand(m, ins, 0u, &a) && get_value_operand(m, ins, 1u, &b) &&
+                a.type_id == b.type_id && get_type(m, a.type_id, &at) &&
+                at.kind != OIR_MODULE_TYPE_POINTER;
         case OIR_OP_CAST: {
             OirModuleOperand target_type;
-            OirModuleType cast_type;
-            return ins->result_value_id != 0u && get_value(m, ins->result_value_id, &result) && get_type(m, result.type_id, &rt) && rt.kind != OIR_MODULE_TYPE_FUNCTION && get_value_operand(m, ins, 0u, &a) && get_operand(m, ins, 1u, &target_type) && target_type.kind == OIR_OPERAND_TYPE && target_type.reference_id == result.type_id && get_type(m, target_type.reference_id, &cast_type) && cast_type.kind != OIR_MODULE_TYPE_FUNCTION;
+            OirModuleType cast_type, source_type;
+            return ins->result_value_id != 0u && get_value(m, ins->result_value_id, &result) &&
+                get_type(m, result.type_id, &rt) && rt.kind != OIR_MODULE_TYPE_FUNCTION &&
+                rt.kind != OIR_MODULE_TYPE_POINTER && get_value_operand(m, ins, 0u, &a) &&
+                get_type(m, a.type_id, &source_type) &&
+                source_type.kind != OIR_MODULE_TYPE_POINTER &&
+                get_operand(m, ins, 1u, &target_type) &&
+                target_type.kind == OIR_OPERAND_TYPE && target_type.reference_id == result.type_id &&
+                get_type(m, target_type.reference_id, &cast_type) &&
+                cast_type.kind != OIR_MODULE_TYPE_FUNCTION &&
+                cast_type.kind != OIR_MODULE_TYPE_POINTER;
         }
         case OIR_OP_CALL: {
             OirModuleOperand callee_operand;
