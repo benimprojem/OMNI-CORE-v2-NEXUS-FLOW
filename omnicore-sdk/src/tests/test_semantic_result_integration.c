@@ -468,10 +468,20 @@ static int test_numeric_promotion_conversion_records(void) {
     ok = seen[0] && seen[1] && seen[2] && seen[3];
 done:
     if (!ok && semantic_initialized) {
+        uint32_t k;
         fprintf(stderr,
             "Numeric promotion conversion records: errors=%d status=%d conversions=%u\n",
             semantic.error_count, (int)semantic.result_status,
             semantic.result.conversion_count);
+        for(k=0u;k<semantic.result.conversion_count;k++) {
+            const SemanticResultConversion* item=&semantic.result.conversions[k];
+            const SemanticResultType* src=find_result_type(&semantic.result,item->source_type_id);
+            const SemanticResultType* dst=find_result_type(&semantic.result,item->destination_type_id);
+            fprintf(stderr," conversion[%u] node=%u operand=%u %s -> %s kind=%u flags=%u\n",
+                k,item->node_id,item->operand_ordinal,
+                src&&src->name?src->name:"?",dst&&dst->name?dst->name:"?",
+                item->kind,item->flags);
+        }
     }
     if (semantic_initialized) semantic_destroy(&semantic);
     parser_destroy(parser);
