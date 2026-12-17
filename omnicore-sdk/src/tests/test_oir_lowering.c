@@ -290,7 +290,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
         OirStatus lower_status = oir_lower_semantic_ast_return(&artifact, &workspace,
             module_bytes, sizeof(module_bytes), &module_length);
         if (lower_status != OIR_STATUS_OK) {
-            if (arithmetic == 7 || arithmetic == 8 || arithmetic == 9) fprintf(stderr, "bitwise/shift lower status=%u\\n", (unsigned)lower_status);
+            fprintf(stderr, "lower fixture=%d status=%u\\n", arithmetic, (unsigned)lower_status);
             goto cleanup;
         }
     }
@@ -306,6 +306,9 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     }
     if (module.type_count != ((arithmetic == 5 || arithmetic == 6) ? 3u : 2u) ||
         module.function_count != 1u) {
+        fprintf(stderr, "fixture=%d header types=%u functions=%u blocks=%u ins=%u values=%u\\n",
+            arithmetic,module.type_count,module.function_count,module.block_count,
+            module.instruction_count,module.value_count);
         if (arithmetic == 7 || arithmetic == 8 || arithmetic == 9)
             fprintf(stderr, "bit fixture=%d module header types=%u functions=%u blocks=%u ins=%u operands=%u values=%u\\n",
                 arithmetic, module.type_count, module.function_count, module.block_count,
