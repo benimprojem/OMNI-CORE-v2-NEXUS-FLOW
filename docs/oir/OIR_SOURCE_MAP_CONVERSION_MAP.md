@@ -2,7 +2,7 @@
 
 **Status:** Approved architecture; wire contract defined for implementation  
 **Scope:** OIR_MODULE artifact provenance, Semantic conversion preservation, and independent Verifier cross-artifact checks  
-**Compatibility:** OIR_MODULE payload schema 1.6 remains byte-for-byte unchanged
+**Compatibility:** OIR_MODULE schema 1.6 remains byte-for-byte unchanged; schema 1.7 adds scalar identity flags in the existing 12-byte type records
 
 ## 1. Design boundary
 
@@ -12,7 +12,7 @@ The contract uses:
 
 - Section ID 2, `SOURCE_MAP`, version 1.
 - Section ID 14, `CONVERSION_MAP`, version 1.
-- The existing OIR_MODULE schema 1.6 payload without changes.
+- The existing OIR_MODULE schema 1.6 payload without changes. Schema 1.7 separately adds type-identity flags without changing the 12-byte type-record layout; 1.6 readers/payloads remain unchanged.
 
 The `SOURCE_MAP` section is shared by AST, SEMANTIC_AST and OIR_MODULE artifacts. The source-unit registry and AST-node spans are established by the frontend, preserved by Semantic, and extended by lowering with OIR entity mappings.
 
