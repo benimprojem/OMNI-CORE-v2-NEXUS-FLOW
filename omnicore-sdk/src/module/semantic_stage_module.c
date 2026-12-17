@@ -205,7 +205,8 @@ static int send_diagnostics(const OccModuleInvocationV1* inv,const OccDiagnostic
     return 1;
 }
 static uint32_t OCC_MODULE_CALL semantic_process(const OccModuleInvocationV1* inv,OccModuleResultV1* out) {
-    OirArtifactView artifact; OirSectionView payload; OirAstNodeTableView table;
+    OirArtifactView artifact; OirSectionView payload, source_map_section;
+    OirSourceMapView source_map_view; OirAstNodeTableView table;
     ASTNode **storage=NULL,*root=NULL; uint32_t *incoming=NULL,count=0u;
     uint8_t *visited=NULL; OirAstGraphStackEntry *stack=NULL;
     OirAstPointerIndexEntry *index=NULL; size_t index_cap=2u,required=0u,written=0u;
