@@ -33,7 +33,8 @@ enum {
     OIR_VERIFY_DIAG_TYPE_ERROR_LIMIT = 8623u,
     OIR_VERIFY_DIAG_SSA_DEFINITION_ERROR_LIMIT = 8624u,
     OIR_VERIFY_DIAG_OPCODE_TYPE_ERROR_LIMIT = 8625u,
-    OIR_VERIFY_DIAG_RUNTIME_CHECK = 8626u
+    OIR_VERIFY_DIAG_RUNTIME_CHECK = 8626u,
+    OIR_VERIFY_DIAG_MEMORY_EFFECT = 8627u
 };
 
 typedef struct OirVerifyFailure {
@@ -1190,6 +1191,212 @@ done:
     return ok;
 }
 
+static int find_pointer_descriptor(const OirModuleView* m, uint32_t type_id,
+    OirModulePointerDescriptor* out) {
+    uint32_t lo = 0u, hi = m->pointer_descriptor_count;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2u;
+        OirModulePointerDescriptor item;
+        if (oir_module_get_pointer_descriptor(m, mid, &item) != OIR_STATUS_OK) return 0;
+        if (item.pointer_type_id < type_id) lo = mid + 1u;
+        else hi = mid;
+    }
+    return lo < m->pointer_descriptor_count &&
+        oir_module_get_pointer_descriptor(m, lo, out) == OIR_STATUS_OK &&
+        out->pointer_type_id == type_id;
+}
+
+static int find_address_space(const OirModuleView* m, uint32_t id,
+    OirModuleAddressSpace* out) {
+    uint32_t lo = 0u, hi = m->address_space_count;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2u;
+        OirModuleAddressSpace item;
+        if (oir_module_get_address_space(m, mid, &item) != OIR_STATUS_OK) return 0;
+        if (item.id < id) lo = mid + 1u;
+        else hi = mid;
+    }
+    return lo < m->address_space_count &&
+        oir_module_get_address_space(m, lo, out) == OIR_STATUS_OK &&
+        out->id == id;
+}
+
+static int find_memory_access(const OirModuleView* m, uint32_t instruction_id,
+    OirModuleMemoryAccess* out) {
+    uint32_t lo = 0u, hi = m->memory_access_count;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2u;
+        OirModuleMemoryAccess item;
+        if (oir_module_get_memory_access(m, mid, &item) != OIR_STATUS_OK) return 0;
+        if (item.instruction_id < instruction_id) lo = mid + 1u;
+        else hi = mid;
+    }
+    return lo < m->memory_access_count &&
+        oir_module_get_memory_access(m, lo, out) == OIR_STATUS_OK &&
+        out->instruction_id == instruction_id;
+}
+
+static int memory_effect_failure(OirVerifyFailure* failure,
+    uint32_t function_id, uint32_t instruction_id, uint32_t type_id) {
+    if (failure) {
+        memset(failure, 0, sizeof(*failure));
+        failure->code = OIR_VERIFY_DIAG_MEMORY_EFFECT;
+        failure->function_id = function_id;
+        failure->instruction_id = instruction_id;
+        failure->type_id = type_id;
+    }
+    return 0;
+}
+
+/* Schema 1.6 memory/effect proof. This runs only after codec, SSA and CFG
+   prerequisites have passed. The producer's function summaries are upper
+   bounds; this pass derives effects and propagates them through CALL edges. */
+static int validate_memory_effect_contracts(const OirModuleView* m,
+    const uint32_t* block_function, OirVerifyFailure* failure) {
+    uint32_t *effects = NULL, *call_head = NULL, *call_caller = NULL;
+    uint32_t *call_next = NULL, *queue = NULL;
+    uint8_t *in_queue = NULL;
+    uint32_t i, edge_count = 0u, q_head = 0u, q_tail = 0u, q_count = 0u;
+    int ok = 0;
+
+    if (!m || !block_function) return memory_effect_failure(failure, 0u, 0u, 0u);
+    if (m->schema_minor < 6u) return 1;
+    effects = (uint32_t*)calloc((size_t)m->function_count + 1u, sizeof(uint32_t));
+    call_head = (uint32_t*)calloc((size_t)m->function_count + 1u, sizeof(uint32_t));
+    call_caller = (uint32_t*)calloc((size_t)m->instruction_count + 1u, sizeof(uint32_t));
+    call_next = (uint32_t*)calloc((size_t)m->instruction_count + 1u, sizeof(uint32_t));
+    queue = (uint32_t*)calloc((size_t)m->function_count + 1u, sizeof(uint32_t));
+    in_queue = (uint8_t*)calloc((size_t)m->function_count + 1u, 1u);
+    if (!effects || !call_head || !call_caller || !call_next || !queue || !in_queue) {
+        if (failure) { memset(failure, 0, sizeof(*failure)); failure->code = OIR_VERIFY_DIAG_INTERNAL_WORKSPACE; }
+        goto done;
+    }
+
+    for (i = 0u; i < m->instruction_count; ++i) {
+        OirModuleInstruction ins;
+        const OirOpcodeDescriptor* opcode;
+        uint32_t owner, direct = 0u;
+        if (oir_module_get_instruction(m, i, &ins) != OIR_STATUS_OK ||
+            !ins.block_id || ins.block_id > m->block_count) {
+            memory_effect_failure(failure, 0u, i + 1u, 0u); goto done;
+        }
+        owner = block_function[ins.block_id];
+        opcode = oir_opcode_lookup(ins.opcode_id);
+        if (!owner || owner > m->function_count || !opcode) {
+            memory_effect_failure(failure, owner, ins.id, 0u); goto done;
+        }
+        if (opcode->flags & OIR_OPCODE_FLAG_READS_MEMORY)
+            direct |= OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY;
+        if (opcode->flags & OIR_OPCODE_FLAG_WRITES_MEMORY)
+            direct |= OIR_MODULE_FUNCTION_EFFECT_WRITES_MEMORY;
+        if (opcode->flags & OIR_OPCODE_FLAG_MAY_TRAP)
+            direct |= OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP;
+
+        if (ins.opcode_id == OIR_OP_LOAD || ins.opcode_id == OIR_OP_STORE) {
+            OirModuleMemoryAccess access;
+            OirModuleValue address, stored, loaded;
+            OirModuleType pointer_type, access_type;
+            OirModulePointerDescriptor pointer;
+            OirModuleAddressSpace space;
+            uint32_t required_cap = ins.opcode_id == OIR_OP_LOAD
+                ? OIR_MODULE_ADDRESS_CAP_READ : OIR_MODULE_ADDRESS_CAP_WRITE;
+            if (!find_memory_access(m, ins.id, &access) ||
+                !get_value_operand(m, &ins, 0u, &address) ||
+                !get_type(m, address.type_id, &pointer_type) ||
+                pointer_type.kind != OIR_MODULE_TYPE_POINTER ||
+                !find_pointer_descriptor(m, address.type_id, &pointer) ||
+                !find_address_space(m, pointer.address_space_id, &space) ||
+                !get_type(m, access.access_type_id, &access_type) ||
+                pointer.pointee_type_id != access.access_type_id ||
+                !(space.capabilities & required_cap)) {
+                memory_effect_failure(failure, owner, ins.id, address.type_id); goto done;
+            }
+            if (access.flags & OIR_MODULE_MEMORY_ACCESS_ATOMIC) {
+                if (!(space.capabilities & OIR_MODULE_ADDRESS_CAP_ATOMIC)) {
+                    memory_effect_failure(failure, owner, ins.id, address.type_id); goto done;
+                }
+            }
+            if (ins.opcode_id == OIR_OP_LOAD) {
+                if (!ins.result_value_id || !get_value(m, ins.result_value_id, &loaded) ||
+                    loaded.type_id != access.access_type_id) {
+                    memory_effect_failure(failure, owner, ins.id, access.access_type_id); goto done;
+                }
+            } else {
+                if (ins.result_value_id || !get_value_operand(m, &ins, 1u, &stored) ||
+                    stored.type_id != access.access_type_id) {
+                    memory_effect_failure(failure, owner, ins.id, access.access_type_id); goto done;
+                }
+            }
+        } else if (ins.opcode_id == OIR_OP_CALL) {
+            OirModuleOperand callee_operand;
+            if (!get_operand(m, &ins, 0u, &callee_operand) ||
+                callee_operand.kind != OIR_OPERAND_FUNCTION ||
+                !callee_operand.reference_id || callee_operand.reference_id > m->function_count) {
+                memory_effect_failure(failure, owner, ins.id, 0u); goto done;
+            }
+            ++edge_count;
+            call_caller[ins.id] = owner;
+            call_next[ins.id] = call_head[callee_operand.reference_id];
+            call_head[callee_operand.reference_id] = ins.id;
+        } else if (ins.opcode_id == OIR_OP_CHECK) {
+            OirModuleOperand kind_operand;
+            const OirRuntimeCheckKindDescriptor* check_desc;
+            if (!get_operand(m, &ins, 0u, &kind_operand) ||
+                kind_operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
+                kind_operand.immediate > UINT32_MAX ||
+                !(check_desc = oir_runtime_check_kind_lookup((uint32_t)kind_operand.immediate))) {
+                memory_effect_failure(failure, owner, ins.id, 0u); goto done;
+            }
+            if (check_desc->flags & OIR_RUNTIME_CHECK_FLAG_READS_RUNTIME_METADATA)
+                direct |= OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY;
+            if (!(check_desc->flags & OIR_RUNTIME_CHECK_FLAG_NON_TRAPPING_PREDICATE))
+                direct |= OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP;
+        }
+        effects[owner] |= direct;
+    }
+    (void)edge_count;
+
+    /* Worklist propagates callee effects to callers, including recursive SCCs. */
+    for (i = 1u; i <= m->function_count; ++i) {
+        queue[q_tail++] = i; if (q_tail > m->function_count) q_tail = 0u;
+        ++q_count; in_queue[i] = 1u;
+    }
+    while (q_count) {
+        uint32_t callee = queue[q_head++], edge;
+        if (q_head > m->function_count) q_head = 0u;
+        --q_count; in_queue[callee] = 0u;
+        for (edge = call_head[callee]; edge; edge = call_next[edge]) {
+            uint32_t caller = call_caller[edge], merged;
+            if (!caller || caller > m->function_count) {
+                memory_effect_failure(failure, caller, edge, 0u); goto done;
+            }
+            merged = effects[caller] | effects[callee];
+            if (merged != effects[caller]) {
+                effects[caller] = merged;
+                if (!in_queue[caller]) {
+                    queue[q_tail++] = caller;
+                    if (q_tail > m->function_count) q_tail = 0u;
+                    ++q_count; in_queue[caller] = 1u;
+                }
+            }
+        }
+    }
+
+    for (i = 0u; i < m->function_count; ++i) {
+        OirModuleFunctionEffect declared;
+        if (oir_module_get_function_effect(m, i, &declared) != OIR_STATUS_OK ||
+            declared.function_id != i + 1u ||
+            (effects[i + 1u] & ~declared.effect_flags) != 0u) {
+            memory_effect_failure(failure, i + 1u, 0u, 0u); goto done;
+        }
+    }
+    ok = 1;
+done:
+    free(effects); free(call_head); free(call_caller); free(call_next);
+    free(queue); free(in_queue);
+    return ok;
+}
+
 static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
     uint32_t** out_use_count) {
     uint32_t *block_function = NULL;
@@ -1257,6 +1464,9 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
             use_count, failure))
         goto done;
 
+    if (!validate_memory_effect_contracts(m, block_function, failure))
+        goto done;
+
     ok = 1;
     *out_use_count = use_count;
     use_count = NULL;
@@ -1309,6 +1519,7 @@ static uint32_t report_verify_error(const OccModuleInvocationV1* invocation,
         case OIR_VERIFY_DIAG_SSA_DEFINITION_ERROR_LIMIT: message = "Additional inconsistent OIR SSA definition relationships were omitted from diagnostics."; remediation = "Fix the reported SSA value records and instruction result links, then rerun verification to reveal any remaining invalid relationships."; break;
         case OIR_VERIFY_DIAG_OPCODE_TYPE_ERROR_LIMIT: message = "Additional invalid record-local opcode type contracts were omitted from diagnostics."; remediation = "Fix the reported constant and arithmetic result/operand type contracts, then rerun verification to reveal any remaining invalid instructions."; break;
         case OIR_VERIFY_DIAG_RUNTIME_CHECK: message = "OIR runtime-check obligation is missing, detached or inconsistent with its executable guard."; remediation = "Match the obligation to one CHECK, its true-success/false-failure COND_BRANCH, the exact protected operand and a matching terminal TRAP payload."; break;
+        case OIR_VERIFY_DIAG_MEMORY_EFFECT: message = "OIR memory access or function effect contract is invalid."; remediation = "Match each LOAD/STORE pointer pointee and access type, enforce address-space capabilities and atomic ordering, and ensure every function summary includes all direct and transitive effects."; break;
         case OIR_VERIFY_DIAG_BLOCK_OWNERSHIP: message = "OIR block ownership or instruction range is invalid."; remediation = "Assign each block to an existing function and ensure its non-empty instruction range stays within the instruction table."; break;
         case OIR_VERIFY_DIAG_INSTRUCTION_COVERAGE: message = "OIR instruction coverage is incomplete, overlapping or inconsistent."; remediation = "Make block instruction ranges cover every instruction exactly once, without overlap, and ensure each instruction's block_id matches its owning block."; break;
         case OIR_VERIFY_DIAG_FUNCTION_ENTRY: message = "OIR function entry block or function type is invalid."; remediation = "Give the function a valid function-type record and an entry_block_id that names a block owned by that same function."; break;
@@ -1340,6 +1551,8 @@ static uint32_t report_verify_error(const OccModuleInvocationV1* invocation,
         hint = "SSA-use validation was skipped because dominance analysis failed.";
     } else if (code == OIR_VERIFY_DIAG_RUNTIME_CHECK) {
         hint = "Runtime-check validation runs only after structural, CFG, dominance and SSA validation succeed.";
+    } else if (code == OIR_VERIFY_DIAG_MEMORY_EFFECT) {
+        hint = "Memory/effect validation runs only after structural, CFG, dominance, SSA and runtime-check prerequisites succeed.";
     }
     if (remediation) {
         if (hint) {
