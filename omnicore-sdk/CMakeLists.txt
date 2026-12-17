@@ -1318,9 +1318,10 @@ if(BUILD_TESTING)
         target_compile_options(occ_oir_lowering PRIVATE -Wall -Wextra)
         target_compile_options(test_oir_lowering PRIVATE -Wall -Wextra)
     endif()
-    add_dependencies(test_oir_lowering occ_oir_lowering_stage)
+    add_dependencies(test_oir_lowering occ_oir_lowering_stage occ_oir_verify_stage)
     add_test(NAME semantic_ast_local_ssa_lowering
-        COMMAND test_oir_lowering "$<TARGET_FILE:occ_oir_lowering_stage>")
+        COMMAND test_oir_lowering "$<TARGET_FILE:occ_oir_lowering_stage>"
+            "$<TARGET_FILE:occ_oir_verify_stage>")
 
     add_executable(test_oir_diagnostics "${C_SOURCE_DIR}/tests/test_oir_diagnostics.c")
     target_link_libraries(test_oir_diagnostics PRIVATE occ_oir_diagnostics)
