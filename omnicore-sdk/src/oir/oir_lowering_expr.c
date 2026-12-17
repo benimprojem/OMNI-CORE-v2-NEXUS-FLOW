@@ -113,41 +113,62 @@ static OirStatus annotation_type(const OirSemanticAstArtifactView* a, uint32_t n
 typedef struct ExprState {
     const OirSemanticAstArtifactView* artifact;
     OirLoweringWorkspace* ws;
-    const uint8_t* type_name;
-    uint32_t type_length;
     uint32_t values, instructions, operands;
     uint32_t local_count;
     uint32_t current_block_id;
     uint32_t block_count;
     uint32_t bool_type_id;
+    uint32_t function_return_type_id;
+    uint32_t module_type_count;
 } ExprState;
 
-static OirStatus check_type(ExprState* st, uint32_t id) {
-    OirSemanticType t;
+static OirStatus module_type_for_semantic_id(
+    const ExprState* st, uint32_t semantic_type_id, uint32_t* out_module_type_id
+) {
+    if (!st || !out_module_type_id || semantic_type_id == 0u ||
+        semantic_type_id >= st->ws->semantic_type_map_capacity ||
+        !st->ws->semantic_type_to_module_type_ids)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    *out_module_type_id = st->ws->semantic_type_to_module_type_ids[semantic_type_id];
+    return *out_module_type_id != 0u ? OIR_STATUS_OK : OIR_STATUS_INVALID_SECTION;
+}
+
+static OirStatus module_type_for_node(
+    ExprState* st, uint32_t node_id, uint32_t* out_module_type_id
+) {
+    OirSemanticAnnotation annotation;
+    OirSemanticType type;
     const uint8_t* name = NULL;
-    OirStatus s = annotation_type(st->artifact, id, &t, &name);
-    if (s != OIR_STATUS_OK || !name || t.kind != OIR_SEMANTIC_TYPE_PRIMITIVE ||
-        t.name_length != st->type_length ||
-        memcmp(name, st->type_name, st->type_length) != 0)
+    OirStatus status;
+    if (!st || !out_module_type_id ||
+        (status = annotation_get(st->artifact,node_id,&annotation)) != OIR_STATUS_OK ||
+        !annotation.resolved_type_id ||
+        (status = annotation_type(st->artifact,node_id,&type,&name)) != OIR_STATUS_OK ||
+        !name || type.kind != OIR_SEMANTIC_TYPE_PRIMITIVE)
         return OIR_STATUS_INVALID_SECTION;
-    return OIR_STATUS_OK;
+    return module_type_for_semantic_id(st,annotation.resolved_type_id,out_module_type_id);
+}
+
+static OirStatus check_type(ExprState* st, uint32_t id) {
+    uint32_t module_type_id = 0u;
+    return module_type_for_node(st,id,&module_type_id);
 }
 
 static OirStatus ensure_bool_type(ExprState* st, uint32_t node_id) {
     OirSemanticType type;
     const uint8_t* name = NULL;
+    OirSemanticAnnotation annotation;
     OirStatus status;
     if (!st || !node_id) return OIR_STATUS_INVALID_ARGUMENT;
     if (st->bool_type_id != 0u) return OIR_STATUS_OK;
-    if (st->ws->type_capacity < 3u) return OIR_STATUS_BUFFER_TOO_SMALL;
-    status = annotation_type(st->artifact, node_id, &type, &name);
+    status = annotation_type(st->artifact,node_id,&type,&name);
     if (status != OIR_STATUS_OK || !name ||
         type.kind != OIR_SEMANTIC_TYPE_PRIMITIVE ||
-        type.name_length != 4u || memcmp(name, "bool", 4u) != 0)
+        type.name_length != 4u || memcmp(name,"bool",4u)!=0 ||
+        annotation_get(st->artifact,node_id,&annotation)!=OIR_STATUS_OK)
         return OIR_STATUS_INVALID_SECTION;
-    status = oir_type_map_primitive(&type, name, type.name_length, 2u,
-        &st->ws->types[1]);
-    if (status == OIR_STATUS_OK) st->bool_type_id = 2u;
+    status = module_type_for_semantic_id(st,annotation.resolved_type_id,
+        &st->bool_type_id);
     return status;
 }
 
