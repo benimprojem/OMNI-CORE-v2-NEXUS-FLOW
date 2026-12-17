@@ -3,6 +3,7 @@
 
 #include "oir_ast_frontend_writer.h"
 #include "oir_ast_frontend_reader.h"
+#include "oir_source_map.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -28,6 +29,39 @@ OirStatus oir_ast_artifact_write_frontend_ast(
     size_t artifact_capacity,
     uint64_t job_id,
     size_t* out_written,
+    OirAstFrontendRequirements* out_requirements
+);
+
+
+/* Build AST-node provenance from the exact source spans in the serialized AST
+ * and emit it as a required SOURCE_MAP v1 section. Source map scratch, span
+ * records, AST payload scratch and artifact output are caller-owned/disjoint.
+ * out_required_capacity receives the exact artifact size even on a short output.
+ */
+OirStatus oir_ast_artifact_write_frontend_ast_with_source_map(
+    const ASTNode* root,
+    const OirAstPointerIndexEntry* index_entries,
+    size_t index_capacity,
+    uint32_t node_count,
+    OirAstNodeRecord* records,
+    size_t records_capacity,
+    uint8_t* field_data,
+    size_t field_capacity,
+    uint8_t* string_table,
+    size_t string_capacity,
+    uint8_t* payload_scratch,
+    size_t payload_capacity,
+    uint32_t source_id,
+    uint64_t source_length,
+    OirSourceMapSpan* span_records,
+    size_t span_capacity,
+    uint8_t* source_map_scratch,
+    size_t source_map_capacity,
+    uint8_t* artifact_output,
+    size_t artifact_capacity,
+    uint64_t job_id,
+    size_t* out_written,
+    size_t* out_required_capacity,
     OirAstFrontendRequirements* out_requirements
 );
 
