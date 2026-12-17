@@ -1739,7 +1739,7 @@ static OirStatus verify_conversion_provenance(
             mapping.operand_ordinal!=semantic_conversion.operand_ordinal ||
             mapping.source_semantic_type_id!=semantic_conversion.source_type_id ||
             mapping.destination_semantic_type_id!=semantic_conversion.destination_type_id ||
-            mapping.conversion_kind!=semantic_conversion.conversion_kind ||
+            mapping.conversion_kind!=semantic_conversion.kind ||
             mapping.flags!=semantic_conversion.flags ||
             !provenance_module_type_matches_semantic(module,semantic,
                 mapping.source_semantic_type_id,mapping.source_module_type_id) ||
