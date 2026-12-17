@@ -141,6 +141,111 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     return 1;
 }
 
+static int build_memory_effect_artifact(uint8_t** out, size_t* out_length,
+    int variant) {
+    static const uint8_t strings[] = "main";
+    OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, OIR_MODULE_TYPE_FLAG_SIGNED },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u },
+        { 3u, OIR_MODULE_TYPE_POINTER, 0u, 0u }
+    };
+    OirModuleFunction functions[] = { { 1u, 0u, 4u, 2u, 1u } };
+    OirModuleBlock blocks[] = { { 1u, 1u, 0u, 3u } };
+    OirModuleValue values[] = {
+        { 1u, 3u, 0u, 0u },
+        { 2u, 1u, 1u, 0u }
+    };
+    OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_LOAD, 0u, 2u, 0u, 1u },
+        { 2u, 1u, OIR_OP_STORE, 0u, 0u, 1u, 2u },
+        { 3u, 1u, OIR_OP_RETURN, 0u, 0u, 3u, 1u }
+    };
+    OirModuleOperand operands[] = {
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u }
+    };
+    OirModuleFunctionSignature signatures[] = {
+        { 2u, 1u, 0u, 1u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    uint32_t parameter_types[] = { 3u };
+    OirModuleBlockParameter block_parameters[] = { { 1u, 0u, 1u, 0u } };
+    OirModuleAddressSpace spaces[] = {
+        { OIR_MODULE_ADDRESS_SPACE_SHARED, 0u,
+          OIR_MODULE_ADDRESS_CAP_READ | OIR_MODULE_ADDRESS_CAP_WRITE |
+          OIR_MODULE_ADDRESS_CAP_ATOMIC, 0u }
+    };
+    OirModulePointerDescriptor pointers[] = { { 3u, 1u, 2u, 0u } };
+    OirModuleMemoryAccess accesses[] = {
+        { 1u, 1u, 4u, 0u, OIR_MODULE_ATOMIC_ORDER_NONE, 0u },
+        { 2u, 1u, 4u, 0u, OIR_MODULE_ATOMIC_ORDER_NONE, 0u }
+    };
+    OirModuleFunctionEffect effects[] = {
+        { 1u, OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY |
+              OIR_MODULE_FUNCTION_EFFECT_WRITES_MEMORY |
+              OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP, 0u }
+    };
+    OirModuleInput input;
+    OirArtifactHeader header;
+    OirSectionInput section;
+    uint8_t module_bytes[2048];
+    uint8_t* artifact;
+    size_t module_length = 0u, artifact_capacity;
+    if (variant == 1) effects[0].effect_flags = OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY;
+    if (variant == 2) accesses[0].access_type_id = 3u;
+    if (variant == 3) {
+        spaces[0].id = OIR_MODULE_ADDRESS_SPACE_PRIVATE;
+        spaces[0].capabilities = OIR_MODULE_ADDRESS_CAP_READ | OIR_MODULE_ADDRESS_CAP_WRITE;
+        accesses[0].flags = OIR_MODULE_MEMORY_ACCESS_ATOMIC;
+        accesses[0].atomic_order = OIR_MODULE_ATOMIC_ORDER_RELAXED;
+        accesses[0].sync_scope_id = OIR_MODULE_SYNC_SCOPE_PROCESS;
+    }
+    if (variant == 4) operands[0].reference_id = 2u;
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 6u;
+    input.types = types; input.type_count = 3u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 2u;
+    input.instructions = instructions; input.instruction_count = 3u;
+    input.operands = operands; input.operand_count = 4u;
+    input.strings = strings; input.strings_length = 4u;
+    input.function_signatures = signatures; input.function_signature_count = 1u;
+    input.parameter_type_ids = parameter_types; input.parameter_type_count = 1u;
+    input.block_parameters = block_parameters; input.block_parameter_count = 1u;
+    input.address_spaces = spaces; input.address_space_count = 1u;
+    input.pointer_descriptors = pointers; input.pointer_descriptor_count = 1u;
+    input.memory_accesses = accesses; input.memory_access_count = 2u;
+    input.function_effects = effects; input.function_effect_count = 1u;
+    if (oir_module_write(module_bytes, sizeof(module_bytes), &input,
+            &module_length) != OIR_STATUS_OK) return 0;
+    artifact_capacity = OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE + module_length;
+    artifact = (uint8_t*)malloc(artifact_capacity);
+    if (!artifact) return 0;
+    memset(&header, 0, sizeof(header));
+    header.container_major = OIR_CONTAINER_MAJOR;
+    header.container_minor = OIR_CONTAINER_MINOR;
+    header.artifact_kind = OIR_KIND_MODULE;
+    header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
+    header.payload_schema_minor = 6u;
+    header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
+    header.validity = OIR_VALIDITY_VALID;
+    header.job_id = 901u;
+    memset(&section, 0, sizeof(section));
+    section.type = OIR_SECTION_PAYLOAD;
+    section.version = 1u;
+    section.flags = OIR_SECTION_FLAG_REQUIRED;
+    section.data = module_bytes;
+    section.length = module_length;
+    if (oir_artifact_write(artifact, artifact_capacity, &header, &section,
+            1u, out_length) != OIR_STATUS_OK) {
+        free(artifact); return 0;
+    }
+    *out = artifact;
+    return 1;
+}
+
 static void test_put_u32(uint8_t* p, uint32_t v) {
     p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8);
     p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
