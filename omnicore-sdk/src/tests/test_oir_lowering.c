@@ -179,7 +179,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     uint8_t visited[64];
     OirAstGraphStackEntry graph_stack[64];
     OirLoweringWorkspace workspace;
-    OirModuleType module_types[3];
+    OirModuleType module_types[64];
     uint32_t semantic_type_map[64];
     OirModuleFunction functions[1];
     OirModuleBlock blocks[16];
@@ -276,7 +276,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
         goto cleanup;
 
     failed_at = "OIR lowering";
-    workspace.types = module_types; workspace.type_capacity = 3u;
+    workspace.types = module_types; workspace.type_capacity = 64u;
     workspace.semantic_type_to_module_type_ids=semantic_type_map;
     workspace.semantic_type_map_capacity=64u;
     workspace.functions = functions; workspace.function_capacity = 1u;
