@@ -995,6 +995,18 @@ OirStatus oir_lower_semantic_ast_return(
         return OIR_STATUS_INVALID_SECTION;
     }
 
+    {
+        uint32_t expected_conversions=a->has_conversions ?
+            a->conversions.record_count : 0u;
+        uint32_t conversion_index;
+        if(expected_conversions!=w->conversion_map_count ||
+           expected_conversions>w->conversion_map_capacity ||
+           (expected_conversions&&!w->conversion_map_records))
+            return OIR_STATUS_INVALID_SECTION;
+        for(conversion_index=0u;conversion_index<expected_conversions;conversion_index++)
+            if(w->conversion_map_records[conversion_index].source_value_id==0u)
+                return OIR_STATUS_INVALID_SECTION;
+    }
     function_type_id = st.module_type_count + 1u;
     if (w->type_capacity < function_type_id) return OIR_STATUS_BUFFER_TOO_SMALL;
     w->types[function_type_id - 1u].id=function_type_id;
