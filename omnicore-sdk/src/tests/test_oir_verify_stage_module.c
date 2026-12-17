@@ -1617,7 +1617,8 @@ int main(int argc, char** argv) {
         free(input); input = NULL; input_length = 0u;
         free(output); output = NULL; output_length = 0u;
         {
-            const int variants[] = {1, 2, 3};
+            /* Variant 3 is rejected by the codec: PRIVATE has no ATOMIC capability. */
+            const int variants[] = {1, 2};
             size_t k;
             for (k = 0u; k < sizeof(variants) / sizeof(variants[0]); ++k) {
                 assert(build_memory_effect_artifact(&input, &input_length, variants[k]));
