@@ -1,7 +1,7 @@
 # OIR Verifier Specification
 
 **Document ID:** OC2-OIR-VERIFIER-001  
-**Status:** Independent stage validates OIR_MODULE schemas 1.1–1.5. Schema 1.5 block-parameter/edge-argument SSA checks and positive/negative fixtures are complete. CI run `49933804777` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).  
+**Status:** Independent stage validates OIR_MODULE schemas 1.1–1.5. Schema 1.6 is decoded by the codec but deliberately rejected by the Verifier until pointer, memory-access and function-effect proofs are implemented. Schema 1.5 block-parameter/edge-argument SSA checks and positive/negative fixtures are complete. CI run `49933804777` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).  
 **Date:** 2 November 2026  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_FORMAT.md](OIR_FORMAT.md), [OIR_SSA_PARAMETERS.md](OIR_SSA_PARAMETERS.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md), [OCC_MODULE_ABI.md](../abi/OCC_MODULE_ABI.md)
 
@@ -66,13 +66,13 @@ Every public ABI structure follows the common ABI versioning and `struct_size` r
 Exactly one OIR container carrying:
 
 - Artifact kind: `OIR_KIND_MODULE` (stable kind ID 5)
-- Payload schema: OIR_MODULE 1.2, 1.3, 1.4 or 1.5; schema 1.3 signature records receive codec-level structural validation and CALL argument/return signature semantics are checked by the independent Verifier; schema 1.4 runtime-check obligations are validated against executable guards
+- Payload schema: OIR_MODULE 1.2 through 1.5; schema 1.3 signature records receive codec-level structural validation and CALL argument/return signature semantics are checked by the independent Verifier; schema 1.4 runtime-check obligations are validated against executable guards. Schema 1.6 is currently rejected at the stage gate.
 - Validity: `VALID`
 - Matching compilation job identity
 
 **Current implementation restriction:** the verifier currently accepts only `OCC_STAGE_OIR_LOWERING` as the producer stage. When the Optimizer is integrated, this input gate must be extended to accept only explicitly registered OIR-producing stages, including the Optimizer stage. It must not accept arbitrary producer IDs.
 
-The verifier independently validates the envelope and payload, including schema 1.3 signature-table structure, schema 1.4 runtime-check obligation provenance and schema 1.5 block-parameter/edge-argument SSA contracts. It validates CALL callee references, argument arity/types, return/result compatibility and calling convention. A host-provided artifact-kind hint is not a substitute for reading the artifact.
+The verifier independently validates the envelope and payload, including schema 1.3 signature-table structure, schema 1.4 runtime-check obligation provenance and schema 1.5 block-parameter/edge-argument SSA contracts. It does not yet claim schema 1.6 memory/effect validation. It validates CALL callee references, argument arity/types, return/result compatibility and calling convention. A host-provided artifact-kind hint is not a substitute for reading the artifact.
 
 ### Output
 
