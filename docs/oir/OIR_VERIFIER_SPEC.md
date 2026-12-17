@@ -1,7 +1,7 @@
 # OIR Verifier Specification
 
 **Document ID:** OC2-OIR-VERIFIER-001  
-**Status:** Independent stage validates OIR_MODULE schemas 1.1–1.5. Schema 1.5 block-parameter/edge-argument SSA checks and focused positive/negative fixtures are implemented; CI validation for this increment is in progress. Prior schema 1.4/runtime-check CI run 49886507904 passed 5/5.  
+**Status:** Independent stage validates OIR_MODULE schemas 1.1–1.5. Schema 1.5 block-parameter/edge-argument SSA checks and positive/negative fixtures are complete. CI run `49933804777` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).  
 **Date:** 2 November 2026  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_FORMAT.md](OIR_FORMAT.md), [OIR_SSA_PARAMETERS.md](OIR_SSA_PARAMETERS.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md), [OCC_MODULE_ABI.md](../abi/OCC_MODULE_ABI.md)
 
