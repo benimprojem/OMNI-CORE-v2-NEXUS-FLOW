@@ -12920,6 +12920,17 @@ static void semantic_check_node(
                         "Operator '%s' requires numeric operands; got '%s'.",
                         semantic_binary_operator_name(bin->op), left_type);
                     report_error(ctx, node, ERR_SEMANTIC_TYPE_MISMATCH, message);
+                } else if (left_type && right_type &&
+                    is_numeric_primitive_type(left_type) &&
+                    is_numeric_primitive_type(right_type)) {
+                    const char* promoted_type =
+                        semantic_numeric_promotion_type(left_type,right_type);
+                    if(promoted_type) {
+                        semantic_record_operator_promotion(
+                            ctx,node,left_type,promoted_type,0u);
+                        semantic_record_operator_promotion(
+                            ctx,node,right_type,promoted_type,1u);
+                    }
                 }
             } else if (bin->op == TOKEN_AND || bin->op == TOKEN_OR) {
                 if (!semantic_is_boolean_condition(ctx, bin->left) ||
