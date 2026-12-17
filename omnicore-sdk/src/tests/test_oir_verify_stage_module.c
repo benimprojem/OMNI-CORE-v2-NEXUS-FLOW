@@ -260,21 +260,23 @@ static int build_recursive_memory_effect_artifact(uint8_t** out,
     };
     OirModuleBlock blocks[] = {
         { 1u, 1u, 0u, 2u },
-        { 2u, 2u, 2u, 3u }
+        { 2u, 2u, 2u, 4u }
     };
     OirModuleValue values[] = {
         { 1u, 3u, 0u, 0u },
         { 2u, 1u, 1u, 0u },
         { 3u, 3u, 0u, 0u },
         { 4u, 1u, 3u, 0u },
-        { 5u, 1u, 4u, 0u }
+        { 5u, 1u, 4u, 0u },
+        { 6u, 1u, 5u, 0u }
     };
     OirModuleInstruction instructions[] = {
         { 1u, 1u, OIR_OP_CALL, 0u, 2u, 0u, 2u },
         { 2u, 1u, OIR_OP_RETURN, 0u, 0u, 2u, 1u },
         { 3u, 2u, OIR_OP_LOAD, 0u, 4u, 3u, 1u },
         { 4u, 2u, OIR_OP_CALL, 0u, 5u, 4u, 2u },
-        { 5u, 2u, OIR_OP_RETURN, 0u, 0u, 6u, 1u }
+        { 5u, 2u, OIR_OP_ADD, 0u, 6u, 6u, 2u },
+        { 6u, 2u, OIR_OP_RETURN, 0u, 0u, 8u, 1u }
     };
     OirModuleOperand operands[] = {
         { OIR_OPERAND_FUNCTION, 2u, 0u },
@@ -283,7 +285,9 @@ static int build_recursive_memory_effect_artifact(uint8_t** out,
         { OIR_OPERAND_VALUE, 3u, 0u },
         { OIR_OPERAND_FUNCTION, 1u, 0u },
         { OIR_OPERAND_VALUE, 3u, 0u },
-        { OIR_OPERAND_VALUE, 5u, 0u }
+        { OIR_OPERAND_VALUE, 4u, 0u },
+        { OIR_OPERAND_VALUE, 5u, 0u },
+        { OIR_OPERAND_VALUE, 6u, 0u }
     };
     OirModuleFunctionSignature signatures[] = {
         { 2u, 1u, 0u, 1u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
@@ -318,9 +322,9 @@ static int build_recursive_memory_effect_artifact(uint8_t** out,
     input.types = types; input.type_count = 3u;
     input.functions = functions; input.function_count = 2u;
     input.blocks = blocks; input.block_count = 2u;
-    input.values = values; input.value_count = 5u;
-    input.instructions = instructions; input.instruction_count = 5u;
-    input.operands = operands; input.operand_count = 7u;
+    input.values = values; input.value_count = 6u;
+    input.instructions = instructions; input.instruction_count = 6u;
+    input.operands = operands; input.operand_count = 9u;
     input.strings = strings; input.strings_length = 7u;
     input.function_signatures = signatures; input.function_signature_count = 1u;
     input.parameter_type_ids = parameter_types; input.parameter_type_count = 1u;
