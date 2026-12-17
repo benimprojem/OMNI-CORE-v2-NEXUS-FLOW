@@ -122,6 +122,8 @@ OirStatus oir_lower_semantic_ast_literal_return(
     OirSemanticAnnotation annotation;
     OirSemanticType semantic_type;
     OirModuleInput module;
+    OirModuleFunctionSignature function_signature;
+    OirModuleFunctionEffect function_effect;
     const uint8_t *function_name = NULL, *declared_type = NULL, *semantic_name = NULL;
     uint32_t function_name_length = 0u, declared_type_length = 0u;
     uint32_t declaration_id = 0u, body_id = 0u, expression_id = 0u;
@@ -309,5 +311,16 @@ OirStatus oir_lower_semantic_ast_literal_return(
     module.instructions = ws->instructions; module.instruction_count = 2u;
     module.operands = ws->operands; module.operand_count = 2u;
     module.strings = ws->strings; module.strings_length = function_name_length;
+    module.schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    memset(&function_signature,0,sizeof(function_signature));
+    function_signature.function_type_id = 2u;
+    function_signature.return_type_id = 1u;
+    function_signature.calling_convention = OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
+    module.function_signatures = &function_signature;
+    module.function_signature_count = 1u;
+    memset(&function_effect,0,sizeof(function_effect));
+    function_effect.function_id = 1u;
+    module.function_effects = &function_effect;
+    module.function_effect_count = 1u;
     return oir_module_write(output, output_capacity, &module, out_written);
 }
