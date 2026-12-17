@@ -235,6 +235,27 @@ static OirStatus lower_identifier(ExprState* st, uint32_t node_id, uint32_t* out
     return OIR_STATUS_INVALID_SECTION;
 }
 
+static OirStatus semantic_type_by_id(
+    const OirSemanticAstArtifactView* artifact, uint32_t type_id,
+    OirSemanticType* out_type, const uint8_t** out_name
+) {
+    uint32_t i;
+    if (!artifact || !type_id || !out_type) return OIR_STATUS_INVALID_ARGUMENT;
+    if (out_name) *out_name = NULL;
+    for (i = 0u; i < artifact->types.record_count; ++i) {
+        OirSemanticType type;
+        const uint8_t* name = NULL;
+        OirStatus status = oir_semantic_types_get(&artifact->types,i,&type,&name);
+        if (status != OIR_STATUS_OK) return status;
+        if (type.type_id == type_id) {
+            *out_type = type;
+            if (out_name) *out_name = name;
+            return OIR_STATUS_OK;
+        }
+    }
+    return OIR_STATUS_INVALID_SECTION;
+}
+
 static OirStatus symbol_matches_declaration(const OirSemanticAstArtifactView* a,
     uint32_t symbol_id, uint32_t declaration_node_id, uint32_t type_id) {
     uint32_t i;
