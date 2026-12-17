@@ -58,7 +58,7 @@ AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanm
 | Codegen | Kısıtlı backend | Mevcut x86-64 NASM profili dışında genel platform/ABI desteği varsayılmaz. |
 | Optimizer | Tasarım kapısı bekliyor; uygulama yok | Varsayılan olarak atlanır. `--o1`–`--o4` pass envanteri ve bağımlılık sırası hazırlanacak. ZONE için 64-byte minimum hizalama adayı; hedef ABI/cache-line doğrulaması, false-sharing ve padding etkileriyle değerlendirilecek. 64-byte hizalama L2/L3'e doğrudan yerleşim veya residency garantisi değildir. Her pass çıktısı Verifier'dan geçer. |
 
-OIR_MODULE schema 1.6 payload'unu değiştirmeden provenance metadata için SOURCE_MAP (ID 2) ve CONVERSION_MAP (ID 14) sidecar yaklaşımı onaylandı. Wire sözleşmesi `docs/oir/OIR_SOURCE_MAP_CONVERSION_MAP.md` içinde tanımlıdır. AST source_id round-trip düzeltmesi CI run `50053812766` ile 5/5 başarılı; yeni section registry/round-trip değişikliği CI run `50060138933` bekliyor.
+OIR_MODULE schema 1.6 payload'unu değiştirmeden provenance metadata için SOURCE_MAP (ID 2) ve CONVERSION_MAP (ID 14) sidecar yaklaşımı onaylandı. Wire sözleşmesi `docs/oir/OIR_SOURCE_MAP_CONVERSION_MAP.md` içinde tanımlıdır. AST source_id round-trip düzeltmesi CI run `50053812766` ile 5/5 başarılıdır. Section registry/round-trip CI run `50060138933`, SOURCE_MAP/CONVERSION_MAP codec ve fixture'ları CI run `50061801658` beklemektedir. Codec ve test kaynakları eklendi; frontend üretimi, lowering aktarımı ve iki-artifact Verifier proof'u henüz tamamlanmadı.
 
 ## 3. Semantic dil/veri modeli — ertelenmiş kapsam ve ön koşullar
 
