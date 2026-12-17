@@ -5302,6 +5302,14 @@ static void semantic_record_operator_promotion(
        source_record->name&&destination_record->name&&
        strcmp(source_record->name,destination_record->name)==0) {
         kind=SEMANTIC_RESULT_CONVERSION_HARD_TYPE;
+    } else if(semantic_representation_bit_width(source_record->name,&source_width)&&
+        semantic_representation_bit_width(destination_record->name,&destination_width)) {
+        if(source_width>destination_width)
+            kind=SEMANTIC_RESULT_CONVERSION_NARROWING;
+        else if(source_width<destination_width)
+            kind=SEMANTIC_RESULT_CONVERSION_WIDENING;
+        else
+            return;
     } else if(semantic_integer_type_width(source_record->name,
             &source_width,&source_unsigned)&&
         semantic_integer_type_width(destination_record->name,
