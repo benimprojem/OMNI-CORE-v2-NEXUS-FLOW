@@ -40,6 +40,7 @@ typedef struct OirSourceMapEntity {
     uint16_t entity_kind;
     uint16_t flags;
     uint32_t entity_id;
+    uint32_t source_id;
     uint32_t ast_node_id;
 } OirSourceMapEntity;
 
