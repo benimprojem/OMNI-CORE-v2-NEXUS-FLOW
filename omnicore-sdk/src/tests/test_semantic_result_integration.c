@@ -425,10 +425,10 @@ static int test_explicit_cast_conversion_record(void) {
             graph_stack, node_count, owner_scope,
             (size_t)node_count + 1u) != OIR_STATUS_OK ||
         !artifact_view.has_conversions ||
-        artifact_view.conversions.record_count != 2u) goto done;
+        artifact_view.conversions.record_count != 4u) goto done;
     {
         uint32_t conversion_index;
-        for (conversion_index = 0u; conversion_index < 2u; ++conversion_index) {
+        for (conversion_index = 0u; conversion_index < 4u; ++conversion_index) {
             OirSemanticConversion encoded;
             const SemanticResultConversion* original =
                 &semantic.result.conversions[conversion_index];
