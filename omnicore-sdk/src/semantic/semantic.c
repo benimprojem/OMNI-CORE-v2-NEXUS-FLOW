@@ -5721,7 +5721,7 @@ static void semantic_record_representation_conversion(
     }
     status=semantic_result_add_conversion(&ctx->result,node_id,0u,
         source_type_id,destination_type_id,conversion_kind,
-        SEMANTIC_RESULT_CONVERSION_FLAG_IMPLICIT);
+        SEMANTIC_RESULT_CONVERSION_FLAG_EXPLICIT);
     semantic_set_result_error(ctx,status);
 }
 static int is_type_defined(SemanticContext* ctx, const char* type_name) {
