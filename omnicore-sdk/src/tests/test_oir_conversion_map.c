@@ -39,13 +39,12 @@ int main(void) {
         "conversion provenance fields should round-trip");
 
     memcpy(damaged, bytes, written);
-    damaged[OIR_CONVERSION_MAP_HEADER_SIZE + 2u *
-        OIR_CONVERSION_MAP_RECORD_SIZE - 2u] = OIR_CONVERSION_MAP_FLAG_IMPLICIT;
+    damaged[OIR_CONVERSION_MAP_HEADER_SIZE + OIR_CONVERSION_MAP_RECORD_SIZE + 36u] = OIR_CONVERSION_MAP_FLAG_IMPLICIT;
     CHECK(oir_conversion_map_open(damaged, written, &view) == OIR_STATUS_INVALID_SECTION,
         "implicit narrowing should be rejected");
 
     memcpy(damaged, bytes, written);
-    damaged[OIR_CONVERSION_MAP_HEADER_SIZE + OIR_CONVERSION_MAP_RECORD_SIZE] = 4u;
+    damaged[OIR_CONVERSION_MAP_HEADER_SIZE + OIR_CONVERSION_MAP_RECORD_SIZE + 4u] = 0u;
     CHECK(oir_conversion_map_open(damaged, written, &view) == OIR_STATUS_INVALID_SECTION,
         "duplicate node/operand key should be rejected");
 
