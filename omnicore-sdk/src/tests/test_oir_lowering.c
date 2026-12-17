@@ -290,7 +290,23 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
         OirStatus lower_status = oir_lower_semantic_ast_return(&artifact, &workspace,
             module_bytes, sizeof(module_bytes), &module_length);
         if (lower_status != OIR_STATUS_OK) {
-            fprintf(stderr, "lower fixture=%d status=%u\\n", arithmetic, (unsigned)lower_status);
+            uint32_t ti, ai;
+            fprintf(stderr, "lower fixture=%d status=%u types=%u annotations=%u\\n",
+                arithmetic,(unsigned)lower_status,artifact.types.record_count,
+                artifact.annotations.record_count);
+            for(ti=0u;ti<artifact.types.record_count;ti++) {
+                OirSemanticType stype; const uint8_t* tname=NULL;
+                if(oir_semantic_types_get(&artifact.types,ti,&stype,&tname)==OIR_STATUS_OK)
+                    fprintf(stderr," type id=%u kind=%u flags=%u name=%.*s map=%u\\n",
+                        stype.type_id,stype.kind,stype.flags,(int)stype.name_length,
+                        (const char*)tname,semantic_type_map[stype.type_id]);
+            }
+            for(ai=0u;ai<artifact.annotations.record_count;ai++) {
+                OirSemanticAnnotation ann;
+                if(oir_semantic_annotations_get(&artifact.annotations,ai,&ann)==OIR_STATUS_OK)
+                    fprintf(stderr," annotation node=%u type=%u symbol=%u\\n",
+                        ann.node_id,ann.resolved_type_id,ann.resolved_symbol_id);
+            }
             goto cleanup;
         }
     }
