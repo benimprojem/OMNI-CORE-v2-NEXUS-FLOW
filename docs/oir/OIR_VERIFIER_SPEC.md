@@ -256,13 +256,11 @@ Implemented and tested:
 
 Recorded CI runs: `41375777590` and `41382501057` (59/59 CTest in the recorded Ubuntu run); `41387462122` validates the six-pass decomposition across Windows, Ubuntu and macOS, with Ubuntu ASan/UBSan and Valgrind successful; `41389527526` validates the diagnostic-code regression suite across all three platforms and passes Ubuntu ASan/UBSan plus Valgrind; `41389854136` validates multi-section payload preservation and input immutability across all three platforms and passes Ubuntu ASan/UBSan plus Valgrind; `41390062454` validates exact diagnostics for type records, instruction coverage and opcode/result type mismatches across all three platforms, with Ubuntu ASan/UBSan and Valgrind successful. The cleaned test-source revision `41390126322` also passes Windows, Ubuntu and macOS build/test, Ubuntu ASan/UBSan and Valgrind.
 
-Not yet implemented because the corresponding OIR schema features are not yet available:
+Remaining Verifier scope (not represented completely by the current OIR schema or lowering contract):
 
-- Parameter SSA origins for parameterized function definitions (schema 1.3 carries signature/parameter-type metadata, but not incoming SSA value origins)
-- Block parameters / phi-style merge validation
-- Explicit memory metadata and effect validation
-- Complete source-map validation
-- Full language-wide conversion and numeric-promotion validation
+- Complete source-map validation, including source-span provenance and mapping consistency across all emitted OIR entities
+- Full language-wide conversion and numeric-promotion validation. Current CAST record-local type contract is not a substitute for the complete Nexus Flow conversion/promotion matrix.
+- Aggregate/array/map layout and access validation, pending their normative OIR and Semantic representations.
 
 
 ## 9.1 Diagnostic severity and advisory warnings
