@@ -2062,12 +2062,12 @@ static uint32_t OCC_MODULE_CALL oir_verify_process(
     if (status != OIR_STATUS_OK || input.header.artifact_kind != OIR_KIND_MODULE ||
         input.header.payload_schema_major != OIR_MODULE_SCHEMA_MAJOR ||
         input.header.payload_schema_minor < OIR_MODULE_SCHEMA_MINOR_LEGACY ||
-        input.header.payload_schema_minor > 6u ||
+        input.header.payload_schema_minor > 7u ||
         input.header.producer_stage_id != OCC_STAGE_OIR_LOWERING ||
         input.header.validity != OIR_VALIDITY_VALID ||
         input.header.job_id != invocation->job_id)
         return report_verify_error(invocation, result, 8601u,
-            "OIR Verifier accepts OIR_MODULE schemas 1.2 through 1.6 from the lowering stage; schema 1.6 includes typed memory-access and conservative function-effect proofs.", NULL);
+            "OIR Verifier accepts OIR_MODULE schemas 1.2 through 1.7 from the lowering stage; schema 1.6 adds memory/effect proofs and schema 1.7 preserves binary/decimal float families plus CHAR/RUNE scalar identity.", NULL);
 
     for (i = 0u; i < input.section_count; ++i) {
         OirSectionView section;
