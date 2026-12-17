@@ -177,17 +177,35 @@ static int test_lowering_stage_module(
         verify_inputs[0].length=(uint64_t)output_length;
         verify_inputs[1].bytes=semantic_bytes;
         verify_inputs[1].length=(uint64_t)semantic_length;
-        if (occ_module_loader_invoke(verifier_loaded,verify_inputs,2u,1u,
-                &diagnostics,64u,16u*1024u*1024u,
-                &verified_output,&verified_output_length)!=OCC_MODULE_LOADER_OK ||
-            !verified_output || occ_diagnostics_count(&diagnostics)!=0u ||
-            oir_artifact_open(verified_output,verified_output_length,
+        {
+            uint32_t verify_status=occ_module_loader_invoke(verifier_loaded,
+                verify_inputs,2u,1u,&diagnostics,64u,16u*1024u*1024u,
+                &verified_output,&verified_output_length);
+            if(verify_status!=OCC_MODULE_LOADER_OK) {
+                size_t diagnostic_index;
+                fprintf(stderr,"verifier invoke failed status=%u\\n",verify_status);
+                for(diagnostic_index=0u;diagnostic_index<occ_diagnostics_count(&diagnostics);
+                    ++diagnostic_index) {
+                    OccDiagnosticView diagnostic;
+                    if(occ_diagnostics_get(&diagnostics,diagnostic_index,&diagnostic))
+                        fprintf(stderr,"verifier diagnostic code=%u message=%.*s\\n",
+                            diagnostic.record->code,(int)diagnostic.record->message_length,
+                            diagnostic.message?diagnostic.message:"");
+                }
+                goto cleanup;
+            }
+        }
+        if(!verified_output || occ_diagnostics_count(&diagnostics)!=0u ||
+           oir_artifact_open(verified_output,verified_output_length,
                 &verified_envelope)!=OIR_STATUS_OK ||
-            verified_envelope.header.artifact_kind!=OIR_KIND_MODULE ||
-            verified_envelope.header.producer_stage_id!=OCC_STAGE_OIR_VERIFY ||
-            verified_envelope.header.validity!=OIR_VALIDITY_VALID ||
-            verified_envelope.header.job_id!=1u)
+           verified_envelope.header.artifact_kind!=OIR_KIND_MODULE ||
+           verified_envelope.header.producer_stage_id!=OCC_STAGE_OIR_VERIFY ||
+           verified_envelope.header.validity!=OIR_VALIDITY_VALID ||
+           verified_envelope.header.job_id!=1u) {
+            fprintf(stderr,"verifier output contract invalid; diagnostics=%zu length=%zu\\n",
+                occ_diagnostics_count(&diagnostics),verified_output_length);
             goto cleanup;
+        }
     }
     ok = 1;
 
