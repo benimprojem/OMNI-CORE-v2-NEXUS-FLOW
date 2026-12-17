@@ -108,11 +108,22 @@ int main(void) {
     ASTNode* decoded_root=NULL;
     size_t written=0u;
     ASTNodeType expected_type;
+    OccSourceSpan root_span;
 
     memset(&root,0,sizeof(root));
     memset(nodes,0,sizeof(nodes));
     root.base.type=AST_PROGRAM;
     root.base.line=1; root.base.col=1;
+    memset(&root_span,0,sizeof(root_span));
+    root_span.has_location=1u;
+    root_span.source_id=17u;
+    root_span.start_offset=0u;
+    root_span.end_offset=6u;
+    root_span.start_line=1u;
+    root_span.start_column=1u;
+    root_span.end_line=1u;
+    root_span.end_column=7u;
+    assert(ast_set_source_span(&root.base,&root_span));
     for(i=0;i<LEGACY_FLAT_KIND_COUNT;i++) {
         assert(oir_ast_node_id_to_frontend((uint16_t)(i+1u),&expected_type));
         nodes[i].base.type=expected_type;
@@ -164,6 +175,14 @@ int main(void) {
         incoming,MAX_NODES,visited,MAX_NODES,stack,MAX_NODES,&decoded_root)==OIR_STATUS_OK);
     assert(decoded_root && decoded_root->type==AST_PROGRAM);
     assert(decoded_root->line==1 && decoded_root->col==1);
+    assert(decoded_root->source_span.has_location);
+    assert(decoded_root->source_span.source_id==17u);
+    assert(decoded_root->source_span.start_offset==0u &&
+        decoded_root->source_span.end_offset==6u);
+    assert(decoded_root->source_span.start_line==1u &&
+        decoded_root->source_span.start_column==1u &&
+        decoded_root->source_span.end_line==1u &&
+        decoded_root->source_span.end_column==7u);
 
     {
         ASTNode* current=((ASTProgram*)decoded_root)->declarations;
