@@ -324,7 +324,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             goto cleanup;
         }
     }
-    if (module.type_count != ((arithmetic == 5 || arithmetic == 6) ? 3u : 2u) ||
+    if (module.type_count != ((arithmetic == 5 || arithmetic == 6) ? 4u : 3u) ||
         module.function_count != 1u) {
         fprintf(stderr, "fixture=%d header types=%u functions=%u blocks=%u ins=%u values=%u\\n",
             arithmetic,module.type_count,module.function_count,module.block_count,
@@ -350,10 +350,14 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     if (arithmetic == 0) {
         OirModuleInstruction constant;
         OirModuleOperand immediate;
-        if (module.instruction_count != 2u || module.operand_count != 2u ||
-            module.value_count != 1u ||
+        OirModuleInstruction cast, ret;
+        if (module.instruction_count != 3u || module.operand_count != 4u ||
+            module.value_count != 2u ||
             oir_module_get_instruction(&module, 0u, &constant) != OIR_STATUS_OK ||
+            oir_module_get_instruction(&module, 1u, &cast) != OIR_STATUS_OK ||
+            oir_module_get_instruction(&module, 2u, &ret) != OIR_STATUS_OK ||
             constant.opcode_id != OIR_OP_CONST_INT ||
+            cast.opcode_id != OIR_OP_CAST || ret.opcode_id != OIR_OP_RETURN ||
             oir_module_get_operand(&module, 0u, &immediate) != OIR_STATUS_OK ||
             immediate.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
             immediate.immediate != 42u) goto cleanup;
@@ -419,7 +423,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             branch.opcode_id != OIR_OP_COND_BRANCH ||
             target_true.kind != OIR_OPERAND_BLOCK || target_true.reference_id != 2u ||
             target_false.kind != OIR_OPERAND_BLOCK || target_false.reference_id != 3u ||
-            function.function_type_id != 3u) {
+            function.function_type_id != 4u) {
             fprintf(stderr, "if fixture: blocks=%u ins=%u operands=%u values=%u cmp=%u branch=%u true=%u/%u false=%u/%u fn_type=%u\\n",
                 module.block_count, module.instruction_count, module.operand_count,
                 module.value_count, compare.opcode_id, branch.opcode_id,
