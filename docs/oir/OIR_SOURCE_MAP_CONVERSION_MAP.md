@@ -31,7 +31,7 @@ All integers are unsigned little-endian unless a field is explicitly signed. The
 | 8 | 4 | entity_mapping_count | Number of OIR entity mappings |
 | 12 | 2 | source_record_size | Exactly 24 |
 | 14 | 2 | node_span_record_size | Exactly 40 |
-| 16 | 2 | entity_mapping_record_size | Exactly 12 |
+| 16 | 2 | entity_mapping_record_size | Exactly 16 |
 | 18 | 2 | reserved | Must be zero |
 
 The payload is the header followed by source records, node-span records, then entity-mapping records. The exact total length is derived with overflow-safe arithmetic and must match the section length.
@@ -72,16 +72,17 @@ Offsets are zero-based byte offsets and satisfy:
 
 The span values must exactly match the source span carried by the corresponding AST node in the SEMANTIC_AST input. Nested AST spans naturally overlap; overlap between different AST nodes is therefore not an error and must not be rejected as a generic interval collision.
 
-### 2.4 OIR entity mapping record — 12 bytes
+### 2.4 OIR entity mapping record — 16 bytes
 
 | Offset | Width | Field | Rule |
 |---:|---:|---|---|
 | 0 | 2 | entity_kind | 1 = OIR instruction |
 | 2 | 2 | flags | Bit 0 = SYNTHETIC; all other bits rejected |
 | 4 | 4 | entity_id | OIR instruction ID |
-| 8 | 4 | ast_node_id | Originating AST node ID |
+| 8 | 4 | source_id | Source-unit ID |
+| 12 | 4 | ast_node_id | Originating AST node ID |
 
-Mappings are strictly sorted by `(entity_kind, entity_id)`. Every OIR instruction, including terminators, must have exactly one mapping. The referenced AST node must have a span record. The mapping's source identity is obtained from that AST-node span record.
+Mappings are strictly sorted by `(entity_kind, entity_id)`. Every OIR instruction, including terminators, must have exactly one mapping. The referenced AST node must have a span record. The explicit source ID and AST node ID pair must resolve to exactly one AST-node span record.
 
 A synthetic instruction still requires an explicit parent AST node mapping and inherits that node's span. Synthetic status does not permit a missing source ID, missing AST node, or fabricated span. Multiple OIR instructions may map to the same AST node; this is expected for lowering expansions.
 
