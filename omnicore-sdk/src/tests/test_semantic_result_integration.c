@@ -2046,7 +2046,19 @@ int main(void) {
     assert(artifact_view.symbols.record_count == 4u);
     assert(artifact_view.annotations.record_count >= 4u);
     assert(artifact_view.relations.record_count == 1u);
-    assert(artifact_view.has_conversions == 0u);
+    assert(artifact_view.has_conversions == 1u);
+    {
+        OirSemanticConversion hard_conversion;
+        assert(artifact_view.conversions.record_count == 1u);
+        assert(oir_semantic_conversions_get(&artifact_view.conversions,0u,
+            &hard_conversion)==OIR_STATUS_OK);
+        assert(hard_conversion.node_id==resolve_node_id(&resolver,(ASTNode*)&local));
+        assert(hard_conversion.operand_ordinal==0u);
+        assert(hard_conversion.source_type_id==1u);
+        assert(hard_conversion.destination_type_id==2u);
+        assert(hard_conversion.kind==OIR_SEMANTIC_CONVERSION_HARD_TYPE);
+        assert(hard_conversion.flags==OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT);
+    }
 
     assert(oir_artifact_get_section(
         &artifact_view.envelope, 0u, &ast_payload_section) == OIR_STATUS_OK);
