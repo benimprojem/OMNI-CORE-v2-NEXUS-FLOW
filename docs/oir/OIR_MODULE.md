@@ -5,7 +5,7 @@
 **Producer:** IR lowering stage  
 **Input:** one validated `OIR_KIND_SEMANTIC_AST` artifact  
 **Output:** one `OIR_KIND_MODULE` artifact  
-**Related:** [OIR_FORMAT.md](OIR_FORMAT.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md), [OIR_SEMANTIC_AST.md](OIR_SEMANTIC_AST.md), [OIR_RUNTIME_CHECKS.md](OIR_RUNTIME_CHECKS.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md)
+**Related:** [OIR_FORMAT.md](OIR_FORMAT.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md), [OIR_SEMANTIC_AST.md](OIR_SEMANTIC_AST.md), [OIR_RUNTIME_CHECKS.md](OIR_RUNTIME_CHECKS.md), [OIR_MEMORY_EFFECTS.md](OIR_MEMORY_EFFECTS.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md)
 
 ## 1. Purpose and boundary
 
