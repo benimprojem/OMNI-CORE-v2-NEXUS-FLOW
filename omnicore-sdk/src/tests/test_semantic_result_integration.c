@@ -368,6 +368,20 @@ static int test_explicit_cast_conversion_record(void) {
         semantic_print_errors(&semantic);
         goto done;
     }
+    fprintf(stderr,"explicit-cast diagnostics: errors=%d result=%d conversions=%u wide_node=%u same_node=%u\\n",
+        semantic.error_count,(int)semantic.result_status,semantic.result.conversion_count,
+        resolve_node_id(&resolver,(ASTNode*)wide),resolve_node_id(&resolver,(ASTNode*)same));
+    {
+        uint32_t ci;
+        for(ci=0u;ci<semantic.result.conversion_count;ci++) {
+            const SemanticResultConversion* cv=&semantic.result.conversions[ci];
+            const SemanticResultType* src=find_result_type(&semantic.result,cv->source_type_id);
+            const SemanticResultType* dst=find_result_type(&semantic.result,cv->destination_type_id);
+            fprintf(stderr," explicit conversion[%u] node=%u op=%u %s -> %s kind=%u flags=%u\\n",
+                ci,cv->node_id,cv->operand_ordinal,src&&src->name?src->name:"?",
+                dst&&dst->name?dst->name:"?",cv->kind,cv->flags);
+        }
+    }
     if (semantic.result.conversion_count != 4u ||
         !conversion_matches(&semantic.result,
             resolve_node_id(&resolver, (ASTNode*)cast_node),
