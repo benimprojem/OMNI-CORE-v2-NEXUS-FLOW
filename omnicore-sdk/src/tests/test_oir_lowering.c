@@ -223,17 +223,17 @@ static int test_lowering_stage_module(
         size_t bad_conversion_capacity=0u,bad_conversion_length=0u;
         size_t bad_artifact_capacity=OIR_HEADER_SIZE,bad_artifact_length=0u;
         uint32_t section_index;
-        int replaced_conversion=0, saw_provenance_error=0;
+        int replaced_conversion=0, saw_provenance_error=0, negative_ok=0;
         OccModuleArtifactInputV1 verify_inputs[2];
         uint8_t* rejected_output=NULL;
         size_t rejected_output_length=0u;
         uint32_t verify_status;
-        if(envelope.section_count>4u) goto cleanup;
+        if(envelope.section_count>4u) goto negative_cleanup;
         memset(sections,0,sizeof(sections));
         for(section_index=0u;section_index<envelope.section_count;section_index++) {
             OirSectionView section;
             if(oir_artifact_get_section(&envelope,section_index,&section)!=OIR_STATUS_OK)
-                goto cleanup;
+                goto negative_cleanup;
             sections[section_index].type=section.type;
             sections[section_index].version=section.version;
             sections[section_index].flags=section.flags;
@@ -246,37 +246,37 @@ static int test_lowering_stage_module(
                    oir_conversion_map_open(section.data,(size_t)section.length,&sidecar)!=OIR_STATUS_OK ||
                    sidecar.record_count==0u ||
                    sidecar.record_count>SIZE_MAX/sizeof(*bad_records))
-                    goto cleanup;
+                    goto negative_cleanup;
                 bad_records=(OirConversionMapRecord*)calloc(sidecar.record_count,sizeof(*bad_records));
                 bad_conversion_capacity=OIR_CONVERSION_MAP_HEADER_SIZE+
                     (size_t)sidecar.record_count*OIR_CONVERSION_MAP_RECORD_SIZE;
                 bad_conversion_bytes=(uint8_t*)malloc(bad_conversion_capacity);
-                if(!bad_records||!bad_conversion_bytes) goto cleanup;
+                if(!bad_records||!bad_conversion_bytes) goto negative_cleanup;
                 for(record_index=0u;record_index<sidecar.record_count;record_index++)
                     if(oir_conversion_map_get(&sidecar,record_index,
                             &bad_records[record_index])!=OIR_STATUS_OK)
-                        goto cleanup;
+                        goto negative_cleanup;
                 bad_records[0].source_value_id=module.value_count+1u;
                 if(oir_conversion_map_write(bad_conversion_bytes,bad_conversion_capacity,
                         bad_records,sidecar.record_count,sidecar.semantic_conversion_count,
                         &bad_conversion_length)!=OIR_STATUS_OK ||
                    bad_conversion_length!=bad_conversion_capacity)
-                    goto cleanup;
+                    goto negative_cleanup;
                 sections[section_index].data=bad_conversion_bytes;
                 sections[section_index].length=bad_conversion_length;
                 replaced_conversion=1;
             }
             if(section.length>SIZE_MAX-bad_artifact_capacity-OIR_SECTION_HEADER_SIZE)
-                goto cleanup;
+                goto negative_cleanup;
             bad_artifact_capacity+=OIR_SECTION_HEADER_SIZE+(size_t)section.length;
         }
-        if(!replaced_conversion) goto cleanup;
+        if(!replaced_conversion) goto negative_cleanup;
         bad_artifact=(uint8_t*)malloc(bad_artifact_capacity);
-        if(!bad_artifact) goto cleanup;
+        if(!bad_artifact) goto negative_cleanup;
         bad_header=envelope.header;
         if(oir_artifact_write(bad_artifact,bad_artifact_capacity,&bad_header,
                 sections,envelope.section_count,&bad_artifact_length)!=OIR_STATUS_OK)
-            goto cleanup;
+            goto negative_cleanup;
 
         free(verified_output); verified_output=NULL; verified_output_length=0u;
         occ_diagnostics_destroy(&diagnostics);
@@ -294,14 +294,16 @@ static int test_lowering_stage_module(
                diagnostic.record->code==8628u)
                 saw_provenance_error=1;
         }
+        if(verify_status==OCC_MODULE_LOADER_INVOKE_FAILED &&
+           rejected_output==NULL && rejected_output_length==0u &&
+           saw_provenance_error)
+            negative_ok=1;
+negative_cleanup:
         free(rejected_output);
         free(bad_artifact);
         free(bad_conversion_bytes);
         free(bad_records);
-        if(verify_status!=OCC_MODULE_LOADER_INVOKE_FAILED ||
-           rejected_output!=NULL || rejected_output_length!=0u ||
-           !saw_provenance_error)
-            goto cleanup;
+        if(!negative_ok) goto cleanup;
     }
     ok = 1;
 
