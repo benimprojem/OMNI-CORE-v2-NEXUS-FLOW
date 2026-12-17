@@ -997,7 +997,8 @@ OirStatus oir_lower_semantic_ast_return(
             return OIR_STATUS_INVALID_SECTION;
         if (module_type_for_semantic_id(&st,declaration_annotation.resolved_type_id,
                 &declared_module_type_id)!=OIR_STATUS_OK ||
-            (s=lower_expr(&st,initializer_id,&local_value_id,0u))!=OIR_STATUS_OK)
+            (s=lower_expr(&st,initializer_id,&local_value_id,0u))!=OIR_STATUS_OK ||
+            (s=apply_semantic_conversion(&st,statement.node_id,0u,&local_value_id))!=OIR_STATUS_OK)
             return OIR_STATUS_INVALID_SECTION;
         if (!local_value_id || local_value_id>st.values ||
             w->values[local_value_id-1u].type_id!=declared_module_type_id)
