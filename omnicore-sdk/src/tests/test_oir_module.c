@@ -91,6 +91,9 @@ int main(void) {
         OirModuleInput v16 = input;
         OirModuleView v16_view;
         OirModuleType types16[9];
+        OirModuleInput v17;
+        OirModuleView v17_view;
+        OirModuleType types17[15];
         OirModuleBlock block16 = { 1u, 1u, 0u, 4u };
         OirModuleValue values16[] = {
             { 1u, 1u, 2u, 0u },
@@ -160,6 +163,50 @@ int main(void) {
         assert(oir_module_get_function_effect(&v16_view, 0u, &decoded_effect) == OIR_STATUS_OK);
         assert(decoded_effect.function_id == 1u &&
             decoded_effect.effect_flags == effects16[0].effect_flags);
+
+        /* Schema 1.7 preserves scalar identity in the existing 12-byte type records. */
+        memcpy(types17,types16,sizeof(types16));
+        types17[2].flags=OIR_MODULE_TYPE_FLAG_FLOAT_BINARY;
+        types17[9]=(OirModuleType){10u,OIR_MODULE_TYPE_INTEGER,128u,OIR_MODULE_TYPE_FLAG_SIGNED};
+        types17[10]=(OirModuleType){11u,OIR_MODULE_TYPE_INTEGER,128u,0u};
+        types17[11]=(OirModuleType){12u,OIR_MODULE_TYPE_FLOAT,128u,OIR_MODULE_TYPE_FLAG_FLOAT_BINARY};
+        types17[12]=(OirModuleType){13u,OIR_MODULE_TYPE_FLOAT,128u,OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL};
+        types17[13]=(OirModuleType){14u,OIR_MODULE_TYPE_INTEGER,8u,OIR_MODULE_TYPE_FLAG_CHAR};
+        types17[14]=(OirModuleType){15u,OIR_MODULE_TYPE_INTEGER,32u,OIR_MODULE_TYPE_FLAG_RUNE};
+        v17=v16; v17.schema_minor=7u; v17.types=types17; v17.type_count=15u;
+        expected16=84u+15u*12u+20u+16u+2u*16u+4u*24u+5u*16u+
+            sizeof(name)+24u+4u+16u+16u+2u*24u+12u;
+        assert(oir_module_write(payload,sizeof(payload),&v17,&written16)==OIR_STATUS_OK);
+        assert(written16==expected16);
+        assert(oir_module_open(payload,written16,&v17_view)==OIR_STATUS_OK);
+        assert(v17_view.schema_minor==7u&&v17_view.type_count==15u);
+        {
+            OirModuleType decoded_type;
+            assert(oir_module_get_type(&v17_view,11u,&decoded_type)==OIR_STATUS_OK);
+            assert(decoded_type.flags==OIR_MODULE_TYPE_FLAG_FLOAT_BINARY&&decoded_type.bit_width==128u);
+            assert(oir_module_get_type(&v17_view,12u,&decoded_type)==OIR_STATUS_OK);
+            assert(decoded_type.flags==OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL&&decoded_type.bit_width==128u);
+            assert(oir_module_get_type(&v17_view,13u,&decoded_type)==OIR_STATUS_OK);
+            assert(decoded_type.flags==OIR_MODULE_TYPE_FLAG_CHAR&&decoded_type.bit_width==8u);
+            assert(oir_module_get_type(&v17_view,14u,&decoded_type)==OIR_STATUS_OK);
+            assert(decoded_type.flags==OIR_MODULE_TYPE_FLAG_RUNE&&decoded_type.bit_width==32u);
+        }
+        types17[11].flags=OIR_MODULE_TYPE_FLAG_FLOAT_BINARY|OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL;
+        assert(oir_module_write(payload,sizeof(payload),&v17,&written16)==OIR_STATUS_INVALID_SECTION);
+        types17[11].flags=OIR_MODULE_TYPE_FLAG_FLOAT_BINARY;
+        types17[13].bit_width=16u;
+        assert(oir_module_write(payload,sizeof(payload),&v17,&written16)==OIR_STATUS_INVALID_SECTION);
+        types17[13].bit_width=8u;
+        types17[14].flags=OIR_MODULE_TYPE_FLAG_RUNE|OIR_MODULE_TYPE_FLAG_SIGNED;
+        assert(oir_module_write(payload,sizeof(payload),&v17,&written16)==OIR_STATUS_INVALID_SECTION);
+        types17[14].flags=OIR_MODULE_TYPE_FLAG_RUNE;
+        types17[2].flags=0u;
+        assert(oir_module_write(payload,sizeof(payload),&v17,&written16)==OIR_STATUS_INVALID_SECTION);
+        types17[2].flags=OIR_MODULE_TYPE_FLAG_FLOAT_BINARY;
+        v17.schema_minor=6u;
+        assert(oir_module_write(payload,sizeof(payload),&v17,&written16)==OIR_STATUS_INVALID_SECTION);
+        v17.schema_minor=7u;
+
         pointers16[0].flags = 1u;
         assert(oir_module_write(payload, sizeof(payload), &v16, &written16) ==
             OIR_STATUS_INVALID_SECTION);
