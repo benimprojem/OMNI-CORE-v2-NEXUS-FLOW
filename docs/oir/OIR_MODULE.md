@@ -567,3 +567,28 @@ Records are canonical: block parameters sort by (block_id, parameter_index), edg
 The independent Verifier additionally proves that entry-block parameters exactly match the function signature's parameter count and types; each non-entry parameterized block has structural predecessors; every incoming CFG edge supplies exactly the target parameter count and exact types; and each edge argument is available at the predecessor terminator under SSA dominance. The function entry block has no CFG predecessors: its parameters are supplied by the function invocation. These checks are not delegated to Codegen.
 
 Schema 1.1–1.4 header sizes, record widths and interpretation remain unchanged. Function declarations/imports are not introduced by schema 1.5. The lowerer must not emit parameterized function bodies or merge values until the independent Verifier and CI gates are complete.
+
+
+## Schema 1.6 — memory and effect metadata
+
+**Implementation status:** Public C records/accessors and bounded codec are implemented; codec fixtures have been added but the test matrix has not yet run. The independent Verifier deliberately rejects schema 1.6 until pointer, memory-access and interprocedural effect proofs are implemented. Memory lowering remains disabled.
+
+Schema 1.6 extends the 1.5 header from 68 to 84 bytes. Four 32-bit counts are appended:
+
+| Offset | Width | Field |
+|---:|---:|---|
+| 68 | 4 | address_space_count |
+| 72 | 4 | pointer_descriptor_count |
+| 76 | 4 | memory_access_count |
+| 80 | 4 | function_effect_count |
+
+The appended tables follow schema 1.5 tables in this order:
+
+1. Address-space descriptors — 16 bytes each.
+2. Pointer descriptors — 16 bytes each.
+3. Memory-access records — 24 bytes each.
+4. Function-effect records — 12 bytes each.
+
+All fields are little-endian. Existing schema 1.1–1.5 layouts are unchanged. Type kind 9 is POINTER and has zero bit width; exactly one pointer descriptor maps it to a pointee type and a globally stable address-space ID. The initial address spaces are PRIVATE=1 and SHARED=2. LOAD/STORE each require exactly one memory-access record. Every defined function requires one conservative effect summary. Exact flags, atomic orders/scopes, capabilities and Semantic ownership boundary are normative in [OIR_MEMORY_EFFECTS.md](OIR_MEMORY_EFFECTS.md).
+
+The codec performs bounded layout, canonical ordering, reference, pointer descriptor, memory-op coverage, atomic local-shape and function-effect table checks. Cross-record type compatibility, address-space capability use, and transitive call effects belong to the independent Verifier, not this codec.
