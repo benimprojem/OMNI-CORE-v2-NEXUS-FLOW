@@ -1,7 +1,7 @@
 # OIR Memory and Effect Contracts — Design Proposal
 
 **Document ID:** OC2-OIR-MEMORY-EFFECTS-001  
-**Status:** Design proposal; no wire layout or schema increment is frozen  
+**Status:** Design decisions frozen for OIR_MODULE schema 1.6; codec and Verifier implementation not started  
 **Scope:** Typed memory accesses, pointer/address-space identity, instruction effects and interprocedural effect summaries  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_OPCODE_REGISTRY.md](OIR_OPCODE_REGISTRY.md), [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md)
 
@@ -63,7 +63,7 @@ Address spaces are semantic identities, not numeric physical addresses. A versio
 
 The initial descriptor should distinguish at least ordinary private memory from explicitly shared memory. Additional device, code, I/O or target-specific spaces remain unassigned until their access and synchronization semantics are specified. No address-space ID may be guessed from a source variable name or host pointer.
 
-The exact initial ID assignments and whether address-space descriptors are module-local or registry-global remain design decisions.
+Address-space IDs are globally stable registry IDs. The module carries descriptors only for IDs it uses; each descriptor repeats canonical capabilities and is checked against the registry. Initial IDs: 1 = PRIVATE (one execution agent), 2 = SHARED (multiple execution agents may observe the same storage). ID zero is invalid. Device, code, I/O and target-specific spaces remain unassigned. The descriptor table is module-local in membership, not in ID meaning.
 
 ## 4. Memory access metadata
 
@@ -103,7 +103,7 @@ Volatile and atomic are distinct properties:
 - The initial supported order set should be `RELAXED`, `ACQUIRE`, `RELEASE`, `ACQ_REL` and `SEQ_CST`, subject to the LOAD/STORE restrictions above.
 - Unsupported atomic widths or types fail closed; no emulation is inferred.
 
-The first implementation should not expose atomic read-modify-write operations until their operand/result and ordering semantics have a separate opcode contract.
+Initial atomic support is restricted to integer types of 8, 16, 32 or 64 bits. alignment_bytes must be at least the natural width in bytes. Floating-point, bit, bit-vector and wider integer atomics are rejected. Initial synchronization-scope IDs are globally stable: 1 = THREAD, 2 = PROCESS, 3 = SYSTEM; all other IDs are reserved. A backend must reject a scope or width it cannot implement; it must not silently weaken ordering or emulate an unsupported operation. Atomic read-modify-write operations remain excluded until their operand/result and ordering semantics have a separate opcode contract.
 
 ## 5. Instruction effects
 
@@ -151,7 +151,7 @@ Rules:
 - Unknown/external callees are rejected until an import contract carries an explicit conservative effect summary.
 - A function with no memory accesses and no effectful calls may declare no memory effects. It may still MAY_TRAP if an instruction or callee can trap.
 
-The exact encoding location (function-effect table versus append-only function record extension) remains open. It must not overload the existing function signature flags, which are currently zero-only.
+Function summaries use a separate fixed-width table; existing function and signature records remain unchanged. Every defined function has exactly one summary, including a zero-effect summary. External/imported functions remain rejected until a separate import contract exists. The producer declares a conservative upper bound; the Verifier independently computes direct and transitive effects (including recursive call-graph components) and requires the declared set to contain the inferred set. Unknown bits and nonzero reserved fields are rejected.
 
 ## 7. Ownership and lifetime boundary
 
@@ -191,15 +191,45 @@ Before alias/provenance and memory-dependence proofs exist, an optimizer must co
 
 The first memory/effect increment is a verification foundation, not permission to implement memory optimization.
 
-## 10. Decisions required before wire implementation
+## 10. Frozen schema 1.6 decisions
 
-The following items must be frozen before changing OIR_MODULE:
+The following decisions are normative for the first memory/effect increment. They do not enable memory lowering or memory-sensitive optimization by themselves.
 
-1. Initial address-space IDs and whether the registry is module-local or globally stable.
-2. Whether POINTER is a new type kind plus descriptor table, or a separate pointer-reference type record.
-3. Exact fixed-width layouts and table ordering for pointer, address-space, memory-access and function-effect records.
-4. Whether function summaries are producer-declared conservative upper bounds or verifier-computed canonical outputs (recommended: producer-declared upper bounds, independently checked by the Verifier).
-5. Initial atomic type/width/scope support.
-6. How Semantic ownership/lifetime facts will later attach to pointer provenance without conflating them with address-space identity.
+### 10.1 Type and address-space identity
 
-Until these decisions are accepted, no schema version, record layout, opcode ID or executable memory lowering is authorized by this proposal.
+- Append OIR_MODULE_TYPE_POINTER = 9; existing type-kind IDs 1–8 and all old records remain unchanged.
+- A pointer type has zero bit width. Its pointee and address space are supplied by exactly one pointer descriptor.
+- Pointer descriptors are fixed-width 16-byte records: pointer_type_id, pointee_type_id, address_space_id, flags. Descriptor flags are zero-only in 1.6.
+- Pointee types must be supported non-FUNCTION object types. Function pointers, recursive/opaque pointers and inferred host pointers remain unsupported.
+- Address-space IDs are global stable IDs; the module table contains only used IDs. Each descriptor is 16 bytes: address_space_id, zero-only flags, canonical capabilities, zero-only reserved.
+- Initial address-space IDs: 1 = PRIVATE (one execution agent can access the storage), 2 = SHARED (multiple execution agents may access the storage). ID zero and all other IDs are invalid until registered. Canonical capabilities are READ|WRITE for both; ATOMIC is additionally permitted for SHARED. The descriptor must exactly match the registry definition.
+- area and zone are Semantic allocation/lifetime concepts. They are not mechanically equated with PRIVATE/SHARED address spaces. Any mapping requires explicit Semantic provenance in a later increment.
+
+### 10.2 Memory-access record
+
+Each 1.6 memory-access record is 24 bytes, ordered by instruction_id: instruction_id, access_type_id, alignment_bytes, flags, atomic_order, sync_scope_id. There is exactly one record for every LOAD/STORE and none for unrelated opcodes.
+
+- Access flags: VOLATILE=1, ATOMIC=2; all other bits rejected.
+- Atomic orders: NONE=0, RELAXED=1, ACQUIRE=2, RELEASE=3, ACQ_REL=4, SEQ_CST=5.
+- Non-atomic access requires NONE and scope zero. Atomic access requires a non-NONE order and a registered scope.
+- LOAD permits RELAXED, ACQUIRE, SEQ_CST; STORE permits RELAXED, RELEASE, SEQ_CST. ACQ_REL is reserved for a future read-modify-write opcode.
+- Scope IDs: THREAD=1, PROCESS=2, SYSTEM=3. Unsupported target scopes fail at the target-support gate; no silent weakening is allowed.
+- Atomic access is limited to signed/unsigned integer types of 8/16/32/64 bits, with alignment at least the natural byte width. Other types/widths fail closed.
+- Alignment for all accesses is nonzero, power-of-two and a guaranteed minimum, never an alignment request or value the verifier may upgrade.
+
+### 10.3 Function effects and call graph
+
+- Function-effect records are separate from function signatures and are 12 bytes: function_id, effect_flags, reserved.
+- Effect bits are READS_MEMORY, WRITES_MEMORY, MAY_TRAP; reserved is zero. Every defined function has exactly one record, including functions with no effects.
+- The producer declares an upper bound. The Verifier derives direct effects from opcode/access/check descriptors, propagates callee effects to callers to a fixed point (including recursive components), then rejects any summary that omits an inferred bit. Over-approximation is accepted.
+- Unknown/external callees are rejected until an explicit import effect contract exists. Function signature flags remain untouched and zero-only.
+
+### 10.4 Wire layout and table order
+
+Schema 1.6 extends the 1.5 header from 68 to 84 bytes by appending four 32-bit counts: address_space_count at offset 68, pointer_descriptor_count at 72, memory_access_count at 76, and function_effect_count at 80. The new tables follow the existing schema 1.5 tables in this exact order: address-space descriptors (16 bytes), pointer descriptors (16 bytes), memory-access records (24 bytes), function-effect records (12 bytes). All fields are little-endian; native struct serialization is forbidden. Existing schema 1.1–1.5 layouts and acceptance rules remain unchanged.
+
+### 10.5 Ownership/lifetime boundary
+
+Schema 1.6 proves pointer/pointee type identity, address-space identity, access metadata, atomic constraints and conservative function effects. It does not prove bounds, allocation identity, liveness, borrow exclusivity, alias disjointness or use-after-release safety. Those require explicit Semantic provenance/lifetime records. No ownership fact may be inferred from pointer numeric values, variable names, or area/zone labels. Memory-sensitive lowering and optimization remain disabled until the relevant Semantic facts and verifier proofs exist.
+
+These decisions freeze the 1.6 data contract. Implementation may now proceed in the order: public C records/accessors and bounded codec; codec malformed-input tests; independent Verifier passes; positive/negative tests; cross-platform CI. No executable LOAD/STORE lowering is enabled by this design approval.
