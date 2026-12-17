@@ -1608,7 +1608,8 @@ static int provenance_span_matches_ast(
         OIR_AST_VALUE_U32, 4u, &source);
     if (f0 != 1 || f1 != 1 || f2 != 1 || f3 != 1 || f4 != 1)
         return 0;
-    return provenance_read_u32(source.value) == span->source_id &&
+    return node.node_id == span->ast_node_id &&
+        provenance_read_u32(source.value) == span->source_id &&
         provenance_read_u64(start.value) == span->start_offset &&
         provenance_read_u64(end.value) == span->end_offset &&
         node.start_line == span->start_line &&
@@ -1816,6 +1817,15 @@ static OirStatus verify_artifact_provenance(
                 (size_t)conversion_section.length, &conversion_map) != OIR_STATUS_OK ||
             conversion_map.record_count != 0u ||
             conversion_map.semantic_conversion_count != 0u) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto done;
+        }
+    }
+    /* No CAST may exist without a Semantic conversion record and its sidecar link. */
+    for (i = 0u; i < module->instruction_count; ++i) {
+        OirModuleInstruction instruction;
+        if (oir_module_get_instruction(module, (uint32_t)i, &instruction) != OIR_STATUS_OK ||
+            instruction.opcode_id == OIR_OP_CAST) {
             status = OIR_STATUS_INVALID_SECTION;
             goto done;
         }
