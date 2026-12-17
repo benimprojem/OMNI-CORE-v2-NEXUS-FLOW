@@ -46,6 +46,10 @@ int main(int argc,char** argv) {
 
     if(argc!=2 && argc!=3) return 2;
     memset(&loaded,0,sizeof(loaded));
+    memset(&output_view,0,sizeof(output_view));
+    memset(&source_map_view,0,sizeof(source_map_view));
+    memset(&source_map_source,0,sizeof(source_map_source));
+    memset(&source_map_section,0,sizeof(source_map_section));
     occ_diagnostics_init(&collector);
     lexer_context=parser_init_source("parser-stage-test.nxf",
         source_bytes,sizeof(source_bytes)-1u);
