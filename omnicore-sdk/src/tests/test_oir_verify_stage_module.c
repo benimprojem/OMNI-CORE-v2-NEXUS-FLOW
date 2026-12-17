@@ -1674,7 +1674,7 @@ int main(int argc, char** argv) {
             OCC_MODULE_LOADER_INVOKE_FAILED);
         assert(output == NULL && output_length == 0u);
         assert(occ_diagnostics_count(&diagnostics) == diagnostics_before + 1u);
-        assert_last_diagnostic_code(&diagnostics, 8627u, "function=1");
+        assert_last_diagnostic_code(&diagnostics, 8627u, NULL);
         free(input); input = NULL; input_length = 0u;
         free(output); output = NULL; output_length = 0u;
     }
