@@ -64,6 +64,7 @@ file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/targets" DESTINATION "${CMAKE_BINARY_DIR}
 add_library(occ_oir STATIC
     "${C_SOURCE_DIR}/oir/oir.c"
     "${C_SOURCE_DIR}/oir/oir_payload.c"
+    "${C_SOURCE_DIR}/oir/oir_source_map.c"
 )
 
 target_include_directories(occ_oir PUBLIC "${C_SOURCE_DIR}/oir")
@@ -1238,6 +1239,17 @@ if(BUILD_TESTING)
     add_test(NAME occ_project_config_bounded_include_parsing
         COMMAND test_occ_project_config
             "${CMAKE_CURRENT_BINARY_DIR}/occ_project_config_test.ocf"
+    )
+
+    add_executable(test_oir_source_map "${C_SOURCE_DIR}/tests/test_oir_source_map.c")
+    target_link_libraries(test_oir_source_map PRIVATE occ_oir)
+    if(MSVC)
+        target_compile_options(test_oir_source_map PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_source_map PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_source_map_v1_bounds_and_reference_validation
+        COMMAND test_oir_source_map
     )
 
     add_executable(test_oir_module "${C_SOURCE_DIR}/tests/test_oir_module.c")
