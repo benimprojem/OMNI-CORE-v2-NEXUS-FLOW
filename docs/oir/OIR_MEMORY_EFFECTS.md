@@ -228,6 +228,47 @@ Each 1.6 memory-access record is 24 bytes, ordered by instruction_id: instructio
 
 Schema 1.6 extends the 1.5 header from 68 to 84 bytes by appending four 32-bit counts: address_space_count at offset 68, pointer_descriptor_count at 72, memory_access_count at 76, and function_effect_count at 80. The new tables follow the existing schema 1.5 tables in this exact order: address-space descriptors (16 bytes), pointer descriptors (16 bytes), memory-access records (24 bytes), function-effect records (12 bytes). All fields are little-endian; native struct serialization is forbidden. Existing schema 1.1–1.5 layouts and acceptance rules remain unchanged.
 
+### 10.4.1 Fixed record field offsets
+
+All offsets below are relative to the beginning of the record; every field is an unsigned 32-bit little-endian integer.
+
+**Address-space descriptor (16 bytes)**
+
+| Offset | Field |
+|---:|---|
+| 0 | address_space_id |
+| 4 | flags (zero) |
+| 8 | capabilities |
+| 12 | reserved (zero) |
+
+**Pointer descriptor (16 bytes)**
+
+| Offset | Field |
+|---:|---|
+| 0 | pointer_type_id |
+| 4 | pointee_type_id |
+| 8 | address_space_id |
+| 12 | flags (zero) |
+
+**Memory-access record (24 bytes)**
+
+| Offset | Field |
+|---:|---|
+| 0 | instruction_id |
+| 4 | access_type_id |
+| 8 | alignment_bytes |
+| 12 | flags |
+| 16 | atomic_order |
+| 20 | sync_scope_id |
+
+**Function-effect record (12 bytes)**
+
+| Offset | Field |
+|---:|---|
+| 0 | function_id |
+| 4 | effect_flags |
+| 8 | reserved (zero) |
+
 ### 10.5 Ownership/lifetime boundary
 
 Schema 1.6 proves pointer/pointee type identity, address-space identity, access metadata, atomic constraints and conservative function effects. It does not prove bounds, allocation identity, liveness, borrow exclusivity, alias disjointness or use-after-release safety. Those require explicit Semantic provenance/lifetime records. No ownership fact may be inferred from pointer numeric values, variable names, or area/zone labels. Memory-sensitive lowering and optimization remain disabled until the relevant Semantic facts and verifier proofs exist.
