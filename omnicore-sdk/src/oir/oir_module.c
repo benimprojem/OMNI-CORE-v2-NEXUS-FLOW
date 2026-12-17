@@ -93,8 +93,8 @@ OirStatus oir_module_open(const uint8_t*p,size_t n,OirModuleView*v){
    const uint8_t*x=v->address_spaces+(size_t)i*16u;uint32_t id=g32(x),flags=g32(x+4),caps=g32(x+8),reserved=g32(x+12);
    expected_caps=OIR_MODULE_ADDRESS_CAP_READ|OIR_MODULE_ADDRESS_CAP_WRITE;
    if(id==OIR_MODULE_ADDRESS_SPACE_SHARED)expected_caps|=OIR_MODULE_ADDRESS_CAP_ATOMIC;
-   if((id!=OIR_MODULE_ADDRESS_SPACE_PRIVATE&&id!=OIR_MODULE_ADDRESS_SPACE_SHARED)||address_seen[id]||flags||caps!=expected_caps||reserved){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
-   address_seen[id]=1u;
+   if((id!=OIR_MODULE_ADDRESS_SPACE_PRIVATE&&id!=OIR_MODULE_ADDRESS_SPACE_SHARED)||address_seen[id]||(i&&id<=previous)||flags||caps!=expected_caps||reserved){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+   address_seen[id]=1u;previous=id;
   }
   previous=0u;
   for(i=0;i<z[14];i++){
