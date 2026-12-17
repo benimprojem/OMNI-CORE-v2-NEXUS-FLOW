@@ -193,7 +193,7 @@ static uint32_t OCC_MODULE_CALL parser_stage_process(
     OirSourceMapSpan* source_spans=NULL;
     size_t index_capacity=1024u, payload_capacity=0u, source_map_capacity=0u;
     size_t field_capacity=0u,string_capacity=0u, artifact_written=0u;
-    size_t artifact_required=0u, source_map_written=0u;
+    size_t artifact_required=0u;
     uint32_t node_count=0u, diag_count=0u;
     OirAstFrontendRequirements requirements;
     ASTNode* root;
