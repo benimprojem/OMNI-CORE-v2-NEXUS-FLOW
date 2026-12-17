@@ -680,16 +680,16 @@ int main(int argc, char** argv) {
         static const uint8_t bitwise_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a & b; }";
         static const uint8_t bit_shift_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a <<< b; }";
         static const uint8_t bit_shift_right_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a >>> b; }";
-        assert(test_real_frontend_to_module(&stage_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
-        assert(test_real_frontend_to_module(&stage_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
-        assert(test_real_frontend_to_module(&stage_module, local_source, sizeof(local_source)-1u, 2));
-        assert(test_real_frontend_to_module(&stage_module, assignment_source, sizeof(assignment_source)-1u, 3));
-        assert(test_real_frontend_to_module(&stage_module, multi_assignment_source, sizeof(multi_assignment_source)-1u, 4));
-        assert(test_real_frontend_to_module(&stage_module, if_else_source, sizeof(if_else_source)-1u, 5));
-        assert(test_real_frontend_to_module(&stage_module, if_elsif_else_source, sizeof(if_elsif_else_source)-1u, 6));
-        assert(test_real_frontend_to_module(&stage_module, bitwise_source, sizeof(bitwise_source)-1u, 7));
-        assert(test_real_frontend_to_module(&stage_module, bit_shift_source, sizeof(bit_shift_source)-1u, 8));
-        assert(test_real_frontend_to_module(&stage_module, bit_shift_right_source, sizeof(bit_shift_right_source)-1u, 9));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, local_source, sizeof(local_source)-1u, 2));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, assignment_source, sizeof(assignment_source)-1u, 3));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, multi_assignment_source, sizeof(multi_assignment_source)-1u, 4));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, if_else_source, sizeof(if_else_source)-1u, 5));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, if_elsif_else_source, sizeof(if_elsif_else_source)-1u, 6));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, bitwise_source, sizeof(bitwise_source)-1u, 7));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_source, sizeof(bit_shift_source)-1u, 8));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_right_source, sizeof(bit_shift_right_source)-1u, 9));
     }
     assert(test_lowering_stage_rejects_bad_input(&stage_module));
     occ_module_loader_close(&verifier_module);
