@@ -1,5 +1,6 @@
 #include "oir_semantic_ast_artifact.h"
 #include "diagnostics.h"
+#include "oir_source_map.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -175,6 +176,8 @@ static OirStatus semantic_ast_artifact_write_impl(
     const uint8_t* ast_payload,
     size_t ast_payload_length,
     const SemanticResult* semantic_result,
+    const uint8_t* source_map_payload,
+    size_t source_map_payload_length,
     uint64_t job_id,
     uint8_t* output,
     size_t output_capacity,
@@ -182,7 +185,7 @@ static OirStatus semantic_ast_artifact_write_impl(
 ) {
     OirStatus status = OIR_STATUS_INVALID_ARGUMENT;
     OirArtifactHeader header;
-    OirSectionInput sections[8];
+    OirSectionInput sections[9];
     OirSemanticScope* scope_records = NULL;
     OirSemanticType* type_records = NULL;
     OirSemanticSymbol* symbol_records = NULL;
@@ -223,6 +226,12 @@ static OirStatus semantic_ast_artifact_write_impl(
     if (!ast_payload || !semantic_result || !output || !out_written) {
         return OIR_STATUS_INVALID_ARGUMENT;
     }
+    if (source_map_payload_length) {
+        OirSourceMapView source_map_view;
+        status = oir_source_map_open(source_map_payload, source_map_payload_length,
+            &source_map_view);
+        if (status != OIR_STATUS_OK) return status;
+    }
     if (!semantic_result->finalized ||
         semantic_result->scope_count == 0u ||
         semantic_result->scope_count > OIR_SEMANTIC_MAX_SCOPE_COUNT ||
@@ -238,7 +247,8 @@ static OirStatus semantic_ast_artifact_write_impl(
         (semantic_result->annotation_count && !semantic_result->annotations) ||
         (semantic_result->relation_count && !semantic_result->relations) ||
         (semantic_result->conversion_count && !semantic_result->conversions) ||
-        (semantic_result->runtime_check_count && !semantic_result->runtime_checks)) {
+        (semantic_result->runtime_check_count && !semantic_result->runtime_checks) ||
+        (source_map_payload_length && !source_map_payload)) {
         return OIR_STATUS_INVALID_SECTION;
     }
 
@@ -476,6 +486,14 @@ static OirStatus semantic_ast_artifact_write_impl(
         sections[section_index].length = runtime_check_section_size;
         ++section_index;
     }
+    if (source_map_payload_length) {
+        sections[section_index].type = OIR_SECTION_SOURCE_MAP;
+        sections[section_index].version = OIR_SOURCE_MAP_VERSION;
+        sections[section_index].flags = OIR_SECTION_FLAG_REQUIRED;
+        sections[section_index].data = source_map_payload;
+        sections[section_index].length = (uint64_t)source_map_payload_length;
+        ++section_index;
+    }
     section_count = section_index;
 
     if (!add_size(&total_size, (size_t)section_count * OIR_SECTION_HEADER_SIZE) ||
@@ -486,7 +504,8 @@ static OirStatus semantic_ast_artifact_write_impl(
         !add_size(&total_size, annotation_section_size) ||
         !add_size(&total_size, relation_section_size) ||
         (conversion_section_size && !add_size(&total_size, conversion_section_size)) ||
-        (runtime_check_section_size && !add_size(&total_size, runtime_check_section_size))) {
+        (runtime_check_section_size && !add_size(&total_size, runtime_check_section_size)) ||
+        (source_map_payload_length && !add_size(&total_size, source_map_payload_length))) {
         status = OIR_STATUS_OVERFLOW;
         goto cleanup;
     }
@@ -572,8 +591,20 @@ OirStatus oir_semantic_ast_artifact_write(
     uint8_t* output, size_t output_capacity, size_t* out_written
 ) {
     return semantic_ast_artifact_write_impl(NULL, ast_payload, ast_payload_length,
-        semantic_result, job_id, output, output_capacity, out_written);
+        semantic_result, NULL, 0u, job_id, output, output_capacity, out_written);
 }
+
+OirStatus oir_semantic_ast_artifact_write_with_source_map(
+    const uint8_t* ast_payload, size_t ast_payload_length,
+    const uint8_t* source_map_payload, size_t source_map_payload_length,
+    const SemanticResult* semantic_result, uint64_t job_id,
+    uint8_t* output, size_t output_capacity, size_t* out_written
+) {
+    return semantic_ast_artifact_write_impl(NULL, ast_payload, ast_payload_length,
+        semantic_result, source_map_payload, source_map_payload_length,
+        job_id, output, output_capacity, out_written);
+}
+
 OirStatus oir_semantic_ast_artifact_write_test_fail_at(
     const uint8_t* ast_payload, size_t ast_payload_length,
     const SemanticResult* semantic_result, uint64_t job_id,
@@ -585,7 +616,7 @@ OirStatus oir_semantic_ast_artifact_write_test_fail_at(
     control.fail_at = fail_at;
     control.attempts = 0u;
     status = semantic_ast_artifact_write_impl(&control, ast_payload,
-        ast_payload_length, semantic_result, job_id, output, output_capacity,
+        ast_payload_length, semantic_result, NULL, 0u, job_id, output, output_capacity,
         out_written);
     if (out_attempts) *out_attempts = control.attempts;
     return status;
