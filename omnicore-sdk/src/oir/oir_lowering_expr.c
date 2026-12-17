@@ -546,7 +546,7 @@ static OirStatus lower_return_current_block(ExprState* st, uint32_t branch_node_
         (status = lower_expr(st, expr_id, &value_id, 0u)) != OIR_STATUS_OK)
         return OIR_STATUS_INVALID_SECTION;
     if (value_id == 0u || value_id > st->values ||
-        st->ws->values[value_id - 1u].type_id != 1u)
+        st->ws->values[value_id - 1u].type_id != st->function_return_type_id)
         return OIR_STATUS_INVALID_SECTION;
     if ((status = alloc_inst(st, 1u, ret_id, &ret_iid, &ret_first)) != OIR_STATUS_OK)
         return status;
@@ -761,7 +761,7 @@ OirStatus oir_lower_semantic_ast_return(
             continue;
         }
         OirSemanticAnnotation declaration_annotation;
-        uint32_t initializer_id=0u, local_value_id=0u;
+        uint32_t initializer_id=0u, local_value_id=0u, declared_module_type_id=0u;
         if (!w->locals || st.local_count >= w->local_capacity ||
             (s=ref(&a->ast,statement.node_id,7u,&initializer_id))!=OIR_STATUS_OK ||
             !initializer_id ||
@@ -772,8 +772,13 @@ OirStatus oir_lower_semantic_ast_return(
             (s=symbol_matches_declaration(a,declaration_annotation.resolved_symbol_id,
                 statement.node_id,declaration_annotation.resolved_type_id))!=OIR_STATUS_OK)
             return OIR_STATUS_INVALID_SECTION;
-        if ((s=lower_expr(&st,initializer_id,&local_value_id,0u))!=OIR_STATUS_OK)
-            return s;
+        if (module_type_for_semantic_id(&st,declaration_annotation.resolved_type_id,
+                &declared_module_type_id)!=OIR_STATUS_OK ||
+            (s=lower_expr(&st,initializer_id,&local_value_id,0u))!=OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+        if (!local_value_id || local_value_id>st.values ||
+            w->values[local_value_id-1u].type_id!=declared_module_type_id)
+            return OIR_STATUS_INVALID_SECTION;
         w->locals[st.local_count].symbol_id=declaration_annotation.resolved_symbol_id;
         w->locals[st.local_count].value_id=local_value_id;
         ++st.local_count;
