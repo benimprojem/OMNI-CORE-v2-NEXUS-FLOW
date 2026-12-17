@@ -1,7 +1,7 @@
 # OIR Memory and Effect Contracts — Design Proposal
 
 **Document ID:** OC2-OIR-MEMORY-EFFECTS-001  
-**Status:** OIR_MODULE schema 1.6 decisions frozen; public C records/accessors and bounded codec implemented; codec test matrix pending; independent Verifier implementation pending  
+**Status:** OIR_MODULE schema 1.6 decisions frozen; public C records/accessors, bounded codec and independent Verifier pass implemented; initial codec/Verifier fixtures authored; cross-platform CI and CALL-chain test coverage pending  
 **Scope:** Typed memory accesses, pointer/address-space identity, instruction effects and interprocedural effect summaries  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_OPCODE_REGISTRY.md](OIR_OPCODE_REGISTRY.md), [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md)
 
@@ -232,4 +232,4 @@ Schema 1.6 extends the 1.5 header from 68 to 84 bytes by appending four 32-bit c
 
 Schema 1.6 proves pointer/pointee type identity, address-space identity, access metadata, atomic constraints and conservative function effects. It does not prove bounds, allocation identity, liveness, borrow exclusivity, alias disjointness or use-after-release safety. Those require explicit Semantic provenance/lifetime records. No ownership fact may be inferred from pointer numeric values, variable names, or area/zone labels. Memory-sensitive lowering and optimization remain disabled until the relevant Semantic facts and verifier proofs exist.
 
-These decisions freeze the 1.6 data contract. Public C records/accessors, 84-byte header, four appended tables, bounded codec checks and initial round-trip/malformed fixtures are now authored. They are not considered verified until the test matrix passes. Next: close codec test/CI, implement independent Verifier pointer/access/effect/call-graph passes, add semantic negative/positive fixtures and rerun cross-platform CI. No executable LOAD/STORE lowering is enabled by this design approval.
+These decisions freeze the 1.6 data contract. Public C records/accessors, 84-byte header, four appended tables, bounded codec checks and initial round-trip/malformed fixtures are now authored. They are not considered verified until the test matrix passes. Next: add interprocedural CALL-chain/recursive-component fixtures, close codec and Verifier CI, expand malformed-input coverage and rerun cross-platform CI. No executable LOAD/STORE lowering is enabled by this design approval.
