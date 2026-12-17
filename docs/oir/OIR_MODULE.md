@@ -571,7 +571,7 @@ Schema 1.1–1.4 header sizes, record widths and interpretation remain unchanged
 
 ## Schema 1.6 — memory and effect metadata
 
-**Implementation status:** Public C records/accessors and bounded codec are implemented; codec fixtures have been added but the test matrix has not yet run. The independent Verifier deliberately rejects schema 1.6 until pointer, memory-access and interprocedural effect proofs are implemented. Memory lowering remains disabled.
+**Implementation status:** Public C records/accessors, bounded codec, independent Verifier pointer/access/effect pass and direct-effect fixtures are implemented. Cross-platform CI is pending; CALL transitive-effect and broader negative coverage remain to be closed. Memory lowering remains disabled.
 
 Schema 1.6 extends the 1.5 header from 68 to 84 bytes. Four 32-bit counts are appended:
 
@@ -591,4 +591,4 @@ The appended tables follow schema 1.5 tables in this order:
 
 All fields are little-endian. Existing schema 1.1–1.5 layouts are unchanged. Type kind 9 is POINTER and has zero bit width; exactly one pointer descriptor maps it to a pointee type and a globally stable address-space ID. The initial address spaces are PRIVATE=1 and SHARED=2. LOAD/STORE each require exactly one memory-access record. Every defined function requires one conservative effect summary. Exact flags, atomic orders/scopes, capabilities and Semantic ownership boundary are normative in [OIR_MEMORY_EFFECTS.md](OIR_MEMORY_EFFECTS.md).
 
-The codec performs bounded layout, canonical ordering, reference, pointer descriptor, memory-op coverage, atomic local-shape and function-effect table checks. Cross-record type compatibility, address-space capability use, and transitive call effects belong to the independent Verifier, not this codec.
+The codec performs bounded layout, canonical ordering, reference, pointer descriptor, memory-op coverage, atomic local-shape and function-effect table checks. The independent Verifier checks pointer/pointee/access/result/stored-value type identity, address-space capabilities, and conservative function effects. It propagates direct effects through CALL edges, including recursive call graphs. The direct LOAD/STORE, under-declared summary, access-type mismatch and unsupported atomic address-space fixtures are authored; CI and CALL-chain fixtures remain pending.
