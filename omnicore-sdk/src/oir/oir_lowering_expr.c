@@ -684,6 +684,28 @@ static OirStatus lower_binary(ExprState* st, const OirAstNodeRecord* n,
     return OIR_STATUS_OK;
 }
 
+static OirStatus lower_cast(ExprState* st,const OirAstNodeRecord* cast_node,
+    uint32_t* out,uint32_t depth) {
+    uint32_t expression_node=0u,value_id=0u,target_type_node=0u,destination_type_id=0u;
+    OirStatus status;
+    if(depth>=OIR_AST_NODE_DEPTH_MAX||
+       ref(&st->artifact->ast,cast_node->node_id,1u,&expression_node)!=OIR_STATUS_OK||
+       !expression_node||
+       ref(&st->artifact->ast,cast_node->node_id,2u,&target_type_node)!=OIR_STATUS_OK||
+       !target_type_node)
+        return OIR_STATUS_INVALID_SECTION;
+    if((status=lower_expr(st,expression_node,&value_id,depth+1u))!=OIR_STATUS_OK)
+        return status;
+    if((status=apply_semantic_conversion(st,cast_node->node_id,0u,&value_id))!=OIR_STATUS_OK||
+       (status=module_type_for_node(st,cast_node->node_id,&destination_type_id))!=OIR_STATUS_OK)
+        return status;
+    if(!value_id||value_id>st->values||
+       st->ws->values[value_id-1u].type_id!=destination_type_id)
+        return OIR_STATUS_INVALID_SECTION;
+    *out=value_id;
+    return OIR_STATUS_OK;
+}
+
 static OirStatus lower_expr(ExprState* st, uint32_t id, uint32_t* out, uint32_t depth) {
     OirAstNodeRecord n;
     OirStatus s;
@@ -693,6 +715,7 @@ static OirStatus lower_expr(ExprState* st, uint32_t id, uint32_t* out, uint32_t 
     if (n.node_kind_id == N_LITERAL) return lower_literal(st, &n, out);
     if (n.node_kind_id == N_IDENTIFIER) return lower_identifier(st, id, out);
     if (n.node_kind_id == N_BINARY) return lower_binary(st, &n, out, depth);
+    if (n.node_kind_id == N_CAST) return lower_cast(st,&n,out,depth);
     return OIR_STATUS_INVALID_SECTION;
 }
 
