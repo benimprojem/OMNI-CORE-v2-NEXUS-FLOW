@@ -141,7 +141,7 @@ static int verify_codegen_module(
 ) {
     OirModuleType function_type;
     uint8_t* defined = NULL;
-    uint32_t i;
+    uint32_t i, return_type_id = 1u;
     int valid = 0;
 
     if (!module || !out_function || !out_return_type || !out_name ||
@@ -155,7 +155,6 @@ static int verify_codegen_module(
         out_function->entry_block_id > module->block_count ||
         !get_type(module, out_function->function_type_id, &function_type) ||
         function_type.kind != OIR_MODULE_TYPE_FUNCTION ||
-        !get_type(module, 1u, out_return_type) ||
         out_function->name_length == 0u ||
         out_function->name_offset > module->strings_length ||
         out_function->name_length > module->strings_length - out_function->name_offset) {
@@ -166,9 +165,11 @@ static int verify_codegen_module(
         OirModuleFunctionSignature signature;
         if (oir_module_find_function_signature(module,
                 out_function->function_type_id, &signature) != OIR_STATUS_OK ||
-            signature.parameter_count != 0u || signature.return_type_id != 1u)
+            signature.parameter_count != 0u || signature.return_type_id == 0u)
             return 0;
+        return_type_id = signature.return_type_id;
     }
+    if (!get_type(module,return_type_id,out_return_type)) return 0;
 
     *out_name = module->strings + out_function->name_offset;
     if (!valid_assembler_identifier(*out_name, out_function->name_length)) return 0;
