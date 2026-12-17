@@ -182,6 +182,20 @@ static int verify_codegen_module(
             block.instruction_count > module->instruction_count - block.first_instruction)
             return 0;
     }
+    /* This x86-64 backend implements only binary f32/f64 and i32/i64 scalars.
+       Never reinterpret decimal floats or CHAR/RUNE identity as plain integers. */
+    for (i = 0u; i < module->type_count; ++i) {
+        OirModuleType type;
+        if (oir_module_get_type(module, i, &type) != OIR_STATUS_OK) return 0;
+        if ((type.kind == OIR_MODULE_TYPE_FLOAT &&
+                ((type.flags & OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL) != 0u ||
+                 type.bit_width == 128u)) ||
+            (type.kind == OIR_MODULE_TYPE_INTEGER &&
+                ((type.flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+                    OIR_MODULE_TYPE_FLAG_RUNE)) != 0u ||
+                 type.bit_width == 128u)))
+            return 0;
+    }
 
     if (out_return_type->kind == OIR_MODULE_TYPE_INTEGER) {
         if (out_return_type->bit_width != 32u && out_return_type->bit_width != 64u) return 0;
