@@ -570,6 +570,8 @@ OirStatus oir_lower_semantic_ast_return(
     int hard=0;
     ExprState st;
     OirModuleInput m;
+    OirModuleFunctionSignature function_signature;
+    OirModuleFunctionEffect function_effect;
     OirStatus s;
     if (written) *written=0u;
     if (!a || !w || !output || !written || !w->types || !w->functions ||
@@ -692,5 +694,16 @@ OirStatus oir_lower_semantic_ast_return(
     m.instructions=w->instructions; m.instruction_count=st.instructions;
     m.operands=w->operands; m.operand_count=st.operands;
     m.strings=w->strings; m.strings_length=fname_len;
+    m.schema_minor=OIR_MODULE_SCHEMA_MINOR;
+    memset(&function_signature,0,sizeof(function_signature));
+    function_signature.function_type_id=function_type_id;
+    function_signature.return_type_id=1u;
+    function_signature.calling_convention=OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
+    m.function_signatures=&function_signature;
+    m.function_signature_count=1u;
+    memset(&function_effect,0,sizeof(function_effect));
+    function_effect.function_id=1u;
+    m.function_effects=&function_effect;
+    m.function_effect_count=1u;
     return oir_module_write(output,capacity,&m,written);
 }
