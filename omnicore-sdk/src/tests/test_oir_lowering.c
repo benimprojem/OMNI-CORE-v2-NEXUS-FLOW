@@ -329,6 +329,19 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                     fprintf(stderr," annotation node=%u type=%u symbol=%u\\n",
                         ann.node_id,ann.resolved_type_id,ann.resolved_symbol_id);
             }
+            for(ai=0u;ai<artifact.conversions.record_count;ai++) {
+                OirSemanticConversion conv;
+                if(oir_semantic_conversions_get(&artifact.conversions,ai,&conv)==OIR_STATUS_OK)
+                    fprintf(stderr," conversion[%u] node=%u operand=%u src=%u dst=%u kind=%u flags=%u\\n",
+                        ai,conv.node_id,conv.operand_ordinal,conv.source_type_id,
+                        conv.destination_type_id,conv.kind,conv.flags);
+            }
+            for(ai=0u;ai<workspace.conversion_map_capacity;ai++) {
+                if(conversion_maps[ai].source_value_id)
+                    fprintf(stderr," map[%u] node=%u srcv=%u resultv=%u cast=%u\\n",
+                        ai,conversion_maps[ai].node_id,conversion_maps[ai].source_value_id,
+                        conversion_maps[ai].result_value_id,conversion_maps[ai].cast_instruction_id);
+            }
             goto cleanup;
         }
     }
