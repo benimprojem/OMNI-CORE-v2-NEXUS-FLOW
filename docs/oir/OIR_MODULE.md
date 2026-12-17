@@ -571,7 +571,7 @@ Schema 1.1–1.4 header sizes, record widths and interpretation remain unchanged
 
 ## Schema 1.6 — memory and effect metadata
 
-**Implementation status:** Public C records/accessors, bounded codec, independent Verifier pointer/access/effect pass and direct-effect fixtures are implemented. Cross-platform CI is pending; CALL transitive-effect and broader negative coverage remain to be closed. Memory lowering remains disabled.
+**Implementation status:** Public C records/accessors, bounded codec, independent Verifier pointer/access/effect pass and direct-effect fixtures are implemented. Cross-platform CI is pending; recursive CALL-chain effect fixtures and codec malformed-input cases are authored; cross-platform CI remains to be closed. Memory lowering remains disabled.
 
 Schema 1.6 extends the 1.5 header from 68 to 84 bytes. Four 32-bit counts are appended:
 
