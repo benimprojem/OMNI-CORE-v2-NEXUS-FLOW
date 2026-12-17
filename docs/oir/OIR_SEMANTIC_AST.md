@@ -174,7 +174,7 @@ The table remains optional for source operations that require no conversion. The
 ## 10. Diagnostics and validity
 
 - Semantic diagnostics use the existing invocation-scoped host sink and are attributed to `OCC_STAGE_SEMANTIC`.
-- The module must not trust source spans from an unvalidated AST. AST schema 1.0 currently preserves line/column start locations only; byte offsets and end spans are not available in all AST nodes. The semantic module must not fabricate them.
+- The module must not trust source spans from an unvalidated AST. `ASTNode.source_span` carries source ID, byte start/end offsets and start/end line/column when available. The AST frontend payload stores the span in optional TLV fields `0xFFF0`–`0xFFF4`; legacy payloads with only `0xFFF0`–`0xFFF3` decode with source ID zero. The frontend reader validates span shape and line/column mirrors. The independent OIR_MODULE instruction-to-source mapping is still not implemented; source spans in the embedded AST alone do not prove that generated OIR instructions retain correct provenance.
 - A failed semantic analysis publishes no SEMANTIC_AST artifact under the default strict output gate.
 - Warnings may be reported, but the host's current strict gate blocks final output on warnings as well. Artifact validity policy must remain consistent with `OccCompilationContext`.
 - Output-buffer retry must not duplicate diagnostic callbacks. The semantic module must either complete analysis into invocation-local scratch and defer callbacks until output capacity is known, or use a host-visible two-phase strategy. It must not retain state between calls.
