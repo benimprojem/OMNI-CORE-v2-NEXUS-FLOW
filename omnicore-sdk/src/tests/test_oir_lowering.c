@@ -367,16 +367,25 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
         goto cleanup;
     }
     {
+        OirModuleFunctionSignature signature;
         OirModuleType return_type;
-        OirStatus type_status = oir_module_get_type(&module, 0u, &return_type);
-        if (type_status != OIR_STATUS_OK ||
-            return_type.kind != OIR_MODULE_TYPE_INTEGER ||
-            (return_type.flags & OIR_MODULE_TYPE_FLAG_HARD) == 0u) {
-            if (arithmetic == 7 || arithmetic == 8 || arithmetic == 9)
-                fprintf(stderr, "bit fixture=%d return type status=%u kind=%u flags=%u\\n",
-                    arithmetic, (unsigned)type_status, return_type.kind, return_type.flags);
+        uint32_t type_index;
+        int found_return_type = 0;
+        if (oir_module_get_function_signature(&module,0u,&signature)!=OIR_STATUS_OK ||
+            signature.return_type_id==0u)
             goto cleanup;
+        for(type_index=0u;type_index<module.type_count;type_index++) {
+            if(oir_module_get_type(&module,type_index,&return_type)!=OIR_STATUS_OK)
+                goto cleanup;
+            if(return_type.id==signature.return_type_id) {
+                found_return_type=1;
+                break;
+            }
         }
+        if(!found_return_type ||
+           return_type.kind!=OIR_MODULE_TYPE_INTEGER ||
+           (return_type.flags&OIR_MODULE_TYPE_FLAG_HARD)==0u)
+            goto cleanup;
     }
     {
         uint32_t constant_index=0u, cast_index=0u, return_index=0u;
