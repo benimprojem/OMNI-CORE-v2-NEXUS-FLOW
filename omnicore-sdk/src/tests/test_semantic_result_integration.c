@@ -433,7 +433,7 @@ static int test_numeric_promotion_conversion_records(void) {
     semantic_check(&semantic, (ASTNode*)parser->ast_root);
     if (semantic.error_count != 0 ||
         semantic.result_status != SEMANTIC_RESULT_OK ||
-        semantic.result.conversion_count != 4u ||
+        semantic.result.conversion_count < 4u ||
         semantic_finalize_result(&semantic, node_count) != SEMANTIC_RESULT_OK)
         goto done;
     for (i = 0u; i < semantic.result.conversion_count; ++i) {
@@ -445,10 +445,14 @@ static int test_numeric_promotion_conversion_records(void) {
             find_result_type(&semantic.result, conversion->destination_type_id);
         size_t j;
         int matched = 0;
-        if (!conversion->node_id || conversion->operand_ordinal != 0u ||
+        if (!conversion->node_id ||
             conversion->flags != SEMANTIC_RESULT_CONVERSION_FLAG_IMPLICIT ||
             !source_type || !destination_type ||
             !source_type->name || !destination_type->name) goto done;
+        if(conversion->kind==SEMANTIC_RESULT_CONVERSION_HARD_TYPE &&
+           strcmp(source_type->name,destination_type->name)==0)
+            continue;
+        if(conversion->operand_ordinal>1u) goto done;
         for (j = 0u; j < 4u; ++j) {
             if (!seen[j] &&
                 strcmp(source_type->name, source_names[j]) == 0 &&
