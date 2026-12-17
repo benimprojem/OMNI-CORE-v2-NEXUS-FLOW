@@ -407,7 +407,8 @@ cleanup:
     free(semantic_artifact); free(imports_artifact); free(interface_artifact); free(import_ast_artifact);
     oir_module_imports_destroy(&module_imports);
     free(index); free(records); free(fields); free(strings);
-    free(ast_payload); free(ast_artifact); free(incoming); free(visited); free(stack); free(owner_scope);
+    free(ast_payload); free(source_spans); free(source_map_payload);
+    free(ast_artifact); free(incoming); free(visited); free(stack); free(owner_scope);
     occ_module_loader_close(&loaded); occ_diagnostics_destroy(&diagnostics);
     if(parser) parser_destroy(parser);
     return exit_code;
