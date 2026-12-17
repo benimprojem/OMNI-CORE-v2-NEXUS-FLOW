@@ -634,6 +634,9 @@ static OirStatus lower_binary(ExprState* st, const OirAstNodeRecord* n,
         return OIR_STATUS_INVALID_SECTION;
     if ((s = lower_expr(st, lid, &lv, depth+1u)) != OIR_STATUS_OK ||
         (s = lower_expr(st, rid, &rv, depth+1u)) != OIR_STATUS_OK) return s;
+    if ((s=apply_semantic_conversion(st,n->node_id,0u,&lv))!=OIR_STATUS_OK ||
+        (s=apply_semantic_conversion(st,n->node_id,1u,&rv))!=OIR_STATUS_OK)
+        return s;
     if (lv == 0u || rv == 0u || lv > st->values || rv > st->values)
         return OIR_STATUS_INVALID_SECTION;
     left_type_id = st->ws->values[lv - 1u].type_id;
