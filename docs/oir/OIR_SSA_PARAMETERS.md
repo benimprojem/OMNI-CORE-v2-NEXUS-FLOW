@@ -1,7 +1,7 @@
 # OIR Function Parameters and Block-Parameter SSA — Design Study
 
 **Document ID:** OC2-OIR-SSA-PARAMETERS-001  
-**Status:** Accepted canonical SSA design; OIR_MODULE schema 1.5 codec/API and initial independent Verifier implementation added; CI validation pending  
+**Status:** Accepted canonical SSA design; OIR_MODULE schema 1.5 codec/API, independent Verifier invariants and positive/negative test matrix complete. CI run `49933804777` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).  
 **Scope:** Incoming function parameter values and SSA merge values at CFG joins  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md), [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md)
 
@@ -184,8 +184,8 @@ The canonical block-parameter + edge-argument model and the 16-byte record layou
 Implementation layers:
 1. [x] Append-only schema 1.5 header and table layout plus C input/view/accessor API.
 2. [x] Codec structural checks for canonical record order, ranges, unique parameter value origins and exact definition-origin correspondence.
-3. [ ] Independent Verifier entry signature/type matching, block ownership, incoming-edge arity/type and SSA availability/dominance rules.
-4. [ ] Positive and negative codec/Verifier fixtures, including diamond and loop backedge coverage.
-5. [ ] CI on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+3. [x] Independent Verifier entry signature/type matching, block ownership, incoming-edge arity/type and SSA availability/dominance rules.
+4. [x] Positive and negative codec/Verifier fixtures, including diamond and loop backedge coverage.
+5. [x] CI on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind; run `49933804777` passed 5/5.
 
 Parameterized lowering remains disabled until all five layers pass CI. This schema increment does not enable general multi-function lowering or imports.
