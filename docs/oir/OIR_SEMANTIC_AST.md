@@ -190,7 +190,7 @@ The current `semantic.c` implementation is a checker, not yet a durable semantic
 - `get_expr_type()` returns borrowed string names and handles only a subset of expression kinds.
 - Type compatibility currently strips a leading `!` and compares names; no complete promotion/conversion lattice is present.
 - The checker does not annotate AST nodes with resolved symbols or types.
-- AST schema 1.0 carries line/column start positions but not complete byte spans.
+- The fixed AST node record carries line/column start positions; full source ranges are carried in optional AST TLV extension fields. The separate OIR_MODULE instruction source-map relation remains pending.
 - Some AST kinds intentionally have no semantic checks yet; the schema must not imply those checks are complete.
 
 The first implementation step is therefore a durable, caller-owned semantic result model and tests for scope/symbol/type resolution. The DLL adapter comes after the result model and codec can round-trip independently.
