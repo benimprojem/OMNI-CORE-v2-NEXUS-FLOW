@@ -369,12 +369,31 @@ static OirStatus lower_literal(ExprState* st, const OirAstNodeRecord* n, uint32_
     return OIR_STATUS_OK;
 }
 
+static int lowering_type_is_numeric(const OirModuleType* type) {
+    if (!type) return 0;
+    if (type->kind == OIR_MODULE_TYPE_INTEGER)
+        return (type->flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+            OIR_MODULE_TYPE_FLAG_RUNE)) == 0u;
+    return type->kind == OIR_MODULE_TYPE_FLOAT;
+}
+static int lowering_type_is_bitwise(const OirModuleType* type) {
+    if (!type) return 0;
+    return (type->kind == OIR_MODULE_TYPE_INTEGER &&
+        (type->flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+            OIR_MODULE_TYPE_FLAG_RUNE)) == 0u) ||
+        type->kind == OIR_MODULE_TYPE_BIT ||
+        type->kind == OIR_MODULE_TYPE_BYTE ||
+        type->kind == OIR_MODULE_TYPE_BIT_VECTOR ||
+        type->kind == OIR_MODULE_TYPE_BYTE_BLOCK;
+}
+
 static OirStatus lower_binary(ExprState* st, const OirAstNodeRecord* n,
     uint32_t* out, uint32_t depth) {
     uint16_t tok, opcode;
-    uint32_t lid, rid, lv, rv, iid, first, vid, result_type_id = 1u;
+    uint32_t lid, rid, lv, rv, iid, first, vid, result_type_id = 0u;
+    uint32_t left_type_id, right_type_id;
     OirAstNodeRecord ln, rn;
-    OirModuleType* ty = &st->ws->types[0];
+    OirModuleType* ty;
     OirStatus s;
     int comparison = 0;
     int bitwise = 0;
@@ -405,27 +424,9 @@ static OirStatus lower_binary(ExprState* st, const OirAstNodeRecord* n,
     if (comparison) {
         if ((s = ensure_bool_type(st, n->node_id)) != OIR_STATUS_OK)
             return s;
-        if (ty->kind != OIR_MODULE_TYPE_INTEGER && ty->kind != OIR_MODULE_TYPE_FLOAT)
-            return OIR_STATUS_INVALID_SECTION;
         result_type_id = st->bool_type_id;
-    } else {
-        if ((s = check_type(st, n->node_id)) != OIR_STATUS_OK)
-            return s;
-        if (shift) {
-            /* This lowering slice uses one configured scalar type for all values. */
-            if (ty->kind != OIR_MODULE_TYPE_INTEGER)
-                return OIR_STATUS_INVALID_SECTION;
-        } else if (bitwise) {
-            if (ty->kind != OIR_MODULE_TYPE_INTEGER &&
-                ty->kind != OIR_MODULE_TYPE_BIT &&
-                ty->kind != OIR_MODULE_TYPE_BYTE &&
-                ty->kind != OIR_MODULE_TYPE_BIT_VECTOR &&
-                ty->kind != OIR_MODULE_TYPE_BYTE_BLOCK)
-                return OIR_STATUS_INVALID_SECTION;
-        } else if (ty->kind != OIR_MODULE_TYPE_INTEGER &&
-                   ty->kind != OIR_MODULE_TYPE_FLOAT) {
-            return OIR_STATUS_INVALID_SECTION;
-        }
+    } else if ((s = module_type_for_node(st,n->node_id,&result_type_id)) != OIR_STATUS_OK) {
+        return s;
     }
 
     if ((s = ref(&st->artifact->ast, n->node_id, 2u, &lid)) != OIR_STATUS_OK || !lid ||
@@ -436,6 +437,30 @@ static OirStatus lower_binary(ExprState* st, const OirAstNodeRecord* n,
         return OIR_STATUS_INVALID_SECTION;
     if ((s = lower_expr(st, lid, &lv, depth+1u)) != OIR_STATUS_OK ||
         (s = lower_expr(st, rid, &rv, depth+1u)) != OIR_STATUS_OK) return s;
+    if (lv == 0u || rv == 0u || lv > st->values || rv > st->values)
+        return OIR_STATUS_INVALID_SECTION;
+    left_type_id = st->ws->values[lv - 1u].type_id;
+    right_type_id = st->ws->values[rv - 1u].type_id;
+    if (left_type_id == 0u || left_type_id != right_type_id ||
+        left_type_id > st->module_type_count)
+        return OIR_STATUS_INVALID_SECTION;
+    ty = &st->ws->types[left_type_id - 1u];
+    if (comparison) {
+        if (ty->kind != OIR_MODULE_TYPE_INTEGER &&
+            ty->kind != OIR_MODULE_TYPE_FLOAT)
+            return OIR_STATUS_INVALID_SECTION;
+    } else if (shift) {
+        if (ty->kind != OIR_MODULE_TYPE_INTEGER ||
+            (ty->flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+                OIR_MODULE_TYPE_FLAG_RUNE)) != 0u ||
+            result_type_id != left_type_id)
+            return OIR_STATUS_INVALID_SECTION;
+    } else if (bitwise) {
+        if (!lowering_type_is_bitwise(ty) || result_type_id != left_type_id)
+            return OIR_STATUS_INVALID_SECTION;
+    } else if (!lowering_type_is_numeric(ty) || result_type_id != left_type_id) {
+        return OIR_STATUS_INVALID_SECTION;
+    }
     if (st->values >= st->ws->value_capacity) return OIR_STATUS_BUFFER_TOO_SMALL;
     if ((s = alloc_inst(st, 2u, n->node_id, &iid, &first)) != OIR_STATUS_OK) return s;
     vid = ++st->values;
