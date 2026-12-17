@@ -109,7 +109,7 @@ OirStatus oir_module_open(const uint8_t*p,size_t n,OirModuleView*v){
   for(i=1u;i<=2u;i++)if(address_seen[i]&&!address_used[i]){free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
   for(i=0;i<z[0];i++){
    uint16_t kind=g16(v->types+(size_t)i*12u+4u);
-   if((kind==OIR_MODULE_TYPE_POINTER)!=(pointer_seen[i+1u]!=0u)){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+   if((kind==OIR_MODULE_TYPE_POINTER)!=(pointer_seen[i+1u]!=0u)){free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
   }
   previous=0u;
   for(i=0;i<z[15];i++){
@@ -117,36 +117,36 @@ OirStatus oir_module_open(const uint8_t*p,size_t n,OirModuleView*v){
    const uint8_t*ip;uint16_t op;uint16_t tk;uint16_t width;
    if(!ins||ins>z[4]||ins<=previous||!type||type>z[0]||!align||(align&(align-1u))||
       (flags&~OIR_MODULE_MEMORY_ACCESS_KNOWN_FLAGS)||memory_seen[ins]){
-      free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+      free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
    ip=v->instructions+(size_t)(ins-1u)*24u;op=g16(ip+8);
-   if(op!=OIR_OP_LOAD&&op!=OIR_OP_STORE){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+   if(op!=OIR_OP_LOAD&&op!=OIR_OP_STORE){free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
    tk=g16(v->types+(size_t)(type-1u)*12u+4u);width=g16(v->types+(size_t)(type-1u)*12u+6u);
    if(!(flags&OIR_MODULE_MEMORY_ACCESS_ATOMIC)){
-    if(order!=OIR_MODULE_ATOMIC_ORDER_NONE||scope!=0u){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+    if(order!=OIR_MODULE_ATOMIC_ORDER_NONE||scope!=0u){free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
    }else{
     if(order==OIR_MODULE_ATOMIC_ORDER_NONE||order>OIR_MODULE_ATOMIC_ORDER_SEQ_CST||
        scope<OIR_MODULE_SYNC_SCOPE_THREAD||scope>OIR_MODULE_SYNC_SCOPE_SYSTEM||
        (tk!=OIR_MODULE_TYPE_INTEGER)||(width!=8u&&width!=16u&&width!=32u&&width!=64u)||align<(uint32_t)(width/8u)||
        (op==OIR_OP_LOAD&&(order==OIR_MODULE_ATOMIC_ORDER_RELEASE||order==OIR_MODULE_ATOMIC_ORDER_ACQ_REL))||
        (op==OIR_OP_STORE&&(order==OIR_MODULE_ATOMIC_ORDER_ACQUIRE||order==OIR_MODULE_ATOMIC_ORDER_ACQ_REL))){
-      free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+      free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
    }
    memory_seen[ins]=1u;previous=ins;
   }
   for(i=0;i<z[4];i++){
    uint16_t op=g16(v->instructions+(size_t)i*24u+8u);
-   if(((op==OIR_OP_LOAD||op==OIR_OP_STORE)!=(memory_seen[i+1u]!=0u))){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+   if(((op==OIR_OP_LOAD||op==OIR_OP_STORE)!=(memory_seen[i+1u]!=0u))){free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
   }
-  if(z[16]!=z[1]){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+  if(z[16]!=z[1]){free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
   previous=0u;
   for(i=0;i<z[16];i++){
    const uint8_t*x=v->function_effects+(size_t)i*12u;uint32_t fn=g32(x),flags=g32(x+4),reserved=g32(x+8);
    if(!fn||fn>z[1]||fn<=previous||flags&~OIR_MODULE_FUNCTION_EFFECT_KNOWN_FLAGS||reserved){
-    free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+    free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
    effect_seen[fn]=1u;previous=fn;
   }
-  for(i=0;i<z[1];i++)if(!effect_seen[i+1u]){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
-  free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);
+  for(i=0;i<z[1];i++)if(!effect_seen[i+1u]){free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+  free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);
  }
  for(i=0;i<z[5];i++){uint32_t k=g32(v->operands+(size_t)i*16);if(!k||(k&(k-1)))return OIR_STATUS_INVALID_SECTION;}
  return OIR_STATUS_OK;
