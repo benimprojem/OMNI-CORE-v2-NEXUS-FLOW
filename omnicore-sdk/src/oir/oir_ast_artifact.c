@@ -258,10 +258,11 @@ OirStatus oir_ast_artifact_read_frontend_ast(
     ASTNode** out_root
 ) {
     OirArtifactView artifact;
-    OirSectionView section;
+    OirSectionView section, payload_section;
+    OirSourceMapView source_map;
     OirStatus status;
     uint32_t i;
-    int found_payload=0;
+    int found_payload=0, found_source_map=0;
 
     if(out_root) *out_root=NULL;
     if(!out_root) return OIR_STATUS_INVALID_ARGUMENT;
@@ -275,6 +276,8 @@ OirStatus oir_ast_artifact_read_frontend_ast(
         return OIR_STATUS_INVALID_HEADER;
     }
 
+    memset(&payload_section,0,sizeof(payload_section));
+    memset(&source_map,0,sizeof(source_map));
     for(i=0;i<artifact.section_count;i++) {
         status=oir_artifact_get_section(&artifact,i,&section);
         if(status!=OIR_STATUS_OK) return status;
@@ -288,10 +291,21 @@ OirStatus oir_ast_artifact_read_frontend_ast(
 #if SIZE_MAX < UINT64_MAX
             if(section.length>(uint64_t)SIZE_MAX) return OIR_STATUS_OVERFLOW;
 #endif
-            return oir_ast_frontend_read_payload(section.data,(size_t)section.length,
-                node_storage,node_capacity,incoming_counts,incoming_capacity,
-                visited,visited_capacity,graph_stack,graph_stack_capacity,out_root);
+            payload_section=section;
+        } else if(section.type==OIR_SECTION_SOURCE_MAP) {
+            if(found_source_map) return OIR_STATUS_INVALID_SECTION;
+            found_source_map=1;
+            if(section.version!=OIR_SOURCE_MAP_VERSION ||
+                (section.flags&OIR_SECTION_FLAG_REQUIRED)==0u ||
+                section.length>(uint64_t)SIZE_MAX ||
+                oir_source_map_open(section.data,(size_t)section.length,
+                    &source_map)!=OIR_STATUS_OK)
+                return OIR_STATUS_INVALID_SECTION;
         }
     }
-    return OIR_STATUS_MISSING_PAYLOAD;
+    if(!found_payload) return OIR_STATUS_MISSING_PAYLOAD;
+    return oir_ast_frontend_read_payload(payload_section.data,
+        (size_t)payload_section.length,node_storage,node_capacity,
+        incoming_counts,incoming_capacity,visited,visited_capacity,
+        graph_stack,graph_stack_capacity,out_root);
 }
