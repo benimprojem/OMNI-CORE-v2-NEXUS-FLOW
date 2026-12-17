@@ -263,6 +263,27 @@ static int verify_codegen_module(
                     !immediate_operand(module, &instruction, 0u, &immediate) ||
                     immediate.immediate > 1u) goto cleanup;
                 break;
+            case OIR_OP_CAST: {
+                OirModuleOperand target_type_operand;
+                OirModuleValue source_value;
+                OirModuleType source_type, destination_type;
+                if(instruction.operand_count!=2u ||
+                   !value_operand(module,&instruction,0u,&source_value) ||
+                   !get_type(module,source_value.type_id,&source_type) ||
+                   oir_module_get_operand(module,instruction.first_operand+1u,
+                       &target_type_operand)!=OIR_STATUS_OK ||
+                   target_type_operand.kind!=OIR_OPERAND_TYPE ||
+                   !get_type(module,target_type_operand.reference_id,&destination_type) ||
+                   destination_type.id!=result_value.type_id ||
+                   source_type.kind!=destination_type.kind ||
+                   source_type.bit_width!=destination_type.bit_width ||
+                   (source_type.flags&~OIR_MODULE_TYPE_FLAG_HARD)!=
+                       (destination_type.flags&~OIR_MODULE_TYPE_FLAG_HARD) ||
+                   ((source_type.flags^destination_type.flags)&
+                       OIR_MODULE_TYPE_FLAG_HARD)==0u)
+                    goto cleanup;
+                break;
+            }
             case OIR_OP_ADD:
             case OIR_OP_SUB:
             case OIR_OP_MUL:
@@ -437,6 +458,28 @@ static int emit_instruction(
                 "    movq xmm0, rax\n"
                 "    movsd qword [rbp - %u], xmm0\n",
                 (unsigned long long)immediate.immediate, offset);
+
+        case OIR_OP_CAST: {
+            OirModuleValue source_value;
+            OirModuleType source_type;
+            if(!value_operand(module,instruction,0u,&source_value) ||
+               !get_type(module,source_value.type_id,&source_type) ||
+               source_type.bit_width!=type.bit_width ||
+               source_type.kind!=type.kind) return 0;
+            if(type.bit_width==32u) {
+                return asm_emit(writer,
+                    "    mov eax, dword [rbp - %u]\\n"
+                    "    mov dword [rbp - %u], eax\\n",
+                    value_offset(source_value.id),offset);
+            }
+            if(type.bit_width==64u) {
+                return asm_emit(writer,
+                    "    mov rax, qword [rbp - %u]\\n"
+                    "    mov qword [rbp - %u], rax\\n",
+                    value_offset(source_value.id),offset);
+            }
+            return 0;
+        }
 
         case OIR_OP_CONST_INT:
         case OIR_OP_CONST_BOOL:
