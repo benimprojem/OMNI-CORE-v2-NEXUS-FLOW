@@ -3,6 +3,7 @@
 
 #include "oir_semantic_ast.h"
 #include "oir_semantic_runtime_checks.h"
+#include "oir_source_map.h"
 #include "oir_ast_graph.h"
 #include "oir_ast_field_schema.h"
 #include "semantic_result.h"
@@ -21,6 +22,8 @@ typedef struct OirSemanticAstArtifactView {
     OirSemanticRelationsView relations;
     OirSemanticConversionsView conversions;
     OirSemanticRuntimeChecksView runtime_checks;
+    OirSourceMapView source_map;
+    uint8_t has_source_map;
     uint8_t has_conversions;
     uint8_t has_runtime_checks;
 } OirSemanticAstArtifactView;
