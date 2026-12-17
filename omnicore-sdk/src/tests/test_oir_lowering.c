@@ -211,6 +211,98 @@ static int test_lowering_stage_module(
             goto cleanup;
         }
     }
+
+    /* Cross-artifact negative: a syntactically valid sidecar with a dangling
+       source SSA value must be rejected by the independent Verifier. */
+    if(expected_conversion_count!=0u) {
+        OirSectionInput sections[4];
+        OirArtifactHeader bad_header;
+        OirConversionMapRecord* bad_records=NULL;
+        uint8_t* bad_conversion_bytes=NULL;
+        uint8_t* bad_artifact=NULL;
+        size_t bad_conversion_capacity=0u,bad_conversion_length=0u;
+        size_t bad_artifact_capacity=OIR_HEADER_SIZE,bad_artifact_length=0u;
+        uint32_t section_index;
+        int replaced_conversion=0, saw_provenance_error=0;
+        OccModuleArtifactInputV1 verify_inputs[2];
+        uint8_t* rejected_output=NULL;
+        size_t rejected_output_length=0u;
+        uint32_t verify_status;
+        if(envelope.section_count>4u) goto cleanup;
+        memset(sections,0,sizeof(sections));
+        for(section_index=0u;section_index<envelope.section_count;section_index++) {
+            OirSectionView section;
+            if(oir_artifact_get_section(&envelope,section_index,&section)!=OIR_STATUS_OK)
+                goto cleanup;
+            sections[section_index].type=section.type;
+            sections[section_index].version=section.version;
+            sections[section_index].flags=section.flags;
+            sections[section_index].data=section.data;
+            sections[section_index].length=section.length;
+            if(section.type==OIR_SECTION_CONVERSION_MAP) {
+                OirConversionMapView sidecar;
+                uint32_t record_index;
+                if(replaced_conversion ||
+                   oir_conversion_map_open(section.data,(size_t)section.length,&sidecar)!=OIR_STATUS_OK ||
+                   sidecar.record_count==0u ||
+                   sidecar.record_count>SIZE_MAX/sizeof(*bad_records))
+                    goto cleanup;
+                bad_records=(OirConversionMapRecord*)calloc(sidecar.record_count,sizeof(*bad_records));
+                bad_conversion_capacity=OIR_CONVERSION_MAP_HEADER_SIZE+
+                    (size_t)sidecar.record_count*OIR_CONVERSION_MAP_RECORD_SIZE;
+                bad_conversion_bytes=(uint8_t*)malloc(bad_conversion_capacity);
+                if(!bad_records||!bad_conversion_bytes) goto cleanup;
+                for(record_index=0u;record_index<sidecar.record_count;record_index++)
+                    if(oir_conversion_map_get(&sidecar,record_index,
+                            &bad_records[record_index])!=OIR_STATUS_OK)
+                        goto cleanup;
+                bad_records[0].source_value_id=module.value_count+1u;
+                if(oir_conversion_map_write(bad_conversion_bytes,bad_conversion_capacity,
+                        bad_records,sidecar.record_count,sidecar.semantic_conversion_count,
+                        &bad_conversion_length)!=OIR_STATUS_OK ||
+                   bad_conversion_length!=bad_conversion_capacity)
+                    goto cleanup;
+                sections[section_index].data=bad_conversion_bytes;
+                sections[section_index].length=bad_conversion_length;
+                replaced_conversion=1;
+            }
+            if(section.length>SIZE_MAX-bad_artifact_capacity-OIR_SECTION_HEADER_SIZE)
+                goto cleanup;
+            bad_artifact_capacity+=OIR_SECTION_HEADER_SIZE+(size_t)section.length;
+        }
+        if(!replaced_conversion) goto cleanup;
+        bad_artifact=(uint8_t*)malloc(bad_artifact_capacity);
+        if(!bad_artifact) goto cleanup;
+        bad_header=envelope.header;
+        if(oir_artifact_write(bad_artifact,bad_artifact_capacity,&bad_header,
+                sections,envelope.section_count,&bad_artifact_length)!=OIR_STATUS_OK)
+            goto cleanup;
+
+        free(verified_output); verified_output=NULL; verified_output_length=0u;
+        occ_diagnostics_destroy(&diagnostics);
+        occ_diagnostics_init(&diagnostics);
+        memset(verify_inputs,0,sizeof(verify_inputs));
+        verify_inputs[0].bytes=bad_artifact;
+        verify_inputs[0].length=(uint64_t)bad_artifact_length;
+        verify_inputs[1].bytes=semantic_bytes;
+        verify_inputs[1].length=(uint64_t)semantic_length;
+        verify_status=occ_module_loader_invoke(verifier_loaded,verify_inputs,2u,1u,
+            &diagnostics,64u,16u*1024u*1024u,&rejected_output,&rejected_output_length);
+        for(section_index=0u;section_index<occ_diagnostics_count(&diagnostics);section_index++) {
+            OccDiagnosticView diagnostic;
+            if(occ_diagnostics_get(&diagnostics,section_index,&diagnostic) &&
+               diagnostic.record->code==8628u)
+                saw_provenance_error=1;
+        }
+        free(rejected_output);
+        free(bad_artifact);
+        free(bad_conversion_bytes);
+        free(bad_records);
+        if(verify_status!=OCC_MODULE_LOADER_INVOKE_FAILED ||
+           rejected_output!=NULL || rejected_output_length!=0u ||
+           !saw_provenance_error)
+            goto cleanup;
+    }
     ok = 1;
 
 cleanup:
