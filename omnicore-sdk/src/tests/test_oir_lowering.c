@@ -68,10 +68,24 @@ static int test_lowering_stage_module(
     occ_diagnostics_init(&diagnostics);
 
     /* 64 bytes intentionally forces the loader's NEED_OUTPUT_BUFFER retry path. */
-    if (occ_module_loader_invoke(loaded, &input, 1u, 1u, &diagnostics,
-            64u, 16u * 1024u * 1024u, &output, &output_length) !=
-            OCC_MODULE_LOADER_OK ||
-        !output || occ_diagnostics_count(&diagnostics) != 0u ||
+    {
+        uint32_t invoke_status = occ_module_loader_invoke(loaded, &input, 1u, 1u,
+            &diagnostics, 64u, 16u * 1024u * 1024u, &output, &output_length);
+        if (invoke_status != OCC_MODULE_LOADER_OK) {
+            size_t diagnostic_index;
+            fprintf(stderr,"lowering stage invoke status=%u\\n",invoke_status);
+            for(diagnostic_index=0u;diagnostic_index<occ_diagnostics_count(&diagnostics);
+                ++diagnostic_index) {
+                OccDiagnosticView diagnostic;
+                if(occ_diagnostics_get(&diagnostics,diagnostic_index,&diagnostic))
+                    fprintf(stderr,"lowering diagnostic code=%u message=%.*s\\n",
+                        diagnostic.record->code,(int)diagnostic.record->message_length,
+                        diagnostic.message ? diagnostic.message : "");
+            }
+            goto cleanup;
+        }
+    }
+    if (!output || occ_diagnostics_count(&diagnostics) != 0u ||
         oir_artifact_open(output, output_length, &envelope) != OIR_STATUS_OK ||
         envelope.header.artifact_kind != OIR_KIND_MODULE ||
         envelope.header.payload_schema_major != OIR_MODULE_SCHEMA_MAJOR ||
