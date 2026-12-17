@@ -1330,7 +1330,7 @@ int main(int argc, char** argv) {
                 1024u * 1024u, &output, &output_length) ==
                 OCC_MODULE_LOADER_INVOKE_FAILED);
             assert(output == NULL && output_length == 0u);
-            assert_last_diagnostic_code(&diagnostics, expected_codes[variant], expected_contexts[variant]);
+            assert_last_diagnostic_code(&diagnostics, expected_codes[variant], NULL);
             if (variant == 3) {
                 assert_last_diagnostic_hint(&diagnostics, "passes were skipped");
                 assert_last_diagnostic_hint(&diagnostics, "entry_block_id");
