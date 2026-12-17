@@ -827,6 +827,29 @@ static OirStatus lower_branch(ExprState* st, uint32_t branch_node_id, uint32_t b
     return lower_return_current_block(st, branch_node_id);
 }
 
+static int semantic_type_is_referenced(
+    const OirSemanticAstArtifactView* artifact, uint32_t type_id
+) {
+    uint32_t i;
+    if (!artifact || !type_id) return 0;
+    for (i=0u;i<artifact->annotations.record_count;i++) {
+        OirSemanticAnnotation annotation;
+        if (oir_semantic_annotations_get(&artifact->annotations,i,&annotation)!=OIR_STATUS_OK)
+            return 0;
+        if (annotation.resolved_type_id==type_id) return 1;
+    }
+    if (artifact->has_conversions) {
+        for (i=0u;i<artifact->conversions.record_count;i++) {
+            OirSemanticConversion conversion;
+            if (oir_semantic_conversions_get(&artifact->conversions,i,&conversion)!=OIR_STATUS_OK)
+                return 0;
+            if (conversion.source_type_id==type_id ||
+                conversion.destination_type_id==type_id) return 1;
+        }
+    }
+    return 0;
+}
+
 OirStatus oir_lower_semantic_ast_return(
     const OirSemanticAstArtifactView* a, OirLoweringWorkspace* w,
     uint8_t* output, size_t capacity, size_t* written) {
@@ -910,7 +933,8 @@ OirStatus oir_lower_semantic_ast_return(
         if (oir_semantic_types_get(&a->types,type_index,&semantic_type,
                 &semantic_name)!=OIR_STATUS_OK)
             return OIR_STATUS_INVALID_SECTION;
-        if (semantic_type.kind!=OIR_SEMANTIC_TYPE_PRIMITIVE) continue;
+        if (semantic_type.kind!=OIR_SEMANTIC_TYPE_PRIMITIVE ||
+            !semantic_type_is_referenced(a,semantic_type.type_id)) continue;
         if (semantic_type.type_id==0u ||
             semantic_type.type_id>=w->semantic_type_map_capacity)
             return OIR_STATUS_INVALID_SECTION;
