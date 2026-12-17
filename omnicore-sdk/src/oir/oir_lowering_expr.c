@@ -315,7 +315,7 @@ static OirStatus lower_assignment_statement(ExprState* st, uint32_t node_id) {
 static OirStatus lower_literal(ExprState* st, const OirAstNodeRecord* n, uint32_t* out) {
     OirAstTlvField f;
     uint16_t tok, opcode;
-    uint32_t kind, iid, first, vid, operand_kind, result_type_id = 1u;
+    uint32_t kind, iid, first, vid, operand_kind, result_type_id = 0u;
     uint64_t imm;
     OirModuleType* ty;
     OirStatus s;
@@ -331,8 +331,8 @@ static OirStatus lower_literal(ExprState* st, const OirAstNodeRecord* n, uint32_
         opcode = OIR_OP_CONST_BOOL;
         operand_kind = OIR_OPERAND_INTEGER_IMMEDIATE;
     } else {
-        if ((s = check_type(st, n->node_id)) != OIR_STATUS_OK) return s;
-        ty = &st->ws->types[0];
+        if ((s = module_type_for_node(st,n->node_id,&result_type_id)) != OIR_STATUS_OK) return s;
+        ty = &st->ws->types[result_type_id - 1u];
         if (kind == 0u && tok == T_NUMBER && ty->kind == OIR_MODULE_TYPE_INTEGER) {
             s = field(&st->artifact->ast, n->node_id, 3u, OIR_AST_VALUE_I64, &f);
             if (s != OIR_STATUS_OK) return s;
