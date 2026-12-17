@@ -1303,6 +1303,7 @@ if(BUILD_TESTING)
         occ_oir_lowering
         occ_frontend
         occ_oir_ast_frontend_writer
+        occ_oir_ast_artifact
         occ_oir_semantic_ast_artifact
         occ_module_loader
         occ_oir
