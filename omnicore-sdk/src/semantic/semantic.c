@@ -5438,10 +5438,10 @@ static void semantic_record_explicit_cast_conversion(
 }
 
 static void semantic_record_return_conversion(
-    SemanticContext* ctx, ASTNode* return_node,
-    const char* source_type, const char* destination_type
+    SemanticContext* ctx, ASTNode* return_node, ASTNode* source_expression,
+    const char* destination_type
 ) {
-    uint32_t node_id, source_type_id, destination_type_id;
+    uint32_t node_id, source_node_id, source_type_id, destination_type_id, i;
     const SemanticResultType* source_record;
     const SemanticResultType* destination_record;
     uint64_t source_width=0u, destination_width=0u;
@@ -5450,18 +5450,31 @@ static void semantic_record_return_conversion(
     SemanticResultStatus status;
     if (!ctx || !ctx->result_enabled ||
         ctx->result_status!=SEMANTIC_RESULT_OK || !return_node ||
-        !source_type || !destination_type) return;
-    source_type_id=semantic_type_id(ctx,source_type,0);
-    destination_type_id=semantic_type_id(ctx,destination_type,0);
+        !source_expression || !destination_type) return;
     node_id=semantic_node_id(ctx,return_node);
-    if (!node_id || !source_type_id || !destination_type_id) {
+    source_node_id=semantic_node_id(ctx,source_expression);
+    destination_type_id=semantic_type_id(ctx,destination_type,0);
+    source_type_id=0u;
+    for(i=0u;i<ctx->result.annotation_count;i++) {
+        const SemanticResultAnnotation* annotation=&ctx->result.annotations[i];
+        if(annotation->node_id==source_node_id) {
+            source_type_id=annotation->resolved_type_id;
+            break;
+        }
+    }
+    if(!node_id||!source_node_id||!source_type_id||!destination_type_id) {
         semantic_set_result_error(ctx,SEMANTIC_RESULT_INVALID_DATA);
         return;
     }
-    if (source_type_id==destination_type_id) return;
+    if(source_type_id==destination_type_id) return;
+    if(source_type_id>ctx->result.type_count ||
+       destination_type_id>ctx->result.type_count) {
+        semantic_set_result_error(ctx,SEMANTIC_RESULT_INVALID_DATA);
+        return;
+    }
     source_record=&ctx->result.types[source_type_id-1u];
     destination_record=&ctx->result.types[destination_type_id-1u];
-    if (source_record->kind==destination_record->kind &&
+    if(source_record->kind==destination_record->kind &&
         (source_record->flags & (uint16_t)~SEMANTIC_RESULT_TYPE_FLAG_HARD)==
             (destination_record->flags & (uint16_t)~SEMANTIC_RESULT_TYPE_FLAG_HARD) &&
         source_record->referenced_symbol_id==destination_record->referenced_symbol_id &&
@@ -5469,19 +5482,21 @@ static void semantic_record_return_conversion(
         source_record->name && destination_record->name &&
         strcmp(source_record->name,destination_record->name)==0) {
         kind=SEMANTIC_RESULT_CONVERSION_HARD_TYPE;
-    } else if (semantic_integer_type_width(source_type,&source_width,&source_unsigned) &&
-        semantic_integer_type_width(destination_type,&destination_width,&destination_unsigned)) {
-        if (source_unsigned!=destination_unsigned)
+    } else if (semantic_integer_type_width(source_record->name,
+            &source_width,&source_unsigned) &&
+        semantic_integer_type_width(destination_record->name,
+            &destination_width,&destination_unsigned)) {
+        if(source_unsigned!=destination_unsigned)
             kind=SEMANTIC_RESULT_CONVERSION_SIGNEDNESS;
-        else if (source_width>destination_width)
+        else if(source_width>destination_width)
             kind=SEMANTIC_RESULT_CONVERSION_NARROWING;
         else
             kind=SEMANTIC_RESULT_CONVERSION_WIDENING;
     } else {
         char source_family=0,destination_family=0;
-        if (semantic_float_family_width(source_type,&source_family,&source_width) &&
-            semantic_float_family_width(destination_type,&destination_family,&destination_width) &&
-            source_family==destination_family) {
+        if(semantic_float_family_width(source_record->name,&source_family,&source_width) &&
+           semantic_float_family_width(destination_record->name,&destination_family,&destination_width) &&
+           source_family==destination_family) {
             kind=source_width>destination_width ?
                 SEMANTIC_RESULT_CONVERSION_NARROWING :
                 SEMANTIC_RESULT_CONVERSION_WIDENING;
@@ -15140,7 +15155,7 @@ static void semantic_check_node(
                     snprintf(buf, sizeof(buf), msg_get(ERR_SEMANTIC_RETURN_MISMATCH), ctx->current_func_return_type, actual_type);
                     report_error(ctx, node, ERR_SEMANTIC_RETURN_MISMATCH, buf);
                 } else if (ret->operand) {
-                    semantic_record_return_conversion(ctx,node,actual_type,
+                    semantic_record_return_conversion(ctx,node,ret->operand,
                         ctx->current_func_return_type);
                 }
             }
