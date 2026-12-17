@@ -1921,6 +1921,7 @@ static OirStatus verify_artifact_provenance(
     OirAstNodeTableView ast;
     OirSemanticAstArtifactView semantic;
     OirSourceMapView module_map;
+    OirConversionMapView conversion_map;
     uint32_t *incoming = NULL, *owner_scope = NULL;
     uint8_t* visited = NULL;
     OirAstGraphStackEntry* graph_stack = NULL;
@@ -1930,6 +1931,7 @@ static OirStatus verify_artifact_provenance(
 
     memset(&semantic, 0, sizeof(semantic));
     memset(&module_map, 0, sizeof(module_map));
+    memset(&conversion_map,0,sizeof(conversion_map));
     if (!module_artifact || !module || !semantic_bytes || semantic_length == 0u)
         return OIR_STATUS_INVALID_ARGUMENT;
     if (oir_artifact_open(semantic_bytes, semantic_length, &semantic_envelope) != OIR_STATUS_OK ||
@@ -2093,33 +2095,18 @@ static OirStatus verify_artifact_provenance(
     status = provenance_find_section(module_artifact, OIR_SECTION_CONVERSION_MAP,
         &conversion_section, &found_conversion_map);
     if (status != OIR_STATUS_OK) goto done;
-    if (semantic.has_conversions && semantic.conversions.record_count != 0u) {
-        /* Lowering and full type-family proof remain fail-closed until CAST provenance is emitted. */
+    if (found_conversion_map &&
+        (conversion_section.version != OIR_CONVERSION_MAP_VERSION ||
+         (conversion_section.flags & OIR_SECTION_FLAG_REQUIRED) == 0u ||
+         conversion_section.length > (uint64_t)SIZE_MAX ||
+         oir_conversion_map_open(conversion_section.data,
+            (size_t)conversion_section.length,&conversion_map)!=OIR_STATUS_OK)) {
         status = OIR_STATUS_INVALID_SECTION;
         goto done;
     }
-    if (found_conversion_map) {
-        OirConversionMapView conversion_map;
-        if (conversion_section.version != OIR_CONVERSION_MAP_VERSION ||
-            (conversion_section.flags & OIR_SECTION_FLAG_REQUIRED) == 0u ||
-            conversion_section.length > (uint64_t)SIZE_MAX ||
-            oir_conversion_map_open(conversion_section.data,
-                (size_t)conversion_section.length, &conversion_map) != OIR_STATUS_OK ||
-            conversion_map.record_count != 0u ||
-            conversion_map.semantic_conversion_count != 0u) {
-            status = OIR_STATUS_INVALID_SECTION;
-            goto done;
-        }
-    }
-    /* No CAST may exist without a Semantic conversion record and its sidecar link. */
-    for (i = 0u; i < module->instruction_count; ++i) {
-        OirModuleInstruction instruction;
-        if (oir_module_get_instruction(module, (uint32_t)i, &instruction) != OIR_STATUS_OK ||
-            instruction.opcode_id == OIR_OP_CAST) {
-            status = OIR_STATUS_INVALID_SECTION;
-            goto done;
-        }
-    }
+    status=verify_conversion_provenance(module,&semantic,&module_map,
+        &conversion_map,found_conversion_map);
+    if(status!=OIR_STATUS_OK) goto done;
 
     status = OIR_STATUS_OK;
 done:
