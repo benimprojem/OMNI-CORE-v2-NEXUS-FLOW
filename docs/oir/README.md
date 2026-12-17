@@ -24,3 +24,6 @@ The OIR documentation distinguishes semantic IR rules from the legacy binary con
 The OIR2 binary container is not yet the complete serialized representation for newer semantic OIR features such as CFG/SSA metadata and defer-bearing OIR 1.1 artifacts. Do not treat those semantic contracts as implemented by the legacy container.
 
 Numbered MR-OIR tests and control-flow semantics are tracked in the [Multi-Rule Engine specification](../language/multi-rule-engine.md).
+
+
+- [OIR_MEMORY_EFFECTS.md](OIR_MEMORY_EFFECTS.md) — LOAD/STORE pointer metadata, address spaces, memory ordering and interprocedural effect summary design proposal (not yet frozen).
