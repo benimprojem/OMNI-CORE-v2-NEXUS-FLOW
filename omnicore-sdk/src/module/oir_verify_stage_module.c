@@ -242,6 +242,8 @@ static uint32_t validate_type_records(const OirModuleView* m,
                 valid = t.bit_width == 1u;
             else if (t.kind == OIR_MODULE_TYPE_BYTE)
                 valid = t.bit_width == 8u;
+            else if (t.kind == OIR_MODULE_TYPE_POINTER)
+                valid = m->schema_minor >= 6u && t.bit_width == 0u;
             else if (t.kind == OIR_MODULE_TYPE_BIT_VECTOR ||
                      t.kind == OIR_MODULE_TYPE_BYTE_BLOCK)
                 valid = t.bit_width == 8u || t.bit_width == 16u ||
@@ -1307,9 +1309,14 @@ static int validate_memory_effect_contracts(const OirModuleView* m,
                 !find_pointer_descriptor(m, address.type_id, &pointer) ||
                 !find_address_space(m, pointer.address_space_id, &space) ||
                 !get_type(m, access.access_type_id, &access_type) ||
+                access_type.kind == OIR_MODULE_TYPE_BOOLEAN ||
+                access_type.kind == OIR_MODULE_TYPE_BIT ||
+                access_type.kind == OIR_MODULE_TYPE_FUNCTION ||
+                access_type.kind == OIR_MODULE_TYPE_POINTER ||
+                (access_type.bit_width % 8u) != 0u ||
                 pointer.pointee_type_id != access.access_type_id ||
                 !(space.capabilities & required_cap)) {
-                memory_effect_failure(failure, owner, ins.id, address.type_id); goto done;
+                memory_effect_failure(failure, owner, ins.id, 0u); goto done;
             }
             if (access.flags & OIR_MODULE_MEMORY_ACCESS_ATOMIC) {
                 if (!(space.capabilities & OIR_MODULE_ADDRESS_CAP_ATOMIC)) {
