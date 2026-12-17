@@ -5676,7 +5676,25 @@ static void semantic_record_representation_conversion(
         source_record->base_type_id==destination_record->base_type_id&&
         source_record->name&&destination_record->name&&
         strcmp(source_record->name,destination_record->name)==0)) {
-        if(semantic_integer_type_width(source_record->name,&source_bits,&source_unsigned)&&
+        int source_is_representation =
+            semantic_representation_bit_width(source_record->name,&source_bits);
+        int destination_is_representation =
+            semantic_representation_bit_width(destination_record->name,&destination_bits);
+        if(source_is_representation||destination_is_representation) {
+            if((source_is_representation||semantic_integer_type_width(
+                    source_record->name,&source_bits,&source_unsigned))&&
+               (destination_is_representation||semantic_integer_type_width(
+                    destination_record->name,&destination_bits,&destination_unsigned))) {
+                if(source_bits>destination_bits)
+                    conversion_kind=SEMANTIC_RESULT_CONVERSION_NARROWING;
+                else if(source_bits<destination_bits)
+                    conversion_kind=SEMANTIC_RESULT_CONVERSION_WIDENING;
+                else if(source_is_representation!=destination_is_representation)
+                    conversion_kind=SEMANTIC_RESULT_CONVERSION_EXPLICIT_CAST;
+                else
+                    return;
+            } else return;
+        } else if(semantic_integer_type_width(source_record->name,&source_bits,&source_unsigned)&&
            semantic_integer_type_width(destination_record->name,&destination_bits,&destination_unsigned)) {
             if(source_unsigned!=destination_unsigned)
                 conversion_kind=SEMANTIC_RESULT_CONVERSION_SIGNEDNESS;
