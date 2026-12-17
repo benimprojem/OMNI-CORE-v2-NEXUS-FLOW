@@ -119,6 +119,13 @@ static int test_lowering_stage_module(
         source_map.source_count == 0u || source_map.span_count == 0u ||
         oir_module_get_function(&module, 0u, &function) != OIR_STATUS_OK ||
         function.id != 1u || function.entry_block_id != 1u) goto cleanup;
+    for (i = 0u; i < source_map.entity_count; ++i) {
+        OirSourceMapEntity entity;
+        if (oir_source_map_get_entity(&source_map, i, &entity) != OIR_STATUS_OK ||
+            entity.entity_kind != OIR_SOURCE_MAP_ENTITY_INSTRUCTION ||
+            entity.entity_id != i + 1u || entity.source_id != 0u ||
+            entity.ast_node_id == 0u) goto cleanup;
+    }
     ok = 1;
 
 cleanup:
