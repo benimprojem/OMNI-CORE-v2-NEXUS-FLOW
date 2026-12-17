@@ -33,6 +33,9 @@ typedef struct OirLoweringWorkspace {
     uint32_t value_capacity;
     OirModuleInstruction* instructions;
     uint32_t instruction_capacity;
+    /* Optional per-instruction AST origin IDs, indexed by instruction_id - 1. */
+    uint32_t* instruction_ast_node_ids;
+    uint32_t instruction_origin_capacity;
     OirModuleOperand* operands;
     uint32_t operand_capacity;
     uint8_t* strings;
