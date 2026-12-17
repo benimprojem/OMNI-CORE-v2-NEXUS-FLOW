@@ -122,7 +122,7 @@ OirStatus oir_source_map_open(const uint8_t* payload, size_t payload_length,
         source.flags = read_u32(p + 4);
         source.source_length = read_u64(p + 8);
         source.ast_node_count = read_u32(p + 16);
-        if (source.source_id == 0u || source.flags != 0u ||
+        if (source.flags != 0u ||
             read_u32(p + 20) != 0u ||
             (i != 0u && source.source_id <= read_u32(p -
                 OIR_SOURCE_MAP_SOURCE_RECORD_SIZE)))
@@ -142,7 +142,7 @@ OirStatus oir_source_map_open(const uint8_t* payload, size_t payload_length,
         span.start_column = read_u32(p + 28);
         span.end_line = read_u32(p + 32);
         span.end_column = read_u32(p + 36);
-        if (span.source_id == 0u || span.ast_node_id == 0u ||
+        if (span.ast_node_id == 0u ||
             !source_index(&view, span.source_id, &source_slot) ||
             span.ast_node_id > read_u32(payload + view.sources_offset +
                 (size_t)source_slot * OIR_SOURCE_MAP_SOURCE_RECORD_SIZE + 16) ||
@@ -174,7 +174,7 @@ OirStatus oir_source_map_open(const uint8_t* payload, size_t payload_length,
         entity.ast_node_id = read_u32(p + 12);
         if (entity.entity_kind != OIR_SOURCE_MAP_ENTITY_INSTRUCTION ||
             (entity.flags & ~OIR_SOURCE_MAP_ENTITY_KNOWN_FLAGS) != 0u ||
-            entity.entity_id == 0u || entity.source_id == 0u || entity.ast_node_id == 0u)
+            entity.entity_id == 0u || entity.ast_node_id == 0u)
             return OIR_STATUS_INVALID_SECTION;
         if (i != 0u) {
             const uint8_t* prev = p - OIR_SOURCE_MAP_ENTITY_RECORD_SIZE;
