@@ -158,7 +158,7 @@ static int add_name(size_t* n,const char* s) {
     return 1;
 }
 /* Keep this calculation synchronized with the canonical artifact writer. */
-static int required_size(const uint8_t* ast,size_t ast_len,const SemanticResult* m,size_t* out) {
+static int required_size(const uint8_t* ast,size_t ast_len,const SemanticResult* m,size_t source_map_len,size_t* out) {
     size_t n=OIR_HEADER_SIZE,ts=0u,ss=0u,rs=0u; uint32_t i,sections;
     if(!ast||!m||!out||!m->finalized||!m->scope_count ||
        m->scope_count>OIR_SEMANTIC_MAX_SCOPE_COUNT ||
@@ -167,22 +167,27 @@ static int required_size(const uint8_t* ast,size_t ast_len,const SemanticResult*
        m->annotation_count>OIR_SEMANTIC_MAX_ANNOTATION_COUNT ||
        m->relation_count>OIR_SEMANTIC_MAX_RELATION_COUNT ||
        m->conversion_count>OIR_SEMANTIC_MAX_CONVERSION_COUNT ||
+       m->runtime_check_count>OIR_SEMANTIC_MAX_RUNTIME_CHECK_COUNT ||
        !m->scopes || (m->type_count&&!m->types) ||
        (m->symbol_count&&!m->symbols) ||
        (m->annotation_count&&!m->annotations) ||
        (m->relation_count&&!m->relations) ||
-       (m->conversion_count&&!m->conversions)) return 0;
+       (m->conversion_count&&!m->conversions) ||
+       (m->runtime_check_count&&!m->runtime_checks)) return 0;
     for(i=0;i<m->type_count;i++) if(!add_name(&ts,m->types[i].name)) return 0;
     for(i=0;i<m->symbol_count;i++) if(!add_name(&ss,m->symbols[i].name)) return 0;
     for(i=0;i<m->relation_count;i++) if(!add_name(&rs,m->relations[i].name)) return 0;
-    sections=m->conversion_count?7u:6u;
+    sections=6u+(m->conversion_count?1u:0u)+
+        (m->runtime_check_count?1u:0u)+(source_map_len?1u:0u);
     if(!add_size(&n,(size_t)sections*OIR_SECTION_HEADER_SIZE)||!add_size(&n,ast_len)||
        !add_size(&n,OIR_SEMANTIC_SCOPES_HEADER_SIZE+(size_t)m->scope_count*OIR_SEMANTIC_SCOPE_RECORD_SIZE)||
        !add_size(&n,OIR_SEMANTIC_TYPES_HEADER_SIZE+(size_t)m->type_count*OIR_SEMANTIC_TYPE_RECORD_SIZE)||!add_size(&n,ts)||
        !add_size(&n,OIR_SEMANTIC_SYMBOLS_HEADER_SIZE+(size_t)m->symbol_count*OIR_SEMANTIC_SYMBOL_RECORD_SIZE)||!add_size(&n,ss)||
        !add_size(&n,OIR_SEMANTIC_ANNOTATIONS_HEADER_SIZE+(size_t)m->annotation_count*OIR_SEMANTIC_ANNOTATION_RECORD_SIZE)||
        !add_size(&n,OIR_SEMANTIC_RELATIONS_HEADER_SIZE+(size_t)m->relation_count*OIR_SEMANTIC_RELATION_RECORD_SIZE)||!add_size(&n,rs)||
-       (m->conversion_count&&!add_size(&n,OIR_SEMANTIC_CONVERSIONS_HEADER_SIZE+(size_t)m->conversion_count*OIR_SEMANTIC_CONVERSION_RECORD_SIZE))) return 0;
+       (m->conversion_count&&!add_size(&n,OIR_SEMANTIC_CONVERSIONS_HEADER_SIZE+(size_t)m->conversion_count*OIR_SEMANTIC_CONVERSION_RECORD_SIZE)) ||
+       (m->runtime_check_count&&!add_size(&n,OIR_SEMANTIC_RUNTIME_CHECKS_HEADER_SIZE+(size_t)m->runtime_check_count*OIR_SEMANTIC_RUNTIME_CHECK_RECORD_SIZE)) ||
+       (source_map_len&&!add_size(&n,source_map_len))) return 0;
     *out=n; return 1;
 }
 static int send_diagnostics(const OccModuleInvocationV1* inv,const OccDiagnosticCollector* c) {
@@ -211,9 +216,12 @@ static uint32_t OCC_MODULE_CALL semantic_process(const OccModuleInvocationV1* in
     OccSemanticImportEnvironment import_environment;
     size_t interface_count=0u,interface_index;
     int sem_init=0,diag_init=0,imports_open=0,bundle_bound=0,import_environment_init=0;
+    int source_map_found=0;
     OirStatus st; uint32_t rc=OCC_MODULE_STATUS_FAILED;
     memset(&sem,0,sizeof(sem)); memset(&resolver,0,sizeof(resolver));
     memset(&imports_view,0,sizeof(imports_view));
+    memset(&source_map_section,0,sizeof(source_map_section));
+    memset(&source_map_view,0,sizeof(source_map_view));
     memset(&import_bundle,0,sizeof(import_bundle));
     memset(&import_environment,0,sizeof(import_environment));
     out->bytes_written=0u; out->required_output_capacity=0u; out->output_validity=OIR_VALIDITY_NONE;
@@ -228,6 +236,19 @@ static uint32_t OCC_MODULE_CALL semantic_process(const OccModuleInvocationV1* in
        artifact.header.job_id!=inv->job_id||find_payload(&artifact,OIR_SECTION_PAYLOAD,&payload)!=OIR_STATUS_OK||
        oir_ast_node_table_open(payload.data,(size_t)payload.length,&table)!=OIR_STATUS_OK||!table.node_count) {
         out->failure_code=8301u; return OCC_MODULE_STATUS_INVALID_INVOCATION;
+    }
+    st=find_payload(&artifact,OIR_SECTION_SOURCE_MAP,&source_map_section);
+    if(st==OIR_STATUS_OK) {
+        if(source_map_section.version!=OIR_SOURCE_MAP_VERSION ||
+           (source_map_section.flags&OIR_SECTION_FLAG_REQUIRED)==0u ||
+           source_map_section.length>(uint64_t)SIZE_MAX ||
+           oir_source_map_open(source_map_section.data,
+                (size_t)source_map_section.length,&source_map_view)!=OIR_STATUS_OK) {
+            out->failure_code=8316u; return OCC_MODULE_STATUS_INVALID_INVOCATION;
+        }
+        source_map_found=1;
+    } else if(st!=OIR_STATUS_MISSING_PAYLOAD) {
+        out->failure_code=8316u; return OCC_MODULE_STATUS_INVALID_INVOCATION;
     }
 
     /* Optional import bundle: AST first, verified OIM1 manifest second,
@@ -308,14 +329,18 @@ static uint32_t OCC_MODULE_CALL semantic_process(const OccModuleInvocationV1* in
         out->failure_code=8306u; rc=OCC_MODULE_STATUS_FAILED; goto done;
     }
     if(semantic_finalize_result(&sem,count)!=SEMANTIC_RESULT_OK) { out->failure_code=8307u; goto done; }
-    if(!required_size(payload.data,(size_t)payload.length,&sem.result,&required)) { out->failure_code=8308u; goto done; }
+    if(!required_size(payload.data,(size_t)payload.length,&sem.result,
+        source_map_found?(size_t)source_map_section.length:0u,&required)) { out->failure_code=8308u; goto done; }
     out->required_output_capacity=(uint64_t)required;
     if(inv->output_capacity<(uint64_t)required) { rc=OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER; goto done; }
 #if SIZE_MAX < UINT64_MAX
     if(inv->output_capacity>(uint64_t)SIZE_MAX) { out->failure_code=8309u; goto done; }
 #endif
-    st=oir_semantic_ast_artifact_write(payload.data,(size_t)payload.length,&sem.result,
-        inv->job_id,inv->output_buffer,(size_t)inv->output_capacity,&written);
+    st=oir_semantic_ast_artifact_write_with_source_map(payload.data,(size_t)payload.length,
+        source_map_found?source_map_section.data:NULL,
+        source_map_found?(size_t)source_map_section.length:0u,
+        &sem.result,inv->job_id,inv->output_buffer,
+        (size_t)inv->output_capacity,&written);
     if(st!=OIR_STATUS_OK||written!=required) { out->failure_code=8310u; goto done; }
     /*
      * Publish diagnostics only after the artifact has been written. A
