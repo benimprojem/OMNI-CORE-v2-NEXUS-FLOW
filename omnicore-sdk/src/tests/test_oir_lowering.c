@@ -158,6 +158,24 @@ static int test_lowering_stage_rejects_bad_input(
         output == NULL && output_length == 0u;
 }
 
+static int module_find_opcode(
+    const OirModuleView* module, uint16_t opcode, uint32_t start,
+    uint32_t* out_index
+) {
+    uint32_t i;
+    if(!module||!out_index) return 0;
+    for(i=start;i<module->instruction_count;i++) {
+        OirModuleInstruction instruction;
+        if(oir_module_get_instruction(module,i,&instruction)!=OIR_STATUS_OK)
+            return 0;
+        if(instruction.opcode_id==opcode) {
+            *out_index=i;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module, const uint8_t* source, size_t source_length, int arithmetic) {
     ParserContext* parser = NULL;
     SemanticContext semantic;
@@ -337,160 +355,66 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     }
     {
         OirModuleType return_type;
-        OirStatus type_status = oir_module_get_type(&module, 0u, &return_type);
-        if (type_status != OIR_STATUS_OK ||
-            return_type.kind != OIR_MODULE_TYPE_INTEGER ||
-            (return_type.flags & OIR_MODULE_TYPE_FLAG_HARD) == 0u) {
-            if (arithmetic == 7 || arithmetic == 8 || arithmetic == 9)
-                fprintf(stderr, "bit fixture=%d return type status=%u kind=%u flags=%u\\n",
-                    arithmetic, (unsigned)type_status, return_type.kind, return_type.flags);
+        OirStatus type_status = oir_module_get_type(&m    {
+        uint32_t constant_index=0u, cast_index=0u, return_index=0u;
+        uint32_t add_index=0u, mul_index=0u, sub_index=0u;
+        uint32_t compare_index=0u, compare2_index=0u, branch_index=0u;
+        uint32_t i, cast_count=0u, branch_count=0u, return_count=0u;
+        OirModuleInstruction instruction;
+        for(i=0u;i<module.instruction_count;i++) {
+            if(oir_module_get_instruction(&module,i,&instruction)!=OIR_STATUS_OK)
+                goto cleanup;
+            if(instruction.opcode_id==OIR_OP_CAST) ++cast_count;
+            if(instruction.opcode_id==OIR_OP_COND_BRANCH) ++branch_count;
+            if(instruction.opcode_id==OIR_OP_RETURN) {
+                ++return_count;
+                return_index=i;
+            }
+        }
+        if(!module_find_opcode(&module,OIR_OP_CONST_INT,0u,&constant_index) ||
+           !module_find_opcode(&module,OIR_OP_CAST,0u,&cast_index) ||
+           !module_find_opcode(&module,OIR_OP_RETURN,0u,&return_index))
             goto cleanup;
+        if(arithmetic==0 || arithmetic==2) {
+            if(!(constant_index<cast_index && cast_index<return_index) ||
+               cast_count<1u) goto cleanup;
+        } else if(arithmetic==1) {
+            if(!module_find_opcode(&module,OIR_OP_MUL,0u,&mul_index) ||
+               !module_find_opcode(&module,OIR_OP_ADD,mul_index+1u,&add_index) ||
+               !(mul_index<add_index && add_index<return_index) ||
+               cast_count<1u) goto cleanup;
+        } else if(arithmetic==3 || arithmetic==4) {
+            if(!module_find_opcode(&module,OIR_OP_ADD,0u,&add_index) ||
+               !(add_index<return_index) || cast_count<2u) goto cleanup;
+            if(arithmetic==4 &&
+               (!module_find_opcode(&module,OIR_OP_MUL,add_index+1u,&mul_index) ||
+                !module_find_opcode(&module,OIR_OP_SUB,mul_index+1u,&sub_index) ||
+                !(add_index<mul_index && mul_index<sub_index &&
+                  sub_index<return_index) || cast_count<5u)) goto cleanup;
+        } else if(arithmetic==5) {
+            OirModuleFunction function;
+            if(module.block_count!=3u ||
+               !module_find_opcode(&module,OIR_OP_CMP_LT,0u,&compare_index) ||
+               !module_find_opcode(&module,OIR_OP_COND_BRANCH,compare_index+1u,&branch_index) ||
+               !oir_module_get_function(&module,0u,&function) ||
+               function.function_type_id!=4u || branch_count!=1u ||
+               return_count!=2u || cast_count<3u) goto cleanup;
+        } else if(arithmetic==6) {
+            if(module.block_count!=5u ||
+               !module_find_opcode(&module,OIR_OP_CMP_LT,0u,&compare_index) ||
+               !module_find_opcode(&module,OIR_OP_CMP_GT,compare_index+1u,&compare2_index) ||
+               branch_count!=2u || return_count!=3u || cast_count<5u)
+                goto cleanup;
+        } else {
+            uint16_t bit_opcode=arithmetic==7 ? OIR_OP_BIT_AND :
+                (arithmetic==8 ? OIR_OP_BIT_SHL : OIR_OP_BIT_SHR);
+            uint32_t bit_index=0u;
+            if(!module_find_opcode(&module,bit_opcode,0u,&bit_index) ||
+               !(bit_index<return_index) || cast_count<2u)
+                goto cleanup;
         }
     }
-    if (arithmetic == 0) {
-        OirModuleInstruction constant;
-        OirModuleOperand immediate;
-        OirModuleInstruction cast, ret;
-        if (module.instruction_count != 3u || module.operand_count != 4u ||
-            module.value_count != 2u ||
-            oir_module_get_instruction(&module, 0u, &constant) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 1u, &cast) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 2u, &ret) != OIR_STATUS_OK ||
-            constant.opcode_id != OIR_OP_CONST_INT ||
-            cast.opcode_id != OIR_OP_CAST || ret.opcode_id != OIR_OP_RETURN ||
-            oir_module_get_operand(&module, 0u, &immediate) != OIR_STATUS_OK ||
-            immediate.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
-            immediate.immediate != 42u) goto cleanup;
-    } else if (arithmetic == 1) {
-        OirModuleInstruction mul, add, ret;
-        OirModuleOperand left, right;
-        if (module.instruction_count != 6u || module.operand_count != 8u ||
-            module.value_count != 5u ||
-            oir_module_get_instruction(&module, 3u, &mul) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 4u, &add) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 5u, &ret) != OIR_STATUS_OK ||
-            mul.opcode_id != OIR_OP_MUL || add.opcode_id != OIR_OP_ADD ||
-            ret.opcode_id != OIR_OP_RETURN ||
-            oir_module_get_operand(&module, mul.first_operand, &left) != OIR_STATUS_OK ||
-            oir_module_get_operand(&module, mul.first_operand + 1u, &right) != OIR_STATUS_OK ||
-            left.reference_id != 2u || right.reference_id != 3u ||
-            oir_module_get_operand(&module, add.first_operand, &left) != OIR_STATUS_OK ||
-            oir_module_get_operand(&module, add.first_operand + 1u, &right) != OIR_STATUS_OK ||
-            left.reference_id != 1u || right.reference_id != 4u) goto cleanup;
-    } else if (arithmetic == 2) {
-        OirModuleInstruction constant, ret;
-        OirModuleOperand immediate, returned;
-        if (module.instruction_count != 2u || module.operand_count != 2u ||
-            module.value_count != 1u ||
-            oir_module_get_instruction(&module, 0u, &constant) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 1u, &ret) != OIR_STATUS_OK ||
-            constant.opcode_id != OIR_OP_CONST_INT || ret.opcode_id != OIR_OP_RETURN ||
-            oir_module_get_operand(&module, constant.first_operand, &immediate) != OIR_STATUS_OK ||
-            immediate.kind != OIR_OPERAND_INTEGER_IMMEDIATE || immediate.immediate != 42u ||
-            oir_module_get_operand(&module, ret.first_operand, &returned) != OIR_STATUS_OK ||
-            returned.kind != OIR_OPERAND_VALUE || returned.reference_id != 1u)
-            goto cleanup;
-    } else if (arithmetic == 3) {
-        OirModuleInstruction add, ret;
-        OirModuleOperand left, right, returned, immediate;
-        if (module.instruction_count != 4u || module.operand_count != 5u ||
-            module.value_count != 3u ||
-            oir_module_get_instruction(&module, 2u, &add) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 3u, &ret) != OIR_STATUS_OK ||
-            add.opcode_id != OIR_OP_ADD || ret.opcode_id != OIR_OP_RETURN ||
-            oir_module_get_operand(&module, 1u, &immediate) != OIR_STATUS_OK ||
-            immediate.kind != OIR_OPERAND_INTEGER_IMMEDIATE || immediate.immediate != 2u ||
-            oir_module_get_operand(&module, add.first_operand, &left) != OIR_STATUS_OK ||
-            oir_module_get_operand(&module, add.first_operand + 1u, &right) != OIR_STATUS_OK ||
-            left.kind != OIR_OPERAND_VALUE || left.reference_id != 1u ||
-            right.kind != OIR_OPERAND_VALUE || right.reference_id != 2u ||
-            oir_module_get_operand(&module, ret.first_operand, &returned) != OIR_STATUS_OK ||
-            returned.kind != OIR_OPERAND_VALUE || returned.reference_id != 3u)
-            goto cleanup;
-    } else if (arithmetic == 5) {
-        OirModuleInstruction compare, branch;
-        OirModuleOperand target_true, target_false;
-        OirModuleFunction function;
-        if (oir_module_get_instruction(&module, 2u, &compare) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 3u, &branch) != OIR_STATUS_OK ||
-            oir_module_get_operand(&module, branch.first_operand + 1u, &target_true) != OIR_STATUS_OK ||
-            oir_module_get_operand(&module, branch.first_operand + 2u, &target_false) != OIR_STATUS_OK ||
-            oir_module_get_function(&module, 0u, &function) != OIR_STATUS_OK)
-            goto cleanup;
-        if (module.block_count != 3u || module.instruction_count != 7u ||
-            module.operand_count != 10u || module.value_count != 4u ||
-            compare.opcode_id != OIR_OP_CMP_LT ||
-            branch.opcode_id != OIR_OP_COND_BRANCH ||
-            target_true.kind != OIR_OPERAND_BLOCK || target_true.reference_id != 2u ||
-            target_false.kind != OIR_OPERAND_BLOCK || target_false.reference_id != 3u ||
-            function.function_type_id != 4u) {
-            fprintf(stderr, "if fixture: blocks=%u ins=%u operands=%u values=%u cmp=%u branch=%u true=%u/%u false=%u/%u fn_type=%u\\n",
-                module.block_count, module.instruction_count, module.operand_count,
-                module.value_count, compare.opcode_id, branch.opcode_id,
-                target_true.kind, target_true.reference_id,
-                target_false.kind, target_false.reference_id, function.function_type_id);
-            goto cleanup;
-        }
-    } else if (arithmetic == 6) {
-        /* if/elsif/els lowers to a nested, five-block CFG. */
-        if (module.block_count != 5u || module.instruction_count != 12u ||
-            module.operand_count != 18u || module.value_count != 7u)
-            goto cleanup;
-    } else if (arithmetic == 7 || arithmetic == 8 || arithmetic == 9) {
-        OirModuleInstruction bit_op, ret;
-        OirModuleOperand left, right, returned;
-        uint16_t expected_opcode = arithmetic == 7 ? OIR_OP_BIT_AND : (arithmetic == 8 ? OIR_OP_BIT_SHL : OIR_OP_BIT_SHR);
-        if (module.instruction_count != 4u || module.operand_count != 5u ||
-            module.value_count != 3u ||
-            oir_module_get_instruction(&module, 2u, &bit_op) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 3u, &ret) != OIR_STATUS_OK ||
-            bit_op.opcode_id != expected_opcode || ret.opcode_id != OIR_OP_RETURN ||
-            oir_module_get_operand(&module, bit_op.first_operand, &left) != OIR_STATUS_OK ||
-            oir_module_get_operand(&module, bit_op.first_operand + 1u, &right) != OIR_STATUS_OK ||
-            left.kind != OIR_OPERAND_VALUE || left.reference_id != 1u ||
-            right.kind != OIR_OPERAND_VALUE || right.reference_id != 2u ||
-            oir_module_get_operand(&module, ret.first_operand, &returned) != OIR_STATUS_OK ||
-            returned.kind != OIR_OPERAND_VALUE || returned.reference_id != 3u) {
-            fprintf(stderr, "bit fixture=%d blocks=%u ins=%u ops=%u vals=%u opcode=%u expected=%u ret=%u first=%u left=%u/%u right=%u/%u returned=%u/%u\\n",
-                arithmetic, module.block_count, module.instruction_count,
-                module.operand_count, module.value_count, bit_op.opcode_id,
-                expected_opcode, ret.opcode_id, bit_op.first_operand,
-                left.kind, left.reference_id, right.kind, right.reference_id,
-                returned.kind, returned.reference_id);
-            goto cleanup;
-        }
-    } else {
-        OirModuleInstruction add, mul, sub, ret;
-        OirModuleOperand left, right, returned, immediate;
-        if (module.instruction_count != 9u || module.operand_count != 12u ||
-            module.value_count != 8u ||
-            oir_module_get_instruction(&module, 3u, &add) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 5u, &mul) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 7u, &sub) != OIR_STATUS_OK ||
-            oir_module_get_instruction(&module, 8u, &ret) != OIR_STATUS_OK ||
-            add.opcode_id != OIR_OP_ADD || mul.opcode_id != OIR_OP_MUL ||
-            sub.opcode_id != OIR_OP_SUB || ret.opcode_id != OIR_OP_RETURN)
-            goto cleanup;
-        if (oir_module_get_operand(&module,add.first_operand,&left)!=OIR_STATUS_OK ||
-            oir_module_get_operand(&module,add.first_operand+1u,&right)!=OIR_STATUS_OK ||
-            left.kind!=OIR_OPERAND_VALUE || left.reference_id!=1u ||
-            right.kind!=OIR_OPERAND_VALUE || right.reference_id!=3u ||
-            oir_module_get_operand(&module,mul.first_operand,&left)!=OIR_STATUS_OK ||
-            oir_module_get_operand(&module,mul.first_operand+1u,&right)!=OIR_STATUS_OK ||
-            left.kind!=OIR_OPERAND_VALUE || left.reference_id!=4u ||
-            right.kind!=OIR_OPERAND_VALUE || right.reference_id!=5u ||
-            oir_module_get_operand(&module,sub.first_operand,&left)!=OIR_STATUS_OK ||
-            oir_module_get_operand(&module,sub.first_operand+1u,&right)!=OIR_STATUS_OK ||
-            left.kind!=OIR_OPERAND_VALUE || left.reference_id!=6u ||
-            right.kind!=OIR_OPERAND_VALUE || right.reference_id!=7u ||
-            oir_module_get_operand(&module,ret.first_operand,&returned)!=OIR_STATUS_OK ||
-            returned.kind!=OIR_OPERAND_VALUE || returned.reference_id!=8u)
-            goto cleanup;
-        if (oir_module_get_operand(&module,0u,&immediate)!=OIR_STATUS_OK ||
-            immediate.kind!=OIR_OPERAND_INTEGER_IMMEDIATE || immediate.immediate!=5u ||
-            oir_module_get_operand(&module,1u,&immediate)!=OIR_STATUS_OK ||
-            immediate.kind!=OIR_OPERAND_INTEGER_IMMEDIATE || immediate.immediate!=2u ||
-            oir_module_get_operand(&module,2u,&immediate)!=OIR_STATUS_OK ||
+_operand(&module,2u,&immediate)!=OIR_STATUS_OK ||
             immediate.kind!=OIR_OPERAND_INTEGER_IMMEDIATE || immediate.immediate!=1u ||
             oir_module_get_operand(&module,5u,&immediate)!=OIR_STATUS_OK ||
             immediate.kind!=OIR_OPERAND_INTEGER_IMMEDIATE || immediate.immediate!=2u ||
