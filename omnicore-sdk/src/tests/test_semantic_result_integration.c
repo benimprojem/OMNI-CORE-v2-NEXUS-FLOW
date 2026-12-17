@@ -257,6 +257,18 @@ static int test_hard_type_semantic_conversion_records(void) {
         }
     }
 
+    fprintf(stderr,"hard-type match flags: one=%d raw=%d flags=%d wide=%d assignment=%d index=%d member_init=%d member_assign=%d large=%d float=%d decimal=%d\\n",
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,(ASTNode*)one),"bit",SEMANTIC_RESULT_CONVERSION_NARROWING),
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,(ASTNode*)raw),"byte",SEMANTIC_RESULT_CONVERSION_NARROWING),
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,(ASTNode*)flags),"8bit",SEMANTIC_RESULT_CONVERSION_NARROWING),
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,(ASTNode*)wide),"16bit",SEMANTIC_RESULT_CONVERSION_WIDENING),
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,hard_assignment),"8bit",SEMANTIC_RESULT_CONVERSION_EXPLICIT_CAST),
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,hard_index_assignment),"bit",SEMANTIC_RESULT_CONVERSION_NARROWING),
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,hard_member_initializer),"8bit",SEMANTIC_RESULT_CONVERSION_NARROWING),
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,hard_member_assignment),"8bit",SEMANTIC_RESULT_CONVERSION_NARROWING),
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,(ASTNode*)large),"u64",SEMANTIC_RESULT_CONVERSION_WIDENING),
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,(ASTNode*)wide_float),"f64",SEMANTIC_RESULT_CONVERSION_WIDENING),
+        conversion_matches(&semantic.result,resolve_node_id(&resolver,(ASTNode*)wide_decimal),"d64",SEMANTIC_RESULT_CONVERSION_WIDENING));
     ok = semantic.result.conversion_count == 11u &&
         conversion_matches(&semantic.result, resolve_node_id(&resolver, (ASTNode*)one),
             "bit", SEMANTIC_RESULT_CONVERSION_NARROWING) &&
