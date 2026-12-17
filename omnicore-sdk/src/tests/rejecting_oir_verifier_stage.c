@@ -18,10 +18,11 @@ static const OccStageModuleV1 g_rejecting_verifier = {
         0x00010006u,
         OCC_STAGE_OIR_VERIFY,
         1u, 0u, 0u, 0u,
-        OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_MODULE),
+        OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_MODULE) |
+            OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_SEMANTIC_AST),
         OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_MODULE),
         OIR_KIND_MODULE,
-        1u, 1u, 0u,
+        1u, 2u, 0u,
         (uint64_t)OCC_MODULE_CAP_REENTRANT |
             (uint64_t)OCC_MODULE_CAP_DETERMINISTIC |
             (uint64_t)OCC_MODULE_CAP_STATELESS |
