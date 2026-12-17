@@ -69,6 +69,7 @@ add_library(occ_oir STATIC
 )
 
 target_include_directories(occ_oir PUBLIC "${C_SOURCE_DIR}/oir")
+set_target_properties(occ_oir PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # Stable OIR_MODULE opcode registry. This metadata is shared by lowering,
 # module verification and downstream optimizer/backend stages.
