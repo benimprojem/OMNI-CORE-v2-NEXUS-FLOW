@@ -16,7 +16,7 @@ Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonrak
 1. [x] **Semantic → OIR runtime-check aktarımı ve OIR 1.4 sözleşmesi:** SemanticResult kayıtları, SEMANTIC_AST 1.6 aktarımı, OIR 1.4 obligation envelope, CHECK/COND_BRANCH/TRAP kayıtları ve fail-closed codec kapısı tamamlandı.
 2. [x] **Bağımsız OIR Verifier temel doğrulaması:** CFG, SSA, dominance, opcode/type, CALL 1.3 ve runtime-check guard proof tamamlandı. CI run `49886507904` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde 5/5 başarılı.
 3. [x] **OIR schema 1.5 block-parameter / edge-argument SSA ve bağımsız Verifier:** Canonical giriş parametresi, CFG merge ve loop backedge modeli codec, Verifier ve testlerle tamamlandı. CI run `49933804777`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı. Parametreli lowering ayrı lowering kapsamı olarak hâlâ kapalıdır.
-4. [ ] **Memory/effect sözleşmesi:** [OIR_MEMORY_EFFECTS.md](docs/oir/OIR_MEMORY_EFFECTS.md) taslak modelini karara bağla; ardından şema/codec, bağımsız Verifier ve test matrisini sırayla uygula. İlk adım: pointer/address-space, LOAD/STORE metadata, conservative function effect summary ve ownership/lifetime sınırlarını netleştir.
+4. [ ] **OIR 1.6 Memory/Effect:** [OIR_MEMORY_EFFECTS.md](docs/oir/OIR_MEMORY_EFFECTS.md) içindeki pointer kind=9, global address-space registry (PRIVATE=1/SHARED=2), 24-byte LOAD/STORE metadata, atomic order/scope, 12-byte function-effect summary ve 84-byte header kararları donduruldu. Sıradaki alt işler: (a) C API + 1.6 bounded codec, (b) malformed/compatibility tests, (c) bağımsız Verifier pointer/access/effect/call-graph proof, (d) positive/negative tests ve 5/5 CI. Memory lowering ve optimizer pass'leri kapalı kalır.
 5. [ ] **Dönüşüm/promotion ve source-map doğrulaması:** OIR'de açıkça temsil edilen kurallarla sınırlı kapsam ve test matrisi.
 6. [ ] **Optimizer öncesi Verifier çıkış kapısı:** Yukarıdaki mevcut-schema ve şema-bağımlı Verifier işleri kapandıktan sonra Optimizer pass envanteri hazırlanır; her pass için Verifier kabulü zorunlu olur. Optimizer kodu envanter değerlendirilmeden başlatılmaz.
 
@@ -69,6 +69,7 @@ Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonrak
 - [ ] Primitive representation, array/dynamic array/Map ve Semantic rule order kapanışları.
 - [x] OIR 1.4 runtime-check obligation schema and scalar guard proof were completed as recorded above.
 - [x] OIR schema 1.5 block-parameter / edge-argument SSA: codec, entry signature/type, incoming edge arity/type, SSA availability/dominance, diamond and loop backedge tests; CI run `49933804777` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Parameterized lowering and general CALL lowering remain separate follow-up scope.
+- [x] OIR 1.5 completion gate closed after final CI job inspection: all five jobs completed successfully; schema 1.5 is no longer pending.
 
 > Aşağıdaki eski görev bölümleri tarihsel iş kayıtlarıdır. Güncel öncelik ve durum için önce bu bölüm ve `ROADMAP.md` esas alınır.
 
