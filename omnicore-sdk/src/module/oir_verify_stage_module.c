@@ -1,6 +1,10 @@
 #include "occ_module_api.h"
 #include "oir_module.h"
 #include "oir_runtime_check_registry.h"
+#include "oir_semantic_ast_artifact.h"
+#include "oir_ast_tlv.h"
+#include "oir_source_map.h"
+#include "oir_conversion_map.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,7 +38,8 @@ enum {
     OIR_VERIFY_DIAG_SSA_DEFINITION_ERROR_LIMIT = 8624u,
     OIR_VERIFY_DIAG_OPCODE_TYPE_ERROR_LIMIT = 8625u,
     OIR_VERIFY_DIAG_RUNTIME_CHECK = 8626u,
-    OIR_VERIFY_DIAG_MEMORY_EFFECT = 8627u
+    OIR_VERIFY_DIAG_MEMORY_EFFECT = 8627u,
+    OIR_VERIFY_DIAG_PROVENANCE = 8628u
 };
 
 typedef struct OirVerifyFailure {
@@ -1520,6 +1525,311 @@ static int find_sections(const OirArtifactView* artifact, OirSectionInput** out_
     *out_sections = sections;
     return 1;
 }
+
+
+static uint32_t provenance_read_u32(const uint8_t* p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+        ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+static uint64_t provenance_read_u64(const uint8_t* p) {
+    return (uint64_t)provenance_read_u32(p) |
+        ((uint64_t)provenance_read_u32(p + 4) << 32);
+}
+static OirStatus provenance_find_section(
+    const OirArtifactView* artifact, uint16_t type, OirSectionView* out,
+    int* out_found
+) {
+    uint32_t i;
+    int found = 0;
+    if (!artifact || !out || !out_found) return OIR_STATUS_INVALID_ARGUMENT;
+    memset(out, 0, sizeof(*out));
+    *out_found = 0;
+    for (i = 0u; i < artifact->section_count; ++i) {
+        OirSectionView section;
+        OirStatus status = oir_artifact_get_section(artifact, i, &section);
+        if (status != OIR_STATUS_OK) return status;
+        if (section.type == type) {
+            if (found) return OIR_STATUS_INVALID_SECTION;
+            *out = section;
+            found = 1;
+        }
+    }
+    *out_found = found;
+    return OIR_STATUS_OK;
+}
+static int provenance_optional_field(
+    const OirAstNodeTableView* ast, uint32_t node_index, uint16_t field_id,
+    uint8_t value_type, uint32_t value_length, OirAstTlvField* out
+) {
+    OirStatus status = oir_ast_node_table_get_field(ast, node_index, field_id, out);
+    if (status == OIR_STATUS_INVALID_ARGUMENT) return 0;
+    if (status != OIR_STATUS_OK || out->value_type != value_type ||
+        out->value_length != value_length) return -1;
+    return 1;
+}
+static int provenance_find_span(
+    const OirSourceMapView* map, uint32_t source_id, uint32_t node_id,
+    OirSourceMapSpan* out_span
+) {
+    uint32_t lo = 0u, hi = map->span_count;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2u;
+        OirSourceMapSpan span;
+        if (oir_source_map_get_span(map, mid, &span) != OIR_STATUS_OK) return 0;
+        if (span.source_id < source_id ||
+            (span.source_id == source_id && span.ast_node_id < node_id))
+            lo = mid + 1u;
+        else
+            hi = mid;
+    }
+    if (lo >= map->span_count ||
+        oir_source_map_get_span(map, lo, out_span) != OIR_STATUS_OK)
+        return 0;
+    return out_span->source_id == source_id && out_span->ast_node_id == node_id;
+}
+static int provenance_span_matches_ast(
+    const OirAstNodeTableView* ast, uint32_t node_index,
+    const OirSourceMapSpan* span
+) {
+    OirAstNodeRecord node;
+    OirAstTlvField start, end, end_line, end_column, source;
+    int f0, f1, f2, f3, f4;
+    if (oir_ast_node_table_get(ast, node_index, &node) != OIR_STATUS_OK)
+        return 0;
+    f0 = provenance_optional_field(ast, node_index, 0xFFF0u,
+        OIR_AST_VALUE_U64, 8u, &start);
+    f1 = provenance_optional_field(ast, node_index, 0xFFF1u,
+        OIR_AST_VALUE_U64, 8u, &end);
+    f2 = provenance_optional_field(ast, node_index, 0xFFF2u,
+        OIR_AST_VALUE_U32, 4u, &end_line);
+    f3 = provenance_optional_field(ast, node_index, 0xFFF3u,
+        OIR_AST_VALUE_U32, 4u, &end_column);
+    f4 = provenance_optional_field(ast, node_index, 0xFFF4u,
+        OIR_AST_VALUE_U32, 4u, &source);
+    if (f0 != 1 || f1 != 1 || f2 != 1 || f3 != 1 || f4 != 1)
+        return 0;
+    return provenance_read_u32(source.value) == span->source_id &&
+        provenance_read_u64(start.value) == span->start_offset &&
+        provenance_read_u64(end.value) == span->end_offset &&
+        node.start_line == span->start_line &&
+        node.start_column == span->start_column &&
+        provenance_read_u32(end_line.value) == span->end_line &&
+        provenance_read_u32(end_column.value) == span->end_column;
+}
+
+/* Full provenance proof is separate from module-only structural validation. */
+static OirStatus verify_artifact_provenance(
+    const OirArtifactView* module_artifact,
+    const OirModuleView* module,
+    const uint8_t* semantic_bytes,
+    size_t semantic_length,
+    uint64_t job_id
+) {
+    OirArtifactView semantic_envelope;
+    OirSectionView semantic_payload, module_map_section, conversion_section;
+    OirAstNodeTableView ast;
+    OirSemanticAstArtifactView semantic;
+    OirSourceMapView module_map;
+    uint32_t *incoming = NULL, *owner_scope = NULL;
+    uint8_t* visited = NULL;
+    OirAstGraphStackEntry* graph_stack = NULL;
+    size_t node_count, i;
+    int found = 0, found_module_map = 0, found_conversion_map = 0;
+    OirStatus status = OIR_STATUS_INVALID_SECTION;
+
+    memset(&semantic, 0, sizeof(semantic));
+    memset(&module_map, 0, sizeof(module_map));
+    if (!module_artifact || !module || !semantic_bytes || semantic_length == 0u)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    if (oir_artifact_open(semantic_bytes, semantic_length, &semantic_envelope) != OIR_STATUS_OK ||
+        semantic_envelope.header.artifact_kind != OIR_KIND_SEMANTIC_AST ||
+        semantic_envelope.header.payload_schema_major != OIR_SEMANTIC_AST_SCHEMA_MAJOR ||
+        semantic_envelope.header.payload_schema_minor != OIR_SEMANTIC_AST_SCHEMA_MINOR ||
+        semantic_envelope.header.producer_stage_id != OCC_STAGE_SEMANTIC ||
+        semantic_envelope.header.validity != OIR_VALIDITY_VALID ||
+        semantic_envelope.header.job_id != job_id)
+        return OIR_STATUS_INVALID_HEADER;
+
+    status = provenance_find_section(&semantic_envelope, OIR_SECTION_PAYLOAD,
+        &semantic_payload, &found);
+    if (status != OIR_STATUS_OK || !found ||
+        semantic_payload.version != 1u ||
+        (semantic_payload.flags & OIR_SECTION_FLAG_REQUIRED) == 0u ||
+        semantic_payload.length > (uint64_t)SIZE_MAX ||
+        oir_ast_node_table_open(semantic_payload.data,
+            (size_t)semantic_payload.length, &ast) != OIR_STATUS_OK ||
+        ast.node_count == 0u || ast.node_count > OIR_VERIFY_MAX_RECORDS)
+        return OIR_STATUS_INVALID_SECTION;
+
+    node_count = ast.node_count;
+    incoming = (uint32_t*)calloc(node_count, sizeof(*incoming));
+    visited = (uint8_t*)calloc(node_count, sizeof(*visited));
+    graph_stack = (OirAstGraphStackEntry*)calloc(node_count, sizeof(*graph_stack));
+    owner_scope = (uint32_t*)calloc(node_count + 1u, sizeof(*owner_scope));
+    if (!incoming || !visited || !graph_stack || !owner_scope) {
+        status = OIR_STATUS_OUT_OF_MEMORY;
+        goto done;
+    }
+    status = oir_semantic_ast_artifact_open(semantic_bytes, semantic_length,
+        &semantic, incoming, node_count, visited, node_count,
+        graph_stack, node_count, owner_scope, node_count + 1u);
+    if (status != OIR_STATUS_OK || !semantic.has_source_map ||
+        semantic.source_map.entity_count != 0u) {
+        status = OIR_STATUS_INVALID_SECTION;
+        goto done;
+    }
+
+    status = provenance_find_section(module_artifact, OIR_SECTION_SOURCE_MAP,
+        &module_map_section, &found_module_map);
+    if (status != OIR_STATUS_OK || !found_module_map ||
+        module_map_section.version != OIR_SOURCE_MAP_VERSION ||
+        (module_map_section.flags & OIR_SECTION_FLAG_REQUIRED) == 0u ||
+        module_map_section.length > (uint64_t)SIZE_MAX ||
+        oir_source_map_open(module_map_section.data,
+            (size_t)module_map_section.length, &module_map) != OIR_STATUS_OK) {
+        status = OIR_STATUS_INVALID_SECTION;
+        goto done;
+    }
+    if (module_map.source_count != semantic.source_map.source_count ||
+        module_map.span_count != semantic.source_map.span_count ||
+        module_map.entity_count != module->instruction_count ||
+        module_map.entity_count == 0u) {
+        status = OIR_STATUS_INVALID_SECTION;
+        goto done;
+    }
+
+    for (i = 0u; i < module_map.source_count; ++i) {
+        OirSourceMapSource actual, expected;
+        if (oir_source_map_get_source(&module_map, (uint32_t)i, &actual) != OIR_STATUS_OK ||
+            oir_source_map_get_source(&semantic.source_map, (uint32_t)i, &expected) != OIR_STATUS_OK ||
+            actual.source_id != expected.source_id || actual.flags != expected.flags ||
+            actual.source_length != expected.source_length ||
+            actual.ast_node_count != expected.ast_node_count ||
+            actual.ast_node_count != ast.node_count) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto done;
+        }
+    }
+    for (i = 0u; i < module_map.span_count; ++i) {
+        OirSourceMapSpan actual, expected;
+        if (oir_source_map_get_span(&module_map, (uint32_t)i, &actual) != OIR_STATUS_OK ||
+            oir_source_map_get_span(&semantic.source_map, (uint32_t)i, &expected) != OIR_STATUS_OK ||
+            actual.source_id != expected.source_id ||
+            actual.ast_node_id != expected.ast_node_id ||
+            actual.start_offset != expected.start_offset ||
+            actual.end_offset != expected.end_offset ||
+            actual.start_line != expected.start_line ||
+            actual.start_column != expected.start_column ||
+            actual.end_line != expected.end_line ||
+            actual.end_column != expected.end_column ||
+            actual.ast_node_id > ast.node_count ||
+            !provenance_span_matches_ast(&ast, actual.ast_node_id - 1u, &actual)) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto done;
+        }
+    }
+
+    /* No AST node span may be silently omitted or fabricated. */
+    {
+        uint32_t observed_spans = 0u;
+        for (i = 0u; i < ast.node_count; ++i) {
+            OirAstNodeRecord node;
+            OirAstTlvField start, end, end_line, end_column, source;
+            int f0, f1, f2, f3, f4, present;
+            OirSourceMapSpan span;
+            uint32_t source_id;
+            if (oir_ast_node_table_get(&ast, (uint32_t)i, &node) != OIR_STATUS_OK) {
+                status = OIR_STATUS_INVALID_SECTION;
+                goto done;
+            }
+            f0 = provenance_optional_field(&ast, (uint32_t)i, 0xFFF0u, OIR_AST_VALUE_U64, 8u, &start);
+            f1 = provenance_optional_field(&ast, (uint32_t)i, 0xFFF1u, OIR_AST_VALUE_U64, 8u, &end);
+            f2 = provenance_optional_field(&ast, (uint32_t)i, 0xFFF2u, OIR_AST_VALUE_U32, 4u, &end_line);
+            f3 = provenance_optional_field(&ast, (uint32_t)i, 0xFFF3u, OIR_AST_VALUE_U32, 4u, &end_column);
+            f4 = provenance_optional_field(&ast, (uint32_t)i, 0xFFF4u, OIR_AST_VALUE_U32, 4u, &source);
+            if (f0 < 0 || f1 < 0 || f2 < 0 || f3 < 0 || f4 < 0) {
+                status = OIR_STATUS_INVALID_SECTION;
+                goto done;
+            }
+            present = f0 + f1 + f2 + f3 + f4;
+            if (present == 0) continue;
+            if (present != 5 || node.start_line == 0u || node.start_column == 0u) {
+                status = OIR_STATUS_INVALID_SECTION;
+                goto done;
+            }
+            source_id = provenance_read_u32(source.value);
+            if (!provenance_find_span(&semantic.source_map, source_id,
+                    node.node_id, &span) ||
+                !provenance_span_matches_ast(&ast, (uint32_t)i, &span)) {
+                status = OIR_STATUS_INVALID_SECTION;
+                goto done;
+            }
+            ++observed_spans;
+        }
+        if (observed_spans != semantic.source_map.span_count) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto done;
+        }
+    }
+
+    for (i = 0u; i < module_map.entity_count; ++i) {
+        OirSourceMapEntity entity;
+        OirModuleInstruction instruction;
+        OirSourceMapSpan span;
+        OirAstTlvField source;
+        uint32_t source_id;
+        if (oir_source_map_get_entity(&module_map, (uint32_t)i, &entity) != OIR_STATUS_OK ||
+            entity.entity_kind != OIR_SOURCE_MAP_ENTITY_INSTRUCTION ||
+            entity.entity_id != i + 1u ||
+            oir_module_get_instruction(module, (uint32_t)i, &instruction) != OIR_STATUS_OK ||
+            instruction.id != entity.entity_id ||
+            entity.ast_node_id == 0u || entity.ast_node_id > ast.node_count ||
+            !provenance_find_span(&semantic.source_map, entity.source_id,
+                entity.ast_node_id, &span) ||
+            oir_ast_node_table_get_field(&ast, entity.ast_node_id - 1u,
+                0xFFF4u, &source) != OIR_STATUS_OK ||
+            source.value_type != OIR_AST_VALUE_U32 || source.value_length != 4u) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto done;
+        }
+        source_id = provenance_read_u32(source.value);
+        if (source_id != entity.source_id) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto done;
+        }
+    }
+
+    status = provenance_find_section(module_artifact, OIR_SECTION_CONVERSION_MAP,
+        &conversion_section, &found_conversion_map);
+    if (status != OIR_STATUS_OK) goto done;
+    if (semantic.has_conversions && semantic.conversions.record_count != 0u) {
+        /* Lowering and full type-family proof remain fail-closed until CAST provenance is emitted. */
+        status = OIR_STATUS_INVALID_SECTION;
+        goto done;
+    }
+    if (found_conversion_map) {
+        OirConversionMapView conversion_map;
+        if (conversion_section.version != OIR_CONVERSION_MAP_VERSION ||
+            (conversion_section.flags & OIR_SECTION_FLAG_REQUIRED) == 0u ||
+            conversion_section.length > (uint64_t)SIZE_MAX ||
+            oir_conversion_map_open(conversion_section.data,
+                (size_t)conversion_section.length, &conversion_map) != OIR_STATUS_OK ||
+            conversion_map.record_count != 0u ||
+            conversion_map.semantic_conversion_count != 0u) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto done;
+        }
+    }
+
+    status = OIR_STATUS_OK;
+done:
+    free(incoming);
+    free(visited);
+    free(graph_stack);
+    free(owner_scope);
+    return status;
+}
+
 
 static uint32_t report_verify_error(const OccModuleInvocationV1* invocation,
     OccModuleResultV1* result, uint32_t code, const char* message,
