@@ -55,9 +55,10 @@ static int test_lowering_stage_module(
     OirArtifactView envelope;
     OirSectionView payload;
     OirModuleView module;
+    OirSourceMapView source_map;
     OirModuleFunction function;
     uint32_t i;
-    int found_payload = 0;
+    int found_payload = 0, found_source_map = 0;
     int ok = 0;
 
     if (!loaded || !semantic_bytes || semantic_length == 0u) return 0;
@@ -87,13 +88,21 @@ static int test_lowering_stage_module(
             if (found_payload) goto cleanup;
             payload = section;
             found_payload = 1;
+        } else if (section.type == OIR_SECTION_SOURCE_MAP) {
+            if (found_source_map || section.version != OIR_SOURCE_MAP_VERSION ||
+                (section.flags & OIR_SECTION_FLAG_REQUIRED) == 0u ||
+                oir_source_map_open(section.data,(size_t)section.length,&source_map)!=OIR_STATUS_OK)
+                goto cleanup;
+            found_source_map = 1;
         }
     }
-    if (!found_payload ||
+    if (!found_payload || !found_source_map ||
         oir_module_open(payload.data, (size_t)payload.length, &module) != OIR_STATUS_OK ||
         module.type_count != expected_type_count || module.function_count != 1u ||
         module.block_count != expected_block_count || module.instruction_count < 2u ||
         module.value_count == 0u ||
+        source_map.entity_count != module.instruction_count ||
+        source_map.source_count == 0u || source_map.span_count == 0u ||
         oir_module_get_function(&module, 0u, &function) != OIR_STATUS_OK ||
         function.id != 1u || function.entry_block_id != 1u) goto cleanup;
     ok = 1;
@@ -134,7 +143,6 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     OirAstPointerIndexEntry index[64];
     OirAstNodeRecord records[64];
     uint8_t fields[4096], strings[1024], ast_payload[8192];
-    size_t ast_length = 0u;
     uint32_t node_count = 0u;
     OirAstFrontendRequirements requirements;
     TestResolver resolver;
@@ -216,7 +224,6 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             }
         }
         if(!found_ast_payload || !found_ast_source_map) goto cleanup;
-        ast_length=(size_t)ast_payload_section.length;
     }
 
     failed_at = "Semantic check/finalize";
