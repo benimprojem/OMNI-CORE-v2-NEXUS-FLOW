@@ -201,7 +201,7 @@ Negative fixtures:
 
 - Missing/duplicate SOURCE_MAP or CONVERSION_MAP section.
 - Duplicate source IDs, node-span keys, entity mappings or conversion keys.
-- Source ID zero, dangling source ID or AST node ID.
+- Dangling source ID or AST node ID; source ID zero remains a valid explicit source identity.
 - Reversed/out-of-range span, zero line/column, end position before start.
 - Source span that differs from the originating AST node.
 - Missing instruction mapping, detached mapping or mapping to the wrong AST node.
