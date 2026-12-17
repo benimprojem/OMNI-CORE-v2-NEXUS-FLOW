@@ -5,7 +5,11 @@
 **Producer:** IR lowering stage  
 **Input:** one validated `OIR_KIND_SEMANTIC_AST` artifact  
 **Output:** one `OIR_KIND_MODULE` artifact  
-**Related:** [OIR_FORMAT.md](OIR_FORMAT.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md), [OIR_SEMANTIC_AST.md](OIR_SEMANTIC_AST.md), [OIR_RUNTIME_CHECKS.md](OIR_RUNTIME_CHECKS.md), [OIR_MEMORY_EFFECTS.md](OIR_MEMORY_EFFECTS.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md)
+**Related:** [OIR_FORMAT.md](OIR_FORMAT.md), [OIR_FUNCTION_SIGNATURES.md](OIR_FUNCTION_SIGNATURES.md), [OIR_SEMANTIC_AST.md](OIR_SEMANTIC_AST.md), [OIR_RUNTIME_CHECKS.md](OIR_RUNTIME_CHECKS.md), [OIR_MEMORY_EFFECTS.md](OIR_MEMORY_EFFECTS.md), [OIR_SOURCE_MAP_CONVERSION_MAP.md](OIR_SOURCE_MAP_CONVERSION_MAP.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md)
+
+## Provenance sidecars
+
+OIR_MODULE schema 1.6 payload remains unchanged. Source provenance and Semantic conversion linkage are carried in versioned container sections: [SOURCE_MAP and CONVERSION_MAP](OIR_SOURCE_MAP_CONVERSION_MAP.md). The independent Verifier must receive the originating SEMANTIC_AST artifact alongside OIR_MODULE for complete cross-artifact conversion and source-span proof; module-only validation cannot satisfy this gate.
 
 ## 1. Purpose and boundary
 
