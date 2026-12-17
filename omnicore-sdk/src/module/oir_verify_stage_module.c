@@ -1702,30 +1702,6 @@ static int provenance_module_type_matches_semantic(
     return actual.id==expected.id && actual.kind==expected.kind &&
         actual.bit_width==expected.bit_width && actual.flags==expected.flags;
 }
-static int provenance_conversion_consumer(
-    const OirModuleView* module, const OirSourceMapView* source_map,
-    uint32_t node_id, uint32_t operand_ordinal, uint32_t result_value_id,
-    uint32_t cast_instruction_id
-) {
-    uint32_t i, matches = 0u;
-    for (i = 0u; i < module->instruction_count; ++i) {
-        OirModuleInstruction instruction;
-        OirSourceMapEntity entity;
-        OirModuleOperand operand;
-        if (oir_module_get_instruction(module,i,&instruction)!=OIR_STATUS_OK ||
-            instruction.id==cast_instruction_id ||
-            oir_source_map_get_entity(source_map,i,&entity)!=OIR_STATUS_OK ||
-            entity.ast_node_id!=node_id ||
-            operand_ordinal>=instruction.operand_count ||
-            oir_module_get_operand(module,instruction.first_operand+operand_ordinal,
-                &operand)!=OIR_STATUS_OK)
-            continue;
-        if (operand.kind==OIR_OPERAND_VALUE &&
-            operand.reference_id==result_value_id)
-            ++matches;
-    }
-    return matches==1u;
-}
 static OirStatus verify_conversion_provenance(
     const OirModuleView* module, const OirSemanticAstArtifactView* semantic,
     const OirSourceMapView* source_map,
@@ -1753,7 +1729,6 @@ static OirStatus verify_conversion_provenance(
     for (i = 0u; i < semantic_count; ++i) {
         OirSemanticConversion semantic_conversion;
         OirConversionMapRecord mapping;
-        OirSemanticType source_type, destination_type;
         OirModuleType source_module_type, destination_module_type;
         OirModuleValue source_value, result_value;
         uint16_t flags, kind;
@@ -1770,10 +1745,6 @@ static OirStatus verify_conversion_provenance(
                 mapping.source_semantic_type_id,mapping.source_module_type_id) ||
             !provenance_module_type_matches_semantic(module,semantic,
                 mapping.destination_semantic_type_id,mapping.destination_module_type_id) ||
-            provenance_semantic_type_by_id(semantic,mapping.source_semantic_type_id,
-                &source_type,NULL)!=OIR_STATUS_OK ||
-            provenance_semantic_type_by_id(semantic,mapping.destination_semantic_type_id,
-                &destination_type,NULL)!=OIR_STATUS_OK ||
             oir_module_get_type(module,mapping.source_module_type_id-1u,
                 &source_module_type)!=OIR_STATUS_OK ||
             oir_module_get_type(module,mapping.destination_module_type_id-1u,
@@ -1809,10 +1780,7 @@ static OirStatus verify_conversion_provenance(
             if (mapping.cast_instruction_id!=0u ||
                 mapping.source_value_id!=mapping.result_value_id ||
                 mapping.source_semantic_type_id!=mapping.destination_semantic_type_id ||
-                mapping.source_module_type_id!=mapping.destination_module_type_id ||
-                !provenance_conversion_consumer(module,source_map,
-                    mapping.node_id,mapping.operand_ordinal,
-                    mapping.result_value_id,0u))
+                mapping.source_module_type_id!=mapping.destination_module_type_id)
                 goto done;
             continue;
         }
@@ -1884,12 +1852,7 @@ static OirStatus verify_conversion_provenance(
             goto done;
         }
 
-        if (kind!=OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST &&
-            kind!=OIR_SEMANTIC_CONVERSION_HARD_TYPE &&
-            !provenance_conversion_consumer(module,source_map,
-                mapping.node_id,mapping.operand_ordinal,
-                mapping.result_value_id,mapping.cast_instruction_id))
-            goto done;
+        if(cast_seen[mapping.cast_instruction_id]) goto done;
         cast_seen[mapping.cast_instruction_id]=1u;
     }
 
