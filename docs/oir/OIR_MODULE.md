@@ -9,7 +9,7 @@
 
 ## Provenance sidecars
 
-OIR_MODULE schema 1.6 payload remains unchanged. Source provenance and Semantic conversion linkage are carried in versioned container sections: [SOURCE_MAP and CONVERSION_MAP](OIR_SOURCE_MAP_CONVERSION_MAP.md). The independent Verifier must receive the originating SEMANTIC_AST artifact alongside OIR_MODULE for complete cross-artifact conversion and source-span proof; module-only validation cannot satisfy this gate.
+OIR_MODULE schema 1.6 payload remains unchanged. Source provenance and Semantic conversion linkage are carried in versioned container sections: [SOURCE_MAP and CONVERSION_MAP](OIR_SOURCE_MAP_CONVERSION_MAP.md). The independent Verifier must receive the originating SEMANTIC_AST artifact alongside OIR_MODULE for complete cross-artifact conversion and source-span proof; module-only validation cannot satisfy this gate. The two sidecar codecs are implemented, but their producer/consumer integration is not yet complete.
 
 ## 1. Purpose and boundary
 
