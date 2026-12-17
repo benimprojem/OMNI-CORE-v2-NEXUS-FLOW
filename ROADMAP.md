@@ -43,7 +43,7 @@ Zorunlu geliştirme sırası:
 6. Optimizer tasarımı ve entegrasyonu
 7. Codegen backend'leri
 
-AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanmıştır. OIR 1.4 runtime-check proof'u CI ile doğrulanmıştır. OIR 1.5 canonical block-parameter/edge-argument modeli kabul edilmiş; codec ve bağımsız Verifier kontrolleri uygulanmış, genişletilmiş testler CI'da doğrulanmaktadır. Memory/effect ve aggregate kapsamları kendi veri modeli ön koşulları kapanmadan genişletilmez.
+AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanmıştır. OIR 1.4 runtime-check proof'u CI ile doğrulanmıştır. OIR 1.5 canonical block-parameter/edge-argument modeli kabul edilmiş; codec ve bağımsız Verifier kontrolleri uygulanmış, genişletilmiş testler CI'da doğrulanmaktadır. Memory/effect ve aggregate kapsamları kendi veri modeli ön koşulları kapanmadan genişletilmez. Memory/effect tasarım önerisi oluşturuldu; schema/codec uygulamasına geçmeden önce açık karar maddeleri kapatılacak.
 
 ## 2. Güncel durum özeti
 
@@ -53,7 +53,7 @@ AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanm
 | Lexer / Parser / AST | Temel altyapı tamamlandı | AST lifecycle/codec, geniş node envanteri, source span ve syntax regresyonları mevcut. Normatif syntax ile uygulama sınırları ayrı tutulur. |
 | Semantic | Temel analiz tamamlandı; kapanış işleri var | Scope, type, control-flow, ownership/borrow ve aggregate davranışlarının tümü aynı olgunlukta değildir. Bölüm 3'teki ön koşullar kapanmalıdır. |
 | OIR codec | Şema 1.1–1.5 mevcut | 1.3 function signature/parameter-type tabloları; 1.4 runtime-check obligation envelope; 1.5 block-parameter + edge-argument SSA tabloları. Eski şemaların record layout'ları korunur. |
-| OIR Verifier | Bağımsız modül; schema 1.5 doğrulandı | CFG, SSA, dominance, opcode/type, schema 1.3 CALL, schema 1.4 scalar runtime-check proof ve schema 1.5 entry parameter/signature + edge arity/type/availability proof. CI run `49933804777` 5/5 başarılı. String byte-index guard fail-closed. Memory/effect, aggregate ve source-map kapsamı açık iştir. |
+| OIR Verifier | Bağımsız modül; schema 1.5 doğrulandı | CFG, SSA, dominance, opcode/type, schema 1.3 CALL, schema 1.4 scalar runtime-check proof ve schema 1.5 entry parameter/signature + edge arity/type/availability proof. CI run `49933804777` 5/5 başarılı. String byte-index guard fail-closed. Memory/effect, aggregate ve source-map kapsamı açık iştir. Memory/effect için tasarım önerisi [OIR_MEMORY_EFFECTS.md](docs/oir/OIR_MEMORY_EFFECTS.md) içinde; wire/schema kararı henüz dondurulmadı. |
 | OIR lowering | Kısıtlı alt küme | Tek fonksiyon/parametresiz scalar ve belirli straight-line/return-only CFG kapsamı. Parametreli fonksiyon, genel çağrı lowering'i, aggregate ve genel loop lowering'i tamamlanmış değildir. |
 | Codegen | Kısıtlı backend | Mevcut x86-64 NASM profili dışında genel platform/ABI desteği varsayılmaz. |
 | Optimizer | Tasarım kapısı bekliyor; uygulama yok | Varsayılan olarak atlanır. Uygulamadan önce algoritmalar seviyelere göre listelenir, önkoşul/bağımlılık/sıra ve doğrulama etkileri belirlenir; her pass çıktısı Verifier'dan geçer. |
