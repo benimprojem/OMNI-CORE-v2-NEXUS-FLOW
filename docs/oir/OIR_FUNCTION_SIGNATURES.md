@@ -1,6 +1,6 @@
 # OIR Function Signatures — Schema 1.3
 
-**Status:** Schema 1.3 signature/CALL contract remains stable; schema 1.5 block-parameter SSA representation is implemented in the codec and initial Verifier, with CI validation pending  
+**Status:** Schema 1.3 signature/CALL contract remains stable; schema 1.5 block-parameter SSA representation is implemented in the codec and independent Verifier. CI run `49933804777` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).  
 **Scope:** Function type signatures and the prerequisites for verified `CALL` instructions  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_OPCODE_REGISTRY.md](OIR_OPCODE_REGISTRY.md), [OIR_VERIFIER_SPEC.md](OIR_VERIFIER_SPEC.md)
 
@@ -141,7 +141,7 @@ Schema 1.3 signatures remain backward-compatible. Schema 1.5 adds the canonical 
 5. ~~Add CALL type/arity/result validation.~~
 6. ~~Record the final CI result for the CALL result-presence regression cases.~~ CI run 49544495165 passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
 7. [x] Accept the canonical block-parameter + edge-argument SSA model and schema 1.5 wire layout; see [OIR_SSA_PARAMETERS.md](OIR_SSA_PARAMETERS.md).
-8. [ ] Complete independent Verifier invariants and positive/negative schema 1.5 tests; close CI across supported platforms.
+8. [x] Complete independent Verifier invariants and positive/negative schema 1.5 tests; CI run `49933804777` passed across supported platforms.
 9. [ ] Only after codec, Verifier and CI closure, enable parameterized direct-call lowering and multi-function modules.
 
 No step may bypass the independent Verifier. Codegen remains downstream and is not changed as part of this schema work.
