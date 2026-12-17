@@ -1850,6 +1850,7 @@ static uint32_t report_verify_error(const OccModuleInvocationV1* invocation,
         case OIR_VERIFY_DIAG_OPCODE_TYPE_ERROR_LIMIT: message = "Additional invalid record-local opcode type contracts were omitted from diagnostics."; remediation = "Fix the reported constant and arithmetic result/operand type contracts, then rerun verification to reveal any remaining invalid instructions."; break;
         case OIR_VERIFY_DIAG_RUNTIME_CHECK: message = "OIR runtime-check obligation is missing, detached or inconsistent with its executable guard."; remediation = "Match the obligation to one CHECK, its true-success/false-failure COND_BRANCH, the exact protected operand and a matching terminal TRAP payload."; break;
         case OIR_VERIFY_DIAG_MEMORY_EFFECT: message = "OIR memory access or function effect contract is invalid."; remediation = "Match each LOAD/STORE pointer pointee and access type, enforce address-space capabilities and atomic ordering, and ensure every function summary includes all direct and transitive effects."; break;
+        case OIR_VERIFY_DIAG_PROVENANCE: message = "OIR source or conversion provenance is missing, malformed or inconsistent with the originating Semantic AST."; remediation = "Pass the matching SEMANTIC_AST artifact with the OIR_MODULE and preserve the source registry, AST spans, instruction mappings and conversion records exactly."; break;
         case OIR_VERIFY_DIAG_BLOCK_OWNERSHIP: message = "OIR block ownership or instruction range is invalid."; remediation = "Assign each block to an existing function and ensure its non-empty instruction range stays within the instruction table."; break;
         case OIR_VERIFY_DIAG_INSTRUCTION_COVERAGE: message = "OIR instruction coverage is incomplete, overlapping or inconsistent."; remediation = "Make block instruction ranges cover every instruction exactly once, without overlap, and ensure each instruction's block_id matches its owning block."; break;
         case OIR_VERIFY_DIAG_FUNCTION_ENTRY: message = "OIR function entry block or function type is invalid."; remediation = "Give the function a valid function-type record and an entry_block_id that names a block owned by that same function."; break;
@@ -1996,7 +1997,7 @@ static uint32_t OCC_MODULE_CALL oir_verify_process(
     result->diagnostics_count = 0u;
     if (occ_module_validate_invocation_v1(&g_oir_verify_module.descriptor,
             invocation, result) != OCC_MODULE_STATUS_OK ||
-        invocation->input_count != 1u || !invocation->inputs ||
+        (invocation->input_count != 1u && invocation->input_count != 2u) || !invocation->inputs ||
         !invocation->inputs[0].bytes ||
         invocation->inputs[0].length > (uint64_t)SIZE_MAX ||
         invocation->output_capacity > (uint64_t)SIZE_MAX)
@@ -2148,6 +2149,40 @@ static uint32_t OCC_MODULE_CALL oir_verify_process(
             "OIR_MODULE must contain exactly one required payload section.", NULL);
     }
 
+    {
+        OirSectionView source_map_section, conversion_section;
+        int has_source_map = 0, has_conversion_map = 0;
+        status = provenance_find_section(&input, OIR_SECTION_SOURCE_MAP,
+            &source_map_section, &has_source_map);
+        if (status == OIR_STATUS_OK)
+            status = provenance_find_section(&input, OIR_SECTION_CONVERSION_MAP,
+                &conversion_section, &has_conversion_map);
+        if (status != OIR_STATUS_OK ||
+            ((has_source_map || has_conversion_map) && invocation->input_count != 2u)) {
+            free(unused_value_counts);
+            free(sections);
+            return report_verify_error(invocation, result,
+                OIR_VERIFY_DIAG_PROVENANCE,
+                "Provenance sidecars require the originating SEMANTIC_AST artifact as a second verifier input.",
+                NULL);
+        }
+        if (invocation->input_count == 2u) {
+            if (!has_source_map ||
+                invocation->inputs[1].length > (uint64_t)SIZE_MAX ||
+                verify_artifact_provenance(&input, &module,
+                    invocation->inputs[1].bytes,
+                    (size_t)invocation->inputs[1].length,
+                    invocation->job_id) != OIR_STATUS_OK) {
+                free(unused_value_counts);
+                free(sections);
+                return report_verify_error(invocation, result,
+                    OIR_VERIFY_DIAG_PROVENANCE,
+                    "SOURCE_MAP or CONVERSION_MAP failed cross-artifact validation against SEMANTIC_AST.",
+                    NULL);
+            }
+        }
+    }
+
     for (i = 0u; i < input.section_count; ++i) {
         if (sections[i].length > SIZE_MAX - required - OIR_SECTION_HEADER_SIZE) {
             free(unused_value_counts);
@@ -2201,7 +2236,7 @@ static const OccStageModuleV1 g_oir_verify_module = {
         1u, 0u, 0u, 0u,
         OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_MODULE),
         OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_MODULE),
-        OIR_KIND_MODULE, 1u, 1u, 0u,
+        OIR_KIND_MODULE, 1u, 2u, 0u,
         (uint64_t)OCC_MODULE_CAP_REENTRANT |
             (uint64_t)OCC_MODULE_CAP_DETERMINISTIC |
             (uint64_t)OCC_MODULE_CAP_STATELESS |
