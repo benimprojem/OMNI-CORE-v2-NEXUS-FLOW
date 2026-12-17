@@ -4,6 +4,7 @@
 #include "oir_payload.h"
 #include "oir_token_stream.h"
 #include "oir_diagnostics.h"
+#include "oir_source_map.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,6 +36,10 @@ int main(int argc,char** argv) {
     OccLoadedStageModule loaded;
     const OccStageModuleV1* module=NULL;
     OirArtifactView output_view;
+    OirSourceMapView source_map_view;
+    OirSectionView source_map_section;
+    uint32_t section_index;
+    int source_map_found=0;
     char loader_error[512];
     int exit_code=1;
 
@@ -105,6 +110,23 @@ int main(int argc,char** argv) {
     CHECK(output_view.header.artifact_kind==OIR_KIND_AST);
     CHECK(output_view.header.validity==OIR_VALIDITY_VALID);
     CHECK(output_view.header.job_id==42u);
+    for(section_index=0u;section_index<output_view.section_count;section_index++) {
+        CHECK(oir_artifact_get_section(&output_view,section_index,
+            &source_map_section)==OIR_STATUS_OK);
+        if(source_map_section.type==OIR_SECTION_SOURCE_MAP) {
+            CHECK(!source_map_found);
+            source_map_found=1;
+            CHECK(source_map_section.version==OIR_SOURCE_MAP_VERSION);
+            CHECK((source_map_section.flags&OIR_SECTION_FLAG_REQUIRED)!=0u);
+            CHECK(oir_source_map_open(source_map_section.data,
+                (size_t)source_map_section.length,&source_map_view)==OIR_STATUS_OK);
+        }
+    }
+    CHECK(source_map_found);
+    CHECK(source_map_view.source_count==1u);
+    CHECK(oir_source_map_get_source(&source_map_view,0u,
+        &(OirSourceMapSource){0})==OIR_STATUS_OK);
+    CHECK(source_map_view.span_count>0u);
     free(output);
     output=NULL;
     output_capacity=0u;
