@@ -5262,20 +5262,26 @@ static void semantic_record_operator_promotion(
     SemanticResultStatus status;
     const char* source = source_type;
     const char* destination = destination_type;
+    int source_hard, destination_hard;
     if (!ctx || !ctx->result_enabled ||
         ctx->result_status != SEMANTIC_RESULT_OK ||
         !operation || !source || !destination) return;
-    if (*source == '!') ++source;
-    if (*destination == '!') ++destination;
-    if (strcmp(source, destination) == 0) return;
+    source_hard = *source == '!';
+    destination_hard = *destination == '!';
+    if (source_hard) ++source;
+    if (destination_hard) ++destination;
+    if (strcmp(source, destination) == 0 &&
+        source_hard == destination_hard) return;
     node_id = semantic_node_id(ctx, operation);
-    source_id = semantic_type_id(ctx, source, 0);
-    destination_id = semantic_type_id(ctx, destination, 0);
+    source_id = semantic_type_id(ctx, source_type, 0);
+    destination_id = semantic_type_id(ctx, destination_type, 0);
     if (!node_id || !source_id || !destination_id) {
         semantic_set_result_error(ctx, SEMANTIC_RESULT_INVALID_DATA);
         return;
     }
-    if (semantic_integer_type_width(source, &source_width, &source_unsigned) &&
+    if (strcmp(source,destination)==0) {
+        kind = SEMANTIC_RESULT_CONVERSION_HARD_TYPE;
+    } else if (semantic_integer_type_width(source, &source_width, &source_unsigned) &&
         semantic_integer_type_width(destination, &destination_width,
             &destination_unsigned) &&
         source_unsigned != destination_unsigned) {
