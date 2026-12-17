@@ -53,9 +53,9 @@ static int test_lowering_stage_module(
     uint8_t* output = NULL;
     size_t output_length = 0u;
     OirArtifactView envelope;
-    OirSectionView payload;
+    OirSectionView payload = {0};
     OirModuleView module;
-    OirSourceMapView source_map;
+    OirSourceMapView source_map = {0};
     OirModuleFunction function;
     uint32_t i;
     int found_payload = 0, found_source_map = 0;
@@ -166,7 +166,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     size_t semantic_length = 0u, ast_artifact_length = 0u, ast_artifact_required = 0u;
     OirSemanticAstArtifactView artifact;
     OirArtifactView ast_envelope;
-    OirSectionView ast_payload_section, ast_source_map_section;
+    OirSectionView ast_payload_section = {0}, ast_source_map_section = {0};
     int found_ast_payload = 0, found_ast_source_map = 0;
     uint32_t incoming[64], owner_scope[65];
     uint8_t visited[64];
@@ -209,7 +209,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             requirements.field_data_length > sizeof(fields) ||
             requirements.string_table_length > sizeof(strings) ||
             requirements.payload_size > sizeof(ast_payload)) {
-            if (arithmetic == 8) fprintf(stderr, "bit fixture=8 AST measure status=%u nodes=%u fields=%zu strings=%zu payload=%zu\\n",
+            if (arithmetic == 8) fprintf(stderr, "bit fixture=8 AST measure status=%u nodes=%u fields=%u strings=%u payload=%zu\\n",
                 (unsigned)ast_status, node_count, requirements.field_data_length,
                 requirements.string_table_length, requirements.payload_size);
             goto cleanup;
