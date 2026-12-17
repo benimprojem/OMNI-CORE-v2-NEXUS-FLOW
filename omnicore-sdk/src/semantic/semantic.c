@@ -13040,12 +13040,13 @@ static void semantic_check_node(
                             }
                         }
                     }
-                    if (!named_function_assignment && right_type &&
-                        !are_types_compatible(ctx, slot->type_name, right_type)) {
+                    {
                         const ASTVarDecl* destination_declaration =
                             slot->declaration_node &&
                             slot->declaration_node->type == AST_VAR_DECL
                                 ? (const ASTVarDecl*)slot->declaration_node : NULL;
+                    if (!named_function_assignment && right_type &&
+                        !are_types_compatible(ctx, slot->type_name, right_type)) {
                         int coercion_status =
                             semantic_hard_representation_coercion_status(
                                 assign->right,
@@ -13072,6 +13073,7 @@ static void semantic_check_node(
                         semantic_type_id(ctx,right_type,0)!=slot->type_id) {
                         semantic_record_representation_conversion(
                             ctx,node,slot,right_type,slot->type_name);
+                    }
                     }
                 }
             } else if (assign->left->type == AST_INDEX_ACCESS) {
