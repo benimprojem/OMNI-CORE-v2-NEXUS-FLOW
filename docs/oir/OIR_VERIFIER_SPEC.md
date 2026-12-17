@@ -1,7 +1,7 @@
 # OIR Verifier Specification
 
 **Document ID:** OC2-OIR-VERIFIER-001  
-**Status:** Independent stage implements validation for OIR_MODULE schemas 1.1–1.6. Schema 1.6 pointer/access/direct and transitive effect proof code and initial fixtures are authored; recursive CALL-chain positive/negative fixtures are authored; cross-platform CI is pending. Schema 1.5 block-parameter/edge-argument SSA checks and positive/negative fixtures are CI-verified. CI run `49933804777` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).  
+**Status:** Independent stage implements validation for OIR_MODULE schemas 1.1–1.6. Schema 1.6 pointer/access/direct and transitive effect proof, recursive CALL-chain positive/negative fixtures and codec malformed-input cases are CI-verified. CI run `50045286247` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Schema 1.5 block-parameter/edge-argument SSA checks were CI-verified by run `49933804777`.  
 **Date:** 2 November 2026  
 **Related:** [OIR_MODULE.md](OIR_MODULE.md), [OIR_FORMAT.md](OIR_FORMAT.md), [OIR_SSA_PARAMETERS.md](OIR_SSA_PARAMETERS.md), [COMPILER_PIPELINE.md](../compiler/architecture/COMPILER_PIPELINE.md), [OCC_MODULE_ABI.md](../abi/OCC_MODULE_ABI.md)
 
