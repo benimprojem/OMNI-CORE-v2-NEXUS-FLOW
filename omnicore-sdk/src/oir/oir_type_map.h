@@ -12,9 +12,11 @@ extern "C" {
  * Map one validated SEMANTIC_AST primitive type to the initial OIR scalar
  * registry. The caller supplies the destination module-local type ID.
  *
- * Supported names include i8/i16/i32/i64, u8/u16/u32/u64, f32/f64,
- * bool, bit, byte, Nbit and Nbyte representation types.
- * Unsupported primitive names (including str, char, void and any) fail closed.
+ * Supported names include i8..i128, u8..u128, binary f32/f64/f128,
+ * decimal d32/d64/d128, char, rune, bool, bit, byte and fixed-width
+ * bit/byte representation types. Schema 1.7 flags preserve float family
+ * and CHAR/RUNE identity without changing the 12-byte type record layout.
+ * Unsupported primitive names (including str, void and any) fail closed.
  */
 OirStatus oir_type_map_primitive(
     const OirSemanticType* semantic_type,
