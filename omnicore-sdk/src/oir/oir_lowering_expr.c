@@ -719,9 +719,6 @@ OirStatus oir_lower_semantic_ast_return(
             return OIR_STATUS_BUFFER_TOO_SMALL;
         w->types[module_type_count]=mapped_type;
         w->semantic_type_to_module_type_ids[semantic_type.type_id]=module_type_count+1u;
-        if (semantic_type.name_length==4u &&
-            memcmp(semantic_name,"bool",4u)==0)
-            st.bool_type_id=module_type_count+1u;
         ++module_type_count;
     }
     if (fa.resolved_type_id>=w->semantic_type_map_capacity ||
