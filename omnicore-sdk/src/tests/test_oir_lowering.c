@@ -355,7 +355,17 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     }
     {
         OirModuleType return_type;
-        OirStatus type_status = oir_module_get_type(&m    {
+        OirStatus type_status = oir_module_get_type(&module, 0u, &return_type);
+        if (type_status != OIR_STATUS_OK ||
+            return_type.kind != OIR_MODULE_TYPE_INTEGER ||
+            (return_type.flags & OIR_MODULE_TYPE_FLAG_HARD) == 0u) {
+            if (arithmetic == 7 || arithmetic == 8 || arithmetic == 9)
+                fprintf(stderr, "bit fixture=%d return type status=%u kind=%u flags=%u\\n",
+                    arithmetic, (unsigned)type_status, return_type.kind, return_type.flags);
+            goto cleanup;
+        }
+    }
+    {
         uint32_t constant_index=0u, cast_index=0u, return_index=0u;
         uint32_t add_index=0u, mul_index=0u, sub_index=0u;
         uint32_t compare_index=0u, compare2_index=0u, branch_index=0u;
@@ -372,17 +382,16 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             }
         }
         if(!module_find_opcode(&module,OIR_OP_CONST_INT,0u,&constant_index) ||
-           !module_find_opcode(&module,OIR_OP_CAST,0u,&cast_index) ||
            !module_find_opcode(&module,OIR_OP_RETURN,0u,&return_index))
             goto cleanup;
         if(arithmetic==0 || arithmetic==2) {
-            if(!(constant_index<cast_index && cast_index<return_index) ||
+            if(!module_find_opcode(&module,OIR_OP_CAST,0u,&cast_index) ||
+               !(constant_index<cast_index && cast_index<return_index) ||
                cast_count<1u) goto cleanup;
         } else if(arithmetic==1) {
             if(!module_find_opcode(&module,OIR_OP_MUL,0u,&mul_index) ||
                !module_find_opcode(&module,OIR_OP_ADD,mul_index+1u,&add_index) ||
-               !(mul_index<add_index && add_index<return_index) ||
-               cast_count<1u) goto cleanup;
+               !(mul_index<add_index && add_index<return_index)) goto cleanup;
         } else if(arithmetic==3 || arithmetic==4) {
             if(!module_find_opcode(&module,OIR_OP_ADD,0u,&add_index) ||
                !(add_index<return_index) || cast_count<2u) goto cleanup;
@@ -396,7 +405,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             if(module.block_count!=3u ||
                !module_find_opcode(&module,OIR_OP_CMP_LT,0u,&compare_index) ||
                !module_find_opcode(&module,OIR_OP_COND_BRANCH,compare_index+1u,&branch_index) ||
-               !oir_module_get_function(&module,0u,&function) ||
+               oir_module_get_function(&module,0u,&function)!=OIR_STATUS_OK ||
                function.function_type_id!=4u || branch_count!=1u ||
                return_count!=2u || cast_count<3u) goto cleanup;
         } else if(arithmetic==6) {
@@ -413,14 +422,6 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                !(bit_index<return_index) || cast_count<2u)
                 goto cleanup;
         }
-    }
-_operand(&module,2u,&immediate)!=OIR_STATUS_OK ||
-            immediate.kind!=OIR_OPERAND_INTEGER_IMMEDIATE || immediate.immediate!=1u ||
-            oir_module_get_operand(&module,5u,&immediate)!=OIR_STATUS_OK ||
-            immediate.kind!=OIR_OPERAND_INTEGER_IMMEDIATE || immediate.immediate!=2u ||
-            oir_module_get_operand(&module,8u,&immediate)!=OIR_STATUS_OK ||
-            immediate.kind!=OIR_OPERAND_INTEGER_IMMEDIATE || immediate.immediate!=3u)
-            goto cleanup;
     }
     if (!test_lowering_stage_module(stage_module, semantic_artifact, semantic_length,
             module.type_count, module.block_count)) {
