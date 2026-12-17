@@ -181,6 +181,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     OirLoweringWorkspace workspace;
     OirModuleType module_types[64];
     uint32_t semantic_type_map[64];
+    OirConversionMapRecord conversion_maps[64];
     OirModuleFunction functions[1];
     OirModuleBlock blocks[16];
     OirModuleValue values[16];
@@ -197,6 +198,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     memset(&semantic, 0, sizeof(semantic));
     memset(&workspace, 0, sizeof(workspace));
     memset(semantic_type_map,0,sizeof(semantic_type_map));
+    memset(conversion_maps,0,sizeof(conversion_maps));
     memset(&artifact, 0, sizeof(artifact));
     memset(&module, 0, sizeof(module));
     parser = parser_init_source("real-lowering.nxf", source, source_length);
@@ -279,6 +281,8 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     workspace.types = module_types; workspace.type_capacity = 64u;
     workspace.semantic_type_to_module_type_ids=semantic_type_map;
     workspace.semantic_type_map_capacity=64u;
+    workspace.conversion_map_records=conversion_maps;
+    workspace.conversion_map_capacity=64u;
     workspace.functions = functions; workspace.function_capacity = 1u;
     workspace.blocks = blocks; workspace.block_capacity = 16u;
     workspace.values = values; workspace.value_capacity = 16u;
