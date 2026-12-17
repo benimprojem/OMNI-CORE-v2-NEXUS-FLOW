@@ -84,16 +84,17 @@ OirStatus oir_module_open(const uint8_t*p,size_t n,OirModuleView*v){
  }
  if(schema_minor>=6u){
   uint8_t* address_seen=(uint8_t*)calloc(3u,1u);
+  uint8_t* address_used=(uint8_t*)calloc(3u,1u);
   uint8_t* pointer_seen=(uint8_t*)calloc((size_t)z[0]+1u,1u);
   uint8_t* memory_seen=(uint8_t*)calloc((size_t)z[4]+1u,1u);
   uint8_t* effect_seen=(uint8_t*)calloc((size_t)z[1]+1u,1u);
   uint32_t previous=0u,expected_caps;
-  if(!address_seen||!pointer_seen||!memory_seen||!effect_seen){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_OUT_OF_MEMORY;}
+  if(!address_seen||!address_used||!pointer_seen||!memory_seen||!effect_seen){free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_OUT_OF_MEMORY;}
   for(i=0;i<z[13];i++){
    const uint8_t*x=v->address_spaces+(size_t)i*16u;uint32_t id=g32(x),flags=g32(x+4),caps=g32(x+8),reserved=g32(x+12);
    expected_caps=OIR_MODULE_ADDRESS_CAP_READ|OIR_MODULE_ADDRESS_CAP_WRITE;
    if(id==OIR_MODULE_ADDRESS_SPACE_SHARED)expected_caps|=OIR_MODULE_ADDRESS_CAP_ATOMIC;
-   if((id!=OIR_MODULE_ADDRESS_SPACE_PRIVATE&&id!=OIR_MODULE_ADDRESS_SPACE_SHARED)||address_seen[id]||(i&&id<=previous)||flags||caps!=expected_caps||reserved){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+   if((id!=OIR_MODULE_ADDRESS_SPACE_PRIVATE&&id!=OIR_MODULE_ADDRESS_SPACE_SHARED)||address_seen[id]||(i&&id<=previous)||flags||caps!=expected_caps||reserved){free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
    address_seen[id]=1u;previous=id;
   }
   previous=0u;
@@ -102,9 +103,10 @@ OirStatus oir_module_open(const uint8_t*p,size_t n,OirModuleView*v){
    if(!pt||pt>z[0]||pt<=previous||g16(v->types+(size_t)(pt-1u)*12u+4u)!=OIR_MODULE_TYPE_POINTER||
       !pointee||pointee>z[0]||(g16(v->types+(size_t)(pointee-1u)*12u+4u)==OIR_MODULE_TYPE_FUNCTION||g16(v->types+(size_t)(pointee-1u)*12u+4u)==OIR_MODULE_TYPE_POINTER)||
       (space!=OIR_MODULE_ADDRESS_SPACE_PRIVATE&&space!=OIR_MODULE_ADDRESS_SPACE_SHARED)||!address_seen[space]||flags){
-      free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
-   pointer_seen[pt]=1u;previous=pt;
+      free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
+   pointer_seen[pt]=1u;address_used[space]=1u;previous=pt;
   }
+  for(i=1u;i<=2u;i++)if(address_seen[i]&&!address_used[i]){free(address_seen);free(address_used);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
   for(i=0;i<z[0];i++){
    uint16_t kind=g16(v->types+(size_t)i*12u+4u);
    if((kind==OIR_MODULE_TYPE_POINTER)!=(pointer_seen[i+1u]!=0u)){free(address_seen);free(pointer_seen);free(memory_seen);free(effect_seen);return OIR_STATUS_INVALID_SECTION;}
