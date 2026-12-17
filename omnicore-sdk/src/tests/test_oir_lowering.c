@@ -240,7 +240,9 @@ static int module_find_opcode(
     return 0;
 }
 
-static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module, const uint8_t* source, size_t source_length, int arithmetic) {
+static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module,
+    const OccLoadedStageModule* verifier_module, const uint8_t* source,
+    size_t source_length, int arithmetic) {
     ParserContext* parser = NULL;
     SemanticContext semantic;
     OirAstPointerIndexEntry index[64];
@@ -509,7 +511,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                 goto cleanup;
         }
     }
-    if (!test_lowering_stage_module(&stage_module,&verifier_module,
+    if (!test_lowering_stage_module(stage_module,verifier_module,
             semantic_artifact, semantic_length,
             module.type_count, module.block_count,
             artifact.has_conversions ? artifact.conversions.record_count : 0u)) {
@@ -678,7 +680,7 @@ int main(int argc, char** argv) {
         static const uint8_t bitwise_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a & b; }";
         static const uint8_t bit_shift_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a <<< b; }";
         static const uint8_t bit_shift_right_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a >>> b; }";
-        assert(test_real_frontend_to_module(&stage_module, literal_source, sizeof(literal_source)-1u, 0));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
         assert(test_real_frontend_to_module(&stage_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
         assert(test_real_frontend_to_module(&stage_module, local_source, sizeof(local_source)-1u, 2));
         assert(test_real_frontend_to_module(&stage_module, assignment_source, sizeof(assignment_source)-1u, 3));
