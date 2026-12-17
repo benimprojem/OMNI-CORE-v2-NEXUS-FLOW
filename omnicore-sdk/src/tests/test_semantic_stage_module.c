@@ -142,13 +142,14 @@ int main(int argc,char** argv) {
         "f:main() { v:x = 10; v:y = 20; v:z = sum(x, y); }\n";
     ParserContext* parser=NULL; ASTNode* root=NULL;
     OirAstPointerIndexEntry* index=NULL; OirAstNodeRecord* records=NULL;
-    uint8_t *fields=NULL,*strings=NULL,*ast_payload=NULL,*ast_artifact=NULL,*semantic_artifact=NULL;
+    uint8_t *fields=NULL,*strings=NULL,*ast_payload=NULL,*source_map_payload=NULL,*ast_artifact=NULL,*semantic_artifact=NULL;
+    OirSourceMapSpan* source_spans=NULL;
     uint8_t *imports_artifact=NULL,*interface_artifact=NULL,*import_ast_artifact=NULL;
-    size_t index_cap=256u,field_cap=0u,string_cap=0u,payload_cap=0u,ast_len=0u,artifact_len=0u;
+    size_t index_cap=256u,field_cap=0u,string_cap=0u,payload_cap=0u,artifact_len=0u;
+    size_t source_map_capacity=0u,artifact_capacity=0u,artifact_required=0u;
     size_t fields_len=0u,strings_len=0u,semantic_cap=16u*1024u*1024u,semantic_len=0u;
     size_t imports_len=0u,interface_len=0u,import_ast_len=0u;
     uint32_t node_count=0u; OirAstFrontendRequirements req;
-    OirArtifactHeader header; OirSectionInput section;
     OccModuleArtifactInputV1 input,import_inputs[3]; OccDiagnosticCollector diagnostics;
     OccModuleImportBinding import_binding;
     OirModuleImports module_imports;
@@ -177,18 +178,20 @@ int main(int argc,char** argv) {
     fields=field_cap?(uint8_t*)malloc(field_cap):NULL;
     strings=string_cap?(uint8_t*)malloc(string_cap):NULL;
     ast_payload=(uint8_t*)malloc(payload_cap);
-    ast_artifact=(uint8_t*)malloc(OIR_HEADER_SIZE+OIR_SECTION_HEADER_SIZE+payload_cap);
-    CHECK(records&&ast_payload&&ast_artifact&&(!field_cap||fields)&&(!string_cap||strings));
-    CHECK(oir_ast_frontend_write_payload(root,index,index_cap,node_count,records,node_count,
-        fields,field_cap,strings,string_cap,ast_payload,payload_cap,&ast_len,&req)==OIR_STATUS_OK);
-    memset(&header,0,sizeof(header)); header.container_major=OIR_CONTAINER_MAJOR;
-    header.container_minor=OIR_CONTAINER_MINOR; header.artifact_kind=OIR_KIND_AST;
-    header.payload_schema_major=1u; header.payload_schema_minor=0u;
-    header.producer_stage_id=OCC_STAGE_PARSER; header.validity=OIR_VALIDITY_VALID; header.job_id=77u;
-    memset(&section,0,sizeof(section)); section.type=OIR_SECTION_PAYLOAD;
-    section.version=1u; section.flags=OIR_SECTION_FLAG_REQUIRED; section.data=ast_payload; section.length=ast_len;
-    CHECK(oir_artifact_write(ast_artifact,OIR_HEADER_SIZE+OIR_SECTION_HEADER_SIZE+payload_cap,
-        &header,&section,1u,&artifact_len)==OIR_STATUS_OK);
+    source_spans=(OirSourceMapSpan*)calloc(node_count,sizeof(*source_spans));
+    source_map_capacity=OIR_SOURCE_MAP_HEADER_SIZE+OIR_SOURCE_MAP_SOURCE_RECORD_SIZE+
+        (size_t)node_count*OIR_SOURCE_MAP_SPAN_RECORD_SIZE;
+    source_map_payload=(uint8_t*)malloc(source_map_capacity);
+    artifact_capacity=OIR_HEADER_SIZE+2u*OIR_SECTION_HEADER_SIZE+
+        payload_cap+source_map_capacity;
+    ast_artifact=(uint8_t*)malloc(artifact_capacity);
+    CHECK(records&&ast_payload&&ast_artifact&&source_spans&&source_map_payload&&
+        (!field_cap||fields)&&(!string_cap||strings));
+    CHECK(oir_ast_artifact_write_frontend_ast_with_source_map(root,index,index_cap,
+        node_count,records,node_count,fields,field_cap,strings,string_cap,
+        ast_payload,payload_cap,0u,sizeof(source)-1u,source_spans,node_count,
+        source_map_payload,source_map_capacity,ast_artifact,artifact_capacity,
+        77u,&artifact_len,&artifact_required,&req)==OIR_STATUS_OK);
     CHECK(occ_module_loader_open(&loaded,argv[1],loader_error,sizeof(loader_error))==OCC_MODULE_LOADER_OK);
     CHECK(loaded.module->descriptor.stage_id==OCC_STAGE_SEMANTIC);
     CHECK(loaded.module->descriptor.output_artifact_kind==OIR_KIND_SEMANTIC_AST);
@@ -229,6 +232,9 @@ int main(int argc,char** argv) {
         CHECK(oir_semantic_ast_artifact_open(semantic_artifact,semantic_len,&view,
             incoming,ast.node_count,visited,ast.node_count,stack,ast.node_count,
             owner_scope,(size_t)ast.node_count+1u)==OIR_STATUS_OK);
+        CHECK(view.has_source_map==1u);
+        CHECK(view.source_map.source_count==1u);
+        CHECK(view.source_map.span_count>0u);
         CHECK(view.scopes.record_count>=2u);
         CHECK(view.symbols.record_count>=3u);
         {
