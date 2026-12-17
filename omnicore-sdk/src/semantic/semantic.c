@@ -5669,6 +5669,11 @@ static void semantic_record_representation_conversion(
     }
     source_record=&ctx->result.types[source_type_id-1u];
     destination_record=&ctx->result.types[destination_type_id-1u];
+    /* CONVERSIONS currently describes scalar representation changes only.
+       Aggregate identity (for example Packet -> !Packet) is not a scalar cast. */
+    if(source_record->kind!=SEMANTIC_RESULT_TYPE_PRIMITIVE ||
+       destination_record->kind!=SEMANTIC_RESULT_TYPE_PRIMITIVE)
+        return;
     if(!(source_record->kind==destination_record->kind&&
         (source_record->flags&(uint16_t)~SEMANTIC_RESULT_TYPE_FLAG_HARD)==
             (destination_record->flags&(uint16_t)~SEMANTIC_RESULT_TYPE_FLAG_HARD)&&
