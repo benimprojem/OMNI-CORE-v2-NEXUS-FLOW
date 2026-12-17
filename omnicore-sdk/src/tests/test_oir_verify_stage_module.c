@@ -306,8 +306,9 @@ static int build_recursive_memory_effect_artifact(uint8_t** out,
         { 3u, 1u, 4u, 0u, OIR_MODULE_ATOMIC_ORDER_NONE, 0u }
     };
     OirModuleFunctionEffect effects[] = {
-        { 1u, underdeclare_caller ? OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP :
-              (OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY | OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP), 0u },
+        { 1u, underdeclare_caller == 1 ? OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP :
+              (OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY | OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP |
+               (underdeclare_caller == 2 ? OIR_MODULE_FUNCTION_EFFECT_WRITES_MEMORY : 0u)), 0u },
         { 2u, OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY |
               OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP, 0u }
     };
@@ -1646,6 +1647,17 @@ int main(int argc, char** argv) {
         assert(build_recursive_memory_effect_artifact(&input, &input_length, 0));
         memset(&stage_input, 0, sizeof(stage_input));
         stage_input.bytes = input; stage_input.length = input_length;
+        assert(occ_module_loader_invoke(&loaded, &stage_input, 1u, 902u,
+            &diagnostics, 256u, 1024u * 1024u, &output, &output_length) ==
+            OCC_MODULE_LOADER_OK);
+        assert(output != NULL && output_length != 0u);
+        assert(occ_diagnostics_count(&diagnostics) == diagnostics_before);
+        free(input); input = NULL; input_length = 0u;
+        free(output); output = NULL; output_length = 0u;
+        assert(build_recursive_memory_effect_artifact(&input, &input_length, 2));
+        memset(&stage_input, 0, sizeof(stage_input));
+        stage_input.bytes = input; stage_input.length = input_length;
+        diagnostics_before = occ_diagnostics_count(&diagnostics);
         assert(occ_module_loader_invoke(&loaded, &stage_input, 1u, 902u,
             &diagnostics, 256u, 1024u * 1024u, &output, &output_length) ==
             OCC_MODULE_LOADER_OK);
