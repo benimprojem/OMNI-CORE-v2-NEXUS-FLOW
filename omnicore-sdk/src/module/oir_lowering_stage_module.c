@@ -281,8 +281,11 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
             (void)report_lowering_error(invocation, result, 8404u,
                 "Memory allocation failed while lowering the semantic artifact.");
         } else {
-            (void)report_lowering_error(invocation, result, 8402u,
-                "The semantic artifact is valid, but this construct is outside the current scalar lowering subset.");
+            char detail[192];
+            (void)snprintf(detail,sizeof(detail),
+                "Semantic-to-OIR lowering rejected the construct (status=%u); the current scalar lowering subset cannot represent it.",
+                (unsigned)status);
+            (void)report_lowering_error(invocation,result,8402u,detail);
         }
         goto cleanup;
     }
