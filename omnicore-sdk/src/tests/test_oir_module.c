@@ -164,6 +164,23 @@ int main(void) {
         assert(oir_module_write(payload, sizeof(payload), &v16, &written16) ==
             OIR_STATUS_INVALID_SECTION);
         pointers16[0].flags = 0u;
+        pointers16[0].pointee_type_id = 9u;
+        assert(oir_module_write(payload, sizeof(payload), &v16, &written16) ==
+            OIR_STATUS_INVALID_SECTION);
+        pointers16[0].pointee_type_id = 1u;
+        address_spaces16[0].capabilities = OIR_MODULE_ADDRESS_CAP_READ;
+        assert(oir_module_write(payload, sizeof(payload), &v16, &written16) ==
+            OIR_STATUS_INVALID_SECTION);
+        address_spaces16[0].capabilities = OIR_MODULE_ADDRESS_CAP_READ |
+            OIR_MODULE_ADDRESS_CAP_WRITE | OIR_MODULE_ADDRESS_CAP_ATOMIC;
+        accesses16[1].instruction_id = 4u;
+        assert(oir_module_write(payload, sizeof(payload), &v16, &written16) ==
+            OIR_STATUS_INVALID_SECTION);
+        accesses16[1].instruction_id = 3u;
+        v16.memory_access_count = 1u;
+        assert(oir_module_write(payload, sizeof(payload), &v16, &written16) ==
+            OIR_STATUS_INVALID_SECTION);
+        v16.memory_access_count = 2u;
         accesses16[0].atomic_order = OIR_MODULE_ATOMIC_ORDER_RELEASE;
         accesses16[0].flags = OIR_MODULE_MEMORY_ACCESS_ATOMIC;
         accesses16[0].sync_scope_id = OIR_MODULE_SYNC_SCOPE_PROCESS;
