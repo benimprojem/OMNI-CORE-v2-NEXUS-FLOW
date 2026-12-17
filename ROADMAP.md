@@ -43,7 +43,7 @@ Zorunlu geliştirme sırası:
 6. Optimizer tasarımı ve entegrasyonu
 7. Codegen backend'leri
 
-AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanmıştır. OIR 1.4 runtime-check proof'u CI ile doğrulanmıştır. OIR 1.5 canonical block-parameter/edge-argument modeli codec, bağımsız Verifier ve genişletilmiş testlerle tamamlanmıştır; CI run `49933804777` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde 5/5 başarılıdır. Memory/effect ve aggregate kapsamları kendi veri modeli ön koşulları kapanmadan genişletilmez. Memory/effect schema 1.6 kararları [OIR_MEMORY_EFFECTS.md](docs/oir/OIR_MEMORY_EFFECTS.md) içinde donduruldu; C codec ve bağımsız Verifier uygulaması sıradaki aktif iştir.
+AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanmıştır. OIR 1.4 runtime-check proof'u CI ile doğrulanmıştır. OIR 1.5 canonical block-parameter/edge-argument modeli CI run `49933804777` ile 5/5 başarılıdır. OIR 1.6 memory/effect codec ve bağımsız Verifier; recursive CALL effect propagation ve malformed-input testleriyle CI run `50045286247` üzerinde Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılıdır. Memory lowering ve memory-sensitive optimization, Semantic ownership/lifetime provenance tamamlanana kadar kapalıdır.
 
 ## 2. Güncel durum özeti
 
