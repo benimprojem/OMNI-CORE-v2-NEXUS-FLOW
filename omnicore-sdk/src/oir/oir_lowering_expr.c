@@ -181,12 +181,13 @@ static OirStatus alloc_inst(ExprState* st, uint32_t operands,
         st->operands > st->ws->operand_capacity ||
         operands > st->ws->operand_capacity - st->operands)
         return OIR_STATUS_BUFFER_TOO_SMALL;
+    if (st->ws->instruction_ast_node_ids &&
+        (st->ws->instruction_origin_capacity <= st->instructions ||
+         ast_node_id == 0u))
+        return OIR_STATUS_BUFFER_TOO_SMALL;
     *id = ++st->instructions;
-    if (st->ws->instruction_ast_node_ids) {
-        if (st->ws->instruction_origin_capacity < *id || ast_node_id == 0u)
-            return OIR_STATUS_BUFFER_TOO_SMALL;
+    if (st->ws->instruction_ast_node_ids)
         st->ws->instruction_ast_node_ids[*id - 1u] = ast_node_id;
-    }
     *first = st->operands;
     st->operands += operands;
     return OIR_STATUS_OK;
