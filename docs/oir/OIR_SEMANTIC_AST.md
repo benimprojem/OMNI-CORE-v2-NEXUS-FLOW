@@ -46,7 +46,9 @@ Sections:
 | `OIR_SECTION_SEMANTIC_RUNTIME_CHECKS` | optional | Runtime safety checks emitted by Semantic: scalar target-range checks and dynamic string byte-index bounds checks. |
 | `OIR_SECTION_DIAGNOSTICS` | optional | Serialized semantic diagnostics for checkpoint/replay inspection. The host callback remains authoritative for the live job collector. |
 
-The semantic section IDs are registered additions after the previously assigned OIR section IDs 1–6: SCOPES=7, TYPES=8, SYMBOLS=9, ANNOTATIONS=10, RELATIONS=11, CONVERSIONS=12 and RUNTIME_CHECKS=13. A reader rejects unknown required sections and may skip unknown optional sections.
+The semantic section IDs are registered additions after the previously assigned OIR section IDs 1–6: SCOPES=7, TYPES=8, SYMBOLS=9, ANNOTATIONS=10, RELATIONS=11, CONVERSIONS=12 and RUNTIME_CHECKS=13. Section ID 14 is reserved for the OIR_MODULE CONVERSION_MAP sidecar. A reader rejects unknown required sections and may skip unknown optional sections.
+
+The frontend SOURCE_MAP section (ID 2) carries source-unit byte lengths and AST-node spans. Semantic must preserve it unchanged so the independent Verifier can compare OIR instruction origins against the originating AST. See [OIR_SOURCE_MAP_CONVERSION_MAP.md](OIR_SOURCE_MAP_CONVERSION_MAP.md).
 
 The AST payload is embedded as the payload section, not as a nested OIR container. This lets the existing AST node-table reader consume the exact payload slice and avoids duplicating the 44-byte OIR header.
 
