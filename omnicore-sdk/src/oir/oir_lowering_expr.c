@@ -499,7 +499,8 @@ static OirStatus lower_assignment_statement(ExprState* st, uint32_t node_id) {
 
     {
         uint32_t new_value_id=0u;
-        if ((s=lower_expr(st,right_id,&new_value_id,0u))!=OIR_STATUS_OK)
+        if ((s=lower_expr(st,right_id,&new_value_id,0u))!=OIR_STATUS_OK ||
+            (s=apply_semantic_conversion(st,node_id,0u,&new_value_id))!=OIR_STATUS_OK)
             return s;
         if (!new_value_id || new_value_id > st->values ||
             st->ws->values[new_value_id-1u].type_id != target_module_type_id)
@@ -743,7 +744,8 @@ static OirStatus lower_return_current_block(ExprState* st, uint32_t branch_node_
         ret_tok != T_RET ||
         (status = ref(&st->artifact->ast, ret_id, 2u, &expr_id)) != OIR_STATUS_OK ||
         !expr_id ||
-        (status = lower_expr(st, expr_id, &value_id, 0u)) != OIR_STATUS_OK)
+        (status = lower_expr(st, expr_id, &value_id, 0u)) != OIR_STATUS_OK ||
+        (status = apply_semantic_conversion(st,ret_id,0u,&value_id)) != OIR_STATUS_OK)
         return OIR_STATUS_INVALID_SECTION;
     if (value_id == 0u || value_id > st->values ||
         st->ws->values[value_id - 1u].type_id != st->function_return_type_id)
