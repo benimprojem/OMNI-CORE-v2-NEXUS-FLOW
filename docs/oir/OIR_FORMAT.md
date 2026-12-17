@@ -138,7 +138,7 @@ Section payload bytes follow immediately. The next section starts immediately af
 
 Section flag bit 0 means REQUIRED. Unknown optional section types may be skipped using their length. Unknown required section types are rejected. Unknown section flag bits and non-zero header flags are rejected by v1.0 readers. Container major must equal 1; minor versions greater than 0 are rejected until compatibility behavior is explicitly implemented.
 
-The C implementation is in `omnicore-sdk/src/oir/`. It provides a bounded in-memory writer, a validating read-only view and section access. Section IDs 7–13 are registered for SEMANTIC_AST metadata; section ID 14 is registered for the OIR_MODULE CONVERSION_MAP sidecar. SOURCE_MAP and CONVERSION_MAP payload layouts are specified in [OIR_SOURCE_MAP_CONVERSION_MAP.md](OIR_SOURCE_MAP_CONVERSION_MAP.md); their codecs and Verifier proof remain implementation work; each section codec performs additional schema-specific validation. Filesystem checkpoint helpers are not part of the container layer.
+The C implementation is in `omnicore-sdk/src/oir/`. It provides a bounded in-memory writer, a validating read-only view and section access. Section IDs 7–13 are registered for SEMANTIC_AST metadata; section ID 14 is registered for the OIR_MODULE CONVERSION_MAP sidecar. SOURCE_MAP and CONVERSION_MAP payload layouts are specified in [OIR_SOURCE_MAP_CONVERSION_MAP.md](OIR_SOURCE_MAP_CONVERSION_MAP.md); bounded C codecs and focused tests are implemented, while frontend/lowering emission and Verifier proof remain implementation work; each section codec performs additional schema-specific validation. Filesystem checkpoint helpers are not part of the container layer.
 
 ## 4. Section model
 
