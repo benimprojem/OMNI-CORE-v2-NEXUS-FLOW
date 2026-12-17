@@ -217,4 +217,4 @@ The container registry now reserves section ID 14 for CONVERSION_MAP and recogni
 
 The AST frontend source_id round-trip fix is separately verified by CI run `50053812766` (Windows, Ubuntu, macOS, ASan/UBSan and Valgrind; 5/5).
 
-The SOURCE_MAP and CONVERSION_MAP codecs, frontend source registry production, Semantic preservation, lowering emission and independent two-artifact Verifier proof remain implementation tasks. OIR_MODULE schema 1.6 payload is unchanged.
+The bounded SOURCE_MAP v1 and CONVERSION_MAP v1 C codecs, public record/view APIs, canonical-order checks and focused positive/negative tests are implemented; CI run `50061801658` is pending. Frontend source registry production, Semantic preservation, lowering emission and independent two-artifact Verifier proof remain implementation tasks. OIR_MODULE schema 1.6 payload is unchanged.
