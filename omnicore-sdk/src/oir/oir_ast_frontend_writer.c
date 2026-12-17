@@ -447,6 +447,7 @@ static OirStatus emit_node_fields(AstEmitContext* c, const ASTNode* node) {
         s=emit_optional_span_u64(c,&last,0xFFF1u,span->end_offset);if(s!=OIR_STATUS_OK)return s;
         s=emit_optional_span_u32(c,&last,0xFFF2u,span->end_line);if(s!=OIR_STATUS_OK)return s;
         s=emit_optional_span_u32(c,&last,0xFFF3u,span->end_column);if(s!=OIR_STATUS_OK)return s;
+        s=emit_optional_span_u32(c,&last,0xFFF4u,span->source_id);if(s!=OIR_STATUS_OK)return s;
     }
     return s;
 }
