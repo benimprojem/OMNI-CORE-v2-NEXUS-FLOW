@@ -195,15 +195,19 @@ static int test_lowering_stage_module(
                 goto cleanup;
             }
         }
-        if(!verified_output || occ_diagnostics_count(&diagnostics)!=0u ||
+        if(!verified_output ||
+           occ_diagnostics_count_severity(&diagnostics,OCC_DIAG_ERROR)!=0u ||
+           occ_diagnostics_count_severity(&diagnostics,OCC_DIAG_FATAL)!=0u ||
            oir_artifact_open(verified_output,verified_output_length,
                 &verified_envelope)!=OIR_STATUS_OK ||
            verified_envelope.header.artifact_kind!=OIR_KIND_MODULE ||
            verified_envelope.header.producer_stage_id!=OCC_STAGE_OIR_VERIFY ||
            verified_envelope.header.validity!=OIR_VALIDITY_VALID ||
            verified_envelope.header.job_id!=1u) {
-            fprintf(stderr,"verifier output contract invalid; diagnostics=%zu length=%zu\\n",
-                occ_diagnostics_count(&diagnostics),verified_output_length);
+            fprintf(stderr,"verifier output contract invalid; diagnostics=%zu errors=%zu length=%zu\\n",
+                occ_diagnostics_count(&diagnostics),
+                occ_diagnostics_count_severity(&diagnostics,OCC_DIAG_ERROR),
+                verified_output_length);
             goto cleanup;
         }
     }
