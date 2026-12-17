@@ -1464,12 +1464,12 @@ static uint32_t OCC_MODULE_CALL oir_verify_process(
     if (status != OIR_STATUS_OK || input.header.artifact_kind != OIR_KIND_MODULE ||
         input.header.payload_schema_major != OIR_MODULE_SCHEMA_MAJOR ||
         input.header.payload_schema_minor < OIR_MODULE_SCHEMA_MINOR_LEGACY ||
-        input.header.payload_schema_minor > OIR_MODULE_SCHEMA_MINOR ||
+        input.header.payload_schema_minor > 5u ||
         input.header.producer_stage_id != OCC_STAGE_OIR_LOWERING ||
         input.header.validity != OIR_VALIDITY_VALID ||
         input.header.job_id != invocation->job_id)
         return report_verify_error(invocation, result, 8601u,
-            "OIR Verifier requires a valid OIR_MODULE 1.2, 1.3 or 1.4 artifact from the lowering stage.", NULL);
+            "OIR Verifier currently accepts OIR_MODULE schemas 1.2 through 1.5 from the lowering stage; schema 1.6 remains gated until memory/effect proofs are implemented.", NULL);
 
     for (i = 0u; i < input.section_count; ++i) {
         OirSectionView section;
