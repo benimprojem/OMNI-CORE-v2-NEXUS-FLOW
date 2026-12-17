@@ -217,14 +217,18 @@ static OirStatus lower_expr(ExprState*, uint32_t, uint32_t*, uint32_t);
 
 static OirStatus lower_identifier(ExprState* st, uint32_t node_id, uint32_t* out) {
     OirSemanticAnnotation a;
-    uint32_t i;
+    uint32_t i, expected_type_id = 0u;
     OirStatus s = annotation_get(st->artifact, node_id, &a);
     if (s != OIR_STATUS_OK || !a.resolved_symbol_id ||
-        (s = check_type(st, node_id)) != OIR_STATUS_OK)
+        (s = module_type_for_node(st,node_id,&expected_type_id)) != OIR_STATUS_OK)
         return OIR_STATUS_INVALID_SECTION;
     for (i = 0u; i < st->local_count; ++i) {
         if (st->ws->locals[i].symbol_id == a.resolved_symbol_id) {
-            *out = st->ws->locals[i].value_id;
+            uint32_t value_id = st->ws->locals[i].value_id;
+            if (!value_id || value_id > st->values ||
+                st->ws->values[value_id - 1u].type_id != expected_type_id)
+                return OIR_STATUS_INVALID_SECTION;
+            *out = value_id;
             return OIR_STATUS_OK;
         }
     }
@@ -251,9 +255,8 @@ static OirStatus lower_assignment_statement(ExprState* st, uint32_t node_id) {
     OirAstNodeRecord n, lhs;
     OirSemanticAnnotation left_annotation;
     OirSemanticSymbol symbol;
-    OirSemanticType symbol_type;
-    const uint8_t* symbol_type_name = NULL;
     uint32_t left_id = 0u, right_id = 0u, i, local_index = UINT32_MAX;
+    uint32_t target_module_type_id = 0u;
     uint16_t op = 0u;
     OirStatus s;
 
@@ -282,18 +285,14 @@ static OirStatus lower_assignment_statement(ExprState* st, uint32_t node_id) {
         symbol.type_id!=left_annotation.resolved_type_id)
         return OIR_STATUS_INVALID_SECTION;
 
-    for (i=0u;i<st->artifact->types.record_count;i++) {
-        if (oir_semantic_types_get(&st->artifact->types,i,&symbol_type,
-                &symbol_type_name)!=OIR_STATUS_OK)
+    {
+        OirSemanticType symbol_type;
+        if (semantic_type_by_id(st->artifact,symbol.type_id,&symbol_type,NULL)!=OIR_STATUS_OK ||
+            (symbol_type.flags&OIR_SEMANTIC_TYPE_FLAG_CONST)!=0u ||
+            symbol_type.kind!=OIR_SEMANTIC_TYPE_PRIMITIVE ||
+            module_type_for_semantic_id(st,symbol.type_id,&target_module_type_id)!=OIR_STATUS_OK)
             return OIR_STATUS_INVALID_SECTION;
-        if (symbol_type.type_id==symbol.type_id) break;
     }
-    if (i>=st->artifact->types.record_count || !symbol_type_name ||
-        (symbol_type.flags&OIR_SEMANTIC_TYPE_FLAG_CONST)!=0u ||
-        symbol_type.kind!=OIR_SEMANTIC_TYPE_PRIMITIVE ||
-        symbol_type.name_length!=st->type_length ||
-        memcmp(symbol_type_name,st->type_name,st->type_length)!=0)
-        return OIR_STATUS_INVALID_SECTION;
 
     for (i=0u;i<st->local_count;i++) {
         if (st->ws->locals[i].symbol_id==symbol.symbol_id) {
@@ -307,6 +306,9 @@ static OirStatus lower_assignment_statement(ExprState* st, uint32_t node_id) {
         uint32_t new_value_id=0u;
         if ((s=lower_expr(st,right_id,&new_value_id,0u))!=OIR_STATUS_OK)
             return s;
+        if (!new_value_id || new_value_id > st->values ||
+            st->ws->values[new_value_id-1u].type_id != target_module_type_id)
+            return OIR_STATUS_INVALID_SECTION;
         st->ws->locals[local_index].value_id=new_value_id;
     }
     return OIR_STATUS_OK;
