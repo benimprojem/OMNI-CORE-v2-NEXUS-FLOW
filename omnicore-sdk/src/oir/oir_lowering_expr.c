@@ -1,7 +1,6 @@
 #include "oir_lowering.h"
 #include "oir_type_map.h"
 #include "oir_module_opcode.h"
-#include "oir_runtime_check_registry.h"
 #include <string.h>
 
 #define N_PROGRAM 1u
@@ -1077,23 +1076,6 @@ OirStatus oir_lower_semantic_ast_return(
                 function_effect.effect_flags|=OIR_MODULE_FUNCTION_EFFECT_WRITES_MEMORY;
             if((opcode->flags&OIR_OPCODE_FLAG_MAY_TRAP)!=0u)
                 function_effect.effect_flags|=OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP;
-            if(instruction->opcode_id==OIR_OP_CHECK) {
-                OirModuleOperand check_kind;
-                const OirRuntimeCheckKindDescriptor* check_descriptor;
-                if(instruction->operand_count==0u ||
-                   instruction->first_operand>st.operands ||
-                   instruction->operand_count>st.operands-instruction->first_operand)
-                    return OIR_STATUS_INVALID_SECTION;
-                check_kind=w->operands[instruction->first_operand];
-                if(check_kind.kind!=OIR_OPERAND_INTEGER_IMMEDIATE ||
-                   check_kind.immediate>UINT32_MAX ||
-                   !(check_descriptor=oir_runtime_check_kind_lookup((uint32_t)check_kind.immediate)))
-                    return OIR_STATUS_INVALID_SECTION;
-                if((check_descriptor->flags&OIR_RUNTIME_CHECK_FLAG_READS_RUNTIME_METADATA)!=0u)
-                    function_effect.effect_flags|=OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY;
-                if((check_descriptor->flags&OIR_RUNTIME_CHECK_FLAG_NON_TRAPPING_PREDICATE)==0u)
-                    function_effect.effect_flags|=OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP;
-            }
         }
     }
     m.function_effects=&function_effect;
