@@ -368,13 +368,19 @@ static int test_explicit_cast_conversion_record(void) {
         semantic_print_errors(&semantic);
         goto done;
     }
-    if (semantic.result.conversion_count != 2u ||
+    if (semantic.result.conversion_count != 4u ||
         !conversion_matches(&semantic.result,
             resolve_node_id(&resolver, (ASTNode*)cast_node),
             "i64", SEMANTIC_RESULT_CONVERSION_SIGNEDNESS) ||
         !conversion_matches(&semantic.result,
             resolve_node_id(&resolver, (ASTNode*)same_cast_node),
-            "u8", SEMANTIC_RESULT_CONVERSION_IDENTITY)) goto done;
+            "u8", SEMANTIC_RESULT_CONVERSION_IDENTITY) ||
+        !conversion_matches(&semantic.result,
+            resolve_node_id(&resolver, (ASTNode*)wide),
+            "i64", SEMANTIC_RESULT_CONVERSION_HARD_TYPE) ||
+        !conversion_matches(&semantic.result,
+            resolve_node_id(&resolver, (ASTNode*)same),
+            "u8", SEMANTIC_RESULT_CONVERSION_HARD_TYPE)) goto done;
 
     if (oir_ast_frontend_measure((ASTNode*)parser->ast_root,
             index, 128u, node_count, &requirements) != OIR_STATUS_OK) goto done;
