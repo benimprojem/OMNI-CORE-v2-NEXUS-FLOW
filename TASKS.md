@@ -15,18 +15,10 @@ Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonrak
 
 1. [x] **Semantic → OIR runtime-check aktarımı ve OIR 1.4 sözleşmesi:** SemanticResult kayıtları, SEMANTIC_AST 1.6 aktarımı, OIR 1.4 obligation envelope, CHECK/COND_BRANCH/TRAP kayıtları ve fail-closed codec kapısı tamamlandı.
 2. [x] **Bağımsız OIR Verifier temel doğrulaması:** CFG, SSA, dominance, opcode/type, CALL 1.3 ve runtime-check guard proof tamamlandı. CI run `49886507904` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind üzerinde 5/5 başarılı.
-3. [ ] **Verifier kapsamının şema-bağımlı kalan invariants listesini kapat:** İlk alt görev, Kabul edilmiş [OIR_SSA_PARAMETERS.md](docs/oir/OIR_SSA_PARAMETERS.md) modelini OIR_MODULE 1.5 codec, bağımsız Verifier ve test matrisiyle tamamla. Alt görevler:
-   - [x] 1.5 header/table codec ve C getter/input/view API.
-   - [x] Canonical record order, unique value origin ve definition-origin codec kontrolleri.
-   - [x] Entry signature/type, incoming edge arity/type ve edge SSA availability/dominance Verifier kontrolleri.
-   - [x] Pozitif/negatif temel fixture'lar: entry param, missing edge, signature mismatch, edge type mismatch, detached edge ve invalid successor.
-   - [x] Diamond merge ve loop backedge fixture'ları eklendi; CI sonucu bekleniyor.
-   - [ ] Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind CI kapanışı.
-   Parameterized lowering CI kapanmadan etkinleştirilmez.
-4. [ ] **Block parameter / phi-style merge sözleşmesi:** Parametre SSA origin kararıyla uyumlu model, dominance/use kuralları ve CFG birleşim testleri.
-5. [ ] **Memory/effect sözleşmesi:** LOAD/STORE için açık bellek metadata'sı ve opcode effect kuralları; model olmadan varsayımsal doğrulama yapılmayacak.
-6. [ ] **Dönüşüm/promotion ve source-map doğrulaması:** OIR'de açıkça temsil edilen kurallarla sınırlı kapsam ve test matrisi.
-7. [ ] **Optimizer öncesi Verifier çıkış kapısı:** Yukarıdaki mevcut-schema ve şema-bağımlı Verifier işleri kapandıktan sonra Optimizer pass envanteri hazırlanır; her pass için Verifier kabulü zorunlu olur. Optimizer kodu envanter değerlendirilmeden başlatılmaz.
+3. [x] **OIR schema 1.5 block-parameter / edge-argument SSA ve bağımsız Verifier:** Canonical giriş parametresi, CFG merge ve loop backedge modeli codec, Verifier ve testlerle tamamlandı. CI run `49933804777`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı. Parametreli lowering ayrı lowering kapsamı olarak hâlâ kapalıdır.
+4. [ ] **Memory/effect sözleşmesi:** LOAD/STORE için açık bellek metadata'sı, address-space/alignment/volatile/atomic/ownership alanları ve opcode effect kuralları; veri modeli belirlenmeden varsayımsal doğrulama yapılmayacak.
+5. [ ] **Dönüşüm/promotion ve source-map doğrulaması:** OIR'de açıkça temsil edilen kurallarla sınırlı kapsam ve test matrisi.
+6. [ ] **Optimizer öncesi Verifier çıkış kapısı:** Yukarıdaki mevcut-schema ve şema-bağımlı Verifier işleri kapandıktan sonra Optimizer pass envanteri hazırlanır; her pass için Verifier kabulü zorunlu olur. Optimizer kodu envanter değerlendirilmeden başlatılmaz.
 
 **Sınır:** Host runtime fault-event ABI/dispatch, runtime-check OIR proof'unun parçası değildir; OIR/Verifier sözleşmesi kararlı kaldıktan sonra ayrı runtime entegrasyon görevi olarak ele alınır.
 
@@ -75,7 +67,8 @@ Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonrak
 - [x] Rune Semantic testinin Windows/Ubuntu/macOS, ASan/UBSan ve Valgrind CI doğrulaması başarılı (run `49547724618`).
 - [ ] Ownership/move/copy ve area/zone ertelenmiş Semantic kontrolleri.
 - [ ] Primitive representation, array/dynamic array/Map ve Semantic rule order kapanışları.
-- [x] OIR 1.4 runtime-check obligation schema and scalar guard proof were completed as recorded above. Parameter SSA origins and general CALL lowering remain separate follow-up scope.
+- [x] OIR 1.4 runtime-check obligation schema and scalar guard proof were completed as recorded above.
+- [x] OIR schema 1.5 block-parameter / edge-argument SSA: codec, entry signature/type, incoming edge arity/type, SSA availability/dominance, diamond and loop backedge tests; CI run `49933804777` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Parameterized lowering and general CALL lowering remain separate follow-up scope.
 
 > Aşağıdaki eski görev bölümleri tarihsel iş kayıtlarıdır. Güncel öncelik ve durum için önce bu bölüm ve `ROADMAP.md` esas alınır.
 
