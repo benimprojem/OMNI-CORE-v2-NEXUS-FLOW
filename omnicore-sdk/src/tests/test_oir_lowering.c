@@ -10,6 +10,8 @@
 #include "oir_ast_frontend_writer.h"
 #include "oir_ast_frontend_index.h"
 #include "oir_semantic_ast_artifact.h"
+#include "oir_ast_artifact.h"
+#include "oir_source_map.h"
 #include "oir_ast_graph.h"
 
 #include <assert.h>
@@ -137,8 +139,13 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     OirAstFrontendRequirements requirements;
     TestResolver resolver;
     uint8_t semantic_artifact[32768];
-    size_t semantic_length = 0u;
+    uint8_t ast_artifact_bytes[16384], source_map_payload[2048];
+    OirSourceMapSpan source_spans[64];
+    size_t semantic_length = 0u, ast_artifact_length = 0u, ast_artifact_required = 0u;
     OirSemanticAstArtifactView artifact;
+    OirArtifactView ast_envelope;
+    OirSectionView ast_payload_section, ast_source_map_section;
+    int found_ast_payload = 0, found_ast_source_map = 0;
     uint32_t incoming[64], owner_scope[65];
     uint8_t visited[64];
     OirAstGraphStackEntry graph_stack[64];
@@ -185,14 +192,31 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                 requirements.string_table_length, requirements.payload_size);
             goto cleanup;
         }
-        ast_status = oir_ast_frontend_write_payload((ASTNode*)parser->ast_root,
-            index, 64u, node_count, records, 64u,
-            fields, sizeof(fields), strings, sizeof(strings),
-            ast_payload, sizeof(ast_payload), &ast_length, &requirements);
-        if (ast_status != OIR_STATUS_OK) {
-            if (arithmetic == 8) fprintf(stderr, "bit fixture=8 AST write status=%u\\n", (unsigned)ast_status);
+        ast_status = oir_ast_artifact_write_frontend_ast_with_source_map(
+            (ASTNode*)parser->ast_root,index,64u,node_count,records,64u,
+            fields,sizeof(fields),strings,sizeof(strings),ast_payload,sizeof(ast_payload),
+            0u,(uint64_t)source_length,source_spans,64u,
+            source_map_payload,sizeof(source_map_payload),ast_artifact_bytes,
+            sizeof(ast_artifact_bytes),1u,&ast_artifact_length,
+            &ast_artifact_required,&requirements);
+        if (ast_status != OIR_STATUS_OK ||
+            oir_artifact_open(ast_artifact_bytes,ast_artifact_length,&ast_envelope)!=OIR_STATUS_OK)
             goto cleanup;
+        {
+            uint32_t section_index;
+            for(section_index=0u;section_index<ast_envelope.section_count;section_index++) {
+                OirSectionView section;
+                if(oir_artifact_get_section(&ast_envelope,section_index,&section)!=OIR_STATUS_OK)
+                    goto cleanup;
+                if(section.type==OIR_SECTION_PAYLOAD) {
+                    ast_payload_section=section; found_ast_payload=1;
+                } else if(section.type==OIR_SECTION_SOURCE_MAP) {
+                    ast_source_map_section=section; found_ast_source_map=1;
+                }
+            }
         }
+        if(!found_ast_payload || !found_ast_source_map) goto cleanup;
+        ast_length=(size_t)ast_payload_section.length;
     }
 
     failed_at = "Semantic check/finalize";
@@ -210,8 +234,9 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     if (semantic_finalize_result(&semantic, node_count) != SEMANTIC_RESULT_OK ||
         semantic.result.finalized != 1u) goto cleanup;
     failed_at = "Semantic AST artifact write";
-    if (oir_semantic_ast_artifact_write(ast_payload, ast_length,
-            &semantic.result, 1u, semantic_artifact,
+    if (oir_semantic_ast_artifact_write_with_source_map(ast_payload_section.data,
+            (size_t)ast_payload_section.length,ast_source_map_section.data,
+            (size_t)ast_source_map_section.length,&semantic.result,1u,semantic_artifact,
             sizeof(semantic_artifact), &semantic_length) != OIR_STATUS_OK)
         goto cleanup;
     failed_at = "Semantic AST artifact open/graph validation";
