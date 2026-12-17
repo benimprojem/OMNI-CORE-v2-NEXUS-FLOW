@@ -1,6 +1,7 @@
 #include "occ_module_loader.h"
 #include "oir_module.h"
 #include "oir_runtime_check_registry.h"
+#include "oir_source_map.h"
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -24,7 +25,13 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     uint32_t parameter_type_ids[1];
     OirModuleInput input;
     OirArtifactHeader header;
-    OirSectionInput sections[2];
+    OirSectionInput sections[3];
+    OirSourceMapSource source_record;
+    OirSourceMapSpan source_span;
+    OirSourceMapEntity source_entities[4];
+    uint8_t source_map_bytes[OIR_SOURCE_MAP_HEADER_SIZE + OIR_SOURCE_MAP_SOURCE_RECORD_SIZE +
+        OIR_SOURCE_MAP_SPAN_RECORD_SIZE + 4u * OIR_SOURCE_MAP_ENTITY_RECORD_SIZE];
+    size_t source_map_length = 0u;
     uint8_t module_bytes[2048];
     uint8_t* artifact;
     size_t module_length = 0u, artifact_capacity;
@@ -115,8 +122,31 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     assert(oir_module_write(module_bytes, sizeof(module_bytes), &input,
         &module_length) == OIR_STATUS_OK);
 
-    artifact_capacity = OIR_HEADER_SIZE + 2u * OIR_SECTION_HEADER_SIZE +
-        module_length + sizeof(metadata) - 1u;
+    if (test_variant == 9) {
+        uint32_t i;
+        memset(&source_record,0,sizeof(source_record));
+        source_record.source_id=0u;
+        source_record.source_length=1u;
+        source_record.ast_node_count=1u;
+        memset(&source_span,0,sizeof(source_span));
+        source_span.source_id=0u; source_span.ast_node_id=1u;
+        source_span.start_offset=0u; source_span.end_offset=1u;
+        source_span.start_line=1u; source_span.start_column=1u;
+        source_span.end_line=1u; source_span.end_column=2u;
+        memset(source_entities,0,sizeof(source_entities));
+        for(i=0u;i<4u;i++) {
+            source_entities[i].entity_kind=OIR_SOURCE_MAP_ENTITY_INSTRUCTION;
+            source_entities[i].entity_id=i+1u;
+            source_entities[i].source_id=0u;
+            source_entities[i].ast_node_id=1u;
+        }
+        assert(oir_source_map_write(source_map_bytes,sizeof(source_map_bytes),
+            &source_record,1u,&source_span,1u,source_entities,4u,
+            &source_map_length)==OIR_STATUS_OK);
+    }
+    artifact_capacity = OIR_HEADER_SIZE +
+        (test_variant == 9 ? 3u : 2u) * OIR_SECTION_HEADER_SIZE +
+        module_length + sizeof(metadata) - 1u + source_map_length;
     artifact = (uint8_t*)malloc(artifact_capacity);
     if (!artifact) return 0;
     memset(&header, 0, sizeof(header));
@@ -135,8 +165,15 @@ static int build_module_artifact(uint8_t** out, size_t* out_length, int test_var
     sections[0].data = module_bytes; sections[0].length = module_length;
     sections[1].type = OIR_SECTION_METADATA; sections[1].version = 1u;
     sections[1].data = metadata; sections[1].length = sizeof(metadata) - 1u;
+    if(test_variant==9) {
+        sections[2].type=OIR_SECTION_SOURCE_MAP;
+        sections[2].version=OIR_SOURCE_MAP_VERSION;
+        sections[2].flags=OIR_SECTION_FLAG_REQUIRED;
+        sections[2].data=source_map_bytes;
+        sections[2].length=source_map_length;
+    }
     assert(oir_artifact_write(artifact, artifact_capacity, &header,
-        sections, 2u, out_length) == OIR_STATUS_OK);
+        sections, test_variant == 9 ? 3u : 2u, out_length) == OIR_STATUS_OK);
     *out = artifact;
     return 1;
 }
@@ -1201,6 +1238,20 @@ int main(int argc, char** argv) {
     assert(artifact.header.job_id == 501u);
     free(output); output = NULL; output_length = 0u;
     free(input); input = NULL; input_length = 0u;
+
+    /* A module carrying SOURCE_MAP cannot be verified without its Semantic AST. */
+    assert(build_module_artifact(&input,&input_length,9));
+    {
+        OccModuleArtifactInputV1 stage_input;
+        memset(&stage_input,0,sizeof(stage_input));
+        stage_input.bytes=input; stage_input.length=input_length;
+        assert(occ_module_loader_invoke(&loaded,&stage_input,1u,501u,
+            &diagnostics,256u,1024u*1024u,&output,&output_length)==
+            OCC_MODULE_LOADER_INVOKE_FAILED);
+    }
+    assert(output==NULL&&output_length==0u);
+    assert_last_diagnostic_code(&diagnostics,8628u,NULL);
+    free(input); input=NULL; input_length=0u;
 
     /* Schema 1.3 CALL accepts matching argument/result types. */
     assert(build_module_artifact(&input, &input_length, 3));
