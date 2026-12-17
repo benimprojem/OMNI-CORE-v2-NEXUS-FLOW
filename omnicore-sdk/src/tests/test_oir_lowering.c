@@ -12,6 +12,7 @@
 #include "oir_semantic_ast_artifact.h"
 #include "oir_ast_artifact.h"
 #include "oir_source_map.h"
+#include "oir_conversion_map.h"
 #include "oir_ast_graph.h"
 
 #include <assert.h>
@@ -46,7 +47,8 @@ static int test_lowering_stage_module(
     const uint8_t* semantic_bytes,
     size_t semantic_length,
     uint32_t expected_type_count,
-    uint32_t expected_block_count
+    uint32_t expected_block_count,
+    uint32_t expected_conversion_count
 ) {
     OccModuleArtifactInputV1 input;
     OccDiagnosticCollector diagnostics;
@@ -56,9 +58,10 @@ static int test_lowering_stage_module(
     OirSectionView payload = {0};
     OirModuleView module;
     OirSourceMapView source_map = {0};
+    OirConversionMapView conversion_map = {0};
     OirModuleFunction function;
     uint32_t i;
-    int found_payload = 0, found_source_map = 0;
+    int found_payload = 0, found_source_map = 0, found_conversion_map = 0;
     int ok = 0;
 
     if (!loaded || !semantic_bytes || semantic_length == 0u) return 0;
@@ -108,6 +111,13 @@ static int test_lowering_stage_module(
                 oir_source_map_open(section.data,(size_t)section.length,&source_map)!=OIR_STATUS_OK)
                 goto cleanup;
             found_source_map = 1;
+        } else if (section.type == OIR_SECTION_CONVERSION_MAP) {
+            if (found_conversion_map || section.version != OIR_CONVERSION_MAP_VERSION ||
+                (section.flags & OIR_SECTION_FLAG_REQUIRED) == 0u ||
+                oir_conversion_map_open(section.data,(size_t)section.length,
+                    &conversion_map)!=OIR_STATUS_OK)
+                goto cleanup;
+            found_conversion_map = 1;
         }
     }
     if (!found_payload || !found_source_map ||
@@ -125,6 +135,37 @@ static int test_lowering_stage_module(
             entity.entity_kind != OIR_SOURCE_MAP_ENTITY_INSTRUCTION ||
             entity.entity_id != i + 1u || entity.source_id != 0u ||
             entity.ast_node_id == 0u) goto cleanup;
+    }
+    if (expected_conversion_count == 0u) {
+        if (found_conversion_map) goto cleanup;
+    } else {
+        if (!found_conversion_map ||
+            conversion_map.record_count != expected_conversion_count ||
+            conversion_map.semantic_conversion_count != expected_conversion_count)
+            goto cleanup;
+        for (i=0u;i<conversion_map.record_count;i++) {
+            OirConversionMapRecord mapping;
+            OirModuleValue source_value,result_value;
+            if (oir_conversion_map_get(&conversion_map,i,&mapping)!=OIR_STATUS_OK ||
+                !mapping.node_id || !mapping.source_value_id || !mapping.result_value_id ||
+                !mapping.source_semantic_type_id || !mapping.destination_semantic_type_id ||
+                !mapping.source_module_type_id || !mapping.destination_module_type_id ||
+                mapping.source_module_type_id>module.type_count ||
+                mapping.destination_module_type_id>module.type_count ||
+                oir_module_get_value(&module,mapping.source_value_id-1u,&source_value)!=OIR_STATUS_OK ||
+                oir_module_get_value(&module,mapping.result_value_id-1u,&result_value)!=OIR_STATUS_OK ||
+                source_value.type_id!=mapping.source_module_type_id ||
+                result_value.type_id!=mapping.destination_module_type_id)
+                goto cleanup;
+            if (mapping.conversion_kind==OIR_SEMANTIC_CONVERSION_IDENTITY) {
+                if (mapping.cast_instruction_id!=0u ||
+                    mapping.source_value_id!=mapping.result_value_id)
+                    goto cleanup;
+            } else if (mapping.cast_instruction_id==0u ||
+                mapping.cast_instruction_id>module.instruction_count) {
+                goto cleanup;
+            }
+        }
     }
     ok = 1;
 
@@ -446,7 +487,8 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
         }
     }
     if (!test_lowering_stage_module(stage_module, semantic_artifact, semantic_length,
-            module.type_count, module.block_count)) {
+            module.type_count, module.block_count,
+            artifact.has_conversions ? artifact.conversions.record_count : 0u)) {
         fprintf(stderr, "if fixture: direct lowerer passed but stage DLL invocation failed\\n");
         goto cleanup;
     }
