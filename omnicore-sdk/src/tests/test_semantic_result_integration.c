@@ -181,6 +181,9 @@ static int test_hard_type_semantic_conversion_records(void) {
         goto done;
     }
 
+    fprintf(stderr,"hard-type diagnostics: errors=%d result=%d conversions=%u nodes=%u\\n",
+        semantic.error_count,(int)semantic.result_status,
+        semantic.result.conversion_count,node_count);
     if (oir_ast_frontend_measure((ASTNode*)parser->ast_root, index, 128u,
             node_count, &requirements) != OIR_STATUS_OK) goto done;
     ast_records = (OirAstNodeRecord*)calloc(node_count, sizeof(*ast_records));
@@ -198,22 +201,31 @@ static int test_hard_type_semantic_conversion_records(void) {
     if (!ast_records || !ast_fields || !ast_strings || !ast_payload || !artifact ||
         !incoming_counts || !visited || !graph_stack || !owner_scope_by_node)
         goto done;
-    if (oir_ast_frontend_write_payload((ASTNode*)parser->ast_root,
-            index, 128u, node_count, ast_records, node_count,
-            ast_fields, requirements.field_data_length,
-            ast_strings, requirements.string_table_length,
-            ast_payload, requirements.payload_size, &ast_payload_written,
-            &requirements) != OIR_STATUS_OK ||
-        oir_semantic_ast_artifact_write(ast_payload, ast_payload_written,
-            &semantic.result, 1701u, artifact, 262144u,
-            &artifact_written) != OIR_STATUS_OK ||
-        oir_semantic_ast_artifact_open(artifact, artifact_written,
-            &artifact_view, incoming_counts, node_count, visited, node_count,
-            graph_stack, node_count, owner_scope_by_node,
-            (size_t)node_count + 1u) != OIR_STATUS_OK ||
-        !artifact_view.has_conversions ||
-        artifact_view.conversions.record_count != 11u)
-        goto done;
+    {
+        OirStatus debug_status=oir_ast_frontend_write_payload((ASTNode*)parser->ast_root,
+            index,128u,node_count,ast_records,node_count,ast_fields,
+            requirements.field_data_length,ast_strings,requirements.string_table_length,
+            ast_payload,requirements.payload_size,&ast_payload_written,&requirements);
+        if(debug_status!=OIR_STATUS_OK) {
+            fprintf(stderr,"hard-type AST write status=%u\\n",(unsigned)debug_status); goto done;
+        }
+        debug_status=oir_semantic_ast_artifact_write(ast_payload,ast_payload_written,
+            &semantic.result,1701u,artifact,262144u,&artifact_written);
+        if(debug_status!=OIR_STATUS_OK) {
+            fprintf(stderr,"hard-type semantic artifact write status=%u\\n",(unsigned)debug_status); goto done;
+        }
+        debug_status=oir_semantic_ast_artifact_open(artifact,artifact_written,
+            &artifact_view,incoming_counts,node_count,visited,node_count,
+            graph_stack,node_count,owner_scope_by_node,(size_t)node_count+1u);
+        if(debug_status!=OIR_STATUS_OK) {
+            fprintf(stderr,"hard-type semantic artifact open status=%u\\n",(unsigned)debug_status); goto done;
+        }
+        if(!artifact_view.has_conversions ||
+           artifact_view.conversions.record_count!=11u) {
+            fprintf(stderr,"hard-type artifact conversions: has=%u count=%u expected=11\\n",
+                artifact_view.has_conversions,artifact_view.conversions.record_count); goto done;
+        }
+    }
     {
         uint32_t conversion_index;
         for (conversion_index = 0u; conversion_index < 11u; ++conversion_index) {
