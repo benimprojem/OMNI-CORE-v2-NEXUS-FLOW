@@ -5701,12 +5701,12 @@ static void semantic_record_representation_conversion(
             } else return;
         } else if(semantic_integer_type_width(source_record->name,&source_bits,&source_unsigned)&&
            semantic_integer_type_width(destination_record->name,&destination_bits,&destination_unsigned)) {
-            if(source_unsigned!=destination_unsigned)
-                conversion_kind=SEMANTIC_RESULT_CONVERSION_SIGNEDNESS;
-            else if(source_bits<destination_bits)
+            if(source_bits<destination_bits)
                 conversion_kind=SEMANTIC_RESULT_CONVERSION_WIDENING;
             else if(source_bits>destination_bits)
                 conversion_kind=SEMANTIC_RESULT_CONVERSION_NARROWING;
+            else if(source_unsigned!=destination_unsigned)
+                conversion_kind=SEMANTIC_RESULT_CONVERSION_SIGNEDNESS;
             else return;
         } else {
             char source_family=0,destination_family=0;
