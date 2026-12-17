@@ -52,6 +52,8 @@ static int is_known_section(uint16_t type) {
         case OIR_SECTION_SEMANTIC_ANNOTATIONS:
         case OIR_SECTION_SEMANTIC_RELATIONS:
         case OIR_SECTION_SEMANTIC_CONVERSIONS:
+        case OIR_SECTION_SEMANTIC_RUNTIME_CHECKS:
+        case OIR_SECTION_CONVERSION_MAP:
             return 1;
         default:
             return 0;
