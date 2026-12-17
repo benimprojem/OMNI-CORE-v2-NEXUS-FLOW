@@ -642,8 +642,10 @@ static OirStatus lower_binary(ExprState* st, const OirAstNodeRecord* n,
         return OIR_STATUS_INVALID_SECTION;
     left_type_id = st->ws->values[lv - 1u].type_id;
     right_type_id = st->ws->values[rv - 1u].type_id;
-    if (left_type_id == 0u || left_type_id != right_type_id ||
-        left_type_id > st->module_type_count)
+    if (left_type_id == 0u || right_type_id == 0u ||
+        left_type_id > st->module_type_count ||
+        right_type_id > st->module_type_count ||
+        (!shift && left_type_id != right_type_id))
         return OIR_STATUS_INVALID_SECTION;
     ty = &st->ws->types[left_type_id - 1u];
     if (comparison) {
@@ -651,8 +653,12 @@ static OirStatus lower_binary(ExprState* st, const OirAstNodeRecord* n,
             ty->kind != OIR_MODULE_TYPE_FLOAT)
             return OIR_STATUS_INVALID_SECTION;
     } else if (shift) {
+        const OirModuleType* shift_count_type=&st->ws->types[right_type_id-1u];
         if (ty->kind != OIR_MODULE_TYPE_INTEGER ||
             (ty->flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+                OIR_MODULE_TYPE_FLAG_RUNE)) != 0u ||
+            shift_count_type->kind != OIR_MODULE_TYPE_INTEGER ||
+            (shift_count_type->flags & (OIR_MODULE_TYPE_FLAG_CHAR |
                 OIR_MODULE_TYPE_FLAG_RUNE)) != 0u ||
             result_type_id != left_type_id)
             return OIR_STATUS_INVALID_SECTION;
