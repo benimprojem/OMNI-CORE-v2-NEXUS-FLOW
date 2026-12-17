@@ -117,9 +117,20 @@ static int occ_validate_module_artifact(
 
     if (!found_payload || !payload.data || payload.length == 0u)
         return 0;
-    return oir_module_open(payload.data, (size_t)payload.length, &module) ==
-        OIR_STATUS_OK &&
-        module.schema_minor == artifact.header.payload_schema_minor;
+    {
+        OirStatus module_status = oir_module_open(payload.data,
+            (size_t)payload.length, &module);
+        if (module_status != OIR_STATUS_OK ||
+            module.schema_minor != artifact.header.payload_schema_minor) {
+            fprintf(stderr,"[OCC debug] OIR payload status=%u artifact_minor=%u module_minor=%u payload_len=%llu\\n",
+                (unsigned)module_status,
+                (unsigned)artifact.header.payload_schema_minor,
+                (unsigned)module.schema_minor,
+                (unsigned long long)payload.length);
+            return 0;
+        }
+    }
+    return 1;
 }
 
 /* Persist a fully validated stage artifact through a same-directory temporary
