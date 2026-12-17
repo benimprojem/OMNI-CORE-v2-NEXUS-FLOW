@@ -40,13 +40,13 @@ The payload is the header followed by source records, node-span records, then en
 
 | Offset | Width | Field | Rule |
 |---:|---:|---|---|
-| 0 | 4 | source_id | Non-zero, unique within the artifact |
+| 0 | 4 | source_id | Unique within the artifact |
 | 4 | 4 | flags | Reserved; must be zero in v1 |
 | 8 | 8 | source_length | Exact source byte length |
 | 16 | 4 | ast_node_count | AST node IDs are in the range 1..count |
 | 20 | 4 | reserved | Must be zero |
 
-Source records are strictly sorted by `source_id`. A source ID of zero means unknown/legacy provenance and cannot appear in a verified OIR_MODULE source map. A source unit with no source bytes may have length zero, but it cannot own a non-empty span.
+Source records are strictly sorted by `source_id`. Source ID zero is a valid source-unit identity (the SOURCE_UNIT schema permits every uint32_t value); it is not a null sentinel. Every mapping must resolve through the explicit source registry. A source unit with no source bytes may have length zero, but it cannot own a non-empty span.
 
 ### 2.3 AST-node span record — 40 bytes
 
