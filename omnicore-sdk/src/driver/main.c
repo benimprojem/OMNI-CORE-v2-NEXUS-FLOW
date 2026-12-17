@@ -570,7 +570,10 @@ static int occ_build_and_run_parser_module(
     memset(module_inputs, 0, sizeof(module_inputs));
     module_inputs[0].bytes = lowered_artifact;
     module_inputs[0].length = lowered_artifact_length;
-    if (occ_module_loader_invoke(&verifier_loaded, module_inputs, 1u,
+    /* Provenance proof needs the originating Semantic AST as read-only evidence. */
+    module_inputs[1].bytes = semantic_artifact;
+    module_inputs[1].length = semantic_artifact_length;
+    if (occ_module_loader_invoke(&verifier_loaded, module_inputs, 2u,
         job->job_id, &job->diagnostics, 4096u, OCC_VERIFIER_OUTPUT_MAX,
         &verified_artifact, &verified_artifact_length) != OCC_MODULE_LOADER_OK) {
         if (occ_diagnostics_count(&job->diagnostics) == 0u) {
