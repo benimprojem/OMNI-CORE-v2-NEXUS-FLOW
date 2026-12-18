@@ -51,6 +51,11 @@ static int optimizer_unsigned_integer_type(
     return 1;
 }
 
+static int optimizer_is_boolean_type(const OirModuleType* type) {
+    return type && type->kind == OIR_MODULE_TYPE_BOOLEAN &&
+        type->bit_width == 1u && type->flags == 0u;
+}
+
 static int optimizer_is_runtime_obligation_instruction(
     const OirModuleView* module,
     uint8_t* protected_instructions
@@ -88,6 +93,7 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
     uint8_t* operand_used = NULL;
     uint8_t* protected_instructions = NULL;
     uint8_t* folded = NULL;
+    uint16_t* folded_opcodes = NULL;
     uint64_t* folded_values = NULL;
     OirOptimizerPassStatus result = OIR_OPTIMIZER_PASS_INVALID_MODULE;
     uint32_t i, j, folded_count = 0u, new_operand_count = 0u;
@@ -118,11 +124,13 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
     protected_instructions = (uint8_t*)calloc(
         (size_t)module.instruction_count + 1u, sizeof(*protected_instructions));
     folded = (uint8_t*)calloc(module.instruction_count, sizeof(*folded));
+    folded_opcodes = (uint16_t*)calloc(module.instruction_count,
+        sizeof(*folded_opcodes));
     folded_values = (uint64_t*)calloc(module.instruction_count,
         sizeof(*folded_values));
     if (!instructions || !operands || !constants || !operand_owners ||
         !operand_map || !operand_used || !protected_instructions ||
-        !folded || !folded_values) {
+        !folded || !folded_opcodes || !folded_values) {
         result = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY;
         goto cleanup;
     }
@@ -175,6 +183,102 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
                 constant->block_id = instruction->block_id;
                 constant->instruction_id = instruction->id;
                 constant->value = immediate.immediate;
+            }
+            continue;
+        }
+
+        if (instruction->opcode_id >= OIR_OP_CMP_EQ &&
+            instruction->opcode_id <= OIR_OP_CMP_GE &&
+            instruction->result_value_id != 0u &&
+            instruction->operand_count == 2u &&
+            protected_instructions[instruction->id] == 0u &&
+            operand_owners[instruction->first_operand] == 1u) {
+            OirModuleOperand left_operand =
+                operands[instruction->first_operand];
+            OirModuleOperand right_operand =
+                operands[instruction->first_operand + 1u];
+            OirModuleValue left_value, right_value;
+            OirModuleValue comparison_result;
+            OirModuleType left_type, right_type, result_type;
+            OirOptimizerConstant* left_constant;
+            OirOptimizerConstant* right_constant;
+            uint64_t maximum;
+            int comparison = 0;
+            int can_compare = 0;
+
+            if (left_operand.kind == OIR_OPERAND_VALUE &&
+                right_operand.kind == OIR_OPERAND_VALUE &&
+                left_operand.reference_id != 0u &&
+                right_operand.reference_id != 0u &&
+                left_operand.reference_id <= module.value_count &&
+                right_operand.reference_id <= module.value_count &&
+                oir_module_get_value(&module, instruction->result_value_id - 1u,
+                    &comparison_result) == OIR_STATUS_OK &&
+                oir_module_get_type(&module, comparison_result.type_id - 1u,
+                    &result_type) == OIR_STATUS_OK &&
+                optimizer_is_boolean_type(&result_type) &&
+                oir_module_get_value(&module, left_operand.reference_id - 1u,
+                    &left_value) == OIR_STATUS_OK &&
+                oir_module_get_value(&module, right_operand.reference_id - 1u,
+                    &right_value) == OIR_STATUS_OK &&
+                left_value.type_id == right_value.type_id &&
+                oir_module_get_type(&module, left_value.type_id - 1u,
+                    &left_type) == OIR_STATUS_OK &&
+                oir_module_get_type(&module, right_value.type_id - 1u,
+                    &right_type) == OIR_STATUS_OK &&
+                optimizer_unsigned_integer_type(&left_type, &maximum) &&
+                optimizer_unsigned_integer_type(&right_type, &maximum)) {
+                left_constant = &constants[left_operand.reference_id];
+                right_constant = &constants[right_operand.reference_id];
+                if (left_constant->known && right_constant->known &&
+                    left_constant->type_id == left_value.type_id &&
+                    right_constant->type_id == right_value.type_id &&
+                    left_constant->block_id == instruction->block_id &&
+                    right_constant->block_id == instruction->block_id &&
+                    left_constant->instruction_id < instruction->id &&
+                    right_constant->instruction_id < instruction->id) {
+                    switch (instruction->opcode_id) {
+                        case OIR_OP_CMP_EQ:
+                            comparison = left_constant->value == right_constant->value;
+                            can_compare = 1;
+                            break;
+                        case OIR_OP_CMP_NE:
+                            comparison = left_constant->value != right_constant->value;
+                            can_compare = 1;
+                            break;
+                        case OIR_OP_CMP_LT:
+                            comparison = left_constant->value < right_constant->value;
+                            can_compare = 1;
+                            break;
+                        case OIR_OP_CMP_LE:
+                            comparison = left_constant->value <= right_constant->value;
+                            can_compare = 1;
+                            break;
+                        case OIR_OP_CMP_GT:
+                            comparison = left_constant->value > right_constant->value;
+                            can_compare = 1;
+                            break;
+                        case OIR_OP_CMP_GE:
+                            comparison = left_constant->value >= right_constant->value;
+                            can_compare = 1;
+                            break;
+                        default:
+                            break;
+                    }
+                }
+            }
+            if (can_compare) {
+                OirOptimizerConstant* result_constant =
+                    &constants[instruction->result_value_id];
+                folded[i] = 1u;
+                folded_opcodes[i] = OIR_OP_CONST_BOOL;
+                folded_values[i] = (uint64_t)(comparison != 0);
+                result_constant->known = 1u;
+                result_constant->type_id = comparison_result.type_id;
+                result_constant->block_id = instruction->block_id;
+                result_constant->instruction_id = instruction->id;
+                result_constant->value = folded_values[i];
+                folded_count++;
             }
             continue;
         }
@@ -329,6 +433,7 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
             if (!can_fold) continue;
 
             folded[i] = 1u;
+            folded_opcodes[i] = OIR_OP_CONST_INT;
             folded_values[i] = folded_value;
             result_constant = &constants[instruction->result_value_id];
             result_constant->known = 1u;
@@ -413,7 +518,7 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
         uint32_t new_first = new_count != 0u
             ? operand_map[old_first] : new_operand_count;
         if (new_count != 0u && new_first == UINT32_MAX) goto cleanup;
-        if (folded[i]) optimizer_put_u16(record + 8u, OIR_OP_CONST_INT);
+        if (folded[i]) optimizer_put_u16(record + 8u, folded_opcodes[i]);
         optimizer_put_u32(record + 16u, new_first);
         optimizer_put_u32(record + 20u, new_count);
     }
@@ -434,6 +539,7 @@ cleanup:
     free(operand_used);
     free(protected_instructions);
     free(folded);
+    free(folded_opcodes);
     free(folded_values);
     return result;
 }
