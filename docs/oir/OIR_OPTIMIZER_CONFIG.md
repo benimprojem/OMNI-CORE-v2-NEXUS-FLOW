@@ -2,7 +2,7 @@
 
 **Artifact kind:** `OIR_KIND_OPTIMIZER_CONFIG = 12` (allocated append-only ID)  
 **Payload schema:** 1.0  
-**Status:** Artifact kind and fixed-width payload codec implemented; full host artifact creation and Optimizer DLL consumption remain pending.
+**Status:** Artifact kind, fixed-width payload codec and complete OIR envelope writer/reader implemented; host orchestration and Optimizer DLL consumption remain pending.
 
 ## 1. Purpose
 
@@ -36,7 +36,7 @@ Exactly 16 bytes, little-endian:
 | 8 | 4 | `pass_id` | Stable pass-registry ID; 0 reserved for identity/no-op integration tests only |
 | 12 | 4 | `request_flags` | Must be zero in v1.0 |
 
-The C codec in `oir/oir_optimizer_config.c` implements this exact layout and rejects truncated or extended payloads, nonzero reserved flags, unsupported request versions and levels outside 1–4. The round-trip/boundary test is `test_oir_optimizer_config`. No native C struct is serialized directly.
+The C codec in `oir/oir_optimizer_config.c` implements this exact layout and rejects truncated or extended payloads, nonzero reserved flags, unsupported request versions and levels outside 1–4. Its envelope writer/reader also validates artifact kind, schema, validity, producer, job ID and the single required payload section. The round-trip/boundary test is `test_oir_optimizer_config`. No native C struct is serialized directly.
 
 ## 4. Invocation contract
 
@@ -55,7 +55,7 @@ The host creates one config artifact for each pass invocation. The stage execute
 
 - Artifact kind 12 is appended; existing kind IDs 1–11 are unchanged.
 - The module ABI structures and version remain unchanged.
-- The common module artifact-kind validator now recognizes kind 12; direct descriptor validation is covered by `test_occ_module_api`.
+- The common module artifact-kind validator now recognizes kind 12; direct descriptor/input validation is covered by `test_occ_module_api`.
 - Payload schema 1.1 may append fields only through an explicitly versioned layout; schema 1.0 remains readable.
 - A pass ID is never reused. Pass removal leaves its ID reserved.
 - A level/pass mismatch is rejected, not silently remapped.
