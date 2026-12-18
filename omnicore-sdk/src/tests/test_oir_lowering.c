@@ -185,13 +185,32 @@ static int test_rejects_conversion_provenance_variant(
             if (!found_alternative) goto cleanup;
             break;
         }
-        case 8: /* Use the distinct, valid source SSA value as the wrong result. */
-            if (records[selected].source_value_id == 0u ||
-                records[selected].source_value_id == records[selected].result_value_id ||
-                records[selected].source_value_id > module.value_count)
-                goto cleanup;
-            records[selected].result_value_id = records[selected].source_value_id;
+        case 8: { /* Use another valid SSA identity as the wrong CAST result. */
+            uint32_t candidate;
+            uint32_t fallback = 0u;
+            int found_type_mismatch = 0;
+            OirModuleValue value;
+            for (candidate = 1u; candidate <= module.value_count; ++candidate) {
+                if (candidate == records[selected].source_value_id ||
+                    candidate == records[selected].result_value_id)
+                    continue;
+                if (oir_module_get_value(&module, candidate - 1u,
+                        &value) != OIR_STATUS_OK)
+                    goto cleanup;
+                if (fallback == 0u)
+                    fallback = candidate;
+                if (value.type_id != records[selected].destination_module_type_id) {
+                    records[selected].result_value_id = candidate;
+                    found_type_mismatch = 1;
+                    break;
+                }
+            }
+            if (!found_type_mismatch) {
+                if (fallback == 0u) goto cleanup;
+                records[selected].result_value_id = fallback;
+            }
             break;
+        }
         case 9: /* Wrong AST origin using a different nonzero node ID. */
             records[selected].node_id =
                 records[selected].node_id == 1u ? 2u : 1u;
