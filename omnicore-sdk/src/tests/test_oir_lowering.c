@@ -471,7 +471,8 @@ static int test_lowering_stage_module(
     uint32_t expected_type_count,
     uint32_t expected_block_count,
     uint32_t expected_conversion_count,
-    uint32_t expected_runtime_check_count
+    uint32_t expected_runtime_check_count,
+    int test_float_family_mutations
 ) {
     OccModuleArtifactInputV1 input;
     OccDiagnosticCollector diagnostics;
@@ -889,6 +890,38 @@ negative_cleanup:
             }
             if (mutation == 8)
                 conversion_mutation8_tested = 1;
+        }
+        if (test_float_family_mutations) {
+            uint32_t type_index, binary_type_id = 0u, decimal_type_id = 0u;
+            OirModuleType type;
+            for (type_index = 0u; type_index < module.type_count; ++type_index) {
+                if (oir_module_get_type(&module, type_index, &type) != OIR_STATUS_OK)
+                    goto cleanup;
+                if (type.kind != OIR_MODULE_TYPE_FLOAT) continue;
+                if ((type.flags & OIR_MODULE_TYPE_FLAG_FLOAT_BINARY) != 0u)
+                    binary_type_id = type.id;
+                if ((type.flags & OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL) != 0u)
+                    decimal_type_id = type.id;
+            }
+            if (!binary_type_id || !decimal_type_id) goto cleanup;
+            {
+                OirModuleType binary_type, decimal_type;
+                if (oir_module_get_type(&module, binary_type_id - 1u,
+                        &binary_type) != OIR_STATUS_OK ||
+                    oir_module_get_type(&module, decimal_type_id - 1u,
+                        &decimal_type) != OIR_STATUS_OK ||
+                    !test_rejects_float_family_flag_variant(verifier_loaded,
+                        output, output_length, semantic_bytes, semantic_length,
+                        &module, binary_type_id,
+                        (binary_type.flags & ~OIR_MODULE_TYPE_FLAG_FLOAT_BINARY) |
+                            OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL) ||
+                    !test_rejects_float_family_flag_variant(verifier_loaded,
+                        output, output_length, semantic_bytes, semantic_length,
+                        &module, decimal_type_id,
+                        (decimal_type.flags & ~OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL) |
+                            OIR_MODULE_TYPE_FLAG_FLOAT_BINARY))
+                    goto cleanup;
+            }
         }
     }
     ok = 1;
@@ -1380,7 +1413,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             goto cleanup;
         }
     }
-    if ((arithmetic == 10
+    if ((arithmetic == 10 || arithmetic == 11
             ? module.type_count < 4u
             : module.type_count != ((arithmetic == 5 || arithmetic == 6) ? 4u : 3u)) ||
         module.function_count != 1u) {
@@ -1463,6 +1496,12 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                !module_find_opcode(&module,OIR_OP_CMP_GT,compare_index+1u,&compare2_index) ||
                branch_count!=2u || return_count!=3u || cast_count<5u)
                 goto cleanup;
+        } else if (arithmetic == 11) {
+            if (module.block_count != 1u ||
+                module.runtime_check_obligation_count != 0u ||
+                !module_find_opcode(&module, OIR_OP_CAST, 0u, &cast_index) ||
+                cast_count < 3u || branch_count != 0u)
+                goto cleanup;
         } else if (arithmetic == 10) {
             uint32_t check_index=0u, guard_branch_index=0u, trap_index=0u;
             if (module.runtime_check_obligation_count != 1u ||
@@ -1487,7 +1526,8 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             semantic_artifact, semantic_length,
             module.type_count, module.block_count,
             artifact.has_conversions ? artifact.conversions.record_count : 0u,
-            artifact.has_runtime_checks ? artifact.runtime_checks.record_count : 0u)) {
+            artifact.has_runtime_checks ? artifact.runtime_checks.record_count : 0u,
+            arithmetic == 11)) {
         fprintf(stderr, "if fixture: direct lowerer passed but stage DLL invocation failed\\n");
         goto cleanup;
     }
@@ -1656,6 +1696,9 @@ int main(int argc, char** argv) {
         static const uint8_t scalar_runtime_check_source[] =
             "f:main() !i32 { v:index = 300; "
             "v:letter!char = cast(index, char); ret 0; }";
+        static const uint8_t float_family_source[] =
+            "f:main() !i32 { v:binary = cast(1, f32); "
+            "v:decimal = cast(2, d32); v:wide = cast(binary, f64); ret 0; }";
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, local_source, sizeof(local_source)-1u, 2));
@@ -1668,6 +1711,8 @@ int main(int argc, char** argv) {
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_right_source, sizeof(bit_shift_right_source)-1u, 9));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module,
             scalar_runtime_check_source, sizeof(scalar_runtime_check_source)-1u, 10));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module,
+            float_family_source, sizeof(float_family_source)-1u, 11));
     }
     assert(conversion_mutation8_tested);
     assert(test_lowering_stage_rejects_bad_input(&stage_module));
