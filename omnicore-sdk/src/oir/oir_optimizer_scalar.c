@@ -1198,6 +1198,17 @@ OirOptimizerPassStatus oir_optimizer_cleanup_local_cfg(
         if (expected_first != module.instruction_count) goto cleanup;
     }
 
+    {
+        uint32_t expected_operand_first = 0u;
+        for (i = 0u; i < module.instruction_count; ++i) {
+            if (instructions[i].first_operand != expected_operand_first ||
+                instructions[i].operand_count > module.operand_count - expected_operand_first)
+                goto cleanup;
+            expected_operand_first += instructions[i].operand_count;
+        }
+        if (expected_operand_first != module.operand_count) goto cleanup;
+    }
+
     for (i = 0u; i < module.instruction_count; ++i) {
         OirModuleInstruction* instruction = &instructions[i];
         if (instruction->first_operand > module.operand_count ||
@@ -1220,6 +1231,10 @@ OirOptimizerPassStatus oir_optimizer_cleanup_local_cfg(
                 for (block_index = 0u; block_index < module.block_count; ++block_index) {
                     if (blocks[block_index].id == instruction->block_id) {
                         uint32_t target_index;
+                        uint32_t block_end = blocks[block_index].first_instruction +
+                            blocks[block_index].instruction_count;
+                        if (blocks[block_index].instruction_count == 0u ||
+                            i + 1u != block_end) break;
                         for (target_index = 0u; target_index < module.block_count; ++target_index) {
                             if (blocks[target_index].id == true_target.reference_id &&
                                 blocks[target_index].function_id == blocks[block_index].function_id) {
