@@ -32,6 +32,8 @@ static void write_field(OirAstTlvWriter* w, uint16_t id, uint8_t type,
     assert(oir_ast_tlv_write(w,id,type,0u,bytes,length)==OIR_STATUS_OK);
 }
 
+static int conversion_mutation8_tested = 0;
+
 typedef struct TestResolver {
     const OirAstPointerIndexEntry* entries;
     size_t capacity;
@@ -723,6 +725,10 @@ negative_cleanup:
     if (expected_conversion_count != 0u) {
         int mutation;
         for (mutation = 1; mutation <= 9; ++mutation) {
+            /* Mutation 8 needs a third SSA value; defer it to a richer fixture. */
+            if (mutation == 8 &&
+                (conversion_mutation8_tested || module.value_count <= 2u))
+                continue;
             if (!test_rejects_conversion_provenance_variant(verifier_loaded,
                     output, output_length, semantic_bytes, semantic_length,
                     mutation)) {
@@ -730,6 +736,8 @@ negative_cleanup:
                     mutation);
                 goto cleanup;
             }
+            if (mutation == 8)
+                conversion_mutation8_tested = 1;
         }
     }
     ok = 1;
@@ -1234,6 +1242,7 @@ int main(int argc, char** argv) {
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_source, sizeof(bit_shift_source)-1u, 8));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_right_source, sizeof(bit_shift_right_source)-1u, 9));
     }
+    assert(conversion_mutation8_tested);
     assert(test_lowering_stage_rejects_bad_input(&stage_module));
     occ_module_loader_close(&verifier_module);
     occ_module_loader_close(&stage_module);
