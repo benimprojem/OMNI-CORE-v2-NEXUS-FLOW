@@ -810,3 +810,21 @@ OIR SOURCE_MAP / CONVERSION_MAP doğrulama durumu ve açık kalan işler `docs/o
 **Doğrulama — CI run 50334648794, commit 1cc04d12:** Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Böylece bu dokümantasyon güncellemesinin platform matrisi de doğrulandı.
 
 Kod tarafındaki sonraki iş değişmedi: yalnızca `SCALAR_TARGET_RANGE` için lowerer CHECK → COND_BRANCH → TRAP / başarılı yol CAST ve OIR obligation üretimini destekleyecek; ardından Verifier Semantic runtime-check kaydını tam olarak bir CONVERSION_MAP kaydı ve bir obligation ile eşleştirecek. `STRING_BYTE_INDEX_BOUNDS` bu aşamada fail-closed kalacak. Optimizer kapısı kapalıdır.
+
+
+## 18 Aralık 2026 — Scalar runtime guard lowering entegrasyonu
+
+SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zinciri gerçek AST fixture üzerinde çalışır hale getirildi.
+
+- Lowerer, Semantic runtime-check kaydını aynı (node_id, operand_ordinal) anahtarındaki conversion kaydıyla eşleştirir; yalnızca desteklenen scalar range guard'ı kabul eder.
+- Üretilen OIR kontrol akışı: CHECK(kind, source_value, destination_type) → COND_BRANCH(success, failure); failure block TRAP(INVALID_SCALAR_VALUE, kind, source_value), success block ise korunan CAST üretir.
+- CHECK sonucu için Semantic artifact'ta bool türü bulunmasa bile OIR tarafında 1-bit boolean type kaydı oluşturulur. Workspace type kapasitesi buna ve function type'a yer ayırır.
+- Her guard için OIR_MODULE 1.7 obligation kaydı yazılır: kaynak AST node'u, checked SSA değeri, hedef module type, CHECK/branch/TRAP ve korunan CAST kimlikleri.
+- Lowering workspace kapasiteleri guard başına iki block, bir ek SSA value, üç instruction, dokuz operand ve bir obligation içerecek şekilde checked arithmetic ile büyütüldü. Yeni workspace alanları mevcut alan offset'lerini korumak için struct sonuna eklendi.
+- Bağımsız Verifier artık Semantic runtime-check kaydını tam bir CONVERSION_MAP kaydı ve tam bir OIR obligation ile bağlar. Scalar conversion tür kontrolü Semantic'in gerçek NARROWING, SIGNEDNESS, HARD_TYPE sınıflandırmasını dikkate alır; compile-time-safe scalar dönüşümler için verifier kaynak sabitini ayrıca doğrular.
+- Gerçek fixture i32 → char checked conversion yolunu, OIR obligation'ı ve bağımsız Verifier kabulünü kapsar. Yanlış fakat geçerli AST source-node kimliği mutasyonu cross-artifact Verifier tarafından reddedilecek şekilde eklendi.
+- STRING_BYTE_INDEX_BOUNDS lowerer'da hâlâ fail-closed; string byte-length temsili ve runtime bounds guard bu kapsamda açılmadı.
+
+**CI durumu:** Commit 46d30171 üzerinde Ubuntu build/test, Windows build/test ve ASan/UBSan başarılı; Ubuntu CTest 80/80 geçti. Valgrind ve macOS işleri bu kayıt hazırlanırken henüz tamamlanmamıştı. Sonraki runtime-obligation yanlış-AST-node negatif testi commit 32167d58 ile eklendi; bu commit için tüm-platform CI sonucu bekleniyor.
+
+**Açık Verifier işi:** Binary/decimal float-family mismatch için özel cross-artifact mutation testleri. Bu testler ve yeni runtime-obligation negatif setinin CI kapanışı tamamlanmadan Optimizer aşamasına geçilmeyecek.
