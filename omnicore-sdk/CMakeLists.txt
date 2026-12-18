@@ -850,6 +850,7 @@ target_link_libraries(occ PRIVATE
     occ_compilation
     occ_failure_store
     occ_module_loader
+    occ_oir_optimizer_config
     occ_oir
     occ_oir_module
     occ_oir_token_stream
