@@ -4,7 +4,10 @@ The optimizer is a separate, optional OIR stage. Its controlling design baseline
 
 ## Status
 
-- Pass inventory and safety contract: authored; implementation has not started.
+- Pass inventory and safety contract: authored.
+- Stage ID 9 and explicit Lowering/Optimizer producer allow-list: implemented; direct Verifier positive/negative tests are in CI.
+- Optimizer config artifact kind 12 and fixed 16-byte payload codec: implemented; host envelope creation and DLL consumption remain pending.
+- Optimizer DLL and driver pass loop: not yet implemented.
 - Input and output verification: mandatory before the optimizer consumes OIR and after each artifact-changing pass.
 - Memory-sensitive optimization: disabled until Semantic ownership/lifetime and alias provenance are represented and independently verified.
 - ZONE 64-byte alignment: candidate policy only; not a cache-placement or L2/L3 residency guarantee.
