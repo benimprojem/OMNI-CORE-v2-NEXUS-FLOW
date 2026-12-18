@@ -1,7 +1,7 @@
 # OIR Optimizer Stage — Integration Design
 
 **Document ID:** OC2-OIR-OPTIMIZER-STAGE-001  
-**Status:** Stage ID 9, module ID `0x00010007`, the Verifier producer allow-list, artifact kind 12, fixed-width config payload/envelope codec and isolated no-op Optimizer DLL are implemented. The DLL supports only integration pass ID 0; CLI profile parsing and host driver pass loop are not implemented.  
+**Status:** Stage ID 9, module ID `0x00010007`, the Verifier producer allow-list, artifact kind 12, fixed-width config payload/envelope codec and isolated Optimizer DLL are implemented. The DLL supports pass ID 0 (identity) and pass ID 1 (O1 unsigned integer ADD/SUB/MUL constant folding). CLI profile parsing and host driver pass loop remain pending.  
 **Related:** [Pass inventory](OPTIMIZER_PASS_INVENTORY.md), [Optimizer config artifact](../../oir/OIR_OPTIMIZER_CONFIG.md), [OIR Verifier](../../oir/OIR_VERIFIER_SPEC.md), [OCC module ABI](../../abi/OCC_MODULE_ABI.md)
 
 ## 1. Existing integration facts
@@ -13,24 +13,24 @@ The current C implementation provides the required extension points:
 - `OccModuleLoader` validates the loaded descriptor and requires the output artifact's producer stage to equal the invoked module's stage ID.
 - `OirArtifactHeader.producer_stage_id` records the producer; it is not an optimization-pass ID.
 - The diagnostics stage enum assigns IDs 1–8 to Lexer, Parser, Semantic, OIR, Codegen, OCC host, OIR Lowering and OIR Verifier. `OCC_STAGE_OIR_OPTIMIZER = 9` is now appended.
-- Existing stage module IDs follow the `0x000100NN` family: Parser `0x00010001`, Lexer `0x00010002`, Semantic `0x00010003`, OIR Lowering `0x00010004`, Codegen `0x00010005`, OIR Verifier `0x00010006`. The next unused sequential candidate is `0x00010007`.
+- Existing stage module IDs follow the `0x000100NN` family: Parser `0x00010001`, Lexer `0x00010002`, Semantic `0x00010003`, OIR Lowering `0x00010004`, Codegen `0x00010005`, OIR Verifier `0x00010006`. The next sequential module ID `0x00010007` has been allocated to the Optimizer.
 - The Verifier now accepts only the explicit registered OIR producers: Lowering and Optimizer. The shared `occ_stage_registry.h` allow-list enforces this. Its output remains stamped `OCC_STAGE_OIR_VERIFY`.
 - Codegen currently requires `OCC_STAGE_OIR_VERIFY` as its input producer.
 - `OccCompilationOptions` already contains `optimization_level`, but the active CLI does not parse `--o1`–`--o4` and the driver does not populate this field.
-- The current driver runs Lowering → Verifier → Codegen. The optimizer DLL is not loaded or invoked.
+- The current driver runs Lowering → Verifier → Codegen. The optimizer DLL and post-pass Verifier loop are not yet loaded or invoked by the driver.
 
-## 2. Proposed stable identities
+## 2. Allocated stable identities
 
 Stage ID 9 is allocated append-only. The module ID remains a proposal and must be confirmed before creating the optimizer DLL:
 
-| Identity | Proposed value | Rule |
+| Identity | Allocated value | Rule |
 |---|---:|---|
 | Diagnostic/stage ID | 9 | Allocated as `OCC_STAGE_OIR_OPTIMIZER`; never renumber 1–8 |
 | Module ID | `0x00010007` | Allocated in the Optimizer DLL; continues the existing module family |
 | Module name | `occ-oir-optimizer` | Allocated in the Optimizer DLL descriptor |
 | Shared library output | `occ_oir_optimizer_stage` | CMake target exists; platform filename follows current stage DLL conventions |
 
-These are proposals, not values currently present in the source tree.
+These values are allocated and present in the source tree.
 
 ## 3. Required host pipeline
 
@@ -71,7 +71,7 @@ The producer-stage policy belongs in a shared stage registry/helper or an explic
 - **Selected transport:** a bounded, versioned `OIR_KIND_OPTIMIZER_CONFIG` artifact (append-only artifact kind ID 12). Its schema 1.0 payload carries request version, optimization level, stable pass ID and zero-reserved flags. It is a second input beside the verified OIR_MODULE; its producer must be OCC host, validity/job ID must match, and exactly one config must be supplied.
 - The module API artifact-kind allow-list and `valid_artifact_kind()` now recognize kind 12; `test_occ_module_api` covers descriptor/input acceptance. Existing artifact kind IDs and OIR_MODULE payload schemas remain unchanged.
 - The host chooses the pass sequence from the frozen inventory. The DLL executes one requested pass per invocation; it does not choose a different level or reorder host policy.
-- The first optimizer increment is architecture-independent. No target descriptor is passed to it until the target model has a normalized artifact contract.
+- The first implemented pass is architecture-independent unsigned integer folding. It consumes no target descriptor. No target-specific pass is enabled until the target model has a normalized artifact contract.
 
 ## 6. Artifact and sidecar ownership
 
