@@ -653,111 +653,105 @@ static int test_lowering_stage_module(
             goto cleanup;
     }
 
-    /* The module-only guard proof cannot identify the source AST node.
-       Cross-artifact provenance must reject a valid but wrong node identity. */
+    /* Runtime-check association negative matrix. Each mutation remains
+       structurally decodable unless the test specifically targets duplicate
+       canonical obligation keys. */
     if (expected_runtime_check_count != 0u) {
-        OirModuleRuntimeCheckObligation obligation;
-        OirSectionInput sections[4];
-        OirArtifactHeader bad_header;
-        uint8_t* bad_module_bytes = NULL;
-        uint8_t* bad_artifact = NULL;
-        uint8_t* rejected_output = NULL;
-        size_t bad_artifact_capacity = OIR_HEADER_SIZE;
-        size_t bad_artifact_length = 0u, rejected_output_length = 0u;
-        size_t obligation_offset;
-        uint32_t section_index, verify_status;
-        int replaced_payload = 0, saw_provenance_error = 0;
-        OccModuleArtifactInputV1 verify_inputs[2];
-
-        if (envelope.section_count > 4u ||
+        OirModuleRuntimeCheckObligation original, variant, pair[2];
+        uint32_t other_instruction;
+        if (expected_runtime_check_count != 1u ||
             oir_module_get_runtime_check_obligation(&module, 0u,
-                &obligation) != OIR_STATUS_OK ||
-            obligation.source_node_id == 0u ||
-            !module.runtime_check_obligations ||
-            module.runtime_check_obligations < payload.data ||
-            module.runtime_check_obligations >= payload.data + payload.length)
-            goto runtime_negative_cleanup;
-        obligation_offset = (size_t)(module.runtime_check_obligations - payload.data);
-        if (obligation_offset > (size_t)payload.length ||
-            (size_t)payload.length - obligation_offset < 52u ||
-            obligation_offset > SIZE_MAX - 12u)
-            goto runtime_negative_cleanup;
-        bad_module_bytes = (uint8_t*)malloc((size_t)payload.length);
-        if (!bad_module_bytes) goto runtime_negative_cleanup;
-        memcpy(bad_module_bytes, payload.data, (size_t)payload.length);
-        put32(bad_module_bytes + obligation_offset + 12u,
-            obligation.source_node_id == 1u ? 2u : 1u);
+                &original) != OIR_STATUS_OK ||
+            module.value_count < 2u || module.type_count < 2u)
+            goto cleanup;
 
-        memset(sections, 0, sizeof(sections));
-        for (section_index = 0u; section_index < envelope.section_count;
-             ++section_index) {
-            OirSectionView section;
-            if (oir_artifact_get_section(&envelope, section_index,
-                    &section) != OIR_STATUS_OK)
-                goto runtime_negative_cleanup;
-            sections[section_index].type = section.type;
-            sections[section_index].version = section.version;
-            sections[section_index].flags = section.flags;
-            sections[section_index].data = section.data;
-            sections[section_index].length = section.length;
-            if (section.type == OIR_SECTION_PAYLOAD) {
-                if (replaced_payload) goto runtime_negative_cleanup;
-                sections[section_index].data = bad_module_bytes;
-                replaced_payload = 1;
-            }
-            if (section.length > SIZE_MAX - bad_artifact_capacity -
-                    OIR_SECTION_HEADER_SIZE)
-                goto runtime_negative_cleanup;
-            bad_artifact_capacity += OIR_SECTION_HEADER_SIZE +
-                (size_t)section.length;
+        variant = original;
+        variant.source_node_id = original.source_node_id == 1u ? 2u : 1u;
+        if (!test_rejects_runtime_module_variant(verifier_loaded,
+                output, output_length, semantic_bytes, semantic_length,
+                &module, &variant, 1u))
+            goto cleanup;
+
+        variant = original;
+        variant.subject_operand_ordinal = 1u;
+        if (!test_rejects_runtime_module_variant(verifier_loaded,
+                output, output_length, semantic_bytes, semantic_length,
+                &module, &variant, 1u))
+            goto cleanup;
+
+        variant = original;
+        variant.checked_value_id =
+            original.checked_value_id == module.value_count ? 1u : module.value_count;
+        if (!test_rejects_runtime_module_variant(verifier_loaded,
+                output, output_length, semantic_bytes, semantic_length,
+                &module, &variant, 1u))
+            goto cleanup;
+
+        variant = original;
+        variant.constraint_type_id =
+            original.constraint_type_id == 1u ? 2u : 1u;
+        if (!test_rejects_runtime_module_variant(verifier_loaded,
+                output, output_length, semantic_bytes, semantic_length,
+                &module, &variant, 1u))
+            goto cleanup;
+
+        variant = original;
+        variant.subject_instruction_id = original.branch_instruction_id;
+        if (!test_rejects_runtime_module_variant(verifier_loaded,
+                output, output_length, semantic_bytes, semantic_length,
+                &module, &variant, 1u))
+            goto cleanup;
+
+        variant = original;
+        variant.check_instruction_id = original.branch_instruction_id;
+        if (!test_rejects_runtime_module_variant(verifier_loaded,
+                output, output_length, semantic_bytes, semantic_length,
+                &module, &variant, 1u))
+            goto cleanup;
+
+        variant = original;
+        variant.branch_instruction_id = original.check_instruction_id;
+        if (!test_rejects_runtime_module_variant(verifier_loaded,
+                output, output_length, semantic_bytes, semantic_length,
+                &module, &variant, 1u))
+            goto cleanup;
+
+        variant = original;
+        variant.trap_instruction_id = original.check_instruction_id;
+        if (!test_rejects_runtime_module_variant(verifier_loaded,
+                output, output_length, semantic_bytes, semantic_length,
+                &module, &variant, 1u))
+            goto cleanup;
+
+        /* Missing obligation: CHECK/TRAP must not survive without provenance. */
+        if (!test_rejects_runtime_module_variant(verifier_loaded,
+                output, output_length, semantic_bytes, semantic_length,
+                &module, NULL, 0u))
+            goto cleanup;
+
+        /* An extra obligation with a distinct subject is structurally valid,
+           but the Verifier must reject the unpaired extra proof claim. */
+        pair[0] = original;
+        pair[1] = original;
+        pair[1].obligation_id = 2u;
+        pair[1].subject_instruction_id = module.instruction_count;
+        if (pair[1].subject_instruction_id <= pair[0].subject_instruction_id ||
+            !test_rejects_runtime_module_variant(verifier_loaded,
+                output, output_length, semantic_bytes, semantic_length,
+                &module, pair, 2u))
+            goto cleanup;
+
+        /* A duplicate canonical key is rejected by the OIR module codec. */
+        pair[1] = original;
+        pair[1].obligation_id = 2u;
+        {
+            uint8_t duplicate_payload[32768];
+            size_t duplicate_written = 0u;
+            if (serialize_runtime_module_variant(&module, pair, 2u,
+                    duplicate_payload, sizeof(duplicate_payload),
+                    &duplicate_written))
+                goto cleanup;
         }
-        if (!replaced_payload) goto runtime_negative_cleanup;
-        bad_artifact = (uint8_t*)malloc(bad_artifact_capacity);
-        if (!bad_artifact) goto runtime_negative_cleanup;
-        bad_header = envelope.header;
-        if (oir_artifact_write(bad_artifact, bad_artifact_capacity,
-                &bad_header, sections, envelope.section_count,
-                &bad_artifact_length) != OIR_STATUS_OK)
-            goto runtime_negative_cleanup;
-
-        occ_diagnostics_destroy(&diagnostics);
-        occ_diagnostics_init(&diagnostics);
-        memset(verify_inputs, 0, sizeof(verify_inputs));
-        verify_inputs[0].bytes = bad_artifact;
-        verify_inputs[0].length = (uint64_t)bad_artifact_length;
-        verify_inputs[1].bytes = semantic_bytes;
-        verify_inputs[1].length = (uint64_t)semantic_length;
-        verify_status = occ_module_loader_invoke(verifier_loaded,
-            verify_inputs, 2u, 1u, &diagnostics, 64u,
-            16u * 1024u * 1024u, &rejected_output, &rejected_output_length);
-        for (section_index = 0u;
-             section_index < occ_diagnostics_count(&diagnostics);
-             ++section_index) {
-            OccDiagnosticView diagnostic;
-            if (occ_diagnostics_get(&diagnostics, section_index, &diagnostic) &&
-                diagnostic.record->code == 8628u)
-                saw_provenance_error = 1;
-        }
-        if (verify_status != OCC_MODULE_LOADER_INVOKE_FAILED ||
-            rejected_output != NULL || rejected_output_length != 0u ||
-            !saw_provenance_error)
-            goto runtime_negative_cleanup;
-        free(rejected_output);
-        free(bad_artifact);
-        free(bad_module_bytes);
-        occ_diagnostics_destroy(&diagnostics);
-        occ_diagnostics_init(&diagnostics);
-        goto runtime_negative_done;
-
-runtime_negative_cleanup:
-        free(rejected_output);
-        free(bad_artifact);
-        free(bad_module_bytes);
-        occ_diagnostics_destroy(&diagnostics);
-        occ_diagnostics_init(&diagnostics);
-        goto cleanup;
-runtime_negative_done:
-        ;
     }
 
     /* Cross-artifact negative: a syntactically valid sidecar with a dangling
