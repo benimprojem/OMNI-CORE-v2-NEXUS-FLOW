@@ -69,6 +69,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
 
     if (invocation->input_count != 2u || invocation->job_id == 0u)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
+    memset(&module_artifact, 0, sizeof(module_artifact));
 
     for (i = 0u; i < invocation->input_count; ++i) {
         OirArtifactView view;
