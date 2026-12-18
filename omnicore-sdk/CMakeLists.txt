@@ -84,7 +84,7 @@ add_library(occ_oir_optimizer_scalar STATIC
     "${C_SOURCE_DIR}/oir/oir_optimizer_scalar.c"
 )
 target_include_directories(occ_oir_optimizer_scalar PUBLIC "${C_SOURCE_DIR}/oir")
-target_link_libraries(occ_oir_optimizer_scalar PUBLIC occ_oir)
+target_link_libraries(occ_oir_optimizer_scalar PUBLIC occ_oir occ_oir_module)
 set_target_properties(occ_oir_optimizer_scalar PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # Stable OIR_MODULE opcode registry. This metadata is shared by lowering,
@@ -1322,6 +1322,7 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_oir_optimizer_scalar PRIVATE
         occ_oir_optimizer_scalar
+        occ_oir_module
         occ_oir
     )
     if(MSVC)
