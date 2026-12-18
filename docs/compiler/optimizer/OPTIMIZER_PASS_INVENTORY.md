@@ -1,7 +1,7 @@
 # OCC OIR Optimizer — Pass Inventory and Safety Contract
 
 **Document ID:** OC2-OIR-OPTIMIZER-001  
-**Status:** Design baseline for real optimization passes. The separate no-op integration DLL exists, but no O1–O4 transformation pass is implemented yet.  
+**Status:** Design baseline for real optimization passes. The separate Optimizer DLL and the first narrow O1 unsigned-integer constant-fold pass are implemented. O1 remains incomplete; O2–O4 transformations and host orchestration are pending.  
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
@@ -51,7 +51,7 @@ Levels are cumulative. A pass is enabled only when every prerequisite below is p
 | 3 | Dead pure value elimination | SSA use counts, opcode effect descriptor, result/use validity | Remove only unused, PURE, non-trapping instructions with no required provenance obligation | Never remove MAY_TRAP, CHECK/TRAP, CALL, LOAD/STORE, volatile/atomic, terminators or required conversion/runtime-check records |
 | 4 | Local CFG cleanup | Verified CFG and edge-argument/block-parameter consistency | Remove only a provably redundant unconditional branch or merge a single-predecessor block when all edge parameters and metadata can be rewritten | No unreachable-block deletion until all sidecars and debug/source provenance have a canonical remapping rule |
 
-**Initial implementation candidate:** constant folding on a narrowly supported integer/boolean subset, preserving the original instruction ID and result SSA ID when replacing an instruction in place. This candidate still requires proof that the exact constant encoding and arithmetic semantics are supported by the active OIR schema. It is not yet implemented.
+**Implemented O1 subset:** unsigned integer constant folding for 8/16/32/64-bit integer types and ADD/SUB/MUL only. It folds same-block operations whose operands are earlier constants, only when the exact result is representable. The pass preserves instruction IDs, result SSA IDs and sidecar sections; it compacts only the operand table. Signed, CHAR/RUNE, float, 128-bit, overflow/underflow, cross-block and runtime-obligation-protected operations remain unchanged. The direct scalar test and stage-ABI end-to-end test cover this subset. This is not the complete O1 profile.
 
 ### `--o2` — standard scalar data-flow optimization
 
