@@ -70,7 +70,7 @@ Exactly one OIR container carrying:
 - Validity: `VALID`
 - Matching compilation job identity
 
-**Current implementation restriction:** the verifier currently accepts only `OCC_STAGE_OIR_LOWERING` as the producer stage. When the Optimizer is integrated, this input gate must be extended to accept only explicitly registered OIR-producing stages, including the Optimizer stage. It must not accept arbitrary producer IDs.
+**Producer-stage gate:** the verifier accepts only explicitly registered OIR_MODULE producers: `OCC_STAGE_OIR_LOWERING` and `OCC_STAGE_OIR_OPTIMIZER`. The allow-list is centralized in `module/occ_stage_registry.h`; arbitrary, unknown and Verifier-produced input artifacts are rejected. The Optimizer DLL and host pass loop are still pending.
 
 The verifier independently validates the envelope and payload, including schema 1.3 signature-table structure, schema 1.4 runtime-check obligation provenance and schema 1.5 block-parameter/edge-argument SSA contracts. Schema 1.6 validation includes pointer/pointee and LOAD/STORE access type equality, address-space capability checks, atomic metadata constraints and producer-declared effect upper-bound validation against direct and transitive effects. It validates CALL callee references, argument arity/types, return/result compatibility and calling convention. A host-provided artifact-kind hint is not a substitute for reading the artifact.
 
@@ -251,7 +251,7 @@ Implemented and tested:
 - Schema 1.5 tests: missing edge arguments, entry signature type mismatch, edge argument type mismatch, detached edge records and invalid successor ordinal
 - Schema 1.5 positive fixtures: entry parameter, one-predecessor edge, diamond merge and loop backedge
 - Windows, Ubuntu and macOS CI; Ubuntu ASan/UBSan and Valgrind
-- Current input producer gate accepts lowering-stage artifacts only; optimizer-stage producer support is pending
+- Current input producer gate accepts only registered Lowering and Optimizer producer IDs; Optimizer stage ID 9 is registered, but the Optimizer DLL/driver loop is pending
 - Stable verifier diagnostic codes 8607–8625 and numeric function/block/instruction/value/type context are implemented; representative exact-code regression cases are covered; warning code 8621 reports defined-but-unused SSA values with value ID context
 
 Recorded CI runs: `41375777590` and `41382501057` (59/59 CTest in the recorded Ubuntu run); `41387462122` validates the six-pass decomposition across Windows, Ubuntu and macOS, with Ubuntu ASan/UBSan and Valgrind successful; `41389527526` validates the diagnostic-code regression suite across all three platforms and passes Ubuntu ASan/UBSan plus Valgrind; `41389854136` validates multi-section payload preservation and input immutability across all three platforms and passes Ubuntu ASan/UBSan plus Valgrind; `41390062454` validates exact diagnostics for type records, instruction coverage and opcode/result type mismatches across all three platforms, with Ubuntu ASan/UBSan and Valgrind successful. The cleaned test-source revision `41390126322` also passes Windows, Ubuntu and macOS build/test, Ubuntu ASan/UBSan and Valgrind.
