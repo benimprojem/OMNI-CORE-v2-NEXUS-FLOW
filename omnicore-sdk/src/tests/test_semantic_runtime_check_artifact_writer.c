@@ -22,7 +22,8 @@ static uint32_t resolve_node_id(void* user_context, const ASTNode* node) {
 
 int main(void) {
     static const char source[] =
-        "f:main(index!u32) { v:text!str = \"abc\"; v:item!byte = text[index]; }";
+        "f:main(index!u32) { v:text!str = \"abc\"; v:item!byte = text[index]; "
+        "v:letter!char = cast(index, char); }";
     ParserContext* parser = parser_init_source(
         "runtime-check-writer.nxf", (const uint8_t*)source, sizeof(source) - 1u);
     OirAstPointerIndexEntry index[128];
@@ -31,6 +32,7 @@ int main(void) {
     ASTFuncDecl* function;
     ASTNode* statement;
     ASTIndexAccess* access = NULL;
+    ASTNode* scalar_cast = NULL;
     uint32_t node_count = 0u;
     OirAstFrontendRequirements requirements;
     OirAstNodeRecord* records = NULL;
@@ -60,10 +62,11 @@ int main(void) {
             ASTVarDecl* variable = (ASTVarDecl*)statement;
             if (variable->name && strcmp(variable->name, "item") == 0 &&
                 variable->initializer &&
-                variable->initializer->type == AST_INDEX_ACCESS) {
+                variable->initializer->type == AST_INDEX_ACCESS)
                 access = (ASTIndexAccess*)variable->initializer;
-                break;
-            }
+            if (variable->name && strcmp(variable->name, "letter") == 0 &&
+                variable->initializer)
+                scalar_cast = variable->initializer;
         }
     }
     if (!access) goto done;
@@ -75,7 +78,7 @@ int main(void) {
     if (semantic.error_count != 0 ||
         semantic.result_status != SEMANTIC_RESULT_OK ||
         semantic_finalize_result(&semantic, node_count) != SEMANTIC_RESULT_OK ||
-        semantic.result.runtime_check_count != 1u) goto done;
+        semantic.result.runtime_check_count != 2u) goto done;
 
     if (oir_ast_frontend_measure((ASTNode*)parser->ast_root,
             index, 128u, node_count, &requirements) != OIR_STATUS_OK) goto done;
@@ -106,23 +109,47 @@ int main(void) {
             incoming, node_count, visited, node_count,
             graph_stack, node_count, owner_scope, (size_t)node_count + 1u)
             != OIR_STATUS_OK ||
-        !view.has_runtime_checks || view.runtime_checks.record_count != 1u)
+        !view.has_runtime_checks || view.runtime_checks.record_count != 2u)
         goto done;
 
     {
-        OirSemanticRuntimeCheck decoded;
-        const SemanticResultRuntimeCheck* original = &semantic.result.runtime_checks[0];
-        if (oir_semantic_runtime_checks_get(&view.runtime_checks, 0u, &decoded)
-                != OIR_STATUS_OK ||
-            decoded.node_id != original->node_id ||
-            decoded.operand_ordinal != original->operand_ordinal ||
-            decoded.source_type_id != original->source_type_id ||
-            decoded.constraint_type_id != original->constraint_type_id ||
-            decoded.kind != original->kind ||
-            decoded.reserved != original->reserved ||
-            decoded.node_id != resolve_node_id(&resolver, (ASTNode*)access) ||
-            decoded.kind != SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS)
-            goto done;
+        uint32_t i, string_checks = 0u, scalar_checks = 0u;
+        for (i = 0u; i < view.runtime_checks.record_count; ++i) {
+            OirSemanticRuntimeCheck decoded;
+            const SemanticResultRuntimeCheck* original = NULL;
+            uint32_t j;
+            if (oir_semantic_runtime_checks_get(&view.runtime_checks, i, &decoded)
+                    != OIR_STATUS_OK)
+                goto done;
+            for (j = 0u; j < semantic.result.runtime_check_count; ++j) {
+                const SemanticResultRuntimeCheck* candidate =
+                    &semantic.result.runtime_checks[j];
+                if (candidate->node_id == decoded.node_id &&
+                    candidate->operand_ordinal == decoded.operand_ordinal) {
+                    original = candidate;
+                    break;
+                }
+            }
+            if (!original ||
+                decoded.source_type_id != original->source_type_id ||
+                decoded.constraint_type_id != original->constraint_type_id ||
+                decoded.kind != original->kind || decoded.reserved != 0u)
+                goto done;
+            if (decoded.kind == SEMANTIC_RESULT_RUNTIME_CHECK_STRING_BYTE_INDEX_BOUNDS) {
+                if (decoded.node_id != resolve_node_id(&resolver, (ASTNode*)access))
+                    goto done;
+                ++string_checks;
+            } else if (decoded.kind == SEMANTIC_RESULT_RUNTIME_CHECK_SCALAR_TARGET_RANGE) {
+                if (!scalar_cast ||
+                    decoded.node_id != resolve_node_id(&resolver, scalar_cast) ||
+                    decoded.source_type_id == decoded.constraint_type_id)
+                    goto done;
+                ++scalar_checks;
+            } else {
+                goto done;
+            }
+        }
+        if (string_checks != 1u || scalar_checks != 1u) goto done;
     }
     result = 0;
 
