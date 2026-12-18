@@ -12,6 +12,7 @@ extern "C" {
 #define OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER 1u
 #define OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER 2u
 #define OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION 3u
+#define OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP 4u
 
 typedef enum OirOptimizerPassStatus {
     OIR_OPTIMIZER_PASS_CHANGED = 0,
@@ -46,6 +47,14 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
  * OIR_MODULE instruction/value references. Unknown opcode effects are roots.
  * Artifact sidecars with opaque OIR IDs are rejected by the stage wrapper.
  */
+OirOptimizerPassStatus oir_optimizer_cleanup_local_cfg(
+    const uint8_t* module_payload,
+    size_t module_payload_length,
+    uint8_t** out_payload,
+    size_t* out_payload_length,
+    uint32_t* out_collapsed_branch_count
+);
+
 OirOptimizerPassStatus oir_optimizer_eliminate_dead_pure_values(
     const uint8_t* module_payload,
     size_t module_payload_length,
