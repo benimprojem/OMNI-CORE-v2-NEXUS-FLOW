@@ -374,22 +374,26 @@ static int build_dce_fixture(uint8_t* output, size_t capacity,
         { 1u, 0u, 1u, 2u, 1u }
     };
     const OirModuleBlock blocks[] = {
-        { 1u, 1u, 0u, 4u }
+        { 1u, 1u, 0u, 5u }
     };
     const OirModuleValue values[] = {
         { 1u, 1u, 1u, 0u },
         { 2u, 1u, 2u, 0u },
-        { 3u, 1u, 3u, 0u }
+        { 3u, 1u, 3u, 0u },
+        { 4u, 1u, 4u, 0u }
     };
     const OirModuleInstruction instructions[] = {
         { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
         { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
         { 3u, 1u, OIR_OP_ADD, 0u, 3u, 2u, 2u },
-        { 4u, 1u, OIR_OP_RETURN, 0u, 0u, 4u, 1u }
+        { 4u, 1u, OIR_OP_DIV, 0u, 4u, 4u, 2u },
+        { 5u, 1u, OIR_OP_RETURN, 0u, 0u, 6u, 1u }
     };
     const OirModuleOperand operands[] = {
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 7u },
-        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 9u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
         { OIR_OPERAND_VALUE, 1u, 0u },
         { OIR_OPERAND_VALUE, 2u, 0u },
         { OIR_OPERAND_VALUE, 1u, 0u }
@@ -399,9 +403,9 @@ static int build_dce_fixture(uint8_t* output, size_t capacity,
     input.types = types; input.type_count = 2u;
     input.functions = functions; input.function_count = 1u;
     input.blocks = blocks; input.block_count = 1u;
-    input.values = values; input.value_count = 3u;
-    input.instructions = instructions; input.instruction_count = 4u;
-    input.operands = operands; input.operand_count = 5u;
+    input.values = values; input.value_count = 4u;
+    input.instructions = instructions; input.instruction_count = 5u;
+    input.operands = operands; input.operand_count = 7u;
     input.strings = name; input.strings_length = sizeof(name);
     input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
     return oir_module_write(output, capacity, &input, out_length) ==
@@ -423,22 +427,25 @@ static void test_dead_pure_value_elimination(void) {
     assert(oir_optimizer_eliminate_dead_pure_values(input, input_length,
         &output, &output_length, &removed) == OIR_OPTIMIZER_PASS_CHANGED);
     assert(output != NULL);
-    assert(removed == 2u);
+    assert(removed == 1u);
     assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
-    assert(view.instruction_count == 2u);
-    assert(view.value_count == 1u);
-    assert(view.operand_count == 2u);
+    assert(view.instruction_count == 4u);
+    assert(view.value_count == 3u);
+    assert(view.operand_count == 5u);
     assert(oir_module_get_block(&view, 0u, &block) == OIR_STATUS_OK);
     assert(block.first_instruction == 0u);
-    assert(block.instruction_count == 2u);
+    assert(block.instruction_count == 4u);
     assert(oir_module_get_instruction(&view, 0u, &instruction) == OIR_STATUS_OK);
     assert(instruction.id == 1u && instruction.opcode_id == OIR_OP_CONST_INT);
     assert(instruction.result_value_id == 1u);
     assert(oir_module_get_value(&view, 0u, &value) == OIR_STATUS_OK);
     assert(value.id == 1u && value.defining_instruction_id == 1u);
-    assert(oir_module_get_instruction(&view, 1u, &instruction) == OIR_STATUS_OK);
-    assert(instruction.id == 2u && instruction.opcode_id == OIR_OP_RETURN);
-    assert(instruction.first_operand == 1u);
+    assert(oir_module_get_instruction(&view, 2u, &instruction) == OIR_STATUS_OK);
+    assert(instruction.id == 3u && instruction.opcode_id == OIR_OP_DIV);
+    assert(instruction.result_value_id == 3u);
+    assert(oir_module_get_instruction(&view, 3u, &instruction) == OIR_STATUS_OK);
+    assert(instruction.id == 4u && instruction.opcode_id == OIR_OP_RETURN);
+    assert(instruction.first_operand == 4u);
     assert(oir_module_get_operand(&view, instruction.first_operand,
         &operand) == OIR_STATUS_OK);
     assert(operand.kind == OIR_OPERAND_VALUE && operand.reference_id == 1u);
