@@ -4,6 +4,7 @@
 #include "occ_module_api.h"
 #include "oir_optimizer_config.h"
 #include "diagnostics.h"
+#include "oir_module.h"
 
 #include <assert.h>
 #include <stdint.h>
@@ -39,11 +40,89 @@ static int write_test_module_artifact(
         out_length) == OIR_STATUS_OK;
 }
 
+static int write_constant_fold_module_artifact(
+    uint8_t* output,
+    size_t capacity,
+    uint64_t job_id,
+    size_t* out_length
+) {
+    static const uint8_t name[] = { 'f' };
+    OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 4u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u },
+        { 2u, 1u, 2u, 0u },
+        { 3u, 1u, 3u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_ADD, 0u, 3u, 2u, 2u },
+        { 4u, 1u, OIR_OP_RETURN, 0u, 0u, 4u, 0u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 2u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 3u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u }
+    };
+    uint8_t payload[512];
+    size_t payload_length = 0u;
+    OirModuleInput module_input;
+    OirArtifactHeader header;
+    OirSectionInput section;
+
+    memset(&module_input, 0, sizeof(module_input));
+    module_input.types = types;
+    module_input.type_count = 2u;
+    module_input.functions = functions;
+    module_input.function_count = 1u;
+    module_input.blocks = blocks;
+    module_input.block_count = 1u;
+    module_input.values = values;
+    module_input.value_count = 3u;
+    module_input.instructions = instructions;
+    module_input.instruction_count = 4u;
+    module_input.operands = operands;
+    module_input.operand_count = 4u;
+    module_input.strings = name;
+    module_input.strings_length = sizeof(name);
+    module_input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    if (oir_module_write(payload, sizeof(payload), &module_input,
+        &payload_length) != OIR_STATUS_OK) return 0;
+
+    memset(&header, 0, sizeof(header));
+    header.container_major = OIR_CONTAINER_MAJOR;
+    header.container_minor = OIR_CONTAINER_MINOR;
+    header.artifact_kind = OIR_KIND_MODULE;
+    header.payload_schema_major = 1u;
+    header.payload_schema_minor = 7u;
+    header.producer_stage_id = OCC_STAGE_OIR_VERIFY;
+    header.validity = OIR_VALIDITY_VALID;
+    header.job_id = job_id;
+    memset(&section, 0, sizeof(section));
+    section.type = OIR_SECTION_PAYLOAD;
+    section.version = 1u;
+    section.flags = OIR_SECTION_FLAG_REQUIRED;
+    section.data = payload;
+    section.length = payload_length;
+    return oir_artifact_write(output, capacity, &header, &section, 1u,
+        out_length) == OIR_STATUS_OK;
+}
+
 int main(void) {
     const OccStageModuleV1* module = occ_get_stage_module_v1();
-    uint8_t module_bytes[128];
+    uint8_t module_bytes[1024];
     uint8_t config_bytes[128];
-    uint8_t output_bytes[256];
+    uint8_t output_bytes[2048];
     size_t module_length = 0u;
     size_t config_length = 0u;
     OirOptimizerConfig config;
@@ -124,6 +203,42 @@ int main(void) {
     assert(result.bytes_written == 0u);
     assert(result.required_output_capacity == module_length);
     assert(result.output_validity == OIR_VALIDITY_NONE);
+
+    /* The registered O1 pass folds a real OIR_MODULE payload end-to-end. */
+    assert(write_constant_fold_module_artifact(module_bytes,
+        sizeof(module_bytes), 55u, &module_length));
+    inputs[1].length = module_length;
+    config.pass_id = OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER;
+    assert(oir_optimizer_config_artifact_write(config_bytes,
+        sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
+        &config_length) == OIR_OPTIMIZER_CONFIG_OK);
+    inputs[0].length = config_length;
+    invocation.output_capacity = sizeof(output_bytes);
+    memset(&result, 0, sizeof(result));
+    result.struct_size = (uint32_t)sizeof(result);
+    assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
+    assert(result.output_validity == OIR_VALIDITY_VALID);
+    assert(result.failure_code == 0u);
+    assert(oir_artifact_open(output_bytes, (size_t)result.bytes_written,
+        &output_view) == OIR_STATUS_OK);
+    assert(oir_artifact_get_section(&output_view, 0u, &output_payload) ==
+        OIR_STATUS_OK);
+    {
+        OirModuleView optimized_module;
+        OirModuleInstruction folded_instruction;
+        OirModuleOperand folded_operand;
+        assert(oir_module_open(output_payload.data,
+            (size_t)output_payload.length, &optimized_module) == OIR_STATUS_OK);
+        assert(optimized_module.operand_count == 3u);
+        assert(oir_module_get_instruction(&optimized_module, 2u,
+            &folded_instruction) == OIR_STATUS_OK);
+        assert(folded_instruction.opcode_id == OIR_OP_CONST_INT);
+        assert(folded_instruction.operand_count == 1u);
+        assert(oir_module_get_operand(&optimized_module,
+            folded_instruction.first_operand, &folded_operand) == OIR_STATUS_OK);
+        assert(folded_operand.kind == OIR_OPERAND_INTEGER_IMMEDIATE);
+        assert(folded_operand.immediate == 5u);
+    }
 
     /* The integration-only stage rejects every not-yet-registered real pass. */
     config.pass_id = 2u; /* Reserved/unregistered pass ID. */
