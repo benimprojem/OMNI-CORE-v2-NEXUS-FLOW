@@ -359,8 +359,34 @@ int main(void) {
         assert(simplified_operand.immediate == 0u);
     }
 
+    /* Pass 3 compacts dead pure values and remaps instruction/value IDs. */
+    memcpy(module_bytes, output_bytes, (size_t)result.bytes_written);
+    module_length = (size_t)result.bytes_written;
+    inputs[1].bytes = module_bytes;
+    inputs[1].length = module_length;
+    config.pass_id = OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION;
+    assert(oir_optimizer_config_artifact_write(config_bytes,
+        sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
+        &config_length) == OIR_OPTIMIZER_CONFIG_OK);
+    inputs[0].length = config_length;
+    invocation.output_capacity = sizeof(output_bytes);
+    memset(&result, 0, sizeof(result));
+    result.struct_size = (uint32_t)sizeof(result);
+    assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
+    assert(oir_artifact_open(output_bytes, (size_t)result.bytes_written,
+        &output_view) == OIR_STATUS_OK);
+    assert(oir_artifact_get_section(&output_view, 0u, &output_payload) ==
+        OIR_STATUS_OK);
+    {
+        OirModuleView compacted;
+        assert(oir_module_open(output_payload.data,
+            (size_t)output_payload.length, &compacted) == OIR_STATUS_OK);
+        assert(compacted.instruction_count == 1u);
+        assert(compacted.value_count == 0u);
+    }
+
     /* The stage rejects an unregistered future pass ID. */
-    config.pass_id = 3u; /* Reserved/unregistered pass ID. */
+    config.pass_id = 4u; /* Reserved/unregistered pass ID. */
     assert(oir_optimizer_config_artifact_write(config_bytes,
         sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
         &config_length) == OIR_OPTIMIZER_CONFIG_OK);
