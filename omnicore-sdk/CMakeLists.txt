@@ -76,6 +76,7 @@ add_library(occ_oir_optimizer_config STATIC
     "${C_SOURCE_DIR}/oir/oir_optimizer_config.c"
 )
 target_include_directories(occ_oir_optimizer_config PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_optimizer_config PUBLIC occ_oir)
 set_target_properties(occ_oir_optimizer_config PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # Stable OIR_MODULE opcode registry. This metadata is shared by lowering,
