@@ -56,6 +56,7 @@ endif()
 string(FIND "${occ_stdout}" "pass=1 verified" pass_one_verified)
 string(FIND "${occ_stdout}" "pass=2 verified" pass_two_verified)
 string(FIND "${occ_stdout}" "pass=3 verified" pass_three_verified)
+string(FIND "${occ_stdout}" "pass=4 verified" pass_four_verified)
 if(pass_one_verified LESS 0 OR pass_two_verified LESS 0 OR
    pass_three_verified LESS 0)
     message(FATAL_ERROR
