@@ -127,9 +127,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER ||
         config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION) {
-        OirSectionView payload_section;
+        OirSectionView payload_section = {0};
         uint32_t payload_sections = 0u;
-        OirOptimizerPassStatus pass_status;
+        OirOptimizerPassStatus pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
         for (i = 0u; i < module_artifact.section_count; ++i) {
             OirSectionView section_view;
             if (oir_artifact_get_section(&module_artifact, i,
