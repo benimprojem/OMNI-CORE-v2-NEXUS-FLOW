@@ -1718,9 +1718,6 @@ static OirStatus verify_conversion_provenance(
         (has_conversion_map &&
          conversion_map->semantic_conversion_count != semantic_count))
         return OIR_STATUS_INVALID_SECTION;
-    if (semantic->has_runtime_checks && semantic->runtime_checks.record_count != 0u &&
-        semantic_count != 0u)
-        return OIR_STATUS_INVALID_SECTION;
     if (semantic_count != 0u) {
         cast_seen = (uint8_t*)calloc((size_t)module->instruction_count + 1u,1u);
         if (!cast_seen) return OIR_STATUS_OUT_OF_MEMORY;
@@ -1854,6 +1851,65 @@ static OirStatus verify_conversion_provenance(
 
         if(cast_seen[mapping.cast_instruction_id]) goto done;
         cast_seen[mapping.cast_instruction_id]=1u;
+    }
+
+    /*
+     * Bind every Semantic runtime-check record to exactly one conversion-map
+     * record and one executable OIR obligation. Module-only verification has
+     * already proven the CHECK/branch/TRAP CFG; this pass proves that the
+     * proven guard protects the conversion described by Semantic.
+     *
+     * This initial cross-artifact slice deliberately accepts only scalar
+     * target-range checks. String byte-index checks remain fail-closed.
+     */
+    {
+        uint32_t runtime_count = semantic->has_runtime_checks ?
+            semantic->runtime_checks.record_count : 0u;
+        if (module->runtime_check_obligation_count != runtime_count)
+            goto done;
+        for (i = 0u; i < runtime_count; ++i) {
+            OirSemanticRuntimeCheck semantic_check;
+            uint32_t j, conversion_matches = 0u, obligation_matches = 0u;
+            OirConversionMapRecord mapping;
+            OirModuleRuntimeCheckObligation obligation;
+            if (oir_semantic_runtime_checks_get(&semantic->runtime_checks, i,
+                    &semantic_check) != OIR_STATUS_OK ||
+                semantic_check.kind != OIR_SEMANTIC_RUNTIME_CHECK_SCALAR_TARGET_RANGE)
+                goto done;
+            for (j = 0u; j < semantic_count; ++j) {
+                OirConversionMapRecord candidate;
+                if (oir_conversion_map_get(conversion_map, j, &candidate) != OIR_STATUS_OK)
+                    goto done;
+                if (candidate.node_id == semantic_check.node_id &&
+                    candidate.operand_ordinal == semantic_check.operand_ordinal) {
+                    mapping = candidate;
+                    ++conversion_matches;
+                }
+            }
+            if (conversion_matches != 1u ||
+                mapping.source_semantic_type_id != semantic_check.source_type_id ||
+                mapping.destination_semantic_type_id != semantic_check.constraint_type_id ||
+                mapping.cast_instruction_id == 0u)
+                goto done;
+            for (j = 0u; j < module->runtime_check_obligation_count; ++j) {
+                OirModuleRuntimeCheckObligation candidate;
+                if (oir_module_get_runtime_check_obligation(module, j,
+                        &candidate) != OIR_STATUS_OK)
+                    goto done;
+                if (candidate.source_node_id == semantic_check.node_id &&
+                    candidate.check_kind_id ==
+                        OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE) {
+                    obligation = candidate;
+                    ++obligation_matches;
+                }
+            }
+            if (obligation_matches != 1u ||
+                obligation.subject_instruction_id != mapping.cast_instruction_id ||
+                obligation.subject_operand_ordinal != 0u ||
+                obligation.checked_value_id != mapping.source_value_id ||
+                obligation.constraint_type_id != mapping.destination_module_type_id)
+                goto done;
+        }
     }
 
     for (i=0u;i<module->instruction_count;i++) {
