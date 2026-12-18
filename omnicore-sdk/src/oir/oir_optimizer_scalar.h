@@ -63,6 +63,10 @@ OirOptimizerPassStatus oir_optimizer_eliminate_dead_pure_values(
     uint32_t* out_removed_instruction_count
 );
 
+/* Pass 4 collapses identical-destination conditional branches only when
+ * block parameters, edge arguments and runtime-check obligations are absent.
+ * Instruction, value and block IDs remain stable. */
+
 /* Applies only local, same-block unsigned absorbing identities. */
 OirOptimizerPassStatus oir_optimizer_simplify_unsigned_integer_identities(
     const uint8_t* module_payload,
