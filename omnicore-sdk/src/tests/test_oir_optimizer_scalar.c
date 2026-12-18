@@ -385,7 +385,7 @@ static int build_dce_fixture(uint8_t* output, size_t capacity,
     const OirModuleInstruction instructions[] = {
         { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
         { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
-        { 3u, 1u, OIR_OP_ADD, 0u, 3u, 2u, 2u },
+        { 3u, 1u, OIR_OP_BIT_XOR, 0u, 3u, 2u, 2u },
         { 4u, 1u, OIR_OP_DIV, 0u, 4u, 4u, 2u },
         { 5u, 1u, OIR_OP_RETURN, 0u, 0u, 6u, 1u }
     };
