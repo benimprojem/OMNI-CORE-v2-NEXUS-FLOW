@@ -1,7 +1,7 @@
 # OIR Optimizer Stage — Integration Design
 
 **Document ID:** OC2-OIR-OPTIMIZER-STAGE-001  
-**Status:** Stage ID 9, module ID `0x00010007`, the Verifier producer allow-list, artifact kind 12, fixed-width config payload/envelope codec and isolated Optimizer DLL are implemented. The DLL supports pass ID 0 (identity), pass ID 1 (unsigned integer constant folding), and pass ID 2 (local unsigned absorbing-identity simplification). The `--o1` host sequence now invokes pass 1 then pass 2, independently verifying each pass output with the originating SEMANTIC_AST evidence before continuing. `--o2`–`--o4` remain rejected. O1 is still incomplete; dead pure value elimination and local CFG cleanup are not implemented. The latest CI run `50389263361` built successfully but its single CLI O1 integration test failed downstream at the existing Codegen stage; scalar-pass and stage-ABI changes are being validated on the current branch.  
+**Status:** Stage ID 9, module ID `0x00010007`, the Verifier producer allow-list, artifact kind 12, fixed-width config payload/envelope codec and isolated Optimizer DLL are implemented. The DLL supports pass ID 0 (identity), pass ID 1 (unsigned integer constant folding), and pass ID 2 (local unsigned absorbing-identity simplification). The `--o1` host sequence now invokes pass 1 then pass 2, independently verifying each pass output with the originating SEMANTIC_AST evidence before continuing. `--o2`–`--o4` remain rejected. O1 is still incomplete; dead pure value elimination and local CFG cleanup are not implemented. CI run `50393750381` was queued for an earlier commit; the current branch head includes a Codegen-independent `--stop-after-verify` CLI test and the new pass-2 stage fixture. The current head has not yet received a completed CI result.  
 **Related:** [Pass inventory](OPTIMIZER_PASS_INVENTORY.md), [Optimizer config artifact](../../oir/OIR_OPTIMIZER_CONFIG.md), [OIR Verifier](../../oir/OIR_VERIFIER_SPEC.md), [OCC module ABI](../../abi/OCC_MODULE_ABI.md)
 
 ## 1. Existing integration facts
@@ -21,7 +21,7 @@ The current C implementation provides the required extension points:
 
 ## 2. Allocated stable identities
 
-Stage ID 9 is allocated append-only. The module ID remains a proposal and must be confirmed before creating the optimizer DLL:
+Stage ID 9 and module ID `0x00010007` are allocated append-only and implemented in the Optimizer DLL:
 
 | Identity | Allocated value | Rule |
 |---|---:|---|
