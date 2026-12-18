@@ -21,12 +21,17 @@ typedef enum OirOptimizerPassStatus {
 } OirOptimizerPassStatus;
 
 /*
- * Conservatively folds same-block unsigned integer ADD/SUB/MUL operations
- * whose operands are known constants and whose result is exactly representable.
- * Signed, CHAR/RUNE, floating, trapping and cross-block cases are left intact.
+ * Pass 1: folds eligible same-block unsigned integer binary operations when
+ * both operands are earlier constants, plus unary BIT_NOT and unsigned
+ * comparisons. Arithmetic results must be exactly representable.
  *
- * A changed payload is returned in a newly allocated buffer owned by the
- * caller. No-change returns NULL and leaves the input bytes untouched.
+ * Pass 2: applies the registered local absorbing identities when exactly one
+ * operand is a same-block constant. The other SSA definition is preserved.
+ *
+ * Both passes fail closed for unsupported types, cross-block facts, runtime
+ * obligations and operations whose semantics are not proven safe. A changed
+ * payload is returned in a newly allocated caller-owned buffer; no-change
+ * returns NULL and leaves the input bytes untouched.
  */
 OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
     const uint8_t* module_payload,
