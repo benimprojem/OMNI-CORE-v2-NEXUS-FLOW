@@ -1,7 +1,7 @@
 # OIR Optimizer Stage — Integration Design
 
 **Document ID:** OC2-OIR-OPTIMIZER-STAGE-001  
-**Status:** Stage ID 9, module ID `0x00010007`, the Verifier producer allow-list, artifact kind 12, fixed-width config payload/envelope codec and isolated Optimizer DLL are implemented. The DLL supports pass ID 0 (identity) and pass ID 1 (O1 unsigned integer ADD/SUB/MUL constant folding). The host now accepts `--o1`, invokes pass ID 1, and sends the changed artifact through the independent Verifier with the originating SEMANTIC_AST evidence before Codegen. `--o2`–`--o4` remain rejected until implemented passes exist. Ubuntu, Windows, ASan/UBSan and Valgrind pass; macOS remains queued.  
+**Status:** Stage ID 9, module ID `0x00010007`, the Verifier producer allow-list, artifact kind 12, fixed-width config payload/envelope codec and isolated Optimizer DLL are implemented. The DLL supports pass ID 0 (identity) and pass ID 1 (O1 unsigned integer ADD/SUB/MUL constant folding). The host now accepts `--o1`, invokes pass ID 1, and sends the changed artifact through the independent Verifier with the originating SEMANTIC_AST evidence before Codegen. `--o2`–`--o4` remain rejected until implemented passes exist. The driver integration baseline passed Ubuntu, Windows, ASan/UBSan and Valgrind on CI run `50385054180`; macOS remained queued. Later scalar-pass extensions are under a separate CI run.  
 **Related:** [Pass inventory](OPTIMIZER_PASS_INVENTORY.md), [Optimizer config artifact](../../oir/OIR_OPTIMIZER_CONFIG.md), [OIR Verifier](../../oir/OIR_VERIFIER_SPEC.md), [OCC module ABI](../../abi/OCC_MODULE_ABI.md)
 
 ## 1. Existing integration facts
