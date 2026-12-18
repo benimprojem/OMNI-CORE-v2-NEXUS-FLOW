@@ -350,7 +350,8 @@ static int occ_run_optimizer_pipeline(
     size_t owned_verified_module_length = 0u;
     const uint32_t pass_ids[] = {
         OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER,
-        OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER
+        OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER,
+        OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION
     };
     size_t pass_index;
 
