@@ -1,6 +1,6 @@
 # OIR Runtime Checks — Execution and Validation Contract
 
-**Status:** Normative contract for runtime-check records and the generic OIR execution pattern. The SEMANTIC_AST 1.6 codec, OIR_MODULE 1.7 obligation envelope, opcode registry 1.3 and C check/fault registries are implemented. End-to-end lowering and independent cross-artifact verification are implemented for `SCALAR_TARGET_RANGE`; string byte-index lowering and host fault dispatch remain unsupported. Platform CI for the latest integration tests is still in progress.
+**Status:** Normative contract for runtime-check records and the generic OIR execution pattern. The SEMANTIC_AST 1.6 codec, OIR_MODULE 1.7 obligation envelope, opcode registry 1.3 and C check/fault registries are implemented. End-to-end lowering and independent cross-artifact verification are implemented for `SCALAR_TARGET_RANGE`; string byte-index lowering and host fault dispatch remain unsupported. Latest code/test CI run 50359928588 passed Ubuntu, Windows, ASan/UBSan and Valgrind (4/5); macOS remains queued.
 
 **Scope:** C implementation of OCC and the Nexus Flow runtime-check semantics. This document is the central explanation of how checks are requested, represented, executed, validated and rejected.
 
