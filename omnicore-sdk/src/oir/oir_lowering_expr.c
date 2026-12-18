@@ -1,6 +1,7 @@
 #include "oir_lowering.h"
 #include "oir_type_map.h"
 #include "oir_module_opcode.h"
+#include "oir_runtime_check_registry.h"
 #include <string.h>
 
 #define N_PROGRAM 1u
@@ -247,145 +248,332 @@ static OirStatus find_semantic_conversion(
     return OIR_STATUS_OK;
 }
 
+static OirStatus find_semantic_runtime_check(
+    const OirSemanticAstArtifactView* artifact, uint32_t node_id,
+    uint32_t operand_ordinal, OirSemanticRuntimeCheck* out_check,
+    int* out_found
+) {
+    uint32_t lo = 0u, hi;
+    if (!artifact || !out_check || !out_found)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    *out_found = 0;
+    memset(out_check, 0, sizeof(*out_check));
+    if (!artifact->has_runtime_checks) return OIR_STATUS_OK;
+    hi = artifact->runtime_checks.record_count;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2u;
+        OirSemanticRuntimeCheck check;
+        OirStatus status = oir_semantic_runtime_checks_get(
+            &artifact->runtime_checks, mid, &check);
+        if (status != OIR_STATUS_OK) return status;
+        if (check.node_id < node_id ||
+            (check.node_id == node_id && check.operand_ordinal < operand_ordinal))
+            lo = mid + 1u;
+        else
+            hi = mid;
+    }
+    if (lo >= artifact->runtime_checks.record_count) return OIR_STATUS_OK;
+    if (oir_semantic_runtime_checks_get(
+            &artifact->runtime_checks, lo, out_check) != OIR_STATUS_OK)
+        return OIR_STATUS_INVALID_SECTION;
+    if (out_check->node_id == node_id &&
+        out_check->operand_ordinal == operand_ordinal)
+        *out_found = 1;
+    return OIR_STATUS_OK;
+}
+
+static int is_integer_storage_type(const OirModuleType* type) {
+    return type && (type->kind == OIR_MODULE_TYPE_INTEGER ||
+                    type->kind == OIR_MODULE_TYPE_BYTE);
+}
+
 static OirStatus apply_semantic_conversion(
     ExprState* st, uint32_t node_id, uint32_t operand_ordinal,
     uint32_t* inout_value_id
 ) {
     OirSemanticConversion conversion;
+    OirSemanticRuntimeCheck runtime_check;
     OirConversionMapRecord* mapping;
     OirModuleType source_type, destination_type;
-    uint32_t conversion_index=0u, source_module_type_id, destination_module_type_id;
-    uint32_t source_value_id, result_value_id, cast_instruction_id=0u;
-    int found=0;
+    uint32_t conversion_index = 0u, source_module_type_id, destination_module_type_id;
+    uint32_t source_value_id, result_value_id, cast_instruction_id = 0u;
+    uint32_t check_instruction_id = 0u, branch_instruction_id = 0u;
+    uint32_t trap_instruction_id = 0u, check_result_value_id = 0u;
+    uint32_t success_block_id = 0u, failure_block_id = 0u;
+    int found = 0, has_runtime_check = 0;
     OirStatus status;
-    if(!st||!inout_value_id||!*inout_value_id||*inout_value_id>st->values)
+
+    if (!st || !inout_value_id || !*inout_value_id || *inout_value_id > st->values)
         return OIR_STATUS_INVALID_ARGUMENT;
-    if(!st->artifact->has_conversions||st->artifact->conversions.record_count==0u)
+    if (!st->artifact->has_conversions ||
+        st->artifact->conversions.record_count == 0u)
         return OIR_STATUS_OK;
-    status=find_semantic_conversion(st->artifact,node_id,operand_ordinal,
-        &conversion_index,&conversion,&found);
-    if(status!=OIR_STATUS_OK||!found) return status;
-    if(!st->ws->conversion_map_records||
-       conversion_index>=st->ws->conversion_map_capacity||
-       st->ws->conversion_map_records[conversion_index].source_value_id!=0u)
+    status = find_semantic_conversion(st->artifact, node_id, operand_ordinal,
+        &conversion_index, &conversion, &found);
+    if (status != OIR_STATUS_OK || !found) return status;
+    status = find_semantic_runtime_check(st->artifact, node_id, operand_ordinal,
+        &runtime_check, &has_runtime_check);
+    if (status != OIR_STATUS_OK) return status;
+    if (!st->ws->conversion_map_records ||
+        conversion_index >= st->ws->conversion_map_capacity ||
+        st->ws->conversion_map_records[conversion_index].source_value_id != 0u)
         return OIR_STATUS_BUFFER_TOO_SMALL;
-    if(st->artifact->has_runtime_checks&&
-       st->artifact->runtime_checks.record_count!=0u)
-        return OIR_STATUS_INVALID_SECTION;
 
-    source_value_id=*inout_value_id;
-    if(conversion.source_type_id==0u||
-       conversion.source_type_id>=st->ws->semantic_type_map_capacity||
-       conversion.destination_type_id==0u||
-       conversion.destination_type_id>=st->ws->semantic_type_map_capacity)
+    source_value_id = *inout_value_id;
+    if (conversion.source_type_id == 0u ||
+        conversion.source_type_id >= st->ws->semantic_type_map_capacity ||
+        conversion.destination_type_id == 0u ||
+        conversion.destination_type_id >= st->ws->semantic_type_map_capacity)
         return OIR_STATUS_INVALID_SECTION;
-    source_module_type_id=
+    source_module_type_id =
         st->ws->semantic_type_to_module_type_ids[conversion.source_type_id];
-    destination_module_type_id=
+    destination_module_type_id =
         st->ws->semantic_type_to_module_type_ids[conversion.destination_type_id];
-    if(!source_module_type_id||!destination_module_type_id||
-       source_module_type_id>st->module_type_count||
-       destination_module_type_id>st->module_type_count||
-       st->ws->values[source_value_id-1u].type_id!=source_module_type_id)
-        return OIR_STATUS_INVALID_SECTION;
-    source_type=st->ws->types[source_module_type_id-1u];
-    destination_type=st->ws->types[destination_module_type_id-1u];
-    if((source_type.flags&(OIR_MODULE_TYPE_FLAG_CHAR|OIR_MODULE_TYPE_FLAG_RUNE))!=0u||
-       (destination_type.flags&(OIR_MODULE_TYPE_FLAG_CHAR|OIR_MODULE_TYPE_FLAG_RUNE))!=0u)
-        return OIR_STATUS_INVALID_SECTION;
-    if(source_type.kind==OIR_MODULE_TYPE_FLOAT&&
-       destination_type.kind==OIR_MODULE_TYPE_FLOAT&&
-       (source_type.flags&(OIR_MODULE_TYPE_FLAG_FLOAT_BINARY|
-            OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL))!=
-       (destination_type.flags&(OIR_MODULE_TYPE_FLAG_FLOAT_BINARY|
-            OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL))
-       )
+    if (!source_module_type_id || !destination_module_type_id ||
+        source_module_type_id > st->module_type_count ||
+        destination_module_type_id > st->module_type_count ||
+        st->ws->values[source_value_id - 1u].type_id != source_module_type_id)
         return OIR_STATUS_INVALID_SECTION;
 
-    mapping=&st->ws->conversion_map_records[conversion_index];
-    memset(mapping,0,sizeof(*mapping));
-    mapping->node_id=node_id;
-    mapping->operand_ordinal=operand_ordinal;
-    mapping->source_value_id=source_value_id;
-    mapping->source_semantic_type_id=conversion.source_type_id;
-    mapping->destination_semantic_type_id=conversion.destination_type_id;
-    mapping->source_module_type_id=source_module_type_id;
-    mapping->destination_module_type_id=destination_module_type_id;
-    mapping->conversion_kind=conversion.kind;
-    mapping->flags=conversion.flags;
-
-    if(conversion.kind==OIR_SEMANTIC_CONVERSION_IDENTITY) {
-        if(source_module_type_id!=destination_module_type_id||
-           conversion.source_type_id!=conversion.destination_type_id)
+    source_type = st->ws->types[source_module_type_id - 1u];
+    destination_type = st->ws->types[destination_module_type_id - 1u];
+    {
+        uint32_t scalar_flags = OIR_MODULE_TYPE_FLAG_CHAR | OIR_MODULE_TYPE_FLAG_RUNE;
+        int source_scalar = (source_type.flags & scalar_flags) != 0u;
+        int destination_scalar = (destination_type.flags & scalar_flags) != 0u;
+        if (source_type.kind == OIR_MODULE_TYPE_FLOAT &&
+            destination_type.kind == OIR_MODULE_TYPE_FLOAT &&
+            (source_type.flags & (OIR_MODULE_TYPE_FLAG_FLOAT_BINARY |
+                OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL)) !=
+            (destination_type.flags & (OIR_MODULE_TYPE_FLAG_FLOAT_BINARY |
+                OIR_MODULE_TYPE_FLAG_FLOAT_DECIMAL))
+            )
             return OIR_STATUS_INVALID_SECTION;
-        result_value_id=source_value_id;
+
+        if (has_runtime_check) {
+            if (runtime_check.kind != OIR_SEMANTIC_RUNTIME_CHECK_SCALAR_TARGET_RANGE ||
+                runtime_check.node_id != node_id ||
+                runtime_check.operand_ordinal != operand_ordinal ||
+                runtime_check.source_type_id != conversion.source_type_id ||
+                runtime_check.constraint_type_id != conversion.destination_type_id ||
+                conversion.kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
+                conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT ||
+                !destination_scalar ||
+                !is_integer_storage_type(&source_type) ||
+                !is_integer_storage_type(&destination_type) ||
+                !st->bool_type_id ||
+                !st->ws->runtime_check_obligations ||
+                st->ws->runtime_check_obligation_count >=
+                    st->ws->runtime_check_obligation_capacity)
+                return OIR_STATUS_INVALID_SECTION;
+        } else if (source_scalar || destination_scalar) {
+            /* char/rune conversions are integer-valued explicit casts. Semantic
+               runtime checks are present only when the target range is dynamic. */
+            if (conversion.kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
+                conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT ||
+                !is_integer_storage_type(&source_type) ||
+                !is_integer_storage_type(&destination_type))
+                return OIR_STATUS_INVALID_SECTION;
+        }
+    }
+
+    mapping = &st->ws->conversion_map_records[conversion_index];
+    memset(mapping, 0, sizeof(*mapping));
+    mapping->node_id = node_id;
+    mapping->operand_ordinal = operand_ordinal;
+    mapping->source_value_id = source_value_id;
+    mapping->source_semantic_type_id = conversion.source_type_id;
+    mapping->destination_semantic_type_id = conversion.destination_type_id;
+    mapping->source_module_type_id = source_module_type_id;
+    mapping->destination_module_type_id = destination_module_type_id;
+    mapping->conversion_kind = conversion.kind;
+    mapping->flags = conversion.flags;
+
+    if (conversion.kind == OIR_SEMANTIC_CONVERSION_IDENTITY) {
+        if (has_runtime_check ||
+            source_module_type_id != destination_module_type_id ||
+            conversion.source_type_id != conversion.destination_type_id)
+            return OIR_STATUS_INVALID_SECTION;
+        result_value_id = source_value_id;
     } else {
-        if(st->values>=st->ws->value_capacity||
-           st->ws->instructions==NULL||
-           (conversion.flags!=OIR_SEMANTIC_CONVERSION_FLAG_IMPLICIT&&
-            conversion.flags!=OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT))
+        if (st->values >= st->ws->value_capacity ||
+            !st->ws->instructions ||
+            (conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_IMPLICIT &&
+             conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT))
             return OIR_STATUS_INVALID_SECTION;
-        if(conversion.kind==OIR_SEMANTIC_CONVERSION_WIDENING) {
-            if(source_type.kind!=destination_type.kind||
-               destination_type.bit_width<=source_type.bit_width||
-               (source_type.kind==OIR_MODULE_TYPE_INTEGER&&
-                ((source_type.flags^destination_type.flags)&OIR_MODULE_TYPE_FLAG_SIGNED)!=0u))
+        if (conversion.kind == OIR_SEMANTIC_CONVERSION_WIDENING) {
+            if (source_type.kind != destination_type.kind ||
+                destination_type.bit_width <= source_type.bit_width ||
+                (source_type.kind == OIR_MODULE_TYPE_INTEGER &&
+                 ((source_type.flags ^ destination_type.flags) &
+                    OIR_MODULE_TYPE_FLAG_SIGNED) != 0u))
                 return OIR_STATUS_INVALID_SECTION;
-        } else if(conversion.kind==OIR_SEMANTIC_CONVERSION_NARROWING) {
-            if(conversion.flags==OIR_SEMANTIC_CONVERSION_FLAG_IMPLICIT||
-               source_type.kind!=destination_type.kind||
-               destination_type.bit_width>=source_type.bit_width||
-               (source_type.kind==OIR_MODULE_TYPE_INTEGER&&
-                ((source_type.flags^destination_type.flags)&OIR_MODULE_TYPE_FLAG_SIGNED)!=0u))
+        } else if (conversion.kind == OIR_SEMANTIC_CONVERSION_NARROWING) {
+            if (has_runtime_check ||
+                conversion.flags == OIR_SEMANTIC_CONVERSION_FLAG_IMPLICIT ||
+                source_type.kind != destination_type.kind ||
+                destination_type.bit_width >= source_type.bit_width ||
+                (source_type.kind == OIR_MODULE_TYPE_INTEGER &&
+                 ((source_type.flags ^ destination_type.flags) &
+                    OIR_MODULE_TYPE_FLAG_SIGNED) != 0u))
                 return OIR_STATUS_INVALID_SECTION;
-        } else if(conversion.kind==OIR_SEMANTIC_CONVERSION_SIGNEDNESS) {
-            if(source_type.kind!=OIR_MODULE_TYPE_INTEGER||
-               destination_type.kind!=OIR_MODULE_TYPE_INTEGER||
-               source_type.bit_width!=destination_type.bit_width||
-               ((source_type.flags^destination_type.flags)&OIR_MODULE_TYPE_FLAG_SIGNED)==0u)
+        } else if (conversion.kind == OIR_SEMANTIC_CONVERSION_SIGNEDNESS) {
+            if (has_runtime_check ||
+                source_type.kind != OIR_MODULE_TYPE_INTEGER ||
+                destination_type.kind != OIR_MODULE_TYPE_INTEGER ||
+                source_type.bit_width != destination_type.bit_width ||
+                ((source_type.flags ^ destination_type.flags) &
+                    OIR_MODULE_TYPE_FLAG_SIGNED) == 0u)
                 return OIR_STATUS_INVALID_SECTION;
-        } else if(conversion.kind==OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) {
-            if(conversion.flags!=OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT||
-               (source_type.kind!=OIR_MODULE_TYPE_INTEGER&&source_type.kind!=OIR_MODULE_TYPE_FLOAT)||
-               (destination_type.kind!=OIR_MODULE_TYPE_INTEGER&&destination_type.kind!=OIR_MODULE_TYPE_FLOAT))
+        } else if (conversion.kind == OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) {
+            int scalar_conversion =
+                ((source_type.flags | destination_type.flags) &
+                    (OIR_MODULE_TYPE_FLAG_CHAR | OIR_MODULE_TYPE_FLAG_RUNE)) != 0u;
+            if (conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT ||
+                (scalar_conversion
+                    ? (!is_integer_storage_type(&source_type) ||
+                       !is_integer_storage_type(&destination_type))
+                    : ((source_type.kind != OIR_MODULE_TYPE_INTEGER &&
+                        source_type.kind != OIR_MODULE_TYPE_FLOAT) ||
+                       (destination_type.kind != OIR_MODULE_TYPE_INTEGER &&
+                        destination_type.kind != OIR_MODULE_TYPE_FLOAT))))
                 return OIR_STATUS_INVALID_SECTION;
-        } else if(conversion.kind==OIR_SEMANTIC_CONVERSION_HARD_TYPE) {
-            uint32_t hard_mask=OIR_MODULE_TYPE_FLAG_HARD;
-            if(source_type.kind!=destination_type.kind||
-               source_type.bit_width!=destination_type.bit_width||
-               (source_type.flags&~hard_mask)!=(destination_type.flags&~hard_mask)||
-               ((source_type.flags^destination_type.flags)&hard_mask)==0u)
+        } else if (conversion.kind == OIR_SEMANTIC_CONVERSION_HARD_TYPE) {
+            uint32_t hard_mask = OIR_MODULE_TYPE_FLAG_HARD;
+            if (has_runtime_check ||
+                source_type.kind != destination_type.kind ||
+                source_type.bit_width != destination_type.bit_width ||
+                (source_type.flags & ~hard_mask) !=
+                    (destination_type.flags & ~hard_mask) ||
+                ((source_type.flags ^ destination_type.flags) & hard_mask) == 0u)
                 return OIR_STATUS_INVALID_SECTION;
         } else {
             return OIR_STATUS_INVALID_SECTION;
         }
-        {
-            uint32_t iid=0u, first=0u;
-            if((status=alloc_inst(st,2u,node_id,&iid,&first))!=OIR_STATUS_OK)
+
+        if (has_runtime_check) {
+            uint32_t iid = 0u, first = 0u;
+            OirModuleRuntimeCheckObligation* obligation;
+            if (st->block_count > st->ws->block_capacity - 2u)
+                return OIR_STATUS_BUFFER_TOO_SMALL;
+            failure_block_id = ++st->block_count;
+            success_block_id = ++st->block_count;
+
+            if ((status = alloc_inst(st, 3u, node_id, &iid, &first)) != OIR_STATUS_OK)
                 return status;
-            result_value_id=++st->values;
-            memset(&st->ws->instructions[iid-1u],0,sizeof(st->ws->instructions[0]));
-            st->ws->instructions[iid-1u].id=iid;
-            st->ws->instructions[iid-1u].block_id=st->current_block_id;
-            st->ws->instructions[iid-1u].opcode_id=OIR_OP_CAST;
-            st->ws->instructions[iid-1u].result_value_id=result_value_id;
-            st->ws->instructions[iid-1u].first_operand=first;
-            st->ws->instructions[iid-1u].operand_count=2u;
-            st->ws->operands[first].kind=OIR_OPERAND_VALUE;
-            st->ws->operands[first].reference_id=source_value_id;
-            st->ws->operands[first+1u].kind=OIR_OPERAND_TYPE;
-            st->ws->operands[first+1u].reference_id=destination_module_type_id;
-            st->ws->values[result_value_id-1u].id=result_value_id;
-            st->ws->values[result_value_id-1u].type_id=destination_module_type_id;
-            st->ws->values[result_value_id-1u].defining_instruction_id=iid;
-            st->ws->values[result_value_id-1u].flags=0u;
-            cast_instruction_id=iid;
+            check_instruction_id = iid;
+            check_result_value_id = ++st->values;
+            memset(&st->ws->instructions[iid - 1u], 0,
+                sizeof(st->ws->instructions[0]));
+            st->ws->instructions[iid - 1u].id = iid;
+            st->ws->instructions[iid - 1u].block_id = st->current_block_id;
+            st->ws->instructions[iid - 1u].opcode_id = OIR_OP_CHECK;
+            st->ws->instructions[iid - 1u].result_value_id = check_result_value_id;
+            st->ws->instructions[iid - 1u].first_operand = first;
+            st->ws->instructions[iid - 1u].operand_count = 3u;
+            st->ws->operands[first].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
+            st->ws->operands[first].immediate = OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE;
+            st->ws->operands[first + 1u].kind = OIR_OPERAND_VALUE;
+            st->ws->operands[first + 1u].reference_id = source_value_id;
+            st->ws->operands[first + 2u].kind = OIR_OPERAND_TYPE;
+            st->ws->operands[first + 2u].reference_id = destination_module_type_id;
+            st->ws->values[check_result_value_id - 1u].id = check_result_value_id;
+            st->ws->values[check_result_value_id - 1u].type_id = st->bool_type_id;
+            st->ws->values[check_result_value_id - 1u].defining_instruction_id = iid;
+
+            if ((status = alloc_inst(st, 3u, node_id, &iid, &first)) != OIR_STATUS_OK)
+                return status;
+            branch_instruction_id = iid;
+            memset(&st->ws->instructions[iid - 1u], 0,
+                sizeof(st->ws->instructions[0]));
+            st->ws->instructions[iid - 1u].id = iid;
+            st->ws->instructions[iid - 1u].block_id = st->current_block_id;
+            st->ws->instructions[iid - 1u].opcode_id = OIR_OP_COND_BRANCH;
+            st->ws->instructions[iid - 1u].first_operand = first;
+            st->ws->instructions[iid - 1u].operand_count = 3u;
+            st->ws->operands[first].kind = OIR_OPERAND_VALUE;
+            st->ws->operands[first].reference_id = check_result_value_id;
+            st->ws->operands[first + 1u].kind = OIR_OPERAND_BLOCK;
+            st->ws->operands[first + 1u].reference_id = success_block_id;
+            st->ws->operands[first + 2u].kind = OIR_OPERAND_BLOCK;
+            st->ws->operands[first + 2u].reference_id = failure_block_id;
+            if ((status = finish_block(st, st->current_block_id)) != OIR_STATUS_OK)
+                return status;
+
+            if ((status = begin_block(st, failure_block_id)) != OIR_STATUS_OK ||
+                (status = alloc_inst(st, 3u, node_id, &iid, &first)) != OIR_STATUS_OK)
+                return status;
+            trap_instruction_id = iid;
+            memset(&st->ws->instructions[iid - 1u], 0,
+                sizeof(st->ws->instructions[0]));
+            st->ws->instructions[iid - 1u].id = iid;
+            st->ws->instructions[iid - 1u].block_id = failure_block_id;
+            st->ws->instructions[iid - 1u].opcode_id = OIR_OP_TRAP;
+            st->ws->instructions[iid - 1u].first_operand = first;
+            st->ws->instructions[iid - 1u].operand_count = 3u;
+            st->ws->operands[first].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
+            st->ws->operands[first].immediate = OIR_RUNTIME_FAULT_INVALID_SCALAR_VALUE;
+            st->ws->operands[first + 1u].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
+            st->ws->operands[first + 1u].immediate = OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE;
+            st->ws->operands[first + 2u].kind = OIR_OPERAND_VALUE;
+            st->ws->operands[first + 2u].reference_id = source_value_id;
+            if ((status = finish_block(st, failure_block_id)) != OIR_STATUS_OK)
+                return status;
+
+            if ((status = begin_block(st, success_block_id)) != OIR_STATUS_OK)
+                return status;
+        } else {
+            success_block_id = st->current_block_id;
+        }
+
+        {
+            uint32_t iid = 0u, first = 0u;
+            if ((status = alloc_inst(st, 2u, node_id, &iid, &first)) != OIR_STATUS_OK)
+                return status;
+            result_value_id = ++st->values;
+            memset(&st->ws->instructions[iid - 1u], 0,
+                sizeof(st->ws->instructions[0]));
+            st->ws->instructions[iid - 1u].id = iid;
+            st->ws->instructions[iid - 1u].block_id = st->current_block_id;
+            st->ws->instructions[iid - 1u].opcode_id = OIR_OP_CAST;
+            st->ws->instructions[iid - 1u].result_value_id = result_value_id;
+            st->ws->instructions[iid - 1u].first_operand = first;
+            st->ws->instructions[iid - 1u].operand_count = 2u;
+            st->ws->operands[first].kind = OIR_OPERAND_VALUE;
+            st->ws->operands[first].reference_id = source_value_id;
+            st->ws->operands[first + 1u].kind = OIR_OPERAND_TYPE;
+            st->ws->operands[first + 1u].reference_id = destination_module_type_id;
+            st->ws->values[result_value_id - 1u].id = result_value_id;
+            st->ws->values[result_value_id - 1u].type_id = destination_module_type_id;
+            st->ws->values[result_value_id - 1u].defining_instruction_id = iid;
+            st->ws->values[result_value_id - 1u].flags = 0u;
+            cast_instruction_id = iid;
+        }
+
+        if (has_runtime_check) {
+            OirModuleRuntimeCheckObligation* obligation =
+                &st->ws->runtime_check_obligations[
+                    st->ws->runtime_check_obligation_count];
+            memset(obligation, 0, sizeof(*obligation));
+            obligation->obligation_id =
+                st->ws->runtime_check_obligation_count + 1u;
+            obligation->check_kind_id = OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE;
+            obligation->flags = OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED;
+            obligation->source_node_id = node_id;
+            obligation->subject_instruction_id = cast_instruction_id;
+            obligation->subject_operand_ordinal = 0u;
+            obligation->checked_value_id = source_value_id;
+            obligation->constraint_type_id = destination_module_type_id;
+            obligation->check_instruction_id = check_instruction_id;
+            obligation->branch_instruction_id = branch_instruction_id;
+            obligation->trap_instruction_id = trap_instruction_id;
+            ++st->ws->runtime_check_obligation_count;
         }
     }
-    mapping->result_value_id=result_value_id;
-    mapping->cast_instruction_id=cast_instruction_id;
+    mapping->result_value_id = result_value_id;
+    mapping->cast_instruction_id = cast_instruction_id;
     ++st->ws->conversion_map_count;
-    *inout_value_id=result_value_id;
+    *inout_value_id = result_value_id;
     return OIR_STATUS_OK;
 }
 
