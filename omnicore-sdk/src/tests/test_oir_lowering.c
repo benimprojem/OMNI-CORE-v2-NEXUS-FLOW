@@ -674,8 +674,11 @@ static int test_lowering_stage_module(
             subject.opcode_id != OIR_OP_CAST ||
             oir_module_get_operand(&module, check.first_operand + 1u, &operand) != OIR_STATUS_OK ||
             operand.kind != OIR_OPERAND_VALUE ||
-            operand.reference_id != obligation.checked_value_id)
+            operand.reference_id != obligation.checked_value_id) {
+            fprintf(stderr,"runtime obligation structure assertion failed\\n");
             goto cleanup;
+        }
+        fprintf(stderr,"runtime obligation structure passed\\n");
     }
 
     /* Runtime-check association negative matrix. Each mutation remains
@@ -692,6 +695,7 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
+        fprintf(stderr,"runtime mutation source-node\\n");
         variant.source_node_id = original.source_node_id == 1u ? 2u : 1u;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
@@ -699,6 +703,7 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
+        fprintf(stderr,"runtime mutation operand-ordinal\\n");
         variant.subject_operand_ordinal = 1u;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
@@ -706,6 +711,7 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
+        fprintf(stderr,"runtime mutation checked-value\\n");
         variant.checked_value_id =
             original.checked_value_id == module.value_count ? 1u : module.value_count;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
@@ -714,6 +720,7 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
+        fprintf(stderr,"runtime mutation constraint-type\\n");
         variant.constraint_type_id =
             original.constraint_type_id == 1u ? 2u : 1u;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
@@ -722,6 +729,7 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
+        fprintf(stderr,"runtime mutation subject-instruction\\n");
         variant.subject_instruction_id = original.branch_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
@@ -729,6 +737,7 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
+        fprintf(stderr,"runtime mutation check-instruction\\n");
         variant.check_instruction_id = original.branch_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
@@ -736,6 +745,7 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
+        fprintf(stderr,"runtime mutation branch-instruction\\n");
         variant.branch_instruction_id = original.check_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
@@ -743,6 +753,7 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
+        fprintf(stderr,"runtime mutation trap-instruction\\n");
         variant.trap_instruction_id = original.check_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
