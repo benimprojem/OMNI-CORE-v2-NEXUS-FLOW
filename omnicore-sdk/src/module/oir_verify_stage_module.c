@@ -1875,6 +1875,7 @@ static OirStatus verify_conversion_provenance(
         if (scalar_conversion) {
             if (has_scalar_guard &&
                 ((kind != OIR_SEMANTIC_CONVERSION_NARROWING &&
+                  kind != OIR_SEMANTIC_CONVERSION_SIGNEDNESS &&
                   kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) ||
                  flags != OIR_CONVERSION_MAP_FLAG_EXPLICIT ||
                  !destination_scalar ||
@@ -1963,9 +1964,12 @@ static OirStatus verify_conversion_provenance(
                     OIR_MODULE_TYPE_FLAG_SIGNED)!=0u))
                 goto done;
         } else if (kind==OIR_SEMANTIC_CONVERSION_SIGNEDNESS) {
-            if (source_module_type.kind!=OIR_MODULE_TYPE_INTEGER ||
+            if ((has_scalar_guard &&
+                 (!destination_scalar || flags!=OIR_CONVERSION_MAP_FLAG_EXPLICIT)) ||
+                source_module_type.kind!=OIR_MODULE_TYPE_INTEGER ||
                 destination_module_type.kind!=OIR_MODULE_TYPE_INTEGER ||
-                source_module_type.bit_width!=destination_module_type.bit_width ||
+                ((!source_scalar && !destination_scalar) &&
+                 source_module_type.bit_width!=destination_module_type.bit_width) ||
                 ((source_module_type.flags^destination_module_type.flags)&
                     OIR_MODULE_TYPE_FLAG_SIGNED)==0u)
                 goto done;
