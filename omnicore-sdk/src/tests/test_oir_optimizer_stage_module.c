@@ -156,8 +156,7 @@ static int write_absorbing_identity_module_artifact(
         { OIR_OPERAND_TYPE, 1u, 0u },
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
         { OIR_OPERAND_VALUE, 2u, 0u },
-        { OIR_OPERAND_VALUE, 3u, 0u },
-        { OIR_OPERAND_VALUE, 4u, 0u }
+        { OIR_OPERAND_VALUE, 3u, 0u }
     };
     uint8_t payload[512];
     size_t payload_length = 0u;
@@ -177,7 +176,7 @@ static int write_absorbing_identity_module_artifact(
     module_input.instructions = instructions;
     module_input.instruction_count = 5u;
     module_input.operands = operands;
-    module_input.operand_count = 7u;
+    module_input.operand_count = 6u;
     module_input.strings = name;
     module_input.strings_length = sizeof(name);
     module_input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
