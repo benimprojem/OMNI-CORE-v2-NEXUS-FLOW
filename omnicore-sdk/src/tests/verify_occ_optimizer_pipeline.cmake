@@ -53,6 +53,19 @@ if(NOT module_producer STREQUAL "08000000")
         "Optimizer output did not pass through the independent Verifier (producer=${module_producer})")
 endif()
 
+file(READ "${stage_assembly}" optimized_assembly)
+string(FIND "${optimized_assembly}" "0x00000030" folded_result)
+if(folded_result LESS 0)
+    message(FATAL_ERROR
+        "O1 did not fold the unsigned expression 42 + 3 * 2 to 48:\n${optimized_assembly}")
+endif()
+string(FIND "${optimized_assembly}" "imul" multiply_instruction)
+string(FIND "${optimized_assembly}" "add eax, ebx" add_instruction)
+if(NOT multiply_instruction LESS 0 OR NOT add_instruction LESS 0)
+    message(FATAL_ERROR
+        "O1 output still contains arithmetic that should have been folded:\n${optimized_assembly}")
+endif()
+
 string(FIND "${occ_stdout}" "O1 secildigi" skipped_legacy_message)
 if(skipped_legacy_message LESS 0)
     message(FATAL_ERROR "OCC did not report that the legacy bridge was skipped for O1.")
