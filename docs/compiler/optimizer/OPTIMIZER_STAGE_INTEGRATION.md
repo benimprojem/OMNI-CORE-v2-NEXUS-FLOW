@@ -1,0 +1,127 @@
+# OIR Optimizer Stage — Integration Design
+
+**Document ID:** OC2-OIR-OPTIMIZER-STAGE-001  
+**Status:** Integration audit and proposal; no stage IDs or ABI fields have been allocated in code.  
+**Related:** [Pass inventory](OPTIMIZER_PASS_INVENTORY.md), [OIR Verifier](../../oir/OIR_VERIFIER_SPEC.md), [OCC module ABI](../../abi/OCC_MODULE_ABI.md)
+
+## 1. Existing integration facts
+
+The current C implementation provides the required extension points:
+
+- `OccStageModuleV1` is the shared DLL ABI. The descriptor declares module/stage IDs, accepted artifact kinds, output kind and capabilities. The ABI is version 1.0.
+- `OccModuleInvocationV1` already contains a 64-bit `flags` field, but no optimizer-specific bit assignments exist. Do not overload it until the stage-specific encoding is documented and validated.
+- `OccModuleLoader` validates the loaded descriptor and requires the output artifact's producer stage to equal the invoked module's stage ID.
+- `OirArtifactHeader.producer_stage_id` records the producer; it is not an optimization-pass ID.
+- The diagnostics stage enum currently assigns IDs 1–8: Lexer, Parser, Semantic, OIR, Codegen, OCC host, OIR Lowering and OIR Verifier. The next append-only stage ID is 9.
+- Existing stage module IDs follow the `0x000100NN` family: Parser `0x00010001`, Lexer `0x00010002`, Semantic `0x00010003`, OIR Lowering `0x00010004`, Codegen `0x00010005`, OIR Verifier `0x00010006`. The next unused sequential candidate is `0x00010007`.
+- The Verifier currently rejects every OIR_MODULE whose producer is not `OCC_STAGE_OIR_LOWERING`. Its output is stamped `OCC_STAGE_OIR_VERIFY`.
+- Codegen currently requires `OCC_STAGE_OIR_VERIFY` as its input producer.
+- `OccCompilationOptions` already contains `optimization_level`, but the active CLI does not parse `--o1`–`--o4` and the driver does not populate this field.
+- The current driver runs Lowering → Verifier → Codegen. The optimizer DLL is not loaded or invoked.
+
+## 2. Proposed stable identities
+
+Reserve only after the stage integration implementation begins and tests prove no conflicting ID exists:
+
+| Identity | Proposed value | Rule |
+|---|---:|---|
+| Diagnostic/stage ID | 9 | Append `OCC_STAGE_OIR_OPTIMIZER`; never renumber 1–8 |
+| Module ID | `0x00010007` | Continue the existing module family |
+| Module name | `occ-oir-optimizer` | Stable diagnostic/descriptor name |
+| Shared library output | `occ_oir_optimizer_stage` | Platform filename follows current stage DLL conventions |
+
+These are proposals, not values currently present in the source tree.
+
+## 3. Required host pipeline
+
+For every selected pass, the host performs this sequence:
+
+1. Lowering emits OIR_MODULE with producer `OCC_STAGE_OIR_LOWERING`.
+2. Independent Verifier validates it and emits a verified artifact stamped `OCC_STAGE_OIR_VERIFY`.
+3. Optimizer runs exactly one pass on that verified artifact and emits OIR_MODULE stamped `OCC_STAGE_OIR_OPTIMIZER`.
+4. Independent Verifier accepts the registered Optimizer producer, validates the rewritten artifact and emits a verified artifact stamped `OCC_STAGE_OIR_VERIFY`.
+5. The next pass, if any, consumes only that newly verified artifact.
+6. Codegen consumes only the final Verifier-produced artifact.
+
+This host-controlled one-pass-at-a-time design makes the “Verifier after every changed pass” rule enforceable. An optimizer invocation that internally chains several transformations without returning to the host verifier is not permitted in the initial integration.
+
+## 4. Producer acceptance policy
+
+The Verifier's OIR_MODULE producer gate must accept exactly:
+- `OCC_STAGE_OIR_LOWERING` for the initial pre-optimization verification;
+- `OCC_STAGE_OIR_OPTIMIZER` for a transformed artifact.
+
+It must reject:
+- `OCC_STAGE_OIR_VERIFY` as an input producer (Verifier output is a host handoff, not a new transformation);
+- Codegen, host, parser, semantic or arbitrary stage IDs;
+- unknown future IDs until they are explicitly registered.
+
+The Optimizer itself must accept only `OCC_STAGE_OIR_VERIFY` OIR_MODULE input. It must not accept raw Lowering output, invalid/partial artifacts or arbitrary producer IDs. Codegen continues to accept only Verifier output.
+
+The producer-stage policy belongs in a shared stage registry/helper or an explicitly maintained allow-list with positive/negative tests. Avoid scattering numeric literals across modules.
+
+## 5. Optimization profile transport
+
+- CLI accepts at most one of `--o1`, `--o2`, `--o3`, `--o4`; no option means optimizer skipped.
+- The host maps the selected option to `OccCompilationOptions.optimization_level`.
+- The existing `OccStageDescriptorV1` and `OccModuleInvocationV1` layouts remain unchanged.
+- Before implementation, define a stage-specific, versioned encoding for the selected level and pass ID. The existing `flags` field may be considered only if unknown bits are rejected and its bit allocation is documented; otherwise use a bounded, versioned configuration artifact. Do not silently infer the level from the output path or environment.
+- The host chooses the pass sequence from the frozen inventory. The DLL executes one requested pass per invocation; it does not choose a different level or reorder host policy.
+- The first optimizer increment is architecture-independent. No target descriptor is passed to it until the target model has a normalized artifact contract.
+
+## 6. Artifact and sidecar ownership
+
+The optimizer reads the complete verified OIR container and writes a complete new container. It must:
+- preserve OIR_MODULE schema and all required sections;
+- preserve unknown optional sections byte-for-byte;
+- rewrite SOURCE_MAP, CONVERSION_MAP and runtime-check obligations when and only when the selected transformation has a complete section-specific mapping rule;
+- reject a transformation if it cannot maintain provenance or obligations;
+- preserve job identity and validity, and set producer stage to Optimizer;
+- never mutate input bytes or retain host-owned buffers after return.
+
+The independent Verifier remains read-only and revalidates the complete artifact, including Semantic cross-artifact provenance where required. The host must provide the original Semantic AST evidence to the Verifier on every post-pass verification until the provenance contract no longer requires it.
+
+## 7. Driver integration points
+
+The active driver work belongs in `omnicore-sdk/src/driver/main.c`:
+- extend CLI parsing for one optimization-level flag;
+- set `OccCompilationOptions.optimization_level`;
+- add an optimizer DLL path/name beside the existing Lowering and Verifier paths;
+- implement the host-controlled pass loop: Verifier → Optimizer(pass) → Verifier;
+- validate every stage descriptor, artifact kind, producer ID, job ID, validity and OIR schema at each handoff;
+- pass the same originating Semantic AST artifact to each Verifier invocation;
+- skip optimizer loading entirely when no optimization level is selected;
+- persist and send Codegen only the final verified artifact.
+
+CMake work belongs in `omnicore-sdk/CMakeLists.txt`: add a distinct shared target, link only the OIR codec/diagnostic/common ABI dependencies it needs, set the standard output directory and add direct DLL invocation tests. Do not add optimizer code to the Verifier or Codegen DLL.
+
+## 8. Verifier integration and test matrix
+
+Positive tests:
+- Lowering producer remains accepted.
+- Optimizer producer is accepted after the explicit stage registration.
+- A no-change pass can return a valid deterministic artifact.
+- A changing pass is re-verified before the next pass.
+- Codegen accepts the final Verifier-produced artifact.
+
+Negative tests:
+- raw Lowering artifact passed directly to Optimizer;
+- arbitrary/unknown producer passed to Verifier;
+- Verifier-produced artifact incorrectly presented as an optimizer transformation output;
+- wrong job ID, invalid/partial validity, unsupported schema or artifact kind;
+- changed artifact with stale SOURCE_MAP / CONVERSION_MAP / runtime-check obligation;
+- Optimizer output producer ID not matching its descriptor;
+- missing post-pass Verifier invocation / rejected post-pass artifact;
+- duplicate or conflicting optimization-level CLI flags.
+
+The driver test must prove that no optimizer DLL is loaded for the default unoptimized build and that a failed post-pass Verifier prevents Codegen.
+
+## 9. Implementation gate
+
+Do not implement the optimizer DLL or change common ABI until:
+1. the pass inventory is reconciled with current OIR opcode/type/effect contracts;
+2. the one-pass host loop and producer allow-list are approved in code review;
+3. a bounded profile/pass configuration encoding is selected;
+4. the direct Verifier and driver test matrix above is ready.
+
+The current next coding increment should be the shared stage identity/producer registry and Verifier producer-gate tests, followed by the minimal no-op optimizer stage only after those tests pass. The first real optimization pass is a separate increment.
