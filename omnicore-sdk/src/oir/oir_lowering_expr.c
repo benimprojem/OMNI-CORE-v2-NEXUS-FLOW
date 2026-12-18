@@ -366,15 +366,27 @@ static OirStatus apply_semantic_conversion(
                 st->ws->runtime_check_obligation_count >=
                     st->ws->runtime_check_obligation_capacity)
                 return OIR_STATUS_INVALID_SECTION;
-        } else if ((source_scalar || destination_scalar) &&
-                   conversion.kind != OIR_SEMANTIC_CONVERSION_IDENTITY) {
-            /* char/rune conversions are integer-valued explicit casts. Semantic
-               runtime checks are present only when the target range is dynamic. */
-            if (conversion.kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
-                conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT ||
-                !is_integer_storage_type(&source_type) ||
-                !is_integer_storage_type(&destination_type))
+        } else if (source_scalar || destination_scalar) {
+            if (has_runtime_check) {
+                if ((conversion.kind != OIR_SEMANTIC_CONVERSION_NARROWING &&
+                     conversion.kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) ||
+                    conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT ||
+                    !destination_scalar ||
+                    !is_integer_storage_type(&source_type) ||
+                    !is_integer_storage_type(&destination_type))
+                    return OIR_STATUS_INVALID_SECTION;
+            } else if (conversion.kind == OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
+                       conversion.kind == OIR_SEMANTIC_CONVERSION_NARROWING) {
+                if (conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT ||
+                    !is_integer_storage_type(&source_type) ||
+                    !is_integer_storage_type(&destination_type))
+                    return OIR_STATUS_INVALID_SECTION;
+            } else if (conversion.kind != OIR_SEMANTIC_CONVERSION_IDENTITY &&
+                       conversion.kind != OIR_SEMANTIC_CONVERSION_WIDENING &&
+                       conversion.kind != OIR_SEMANTIC_CONVERSION_SIGNEDNESS &&
+                       conversion.kind != OIR_SEMANTIC_CONVERSION_HARD_TYPE) {
                 return OIR_STATUS_INVALID_SECTION;
+            }
         }
     }
 
@@ -410,7 +422,9 @@ static OirStatus apply_semantic_conversion(
                     OIR_MODULE_TYPE_FLAG_SIGNED) != 0u))
                 return OIR_STATUS_INVALID_SECTION;
         } else if (conversion.kind == OIR_SEMANTIC_CONVERSION_NARROWING) {
-            if (has_runtime_check ||
+            if ((has_runtime_check &&
+                 (!destination_scalar ||
+                  conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT)) ||
                 conversion.flags == OIR_SEMANTIC_CONVERSION_FLAG_IMPLICIT ||
                 source_type.kind != destination_type.kind ||
                 destination_type.bit_width >= source_type.bit_width ||
