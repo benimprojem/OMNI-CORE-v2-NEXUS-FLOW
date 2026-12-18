@@ -649,10 +649,25 @@ static int test_lowering_stage_module(
         OirModuleRuntimeCheckObligation obligation;
         OirModuleInstruction check, branch, trap, subject;
         OirModuleOperand operand;
+        OirStatus obligation_status =
+            oir_module_get_runtime_check_obligation(&module, 0u, &obligation);
+        fprintf(stderr,"runtime registry check=%u/%u expected=%u/%u fault=%u/%u expected=%u/%u get=%u\\n",
+            module.check_registry_major, module.check_registry_minor,
+            OIR_RUNTIME_CHECK_REGISTRY_MAJOR, OIR_RUNTIME_CHECK_REGISTRY_MINOR,
+            module.fault_registry_major, module.fault_registry_minor,
+            OIR_RUNTIME_FAULT_REGISTRY_MAJOR, OIR_RUNTIME_FAULT_REGISTRY_MINOR,
+            (unsigned)obligation_status);
+        if (obligation_status == OIR_STATUS_OK)
+            fprintf(stderr,"runtime obligation id=%u kind=%u flags=%u node=%u subject=%u operand=%u value=%u type=%u check=%u branch=%u trap=%u\\n",
+                obligation.obligation_id, obligation.check_kind_id, obligation.flags,
+                obligation.source_node_id, obligation.subject_instruction_id,
+                obligation.subject_operand_ordinal, obligation.checked_value_id,
+                obligation.constraint_type_id, obligation.check_instruction_id,
+                obligation.branch_instruction_id, obligation.trap_instruction_id);
         if (expected_runtime_check_count != 1u ||
             module.check_registry_major != OIR_RUNTIME_CHECK_REGISTRY_MAJOR ||
             module.fault_registry_major != OIR_RUNTIME_FAULT_REGISTRY_MAJOR ||
-            oir_module_get_runtime_check_obligation(&module, 0u, &obligation) != OIR_STATUS_OK ||
+            obligation_status != OIR_STATUS_OK ||
             obligation.obligation_id != 1u ||
             obligation.check_kind_id != OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE ||
             obligation.flags != OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED ||
