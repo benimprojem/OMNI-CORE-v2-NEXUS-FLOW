@@ -1077,3 +1077,249 @@ OirOptimizerPassStatus oir_optimizer_simplify_unsigned_integer_identities(
         out_simplified_instruction_count, 1);
 }
 
+
+
+
+/*
+ * Pass 4: collapse a conditional branch whose two destinations are identical.
+ * The initial implementation is deliberately limited to modules without block
+ * parameters, edge arguments or runtime-check obligations. This avoids changing
+ * edge identity or runtime safety provenance. External artifact sidecars are
+ * independently gated by the stage wrapper.
+ */
+OirOptimizerPassStatus oir_optimizer_cleanup_local_cfg(
+    const uint8_t* module_payload,
+    size_t module_payload_length,
+    uint8_t** out_payload,
+    size_t* out_payload_length,
+    uint32_t* out_collapsed_branch_count
+) {
+    OirModuleView module;
+    OirModuleInput input;
+    OirModuleType* types = NULL;
+    OirModuleFunction* functions = NULL;
+    OirModuleBlock* blocks = NULL;
+    OirModuleValue* values = NULL;
+    OirModuleInstruction* instructions = NULL;
+    OirModuleOperand* operands = NULL;
+    OirModuleOperand* new_operands = NULL;
+    OirModuleFunctionSignature* signatures = NULL;
+    uint32_t* parameter_types = NULL;
+    OirModuleRuntimeCheckObligation* obligations = NULL;
+    OirModuleBlockParameter* block_parameters = NULL;
+    OirModuleEdgeArgument* edge_arguments = NULL;
+    OirModuleAddressSpace* address_spaces = NULL;
+    OirModulePointerDescriptor* pointer_descriptors = NULL;
+    OirModuleMemoryAccess* memory_accesses = NULL;
+    OirModuleFunctionEffect* function_effects = NULL;
+    uint8_t* output = NULL;
+    size_t output_length = 0u;
+    uint32_t i, j, operand_count = 0u, collapsed = 0u;
+    OirOptimizerPassStatus status = OIR_OPTIMIZER_PASS_INVALID_MODULE;
+
+    if (out_payload) *out_payload = NULL;
+    if (out_payload_length) *out_payload_length = module_payload_length;
+    if (out_collapsed_branch_count) *out_collapsed_branch_count = 0u;
+    if (!module_payload || !out_payload || !out_payload_length ||
+        !out_collapsed_branch_count)
+        return OIR_OPTIMIZER_PASS_INVALID_ARGUMENT;
+    if (oir_module_open(module_payload, module_payload_length, &module) !=
+        OIR_STATUS_OK)
+        return OIR_OPTIMIZER_PASS_INVALID_MODULE;
+
+    /* Edge arguments, block parameters and runtime obligations need a richer
+       edge/provenance rewrite. Keep this first CFG increment fail-closed. */
+    if (module.block_parameter_count != 0u ||
+        module.edge_argument_count != 0u ||
+        module.runtime_check_obligation_count != 0u)
+        return OIR_OPTIMIZER_PASS_NO_CHANGE;
+
+#define CFG_ALLOC(name, count, type) do { \
+    if ((count) != 0u) { \
+        name = (type*)calloc((count), sizeof(type)); \
+        if (!(name)) { status = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY; goto cleanup; } \
+    } \
+} while (0)
+    CFG_ALLOC(types, module.type_count, OirModuleType);
+    CFG_ALLOC(functions, module.function_count, OirModuleFunction);
+    CFG_ALLOC(blocks, module.block_count, OirModuleBlock);
+    CFG_ALLOC(values, module.value_count, OirModuleValue);
+    CFG_ALLOC(instructions, module.instruction_count, OirModuleInstruction);
+    CFG_ALLOC(operands, module.operand_count, OirModuleOperand);
+    CFG_ALLOC(new_operands, module.operand_count, OirModuleOperand);
+    CFG_ALLOC(signatures, module.function_signature_count, OirModuleFunctionSignature);
+    CFG_ALLOC(parameter_types, module.parameter_type_count, uint32_t);
+    CFG_ALLOC(obligations, module.runtime_check_obligation_count, OirModuleRuntimeCheckObligation);
+    CFG_ALLOC(block_parameters, module.block_parameter_count, OirModuleBlockParameter);
+    CFG_ALLOC(edge_arguments, module.edge_argument_count, OirModuleEdgeArgument);
+    CFG_ALLOC(address_spaces, module.address_space_count, OirModuleAddressSpace);
+    CFG_ALLOC(pointer_descriptors, module.pointer_descriptor_count, OirModulePointerDescriptor);
+    CFG_ALLOC(memory_accesses, module.memory_access_count, OirModuleMemoryAccess);
+    CFG_ALLOC(function_effects, module.function_effect_count, OirModuleFunctionEffect);
+#undef CFG_ALLOC
+
+#define CFG_READ(count, getter, array) do { \
+    for (i = 0u; i < (count); ++i) \
+        if ((getter)(&module, i, &(array)[i]) != OIR_STATUS_OK) goto cleanup; \
+} while (0)
+    CFG_READ(module.type_count, oir_module_get_type, types);
+    CFG_READ(module.function_count, oir_module_get_function, functions);
+    CFG_READ(module.block_count, oir_module_get_block, blocks);
+    CFG_READ(module.value_count, oir_module_get_value, values);
+    CFG_READ(module.instruction_count, oir_module_get_instruction, instructions);
+    CFG_READ(module.operand_count, oir_module_get_operand, operands);
+    CFG_READ(module.function_signature_count, oir_module_get_function_signature, signatures);
+    for (i = 0u; i < module.parameter_type_count; ++i)
+        if (oir_module_get_parameter_type_id(&module, i, &parameter_types[i]) != OIR_STATUS_OK)
+            goto cleanup;
+    CFG_READ(module.runtime_check_obligation_count, oir_module_get_runtime_check_obligation, obligations);
+    CFG_READ(module.block_parameter_count, oir_module_get_block_parameter, block_parameters);
+    CFG_READ(module.edge_argument_count, oir_module_get_edge_argument, edge_arguments);
+    CFG_READ(module.address_space_count, oir_module_get_address_space, address_spaces);
+    CFG_READ(module.pointer_descriptor_count, oir_module_get_pointer_descriptor, pointer_descriptors);
+    CFG_READ(module.memory_access_count, oir_module_get_memory_access, memory_accesses);
+    CFG_READ(module.function_effect_count, oir_module_get_function_effect, function_effects);
+#undef CFG_READ
+
+    /* The verifier requires canonical contiguous block instruction ranges. */
+    {
+        uint32_t expected_first = 0u;
+        for (i = 0u; i < module.block_count; ++i) {
+            if (blocks[i].first_instruction != expected_first ||
+                blocks[i].instruction_count > module.instruction_count - expected_first)
+                goto cleanup;
+            for (j = expected_first; j < expected_first + blocks[i].instruction_count; ++j)
+                if (instructions[j].block_id != blocks[i].id) goto cleanup;
+            expected_first += blocks[i].instruction_count;
+        }
+        if (expected_first != module.instruction_count) goto cleanup;
+    }
+
+    for (i = 0u; i < module.instruction_count; ++i) {
+        OirModuleInstruction* instruction = &instructions[i];
+        if (instruction->first_operand > module.operand_count ||
+            instruction->operand_count > module.operand_count - instruction->first_operand)
+            goto cleanup;
+        if (instruction->opcode_id == OIR_OP_COND_BRANCH &&
+            instruction->operand_count == 3u) {
+            OirModuleOperand condition = operands[instruction->first_operand];
+            OirModuleOperand true_target = operands[instruction->first_operand + 1u];
+            OirModuleOperand false_target = operands[instruction->first_operand + 2u];
+            uint32_t block_index;
+            int block_found = 0;
+            if (condition.kind == OIR_OPERAND_VALUE &&
+                condition.reference_id != 0u &&
+                condition.reference_id <= module.value_count &&
+                true_target.kind == OIR_OPERAND_BLOCK &&
+                false_target.kind == OIR_OPERAND_BLOCK &&
+                true_target.reference_id != 0u &&
+                true_target.reference_id == false_target.reference_id) {
+                for (block_index = 0u; block_index < module.block_count; ++block_index) {
+                    if (blocks[block_index].id == instruction->block_id) {
+                        uint32_t target_index;
+                        for (target_index = 0u; target_index < module.block_count; ++target_index) {
+                            if (blocks[target_index].id == true_target.reference_id &&
+                                blocks[target_index].function_id == blocks[block_index].function_id) {
+                                block_found = 1;
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+            if (block_found) {
+                instruction->opcode_id = OIR_OP_BRANCH;
+                instruction->operand_count = 1u;
+                /* Mark the original condition operand as no longer used. The
+                   operand table is rebuilt below, so the target is copied only. */
+                collapsed++;
+            }
+        }
+    }
+
+    if (collapsed == 0u) {
+        status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+        goto cleanup;
+    }
+
+    /* Rebuild operand ownership in instruction order; IDs remain stable. */
+    for (i = 0u; i < module.instruction_count; ++i) {
+        OirModuleInstruction* instruction = &instructions[i];
+        uint32_t old_first = instruction->first_operand;
+        uint32_t old_count = instruction->opcode_id == OIR_OP_BRANCH &&
+            instruction->operand_count == 1u &&
+            /* Original conditional branch is identified by its three source
+               operands, with the same-target pattern still visible here. */
+            old_first + 2u < module.operand_count &&
+            operands[old_first + 1u].kind == OIR_OPERAND_BLOCK &&
+            operands[old_first + 2u].kind == OIR_OPERAND_BLOCK &&
+            operands[old_first + 1u].reference_id == operands[old_first + 2u].reference_id
+                ? 3u : instruction->operand_count;
+        uint32_t k;
+        instruction->first_operand = operand_count;
+        if (old_count == 3u && instruction->opcode_id == OIR_OP_BRANCH) {
+            new_operands[operand_count++] = operands[old_first + 1u];
+        } else {
+            for (k = 0u; k < old_count; ++k)
+                new_operands[operand_count++] = operands[old_first + k];
+        }
+    }
+
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = module.type_count;
+    input.functions = functions; input.function_count = module.function_count;
+    input.blocks = blocks; input.block_count = module.block_count;
+    input.values = values; input.value_count = module.value_count;
+    input.instructions = instructions; input.instruction_count = module.instruction_count;
+    input.operands = new_operands; input.operand_count = operand_count;
+    input.strings = module.strings; input.strings_length = module.strings_length;
+    input.schema_minor = module.schema_minor;
+    input.function_signatures = signatures;
+    input.function_signature_count = module.function_signature_count;
+    input.parameter_type_ids = parameter_types;
+    input.parameter_type_count = module.parameter_type_count;
+    input.runtime_check_obligations = obligations;
+    input.runtime_check_obligation_count = module.runtime_check_obligation_count;
+    input.runtime_check_payload = module.runtime_check_payload;
+    input.runtime_check_payload_length = module.runtime_check_payload_length;
+    input.check_registry_major = module.check_registry_major;
+    input.check_registry_minor = module.check_registry_minor;
+    input.fault_registry_major = module.fault_registry_major;
+    input.fault_registry_minor = module.fault_registry_minor;
+    input.block_parameters = block_parameters;
+    input.block_parameter_count = module.block_parameter_count;
+    input.edge_arguments = edge_arguments;
+    input.edge_argument_count = module.edge_argument_count;
+    input.address_spaces = address_spaces;
+    input.address_space_count = module.address_space_count;
+    input.pointer_descriptors = pointer_descriptors;
+    input.pointer_descriptor_count = module.pointer_descriptor_count;
+    input.memory_accesses = memory_accesses;
+    input.memory_access_count = module.memory_access_count;
+    input.function_effects = function_effects;
+    input.function_effect_count = module.function_effect_count;
+
+    output = (uint8_t*)malloc(module_payload_length);
+    if (!output) {
+        status = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY;
+        goto cleanup;
+    }
+    if (oir_module_write(output, module_payload_length, &input, &output_length) !=
+        OIR_STATUS_OK)
+        goto cleanup;
+    *out_payload = output;
+    *out_payload_length = output_length;
+    *out_collapsed_branch_count = collapsed;
+    output = NULL;
+    status = OIR_OPTIMIZER_PASS_CHANGED;
+
+cleanup:
+    free(output);
+    free(types); free(functions); free(blocks); free(values);
+    free(instructions); free(operands); free(new_operands);
+    free(signatures); free(parameter_types); free(obligations);
+    free(block_parameters); free(edge_arguments); free(address_spaces);
+    free(pointer_descriptors); free(memory_accesses); free(function_effects);
+    return status;
+}
