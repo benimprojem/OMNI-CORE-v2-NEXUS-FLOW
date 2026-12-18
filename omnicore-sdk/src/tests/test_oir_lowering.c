@@ -42,6 +42,195 @@ static uint32_t test_resolve_node_id(void* user_context, const ASTNode* node) {
     return oir_ast_frontend_index_lookup(resolver->entries, resolver->capacity, node);
 }
 
+
+static int test_rejects_conversion_provenance_variant(
+    const OccLoadedStageModule* verifier_loaded,
+    const uint8_t* module_artifact_bytes, size_t module_artifact_length,
+    const uint8_t* semantic_bytes, size_t semantic_length,
+    int mutation
+) {
+    OirArtifactView envelope;
+    OirSectionView section;
+    OirModuleView module;
+    OirConversionMapView map_view;
+    OirSectionInput sections[8];
+    OirConversionMapRecord* records = NULL;
+    uint8_t* map_bytes = NULL;
+    uint8_t* bad_artifact = NULL;
+    uint8_t* rejected_output = NULL;
+    size_t map_capacity = 0u, map_length = 0u;
+    size_t artifact_capacity = OIR_HEADER_SIZE, artifact_length = 0u;
+    size_t rejected_output_length = 0u;
+    uint32_t i, selected = UINT32_MAX;
+    int replaced = 0, saw_provenance_error = 0, ok = 0;
+    OccModuleArtifactInputV1 verify_inputs[2];
+    OccDiagnosticCollector diagnostics;
+    uint32_t verify_status;
+
+    memset(&diagnostics, 0, sizeof(diagnostics));
+    if (!verifier_loaded || !module_artifact_bytes || !semantic_bytes ||
+        oir_artifact_open(module_artifact_bytes, module_artifact_length,
+            &envelope) != OIR_STATUS_OK || envelope.section_count > 8u)
+        return 0;
+
+    memset(sections, 0, sizeof(sections));
+    memset(&map_view, 0, sizeof(map_view));
+    memset(&module, 0, sizeof(module));
+    {
+        int found_payload = 0, found_map = 0;
+        for (i = 0u; i < envelope.section_count; ++i) {
+            if (oir_artifact_get_section(&envelope, i, &section) != OIR_STATUS_OK)
+                goto cleanup;
+            sections[i].type = section.type;
+            sections[i].version = section.version;
+            sections[i].flags = section.flags;
+            sections[i].data = section.data;
+            sections[i].length = section.length;
+            if (section.type == OIR_SECTION_PAYLOAD) {
+                if (found_payload ||
+                    oir_module_open(section.data, (size_t)section.length,
+                        &module) != OIR_STATUS_OK)
+                    goto cleanup;
+                found_payload = 1;
+            } else if (section.type == OIR_SECTION_CONVERSION_MAP) {
+                if (found_map ||
+                    oir_conversion_map_open(section.data,
+                        (size_t)section.length, &map_view) != OIR_STATUS_OK)
+                    goto cleanup;
+                found_map = 1;
+            }
+            if (section.length > SIZE_MAX - artifact_capacity -
+                    OIR_SECTION_HEADER_SIZE)
+                goto cleanup;
+            artifact_capacity += OIR_SECTION_HEADER_SIZE +
+                (size_t)section.length;
+        }
+        if (!found_payload || !found_map || map_view.record_count == 0u)
+            goto cleanup;
+    }
+
+    if ((size_t)map_view.record_count >
+            SIZE_MAX / sizeof(*records))
+        goto cleanup;
+    records = (OirConversionMapRecord*)calloc(map_view.record_count,
+        sizeof(*records));
+    map_capacity = OIR_CONVERSION_MAP_HEADER_SIZE +
+        (size_t)map_view.record_count * OIR_CONVERSION_MAP_RECORD_SIZE;
+    map_bytes = (uint8_t*)malloc(map_capacity);
+    if (!records || !map_bytes) goto cleanup;
+
+    for (i = 0u; i < map_view.record_count; ++i) {
+        if (oir_conversion_map_get(&map_view, i, &records[i]) != OIR_STATUS_OK)
+            goto cleanup;
+        if (selected == UINT32_MAX &&
+            records[i].conversion_kind != 1u &&
+            records[i].cast_instruction_id != 0u)
+            selected = i;
+    }
+    if (selected == UINT32_MAX) goto cleanup;
+
+    switch (mutation) {
+        case 1: /* Dangling Semantic type reference. */
+            records[selected].source_semantic_type_id = UINT32_MAX;
+            break;
+        case 2: /* OIR destination type disagrees with the conversion. */
+            records[selected].destination_module_type_id =
+                records[selected].source_module_type_id;
+            break;
+        case 3: { /* A different, existing SSA value is claimed as CAST result. */
+            uint32_t candidate;
+            for (candidate = 1u; candidate <= module.value_count; ++candidate) {
+                if (candidate != records[selected].source_value_id &&
+                    candidate != records[selected].result_value_id)
+                    break;
+            }
+            if (candidate > module.value_count) goto cleanup;
+            records[selected].result_value_id = candidate;
+            break;
+        }
+        case 4: { /* The sidecar points at a non-CAST instruction. */
+            uint32_t candidate;
+            int found_non_cast = 0;
+            for (candidate = 1u; candidate <= module.instruction_count;
+                    ++candidate) {
+                OirModuleInstruction instruction;
+                if (oir_module_get_instruction(&module, candidate - 1u,
+                        &instruction) != OIR_STATUS_OK)
+                    goto cleanup;
+                if (candidate != records[selected].cast_instruction_id &&
+                    instruction.opcode_id != OIR_OP_CAST) {
+                    records[selected].cast_instruction_id = candidate;
+                    found_non_cast = 1;
+                    break;
+                }
+            }
+            if (!found_non_cast) goto cleanup;
+            break;
+        }
+        case 5: /* Conversion kind differs from the originating Semantic record. */
+            records[selected].conversion_kind =
+                records[selected].conversion_kind == 2u ? 5u : 2u;
+            break;
+        case 6: /* Explicit/implicit classification differs from Semantic. */
+            records[selected].flags =
+                records[selected].flags == OIR_CONVERSION_MAP_FLAG_IMPLICIT ?
+                OIR_CONVERSION_MAP_FLAG_EXPLICIT :
+                OIR_CONVERSION_MAP_FLAG_IMPLICIT;
+            break;
+        default:
+            goto cleanup;
+    }
+
+    if (oir_conversion_map_write(map_bytes, map_capacity, records,
+            map_view.record_count, map_view.semantic_conversion_count,
+            &map_length) != OIR_STATUS_OK)
+        goto cleanup;
+
+    for (i = 0u; i < envelope.section_count; ++i) {
+        if (sections[i].type == OIR_SECTION_CONVERSION_MAP) {
+            sections[i].data = map_bytes;
+            sections[i].length = map_length;
+            replaced = 1;
+            break;
+        }
+    }
+    if (!replaced) goto cleanup;
+    bad_artifact = (uint8_t*)malloc(artifact_capacity);
+    if (!bad_artifact) goto cleanup;
+    if (oir_artifact_write(bad_artifact, artifact_capacity,
+            &envelope.header, sections, envelope.section_count,
+            &artifact_length) != OIR_STATUS_OK)
+        goto cleanup;
+
+    occ_diagnostics_init(&diagnostics);
+    memset(verify_inputs, 0, sizeof(verify_inputs));
+    verify_inputs[0].bytes = bad_artifact;
+    verify_inputs[0].length = (uint64_t)artifact_length;
+    verify_inputs[1].bytes = semantic_bytes;
+    verify_inputs[1].length = (uint64_t)semantic_length;
+    verify_status = occ_module_loader_invoke(verifier_loaded,
+        verify_inputs, 2u, envelope.header.job_id, &diagnostics,
+        64u, 16u * 1024u * 1024u, &rejected_output,
+        &rejected_output_length);
+    for (i = 0u; i < occ_diagnostics_count(&diagnostics); ++i) {
+        OccDiagnosticView diagnostic;
+        if (occ_diagnostics_get(&diagnostics, i, &diagnostic) &&
+            diagnostic.record->code == 8628u)
+            saw_provenance_error = 1;
+    }
+    ok = verify_status == OCC_MODULE_LOADER_INVOKE_FAILED &&
+        rejected_output == NULL && rejected_output_length == 0u &&
+        saw_provenance_error;
+
+cleanup:
+    free(rejected_output);
+    free(bad_artifact);
+    free(map_bytes);
+    free(records);
+    if (diagnostics.records) occ_diagnostics_destroy(&diagnostics);
+    return ok;
+}
+
 static int test_lowering_stage_module(
     const OccLoadedStageModule* loaded,
     const OccLoadedStageModule* verifier_loaded,
@@ -304,6 +493,15 @@ negative_cleanup:
         free(bad_conversion_bytes);
         free(bad_records);
         if(!negative_ok) goto cleanup;
+    }
+    if (expected_conversion_count != 0u) {
+        int mutation;
+        for (mutation = 1; mutation <= 6; ++mutation) {
+            if (!test_rejects_conversion_provenance_variant(verifier_loaded,
+                    output, output_length, semantic_bytes, semantic_length,
+                    mutation))
+                goto cleanup;
+        }
     }
     ok = 1;
 
