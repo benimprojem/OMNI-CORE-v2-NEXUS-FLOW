@@ -1,4 +1,5 @@
 #include "occ_module_loader.h"
+#include "occ_stage_registry.h"
 #include "oir_module.h"
 #include "oir_runtime_check_registry.h"
 #include "oir_source_map.h"
@@ -1766,6 +1767,71 @@ int main(int argc, char** argv) {
         assert(strstr(warning_view.hint, "remove its declaration") != NULL);
         free(input); input = NULL; input_length = 0u;
         free(output); output = NULL; output_length = 0u;
+    }
+
+    /* Only registered OIR producers may cross the independent Verifier
+       boundary. Optimizer output is registered; verifier output and arbitrary
+       stages are not producer inputs. */
+    {
+        OccModuleArtifactInputV1 stage_input;
+        OirArtifactView verified_view;
+        size_t diagnostics_before;
+        assert(occ_stage_is_registered_oir_module_producer(
+            OCC_STAGE_OIR_LOWERING));
+        assert(occ_stage_is_registered_oir_module_producer(
+            OCC_STAGE_OIR_OPTIMIZER));
+        assert(!occ_stage_is_registered_oir_module_producer(
+            OCC_STAGE_OIR_VERIFY));
+        assert(!occ_stage_is_registered_oir_module_producer(
+            OCC_STAGE_CODEGEN));
+        assert(occ_stage_is_verified_oir_producer(OCC_STAGE_OIR_VERIFY));
+        assert(!occ_stage_is_verified_oir_producer(OCC_STAGE_OIR_OPTIMIZER));
+
+        assert(build_module_artifact(&input, &input_length, 0));
+        /* producer_stage_id is the little-endian u32 at byte offset 16. */
+        test_put_u32(input + 16u, (uint32_t)OCC_STAGE_OIR_OPTIMIZER);
+        memset(&stage_input, 0, sizeof(stage_input));
+        stage_input.bytes = input;
+        stage_input.length = input_length;
+        diagnostics_before = occ_diagnostics_count(&diagnostics);
+        assert(occ_module_loader_invoke(&loaded, &stage_input, 1u, 501u,
+            &diagnostics, 256u, 1024u * 1024u,
+            &output, &output_length) == OCC_MODULE_LOADER_OK);
+        assert(output != NULL && output_length != 0u);
+        assert(occ_diagnostics_count(&diagnostics) == diagnostics_before);
+        assert(oir_artifact_open(output, output_length, &verified_view) ==
+            OIR_STATUS_OK);
+        assert(verified_view.header.producer_stage_id == OCC_STAGE_OIR_VERIFY);
+        free(input); input = NULL; input_length = 0u;
+        free(output); output = NULL; output_length = 0u;
+
+        assert(build_module_artifact(&input, &input_length, 0));
+        test_put_u32(input + 16u, (uint32_t)OCC_STAGE_OIR_VERIFY);
+        memset(&stage_input, 0, sizeof(stage_input));
+        stage_input.bytes = input;
+        stage_input.length = input_length;
+        diagnostics_before = occ_diagnostics_count(&diagnostics);
+        assert(occ_module_loader_invoke(&loaded, &stage_input, 1u, 501u,
+            &diagnostics, 256u, 1024u * 1024u,
+            &output, &output_length) == OCC_MODULE_LOADER_INVOKE_FAILED);
+        assert(output == NULL && output_length == 0u);
+        assert(occ_diagnostics_count(&diagnostics) == diagnostics_before + 1u);
+        assert_last_diagnostic_code(&diagnostics, 8601u, NULL);
+        free(input); input = NULL; input_length = 0u;
+
+        assert(build_module_artifact(&input, &input_length, 0));
+        test_put_u32(input + 16u, UINT32_C(0x7ffffffe));
+        memset(&stage_input, 0, sizeof(stage_input));
+        stage_input.bytes = input;
+        stage_input.length = input_length;
+        diagnostics_before = occ_diagnostics_count(&diagnostics);
+        assert(occ_module_loader_invoke(&loaded, &stage_input, 1u, 501u,
+            &diagnostics, 256u, 1024u * 1024u,
+            &output, &output_length) == OCC_MODULE_LOADER_INVOKE_FAILED);
+        assert(output == NULL && output_length == 0u);
+        assert(occ_diagnostics_count(&diagnostics) == diagnostics_before + 1u);
+        assert_last_diagnostic_code(&diagnostics, 8601u, NULL);
+        free(input); input = NULL; input_length = 0u;
     }
 
     free(input_snapshot);
