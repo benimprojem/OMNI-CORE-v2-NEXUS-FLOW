@@ -204,6 +204,7 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
             OirOptimizerConstant* right_constant;
             OirOptimizerConstant* result_constant;
             uint64_t folded_value;
+            int left_known, right_known;
             int can_fold = 0;
 
             if (left_operand.kind != OIR_OPERAND_VALUE ||
@@ -228,17 +229,21 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
 
             left_constant = &constants[left_operand.reference_id];
             right_constant = &constants[right_operand.reference_id];
-            if (!left_constant->known || !right_constant->known ||
-                left_constant->type_id != result_value.type_id ||
-                right_constant->type_id != result_value.type_id ||
-                left_constant->block_id != instruction->block_id ||
-                right_constant->block_id != instruction->block_id ||
-                left_constant->instruction_id >= instruction->id ||
-                right_constant->instruction_id >= instruction->id) {
+            left_known = left_constant->known != 0u;
+            right_known = right_constant->known != 0u;
+            if ((left_known &&
+                    (left_constant->type_id != result_value.type_id ||
+                     left_constant->block_id != instruction->block_id ||
+                     left_constant->instruction_id >= instruction->id)) ||
+                (right_known &&
+                    (right_constant->type_id != result_value.type_id ||
+                     right_constant->block_id != instruction->block_id ||
+                     right_constant->instruction_id >= instruction->id))) {
                 continue;
             }
 
-            switch (instruction->opcode_id) {
+            if (left_known && right_known) {
+                switch (instruction->opcode_id) {
                 case OIR_OP_ADD:
                     if (left_constant->value <= maximum - right_constant->value) {
                         folded_value = left_constant->value + right_constant->value;
@@ -284,6 +289,42 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
                     break;
                 default:
                     break;
+                }
+            } else {
+                /* Safe absorbing identities do not require the other SSA value
+                 * to be constant; its defining instruction remains untouched.
+                 */
+                switch (instruction->opcode_id) {
+                    case OIR_OP_MUL:
+                        if ((left_known && left_constant->value == 0u) ||
+                            (right_known && right_constant->value == 0u)) {
+                            folded_value = 0u;
+                            can_fold = 1;
+                        }
+                        break;
+                    case OIR_OP_BIT_AND:
+                        if ((left_known && left_constant->value == 0u) ||
+                            (right_known && right_constant->value == 0u)) {
+                            folded_value = 0u;
+                            can_fold = 1;
+                        }
+                        break;
+                    case OIR_OP_BIT_OR:
+                        if ((left_known && left_constant->value == maximum) ||
+                            (right_known && right_constant->value == maximum)) {
+                            folded_value = maximum;
+                            can_fold = 1;
+                        }
+                        break;
+                    case OIR_OP_REM:
+                        if (right_known && right_constant->value == 1u) {
+                            folded_value = 0u;
+                            can_fold = 1;
+                        }
+                        break;
+                    default:
+                        break;
+                }
             }
             if (!can_fold) continue;
 
