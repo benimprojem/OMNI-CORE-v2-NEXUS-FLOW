@@ -1,6 +1,6 @@
 # OIR Runtime Checks — Execution and Validation Contract
 
-**Status:** Normative contract for runtime-check records and the generic OIR execution pattern. The SEMANTIC_AST 1.6 codec, OIR_MODULE 1.7 obligation envelope, opcode registry 1.3 and C check/fault registries are implemented. End-to-end lowering and independent cross-artifact verification are implemented for `SCALAR_TARGET_RANGE`; string byte-index lowering and host fault dispatch remain unsupported. Latest code/test CI run 50359928588 passed Ubuntu, Windows, ASan/UBSan and Valgrind (4/5); macOS remains queued.
+**Status:** Normative contract for runtime-check records and the generic OIR execution pattern. The SEMANTIC_AST 1.6 codec, OIR_MODULE 1.7 obligation envelope, opcode registry 1.3 and C check/fault registries are implemented. End-to-end lowering and independent cross-artifact verification are implemented for `SCALAR_TARGET_RANGE`; string byte-index lowering and host fault dispatch remain unsupported. Latest code/test CI run 50363474446 passed Ubuntu, Windows, ASan/UBSan and Valgrind (4/5); macOS remains queued.
 
 **Scope:** C implementation of OCC and the Nexus Flow runtime-check semantics. This document is the central explanation of how checks are requested, represented, executed, validated and rejected.
 
@@ -60,7 +60,7 @@ The lowerer emits checked integer-to-`char`/`rune` and `rune`-to-`char` scalar c
 
 - `char` accepts integer values from 0 through 255.
 - `rune` accepts Unicode scalar values U+0000..U+D7FF and U+E000..U+10FFFF. Surrogates U+D800..U+DFFF are invalid.
-- A compile-time constant inside the target range is accepted without a runtime obligation.
+- A compile-time constant inside the target range is accepted without a runtime obligation, including nested constant `char`/`rune` CAST chains and supported integer arithmetic expressions.
 - A compile-time constant outside the target range is rejected during Semantic analysis.
 - A non-constant integer-to-`char`, integer-to-`rune`, or `rune`-to-`char` conversion is accepted only with a runtime range-check obligation.
 - `char`-to-`rune`, `char`-to-`char` and `rune`-to-`rune` do not need this guard.
@@ -239,13 +239,13 @@ Do not allocate a new opcode when the generic CHECK/TRAP shape is sufficient. Do
 
 ## 9. Current implementation status
 
-- Semantic runtime-check records and SEMANTIC_AST 1.6 codec: implemented and previously CI-verified.
-- C check-kind/fault registries 1.0: source and tests committed. The first sanitizer/Valgrind run exposed a test that incorrectly expected the generic CHECK opcode layer to reject a descriptor-specific operand ordering; the test now assigns that rejection to the check-kind registry where it belongs. The corrected revision awaits CI.
-- OIR opcode registry 1.3 with CHECK=100 and TRAP=101: source and tests committed; full project CI verification pending.
-- OIR_MODULE schema 1.4 header, obligation records, payload area, accessor and basic structural validation: implemented in source. A header-capacity accounting defect was fixed and an exact-capacity/one-byte-short regression was added; full CI verification is pending.
+- Semantic runtime-check records and SEMANTIC_AST 1.6 codec: implemented and CI-verified. Semantic constant evaluation follows nested `char`/`rune` cast chains so compile-time-safe conversions do not create unnecessary runtime obligations.
+- C check-kind/fault registries 1.0: source and tests committed; latest scalar-guard CI run 50363474446 passed Ubuntu, Windows, ASan/UBSan and Valgrind (4/5), with macOS queued.
+- OIR opcode registry 1.3 with CHECK=100 and TRAP=101: source and tests committed; latest scalar-guard CI run passed four of five platform/sanitizer jobs.
+- OIR_MODULE schema 1.4+ header, obligation records, payload area, accessor and structural validation: implemented and covered by the latest four successful CI jobs; macOS remains queued.
 - Runtime-check execution model and initial check/fault contracts: approved and documented.
 - Lowering of checked scalar conversions: implemented for `SCALAR_TARGET_RANGE`; `str[index]` remains fail-closed.
-- Independent Verifier runtime-check proof pass: implemented for the initial scalar target-range guard. It verifies CHECK shape and checked SSA value, the exact CAST target, branch polarity, success-path dominance, failure-only TRAP placement and fault payload identity. Cross-artifact binding now proves the one-to-one relationship between the Semantic runtime-check record, its CONVERSION_MAP entry and the OIR obligation. A real Parser → Semantic → Lowering → Verifier positive fixture and a wrong-source-node negative fixture are present; full platform CI for the newest test revision remains pending.
+- Independent Verifier runtime-check proof pass: implemented for the initial scalar target-range guard. It verifies CHECK shape and checked SSA value, exact CAST target, branch polarity, success-path dominance, failure-only TRAP placement and fault payload identity. Cross-artifact binding proves the one-to-one relationship between the Semantic runtime-check record, CONVERSION_MAP entry and OIR obligation. Positive fixtures cover dynamic checked conversion, nested constant `char`/`rune` casts and constant ADD/SUB/MUL/DIV expressions. Negative fixtures cover wrong source node, operand ordinal, checked SSA, constraint type, CAST/CHECK/branch/TRAP IDs, missing/extra/duplicate obligations and both binary/decimal float-family flag mismatches.
 - Host runtime fault-event ABI and target dispatch: not implemented.
 - Codegen support for these checks: not started and remains gated behind Verifier completion.
 

@@ -807,7 +807,7 @@ OIR SOURCE_MAP / CONVERSION_MAP doğrulama durumu ve o tarihteki açık işler `
 
 **Doğrulama — CI run 50334648794, commit 1cc04d12:** Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Böylece bu dokümantasyon güncellemesinin platform matrisi de doğrulandı.
 
-Kod tarafındaki sonraki iş değişmedi: yalnızca `SCALAR_TARGET_RANGE` için lowerer CHECK → COND_BRANCH → TRAP / başarılı yol CAST ve OIR obligation üretimini destekleyecek; ardından Verifier Semantic runtime-check kaydını tam olarak bir CONVERSION_MAP kaydı ve bir obligation ile eşleştirecek. `STRING_BYTE_INDEX_BOUNDS` bu aşamada fail-closed kalacak. Optimizer kapısı kapalıdır.
+Bu satır 1cc04d12 dönemindeki planın tarihsel kaydıdır. Sonraki scalar guard entegrasyonu ve güncel Verifier durumu aşağıdaki bölümde tutulur.
 
 
 ## 18 Aralık 2026 — Scalar runtime guard lowering entegrasyonu
@@ -823,8 +823,9 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - Gerçek fixture i32 → char checked conversion yolunu, OIR obligation'ı ve bağımsız Verifier kabulünü kapsar.
 - Runtime obligation negatif matrisi; source-map içinde bulunan yanlış AST node'u, operand ordinal, checked SSA, constraint type, subject CAST, CHECK/branch/TRAP instruction kimlikleri, eksik/fazla obligation ve yinelenen canonical key durumlarını kapsar.
 - Binary/decimal float-family flag mismatch için iki yönlü, yapısal olarak geçerli OIR type-record mutasyonları eklendi; Verifier'ın Semantic→OIR type identity karşılaştırmasıyla reddedilmeleri bekleniyor.
+- Semantic constant evaluator, AST_IDENTIFIER hedef türünü kullanarak nested `char`/`rune` CAST zincirlerini değerlendirir; OIR Verifier da `CONST_INT` → `CAST` → `ADD/SUB/MUL/DIV` zincirlerini overflow/division kontrolleriyle takip ederek sabit güvenli dönüşümleri kanıtlar. Pozitif fixture bu yolların runtime obligation üretmediğini doğrular.
 - STRING_BYTE_INDEX_BOUNDS lowerer'da hâlâ fail-closed; string byte-length temsili ve runtime bounds guard bu kapsamda açılmadı.
 
-**CI durumu:** CI run 50359928588 üzerinde Ubuntu build/test, Windows build/test, ASan/UBSan ve Valgrind başarılı; Ubuntu CTest 80/80 geçti. MacOS işi hâlâ sırada. Debug çıktısı temizlenmiş ve fixture boyut hesapları checked arithmetic kullanan son test revizyonu bu dört kontrolü geçti.
+**CI durumu:** CI run 50363474446 üzerinde Ubuntu build/test, Windows build/test, ASan/UBSan ve Valgrind başarılı; Ubuntu CTest 80/80 geçti. MacOS işi hâlâ sırada. Son fixture tüm desteklenen sabit arithmetic op'larını ve nested scalar CAST zincirlerini de kapsıyor.
 
 **Açık Verifier işi:** STRING_BYTE_INDEX_BOUNDS için uzunluk taşıyan OIR string temsili ve gerçek bounds-check lowering henüz yok. Bu destek ve tüm-platform CI kapanışı tamamlanmadan Verifier aşaması tamamlanmış, Optimizer kapısı açılmış sayılmayacak.
