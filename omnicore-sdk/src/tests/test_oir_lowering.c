@@ -1071,7 +1071,7 @@ static int test_rejects_runtime_module_variant(
     uint8_t* rejected_output = NULL;
     size_t rejected_output_length = 0u;
     uint32_t i, verify_status;
-    int replaced_payload = 0, rejected = 0;
+    int replaced_payload = 0, rejected = 0, saw_provenance_error = 0;
 
     if (!verifier_loaded || !original_artifact || !semantic_bytes ||
         !original_module || !serialize_runtime_module_variant(original_module,
@@ -1119,9 +1119,15 @@ static int test_rejects_runtime_module_variant(
     verify_status = occ_module_loader_invoke(verifier_loaded, verify_inputs,
         2u, 1u, &diagnostics, 64u, 16u * 1024u * 1024u,
         &rejected_output, &rejected_output_length);
+    for (i = 0u; i < occ_diagnostics_count(&diagnostics); ++i) {
+        OccDiagnosticView diagnostic;
+        if (occ_diagnostics_get(&diagnostics, i, &diagnostic) &&
+            diagnostic.record->code == 8628u)
+            saw_provenance_error = 1;
+    }
     rejected = verify_status == OCC_MODULE_LOADER_INVOKE_FAILED &&
         rejected_output == NULL && rejected_output_length == 0u &&
-        occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR) != 0u;
+        saw_provenance_error;
     free(rejected_output);
     occ_diagnostics_destroy(&diagnostics);
     return rejected;
