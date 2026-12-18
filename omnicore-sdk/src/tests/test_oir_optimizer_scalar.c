@@ -449,6 +449,17 @@ static void test_dead_pure_value_elimination(void) {
     assert(oir_module_get_operand(&view, instruction.first_operand,
         &operand) == OIR_STATUS_OK);
     assert(operand.kind == OIR_OPERAND_VALUE && operand.reference_id == 1u);
+    {
+        uint8_t* second_output = NULL;
+        size_t second_length = 0u;
+        uint32_t second_removed = 99u;
+        assert(oir_optimizer_eliminate_dead_pure_values(output, output_length,
+            &second_output, &second_length, &second_removed) ==
+            OIR_OPTIMIZER_PASS_NO_CHANGE);
+        assert(second_output == NULL);
+        assert(second_length == output_length);
+        assert(second_removed == 0u);
+    }
     free(output);
 }
 
