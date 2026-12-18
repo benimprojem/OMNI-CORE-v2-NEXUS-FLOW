@@ -1102,6 +1102,29 @@ static int semantic_eval_integer_constant(
         *value_out = (int64_t)value;
         return 1;
     }
+    if (expression->type == AST_CAST) {
+        const ASTCast* cast = (const ASTCast*)expression;
+        const ASTTypeExpr* target;
+        int64_t operand;
+        if (!cast->value || !cast->target_type ||
+            cast->target_type->type != AST_TYPE_EXPR)
+            return 0;
+        target = (const ASTTypeExpr*)cast->target_type;
+        if (target->kind != AST_TYPE_NAMED || !target->name ||
+            (strcmp(target->name, "char") != 0 &&
+             strcmp(target->name, "rune") != 0) ||
+            !semantic_eval_integer_constant(cast->value, &operand))
+            return 0;
+        if (strcmp(target->name, "char") == 0) {
+            if (operand < 0 || operand > 255) return 0;
+        } else {
+            if (operand < 0 || operand > 0x10ffff ||
+                (operand >= 0xd800 && operand <= 0xdfff))
+                return 0;
+        }
+        *value_out = operand;
+        return 1;
+    }
     if (expression->type == AST_UNARY_EXPR) {
         const ASTUnaryExpr* unary = (const ASTUnaryExpr*)expression;
         int64_t operand;
