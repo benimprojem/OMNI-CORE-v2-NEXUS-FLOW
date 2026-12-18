@@ -1142,6 +1142,7 @@ int main(int argc, char **argv) {
     const char* source_file = NULL;
     uint8_t optimization_level = 0u;
     int optimization_option_seen = 0;
+    int stop_after_verify = 0;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
@@ -1149,6 +1150,8 @@ int main(int argc, char **argv) {
         printf("  --o1 : guvenli unsigned integer sabit katlama optimizasyonu\n");
             list_targets(target_dir);
             return 0;
+        } else if (strcmp(argv[i], "--stop-after-verify") == 0) {
+            stop_after_verify = 1;
         } else if (strcmp(argv[i], "--o1") == 0) {
             if (optimization_option_seen) {
                 fprintf(stderr, "Hata: Birden fazla optimizasyon seviyesi belirtilemez.\n");
@@ -1294,14 +1297,16 @@ int main(int argc, char **argv) {
                 occ_add_host_diagnostic(&job, OCC_STAGE_OIR_LOWERING, 6019u,
                     "The validated OIR_MODULE artifact could not be persisted.");
                 exit_code = 1;
-            } else if (!occ_run_codegen_stage(executable_dir, target_path,
-                base_name, module_artifact, module_artifact_length, &job)) {
-                exit_code = 1;
             } else {
-                printf("IR kaydedildi: %s\n", ir_path);
-                printf("OIR_MODULE kaydedildi: %s\n", module_path);
+                printf("IR kaydedildi: %s\\n", ir_path);
+                printf("OIR_MODULE kaydedildi: %s\\n", module_path);
 
-                if (job.optimization_level == 0u) {
+                if (stop_after_verify) {
+                    printf("Verifier cikisinda duruldu; Codegen calistirilmadi.\\n");
+                } else if (!occ_run_codegen_stage(executable_dir, target_path,
+                    base_name, module_artifact, module_artifact_length, &job)) {
+                    exit_code = 1;
+                } else if (job.optimization_level == 0u) {
                 /* The legacy text bridge consumes pre-OIR IR and is skipped when O1 is selected. */
                 char codegen_path[OCC_PATH_BUFFER];
     #if defined(_WIN32)
