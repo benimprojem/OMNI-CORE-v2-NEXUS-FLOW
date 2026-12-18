@@ -1,6 +1,6 @@
 # OIR Runtime Checks — Execution and Validation Contract
 
-**Status:** Normative design contract for runtime-check records and the generic OIR execution pattern. The schema 1.4 codec, opcode registry 1.3 and initial C registries are implemented in source; full independent Verifier enforcement, source lowering and host fault dispatch are not yet complete. Do not treat this document as evidence that an end-to-end runtime check can already execute.
+**Status:** Normative contract for runtime-check records and the generic OIR execution pattern. The SEMANTIC_AST 1.6 codec, OIR_MODULE 1.7 obligation envelope, opcode registry 1.3 and C check/fault registries are implemented. End-to-end lowering and independent cross-artifact verification are implemented for `SCALAR_TARGET_RANGE`; string byte-index lowering and host fault dispatch remain unsupported. Platform CI for the latest integration tests is still in progress.
 
 **Scope:** C implementation of OCC and the Nexus Flow runtime-check semantics. This document is the central explanation of how checks are requested, represented, executed, validated and rejected.
 
@@ -35,7 +35,7 @@ OIR lowering
     |  must preserve the obligation and lower the operation,
     |  check predicate, branch and failure path
     v
-OIR_MODULE schema 1.4
+OIR_MODULE schema 1.7
     |
     v
 OIR codec
@@ -52,7 +52,7 @@ Later runtime/backend integration
        dispatches the fault through a separately specified ABI
 ```
 
-The current lowerer does not yet emit the checked `char`/`rune` conversions or `str[index]` operation. The independent Verifier implements the schema 1.4 runtime-check proof for the registered scalar target-range guard. Executable string byte-index guards remain rejected until OIR has a length-bearing UTF-8 string representation. Runtime fault dispatch/host ABI is not implemented.
+The lowerer emits checked integer-to-`char`/`rune` and `rune`-to-`char` scalar conversions through `CHECK → COND_BRANCH → TRAP / CAST`, with a matching OIR_MODULE obligation. The independent Verifier proves the module-level guard CFG and binds each Semantic runtime-check record to exactly one CONVERSION_MAP entry and one OIR obligation. `str[index]` remains rejected until OIR has a length-bearing UTF-8 string representation. Runtime fault dispatch/host ABI is not implemented.
 
 ## 3. What Semantic accepts, rejects and records
 
@@ -138,11 +138,11 @@ The initial fault registry maps each fault to exactly one originating check kind
 
 The C registry descriptors are in `omnicore-sdk/src/oir/oir_runtime_check_registry.h/.c`. Shape validation checks operand count and operand kinds; it does not prove value types, SSA identity, control flow or semantic range correctness.
 
-## 6. OIR_MODULE schema 1.4 obligation envelope
+## 6. OIR_MODULE schema 1.4+ obligation envelope
 
 Schema 1.4 retains the schema 1.3 tables and appends a fixed obligation table plus a bounded kind-specific payload area.
 
-The 60-byte header adds:
+The schema 1.4 60-byte header adds the following fields; later schemas retain these offsets and append their own fields (the current schema 1.7 header is 84 bytes):
 
 | Offset | Width | Field |
 |---:|---:|---|
@@ -217,7 +217,7 @@ The dedicated pass must reject:
 - TRAP with mismatched fault ID, check-kind ID, payload count, payload type or payload SSA identity;
 - an obligation whose check, branch, trap or subject instruction IDs do not resolve to the exact expected instructions.
 
-The pass reuses the validated CFG, predecessor, reachability, dominator and SSA data produced by earlier Verifier passes. It does not create a second CFG/dominance implementation. The supported scalar guard also binds the obligation's constraint type to the exact type operand of the protected CAST.
+The pass reuses the validated CFG, predecessor, reachability, dominator and SSA data produced by earlier Verifier passes. It does not create a second CFG/dominance implementation. The supported scalar guard also binds the obligation's constraint type to the exact type operand of the protected CAST. Cross-artifact validation additionally requires the Semantic `(node_id, operand_ordinal, source_type_id, constraint_type_id)` record to match exactly one CONVERSION_MAP record and exactly one OIR obligation; missing, duplicate, detached or extra obligations are rejected.
 
 ### Runtime/backend layer — not implemented
 
@@ -244,8 +244,8 @@ Do not allocate a new opcode when the generic CHECK/TRAP shape is sufficient. Do
 - OIR opcode registry 1.3 with CHECK=100 and TRAP=101: source and tests committed; full project CI verification pending.
 - OIR_MODULE schema 1.4 header, obligation records, payload area, accessor and basic structural validation: implemented in source. A header-capacity accounting defect was fixed and an exact-capacity/one-byte-short regression was added; full CI verification is pending.
 - Runtime-check execution model and initial check/fault contracts: approved and documented.
-- Lowering of checked scalar conversions and `str[index]`: not implemented.
-- Independent Verifier runtime-check proof pass: module-level validation is implemented for the initial scalar integer/byte range guard. It verifies CHECK shape and checked SSA value, the exact CAST target, branch polarity, success-path dominance, failure-only TRAP placement and fault payload identity. This does not yet prove that the obligation is the one required by the originating SEMANTIC_AST runtime-check record; cross-artifact binding to the Semantic conversion `(node_id, operand_ordinal, source_type_id, constraint_type_id)` and its CONVERSION_MAP entry remains unimplemented. The Verifier currently fails closed when Semantic runtime-check and conversion records coexist.
+- Lowering of checked scalar conversions: implemented for `SCALAR_TARGET_RANGE`; `str[index]` remains fail-closed.
+- Independent Verifier runtime-check proof pass: implemented for the initial scalar target-range guard. It verifies CHECK shape and checked SSA value, the exact CAST target, branch polarity, success-path dominance, failure-only TRAP placement and fault payload identity. Cross-artifact binding now proves the one-to-one relationship between the Semantic runtime-check record, its CONVERSION_MAP entry and the OIR obligation. A real Parser → Semantic → Lowering → Verifier positive fixture and a wrong-source-node negative fixture are present; full platform CI for the newest test revision remains pending.
 - Host runtime fault-event ABI and target dispatch: not implemented.
 - Codegen support for these checks: not started and remains gated behind Verifier completion.
 
