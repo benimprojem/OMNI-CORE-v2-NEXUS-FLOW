@@ -1800,21 +1800,10 @@ static int provenance_constant_integer_value(
         return provenance_constant_integer_value(module,
             left_operand.reference_id, depth + 1u, out_value);
     }
-    if (defining_instruction.opcode_id == OIR_OP_NEG) {
-        if (!get_operand(module, &defining_instruction, 0u, &left_operand) ||
-            left_operand.kind != OIR_OPERAND_VALUE ||
-            !provenance_constant_signed_value(module,
-                left_operand.reference_id, depth + 1u, &left) ||
-            left == INT64_MIN)
-            return 0;
-        *out_value = (uint64_t)(-left);
-        return 1;
-    }
     if (defining_instruction.opcode_id != OIR_OP_ADD &&
         defining_instruction.opcode_id != OIR_OP_SUB &&
         defining_instruction.opcode_id != OIR_OP_MUL &&
-        defining_instruction.opcode_id != OIR_OP_DIV &&
-        defining_instruction.opcode_id != OIR_OP_REM)
+        defining_instruction.opcode_id != OIR_OP_DIV)
         return 0;
     if (!get_operand(module, &defining_instruction, 0u, &left_operand) ||
         !get_operand(module, &defining_instruction, 1u, &right_operand) ||
@@ -1854,10 +1843,6 @@ static int provenance_constant_integer_value(
         case OIR_OP_DIV:
             if (right == 0 || (left == INT64_MIN && right == -1)) return 0;
             result = left / right;
-            break;
-        case OIR_OP_REM:
-            if (right == 0 || (left == INT64_MIN && right == -1)) return 0;
-            result = left % right;
             break;
         default:
             return 0;
