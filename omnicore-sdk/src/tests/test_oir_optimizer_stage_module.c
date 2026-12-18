@@ -202,6 +202,72 @@ static int write_absorbing_identity_module_artifact(
         out_length) == OIR_STATUS_OK;
 }
 
+
+static int write_dce_module_artifact(uint8_t* output, size_t capacity,
+    uint64_t job_id, size_t* out_length) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 4u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u },
+        { 2u, 1u, 2u, 0u },
+        { 3u, 1u, 3u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_BIT_XOR, 0u, 3u, 2u, 2u },
+        { 4u, 1u, OIR_OP_RETURN, 0u, 0u, 4u, 0u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 2u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 3u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u }
+    };
+    uint8_t payload[512];
+    size_t payload_length = 0u;
+    OirModuleInput module_input;
+    OirArtifactHeader header;
+    OirSectionInput section;
+    memset(&module_input, 0, sizeof(module_input));
+    module_input.types = types; module_input.type_count = 2u;
+    module_input.functions = functions; module_input.function_count = 1u;
+    module_input.blocks = blocks; module_input.block_count = 1u;
+    module_input.values = values; module_input.value_count = 3u;
+    module_input.instructions = instructions; module_input.instruction_count = 4u;
+    module_input.operands = operands; module_input.operand_count = 4u;
+    module_input.strings = name; module_input.strings_length = sizeof(name);
+    module_input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    if (oir_module_write(payload, sizeof(payload), &module_input,
+        &payload_length) != OIR_STATUS_OK) return 0;
+    memset(&header, 0, sizeof(header));
+    header.container_major = OIR_CONTAINER_MAJOR;
+    header.container_minor = OIR_CONTAINER_MINOR;
+    header.artifact_kind = OIR_KIND_MODULE;
+    header.payload_schema_major = 1u;
+    header.payload_schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    header.producer_stage_id = OCC_STAGE_OIR_VERIFY;
+    header.validity = OIR_VALIDITY_VALID;
+    header.job_id = job_id;
+    memset(&section, 0, sizeof(section));
+    section.type = OIR_SECTION_PAYLOAD;
+    section.version = 1u;
+    section.flags = OIR_SECTION_FLAG_REQUIRED;
+    section.data = payload;
+    section.length = payload_length;
+    return oir_artifact_write(output, capacity, &header, &section, 1u,
+        out_length) == OIR_STATUS_OK;
+}
+
 int main(void) {
     const OccStageModuleV1* module = occ_get_stage_module_v1();
     uint8_t module_bytes[1024];
@@ -362,7 +428,7 @@ int main(void) {
     /* Pass 3 compacts dead pure values and remaps instruction/value IDs. */
     /* Each Optimizer output must be independently verified before it can
        become the next pass input. Use a fresh Verifier-produced fixture here. */
-    assert(write_absorbing_identity_module_artifact(module_bytes,
+    assert(write_dce_module_artifact(module_bytes,
         sizeof(module_bytes), 55u, &module_length));
     inputs[1].bytes = module_bytes;
     inputs[1].length = module_length;
