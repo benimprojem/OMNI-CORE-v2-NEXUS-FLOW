@@ -1,8 +1,8 @@
 # OIR Optimizer Stage — Integration Design
 
 **Document ID:** OC2-OIR-OPTIMIZER-STAGE-001  
-**Status:** Integration audit implemented in part. Stage ID 9 and the Verifier's explicit producer allow-list are in code; optimizer module ID, DLL, profile transport and driver loop are not implemented.  
-**Related:** [Pass inventory](OPTIMIZER_PASS_INVENTORY.md), [OIR Verifier](../../oir/OIR_VERIFIER_SPEC.md), [OCC module ABI](../../abi/OCC_MODULE_ABI.md)
+**Status:** Integration audit implemented in part. Stage ID 9, the Verifier's explicit producer allow-list, artifact kind 12 and its 16-byte payload codec are in code. Host config artifact assembly, optimizer module ID allocation, DLL, profile loop and driver integration are not implemented.  
+**Related:** [Pass inventory](OPTIMIZER_PASS_INVENTORY.md), [Optimizer config artifact](../../oir/OIR_OPTIMIZER_CONFIG.md), [OIR Verifier](../../oir/OIR_VERIFIER_SPEC.md), [OCC module ABI](../../abi/OCC_MODULE_ABI.md)
 
 ## 1. Existing integration facts
 
@@ -69,7 +69,7 @@ The producer-stage policy belongs in a shared stage registry/helper or an explic
 - The existing `OccStageDescriptorV1` and `OccModuleInvocationV1` layouts remain unchanged.
 - `occ_module_validate_invocation_v1()` currently requires `invocation.flags == 0`. Do not bypass this invariant or repurpose the field without a separately versioned common-ABI change.
 - **Selected transport:** a bounded, versioned `OIR_KIND_OPTIMIZER_CONFIG` artifact (append-only artifact kind ID 12). Its schema 1.0 payload carries request version, optimization level, stable pass ID and zero-reserved flags. It is a second input beside the verified OIR_MODULE; its producer must be OCC host, validity/job ID must match, and exactly one config must be supplied.
-- The module API artifact-kind allow-list and `valid_artifact_kind()` must be extended for kind 12. Existing artifact kind IDs and OIR_MODULE payload schemas remain unchanged.
+- The module API artifact-kind allow-list and `valid_artifact_kind()` now recognize kind 12; `test_occ_module_api` covers descriptor/input acceptance. Existing artifact kind IDs and OIR_MODULE payload schemas remain unchanged.
 - The host chooses the pass sequence from the frozen inventory. The DLL executes one requested pass per invocation; it does not choose a different level or reorder host policy.
 - The first optimizer increment is architecture-independent. No target descriptor is passed to it until the target model has a normalized artifact contract.
 
