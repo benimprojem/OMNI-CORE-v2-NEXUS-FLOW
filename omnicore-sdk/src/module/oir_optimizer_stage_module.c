@@ -126,7 +126,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER ||
         config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION) {
+            OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP) {
         OirSectionView payload_section = {0};
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
@@ -187,8 +189,16 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 payload_section.data, (size_t)payload_section.length,
                 &optimized_payload, &optimized_payload_length,
                 &folded_instruction_count);
-        } else if (pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+        } else if (config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION &&
+            pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             pass_status = oir_optimizer_eliminate_dead_pure_values(
+                payload_section.data, (size_t)payload_section.length,
+                &optimized_payload, &optimized_payload_length,
+                &folded_instruction_count);
+        } else if (config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP) {
+            pass_status = oir_optimizer_cleanup_local_cfg(
                 payload_section.data, (size_t)payload_section.length,
                 &optimized_payload, &optimized_payload_length,
                 &folded_instruction_count);
@@ -198,7 +208,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             free(optimized_payload);
             return optimizer_fail(invocation, result,
                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
-                "O1 scalar pass rejected the verified OIR payload");
+                "O1 pass rejected the verified OIR payload");
         }
     } else if (config_artifact.config.pass_id != OIR_OPTIMIZER_PASS_NOOP) {
         return optimizer_fail(invocation, result,
