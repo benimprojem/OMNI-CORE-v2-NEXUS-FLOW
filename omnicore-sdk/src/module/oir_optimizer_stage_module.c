@@ -122,7 +122,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
 
     if (config_artifact.config.pass_id ==
-        OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER) {
+            OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER) {
         OirSectionView payload_section;
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status;
@@ -151,16 +153,24 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 "verified OIR payload exceeds host addressable memory");
         }
 #endif
-        pass_status = oir_optimizer_fold_unsigned_integer_constants(
-            payload_section.data, (size_t)payload_section.length,
-            &optimized_payload, &optimized_payload_length,
-            &folded_instruction_count);
+        if (config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER) {
+            pass_status = oir_optimizer_fold_unsigned_integer_constants(
+                payload_section.data, (size_t)payload_section.length,
+                &optimized_payload, &optimized_payload_length,
+                &folded_instruction_count);
+        } else {
+            pass_status = oir_optimizer_simplify_unsigned_integer_identities(
+                payload_section.data, (size_t)payload_section.length,
+                &optimized_payload, &optimized_payload_length,
+                &folded_instruction_count);
+        }
         if (pass_status != OIR_OPTIMIZER_PASS_CHANGED &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             free(optimized_payload);
             return optimizer_fail(invocation, result,
                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
-                "O1 unsigned constant-fold pass rejected the verified OIR payload");
+                "O1 scalar pass rejected the verified OIR payload");
         }
     } else if (config_artifact.config.pass_id != OIR_OPTIMIZER_PASS_NOOP) {
         return optimizer_fail(invocation, result,
