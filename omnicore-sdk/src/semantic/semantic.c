@@ -1104,13 +1104,13 @@ static int semantic_eval_integer_constant(
     }
     if (expression->type == AST_CAST) {
         const ASTCast* cast = (const ASTCast*)expression;
-        const ASTTypeExpr* target;
+        const ASTIdentifier* target;
         int64_t operand;
         if (!cast->value || !cast->target_type ||
-            cast->target_type->type != AST_TYPE_EXPR)
+            cast->target_type->type != AST_IDENTIFIER)
             return 0;
-        target = (const ASTTypeExpr*)cast->target_type;
-        if (target->kind != AST_TYPE_NAMED || !target->name ||
+        target = (const ASTIdentifier*)cast->target_type;
+        if (!target->name ||
             (strcmp(target->name, "char") != 0 &&
              strcmp(target->name, "rune") != 0) ||
             !semantic_eval_integer_constant(cast->value, &operand))
