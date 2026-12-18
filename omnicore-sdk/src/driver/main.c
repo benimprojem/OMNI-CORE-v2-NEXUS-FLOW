@@ -1106,12 +1106,26 @@ int main(int argc, char **argv) {
     // CLI argümanlarını sıradan bağımsız ayrıştır.
     const char* target_name = NULL;
     const char* source_file = NULL;
+    uint8_t optimization_level = 0u;
+    int optimization_option_seen = 0;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             printf("%s\n", msg_get(MSG_USAGE));
             list_targets(target_dir);
             return 0;
+        } else if (strcmp(argv[i], "--o1") == 0) {
+            if (optimization_option_seen) {
+                fprintf(stderr, "Hata: Birden fazla optimizasyon seviyesi belirtilemez.\n");
+                return 1;
+            }
+            optimization_level = 1u;
+            optimization_option_seen = 1;
+        } else if (strcmp(argv[i], "--o2") == 0 ||
+                   strcmp(argv[i], "--o3") == 0 ||
+                   strcmp(argv[i], "--o4") == 0) {
+            fprintf(stderr, "Hata: Bu derleyici surumunde yalnizca --o1 profili destekleniyor.\n");
+            return 1;
         } else if (strcmp(argv[i], "--target") == 0) {
             if (i + 1 >= argc || argv[i + 1][0] == '-') {
                 fprintf(stderr, "Hata: --target bir hedef adı gerektirir.\n");
@@ -1164,6 +1178,7 @@ int main(int argc, char **argv) {
     OccCompilationContext job;
     uint64_t job_id = occ_make_job_id();
     compilation_options.target_name = target_name;
+    compilation_options.optimization_level = optimization_level;
     if (!occ_compilation_init(&job, job_id, &compilation_options) ||
         !occ_compilation_begin(&job)) {
         fprintf(stderr, "Hata: Derleme isi baslatilamadi.\n");
@@ -1174,11 +1189,29 @@ int main(int argc, char **argv) {
     ParserContext* ctx = NULL;
     uint8_t* module_artifact = NULL;
     size_t module_artifact_length = 0u;
+    uint8_t* semantic_artifact = NULL;
+    size_t semantic_artifact_length = 0u;
     if (!occ_build_and_run_parser_module(source_file, executable_dir, &job, &ctx,
-            &module_artifact, &module_artifact_length) ||
+            &module_artifact, &module_artifact_length,
+            &semantic_artifact, &semantic_artifact_length) ||
         !ctx || !ctx->ast_root || !module_artifact || module_artifact_length == 0u) {
         printf("%s\n", msg_get(MSG_OCC_FAIL_PARSER));
         exit_code = 1;
+    }
+
+    if (exit_code == 0 && job.optimization_level != 0u) {
+        uint8_t* optimized_verified_module = NULL;
+        size_t optimized_verified_module_length = 0u;
+        if (!occ_run_optimizer_pipeline(executable_dir,
+                module_artifact, module_artifact_length,
+                semantic_artifact, semantic_artifact_length, &job,
+                &optimized_verified_module, &optimized_verified_module_length)) {
+            exit_code = 1;
+        } else {
+            free(module_artifact);
+            module_artifact = optimized_verified_module;
+            module_artifact_length = optimized_verified_module_length;
+        }
     }
 
     if (exit_code == 0 && ctx && ctx->ast_root != NULL) {
@@ -1232,7 +1265,8 @@ int main(int argc, char **argv) {
                 printf("IR kaydedildi: %s\n", ir_path);
                 printf("OIR_MODULE kaydedildi: %s\n", module_path);
 
-                /* The legacy Codegen bridge remains until OIR_MODULE parity is proven. */
+                if (job.optimization_level == 0u) {
+                /* The legacy text bridge consumes pre-OIR IR and is skipped when O1 is selected. */
                 char codegen_path[OCC_PATH_BUFFER];
     #if defined(_WIN32)
                 const char* codegen_filename = "codegen.dll";
@@ -1284,6 +1318,9 @@ int main(int argc, char **argv) {
     #else
                 if (hCodegen) dlclose(hCodegen);
     #endif
+                } else {
+                    printf("O1 secildigi icin legacy metin Codegen koprusu atlandi.\n");
+                }
             }
         } else {
             exit_code = 1;
@@ -1310,6 +1347,7 @@ int main(int argc, char **argv) {
     }
 
     free(module_artifact);
+    free(semantic_artifact);
     if (ctx) parser_destroy(ctx);
     occ_compilation_destroy(&job);
     return exit_code;
