@@ -454,7 +454,10 @@ static OirStatus apply_semantic_conversion(
         if (has_runtime_check) {
             uint32_t iid = 0u, first = 0u;
             OirModuleRuntimeCheckObligation* obligation;
-            if (st->block_count > st->ws->block_capacity - 2u)
+            if (st->ws->block_capacity < 2u ||
+                st->block_count > st->ws->block_capacity - 2u ||
+                st->ws->value_capacity < 2u ||
+                st->values > st->ws->value_capacity - 2u)
                 return OIR_STATUS_BUFFER_TOO_SMALL;
             failure_block_id = ++st->block_count;
             success_block_id = ++st->block_count;
@@ -1043,6 +1046,19 @@ static int semantic_type_is_referenced(
                 conversion.destination_type_id==type_id) return 1;
         }
     }
+    /* CHECK produces a bool SSA value even when the source program has no
+       explicit bool expression; include the canonical bool primitive. */
+    if (artifact->has_runtime_checks &&
+        artifact->runtime_checks.record_count != 0u) {
+        OirSemanticType semantic_type;
+        const uint8_t* semantic_name = NULL;
+        if (semantic_type_by_id(artifact, type_id, &semantic_type,
+                &semantic_name) == OIR_STATUS_OK &&
+            semantic_type.kind == OIR_SEMANTIC_TYPE_PRIMITIVE &&
+            semantic_type.name_length == 4u && semantic_name &&
+            memcmp(semantic_name, "bool", 4u) == 0)
+            return 1;
+    }
     return 0;
 }
 
@@ -1227,6 +1243,13 @@ OirStatus oir_lower_semantic_ast_return(
         for(conversion_index=0u;conversion_index<expected_conversions;conversion_index++)
             if(w->conversion_map_records[conversion_index].source_value_id==0u)
                 return OIR_STATUS_INVALID_SECTION;
+        if (w->runtime_check_obligation_count !=
+                (a->has_runtime_checks ? a->runtime_checks.record_count : 0u) ||
+            (w->runtime_check_obligation_count != 0u &&
+             (!w->runtime_check_obligations ||
+              w->runtime_check_obligation_count >
+                w->runtime_check_obligation_capacity)))
+            return OIR_STATUS_INVALID_SECTION;
     }
     function_type_id = st.module_type_count + 1u;
     if (w->type_capacity < function_type_id) return OIR_STATUS_BUFFER_TOO_SMALL;
@@ -1269,5 +1292,13 @@ OirStatus oir_lower_semantic_ast_return(
     }
     m.function_effects=&function_effect;
     m.function_effect_count=1u;
+    m.runtime_check_obligations=w->runtime_check_obligations;
+    m.runtime_check_obligation_count=w->runtime_check_obligation_count;
+    if (w->runtime_check_obligation_count != 0u) {
+        m.check_registry_major=OIR_RUNTIME_CHECK_REGISTRY_MAJOR;
+        m.check_registry_minor=OIR_RUNTIME_CHECK_REGISTRY_MINOR;
+        m.fault_registry_major=OIR_RUNTIME_FAULT_REGISTRY_MAJOR;
+        m.fault_registry_minor=OIR_RUNTIME_FAULT_REGISTRY_MINOR;
+    }
     return oir_module_write(output,capacity,&m,written);
 }
