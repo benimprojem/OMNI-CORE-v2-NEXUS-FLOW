@@ -851,3 +851,18 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - No real O1–O4 transformation pass is implemented. The CLI does not expose `--o1`–`--o4`, and the host driver does not yet invoke the Optimizer DLL. The no-op pass is not presented as an optimization.
 
 **Next:** implement the first O1 scalar constant-folding pass with explicit integer-width/overflow rules and instruction/provenance preservation. Then integrate the host-controlled Verifier → one pass → Verifier loop and CLI profile selection. ZONE 64-byte alignment remains a design candidate only; no L2/L3 placement guarantee.
+
+
+## 18 Aralık 2026 — O1 Optimizer ve host pipeline
+
+- Optimizer DLL'ine gerçek pass ID 1 eklendi. Desteklenen dar kapsam: unsigned 8/16/32/64-bit integer üzerinde ADD, SUB, MUL, DIV, REM, BIT_AND, BIT_OR ve BIT_XOR sabit katlama.
+- Güvenli tek-sabit özdeşlikleri de uygulanıyor: `x * 0`, `x & 0`, `x | all_ones`, `x % 1`. Bilinmeyen SSA operandının tanımlayıcı talimatı silinmez.
+- İki-sabit katlama aynı blokta daha önce tanımlı sabitlerle sınırlı. Taşma/alt taşma, sıfıra bölme/kalan, signed, CHAR/RUNE, float, 128-bit, cross-block ve runtime-obligation korumalı dönüşümler fail-closed kalır.
+- Dönüşüm instruction ID ve result SSA ID değerlerini korur; yalnızca operand tablosunu sıkıştırır. SOURCE_MAP, CONVERSION_MAP ve runtime-check obligation sidecar'ları korunur.
+- OCC host `--o1` seçeneğini destekliyor: Verifier → Optimizer(pass 1) → bağımsız Verifier → Codegen. Post-pass Verifier'a orijinal SEMANTIC_AST kanıtı tekrar verilir. O1 seçilmezse Optimizer DLL'i yüklenmez; eski metin Codegen köprüsü O1 yolunda atlanır.
+- `--o2`–`--o4` henüz desteklenmiyor ve sessizce daha düşük profile düşürülmek yerine reddediliyor. O1 pass envanterinin tamamı da henüz bitmiş değil.
+- Testler: scalar pass sınır/aritmetik/bitwise/absorbing-identity testleri, DLL ABI testi ve `occ --o1` uçtan uca pipeline testi eklendi.
+- CI run `50385054180` (host O1 entegrasyon kodu): Ubuntu, Windows, ASan/UBSan ve Valgrind başarılı; macOS runner kuyruğunda kaldı. Sonraki unsigned bitwise ve absorbing-identity artışlarının CI koşusu henüz tamamlanmadı; bu son eklemeler tamamlanmış kabul edilmiyor.
+- ZONE için 64-byte alignment hâlâ aday politika. Semantic allocation provenance ve target allocator/ABI garantisi olmadan OIR alignment metadata'sı değiştirilmedi; hizalama L2/L3 cache yerleşimi garantisi değildir.
+
+**Sonraki adım:** Son O1 scalar genişletmesinin CI sonucunu kapat; ardından O1 pass listesindeki sıradaki dönüşümü ve host pass sıralamasını küçük, ayrı testli adımlarla tamamla. Codegen'e geçme.
