@@ -1737,17 +1737,49 @@ static int provenance_integer_storage_type(const OirModuleType* type) {
                     type->kind == OIR_MODULE_TYPE_BYTE);
 }
 
+static int provenance_constant_integer_value(
+    const OirModuleView* module,
+    uint32_t value_id,
+    uint32_t depth,
+    uint64_t* out_value
+) {
+    OirModuleValue value;
+    OirModuleInstruction defining_instruction;
+    OirModuleOperand operand;
+    if (!module || !value_id || !out_value || depth > 8u ||
+        !get_value(module, value_id, &value) ||
+        value.defining_instruction_id == 0u ||
+        value.defining_instruction_id > module->instruction_count ||
+        oir_module_get_instruction(module, value.defining_instruction_id - 1u,
+            &defining_instruction) != OIR_STATUS_OK ||
+        defining_instruction.result_value_id != value_id)
+        return 0;
+    if (defining_instruction.opcode_id == OIR_OP_CONST_INT) {
+        if (!get_operand(module, &defining_instruction, 0u, &operand) ||
+            operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE)
+            return 0;
+        *out_value = operand.immediate;
+        return 1;
+    }
+    if (defining_instruction.opcode_id == OIR_OP_CAST) {
+        if (!get_operand(module, &defining_instruction, 0u, &operand) ||
+            operand.kind != OIR_OPERAND_VALUE)
+            return 0;
+        return provenance_constant_integer_value(module,
+            operand.reference_id, depth + 1u, out_value);
+    }
+    return 0;
+}
+
 /* A scalar target without a runtime guard is accepted only when the source
-   is a statically known safe constant. char -> rune is intrinsically safe. */
+   is a statically known safe constant. Constant CAST chains are followed;
+   char -> rune is intrinsically safe. */
 static int provenance_scalar_cast_constant_safe(
     const OirModuleView* module,
     const OirConversionMapRecord* mapping,
     const OirModuleType* source_type,
     const OirModuleType* destination_type
 ) {
-    OirModuleValue source_value;
-    OirModuleInstruction defining_instruction;
-    OirModuleOperand literal;
     uint64_t value;
     uint32_t width;
     if (!module || !mapping || !source_type || !destination_type)
@@ -1755,18 +1787,9 @@ static int provenance_scalar_cast_constant_safe(
     if ((source_type->flags & OIR_MODULE_TYPE_FLAG_CHAR) != 0u &&
         (destination_type->flags & OIR_MODULE_TYPE_FLAG_RUNE) != 0u)
         return 1;
-    if (!get_value(module, mapping->source_value_id, &source_value) ||
-        source_value.defining_instruction_id == 0u ||
-        source_value.defining_instruction_id > module->instruction_count ||
-        oir_module_get_instruction(module,
-            source_value.defining_instruction_id - 1u,
-            &defining_instruction) != OIR_STATUS_OK ||
-        defining_instruction.opcode_id != OIR_OP_CONST_INT ||
-        defining_instruction.result_value_id != mapping->source_value_id ||
-        !get_operand(module, &defining_instruction, 0u, &literal) ||
-        literal.kind != OIR_OPERAND_INTEGER_IMMEDIATE)
+    if (!provenance_constant_integer_value(module,
+            mapping->source_value_id, 0u, &value))
         return 0;
-    value = literal.immediate;
     if ((source_type->flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u) {
         width = source_type->bit_width;
         if (width == 0u || width > 64u) return 0;
