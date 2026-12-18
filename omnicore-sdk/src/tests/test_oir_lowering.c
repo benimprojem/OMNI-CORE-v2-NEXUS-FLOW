@@ -28,6 +28,16 @@ static void put32(uint8_t* p, uint32_t v) {
 static void put64(uint8_t* p, uint64_t v) {
     put32(p,(uint32_t)v); put32(p+4,(uint32_t)(v>>32));
 }
+static int checked_size_add(size_t a, size_t b, size_t* out) {
+    if (!out || a > SIZE_MAX - b) return 0;
+    *out = a + b;
+    return 1;
+}
+static int checked_size_multiply(size_t a, size_t b, size_t* out) {
+    if (!out || (a != 0u && b > SIZE_MAX / a)) return 0;
+    *out = a * b;
+    return 1;
+}
 static void write_field(OirAstTlvWriter* w, uint16_t id, uint8_t type,
     const uint8_t* bytes, uint32_t length) {
     assert(oir_ast_tlv_write(w,id,type,0u,bytes,length)==OIR_STATUS_OK);
@@ -113,13 +123,17 @@ static int test_rejects_conversion_provenance_variant(
             goto cleanup;
     }
 
-    if ((size_t)map_view.record_count >
-            SIZE_MAX / sizeof(*records))
-        goto cleanup;
-    records = (OirConversionMapRecord*)calloc(map_view.record_count,
-        sizeof(*records));
-    map_capacity = OIR_CONVERSION_MAP_HEADER_SIZE +
-        (size_t)map_view.record_count * OIR_CONVERSION_MAP_RECORD_SIZE;
+    {
+        size_t records_bytes, map_records_bytes;
+        if (!checked_size_multiply((size_t)map_view.record_count,
+                sizeof(*records), &records_bytes) ||
+            !checked_size_multiply((size_t)map_view.record_count,
+                OIR_CONVERSION_MAP_RECORD_SIZE, &map_records_bytes) ||
+            !checked_size_add(OIR_CONVERSION_MAP_HEADER_SIZE,
+                map_records_bytes, &map_capacity))
+            goto cleanup;
+        records = (OirConversionMapRecord*)calloc(1u, records_bytes);
+    }
     map_bytes = (uint8_t*)malloc(map_capacity);
     if (!records || !map_bytes) goto cleanup;
 
@@ -850,9 +864,14 @@ static int test_lowering_stage_module(
                 sections[section_index].length=bad_conversion_length;
                 replaced_conversion=1;
             }
-            if(section.length>SIZE_MAX-bad_artifact_capacity-OIR_SECTION_HEADER_SIZE)
-                goto negative_cleanup;
-            bad_artifact_capacity+=OIR_SECTION_HEADER_SIZE+(size_t)section.length;
+            {
+                size_t section_bytes;
+                if (!checked_size_add((size_t)section.length,
+                        OIR_SECTION_HEADER_SIZE, &section_bytes) ||
+                    !checked_size_add(bad_artifact_capacity, section_bytes,
+                        &bad_artifact_capacity))
+                    goto negative_cleanup;
+            }
         }
         if(!replaced_conversion) goto negative_cleanup;
         bad_artifact=(uint8_t*)malloc(bad_artifact_capacity);
