@@ -112,6 +112,8 @@ int main(void) {
         &artifact_length)==OIR_STATUS_OK);
     input.bytes=artifact;
     input.length=artifact_length;
+    invocation.input_count=1u;
+    invocation.inputs=&input;
     module.descriptor.module_id=0x00010007u;
     module.descriptor.stage_id=OCC_STAGE_OIR_OPTIMIZER;
     module.descriptor.accepted_input_kind_mask=
