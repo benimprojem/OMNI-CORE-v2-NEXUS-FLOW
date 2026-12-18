@@ -454,7 +454,8 @@ static int test_lowering_stage_module(
     size_t semantic_length,
     uint32_t expected_type_count,
     uint32_t expected_block_count,
-    uint32_t expected_conversion_count
+    uint32_t expected_conversion_count,
+    uint32_t expected_runtime_check_count
 ) {
     OccModuleArtifactInputV1 input;
     OccDiagnosticCollector diagnostics;
@@ -530,8 +531,9 @@ static int test_lowering_stage_module(
     if (!found_payload || !found_source_map ||
         oir_module_open(payload.data, (size_t)payload.length, &module) != OIR_STATUS_OK ||
         module.type_count != expected_type_count || module.function_count != 1u ||
-        module.block_count != expected_block_count || module.instruction_count < 2u ||
-        module.value_count == 0u ||
+        module.block_count != expected_block_count ||
+        module.runtime_check_obligation_count != expected_runtime_check_count ||
+        module.instruction_count < 2u || module.value_count == 0u ||
         source_map.entity_count != module.instruction_count ||
         source_map.source_count == 0u || source_map.span_count == 0u ||
         oir_module_get_function(&module, 0u, &function) != OIR_STATUS_OK ||
@@ -615,6 +617,39 @@ static int test_lowering_stage_module(
                 verified_output_length);
             goto cleanup;
         }
+    }
+
+    if (expected_runtime_check_count != 0u) {
+        OirModuleRuntimeCheckObligation obligation;
+        OirModuleInstruction check, branch, trap, subject;
+        OirModuleOperand operand;
+        if (expected_runtime_check_count != 1u ||
+            module.check_registry_major != OIR_RUNTIME_CHECK_REGISTRY_MAJOR ||
+            module.fault_registry_major != OIR_RUNTIME_FAULT_REGISTRY_MAJOR ||
+            oir_module_get_runtime_check_obligation(&module, 0u, &obligation) != OIR_STATUS_OK ||
+            obligation.obligation_id != 1u ||
+            obligation.check_kind_id != OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE ||
+            obligation.flags != OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED ||
+            obligation.source_node_id == 0u ||
+            obligation.subject_operand_ordinal != 0u ||
+            obligation.checked_value_id == 0u ||
+            obligation.constraint_type_id == 0u ||
+            oir_module_get_instruction(&module, obligation.check_instruction_id - 1u,
+                &check) != OIR_STATUS_OK ||
+            oir_module_get_instruction(&module, obligation.branch_instruction_id - 1u,
+                &branch) != OIR_STATUS_OK ||
+            oir_module_get_instruction(&module, obligation.trap_instruction_id - 1u,
+                &trap) != OIR_STATUS_OK ||
+            oir_module_get_instruction(&module, obligation.subject_instruction_id - 1u,
+                &subject) != OIR_STATUS_OK ||
+            check.opcode_id != OIR_OP_CHECK ||
+            branch.opcode_id != OIR_OP_COND_BRANCH ||
+            trap.opcode_id != OIR_OP_TRAP ||
+            subject.opcode_id != OIR_OP_CAST ||
+            oir_module_get_operand(&module, check.first_operand + 1u, &operand) != OIR_STATUS_OK ||
+            operand.kind != OIR_OPERAND_VALUE ||
+            operand.reference_id != obligation.checked_value_id)
+            goto cleanup;
     }
 
     /* Cross-artifact negative: a syntactically valid sidecar with a dangling
@@ -818,12 +853,13 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     uint32_t semantic_type_map[64];
     OirConversionMapRecord conversion_maps[64];
     OirModuleFunction functions[1];
-    OirModuleBlock blocks[16];
-    OirModuleValue values[16];
+    OirModuleBlock blocks[32];
+    OirModuleValue values[32];
     OirLoweringLocal locals[8];
-    OirModuleInstruction instructions[32];
-    OirModuleOperand operands[64];
-    uint8_t module_strings[64], module_bytes[4096];
+    OirModuleInstruction instructions[64];
+    OirModuleOperand operands[128];
+    OirModuleRuntimeCheckObligation runtime_check_obligations[8];
+    uint8_t module_strings[64], module_bytes[8192];
     size_t module_length = 0u;
     OirModuleView module;
     int ok = 0;
@@ -919,11 +955,13 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     workspace.conversion_map_records=conversion_maps;
     workspace.conversion_map_capacity=64u;
     workspace.functions = functions; workspace.function_capacity = 1u;
-    workspace.blocks = blocks; workspace.block_capacity = 16u;
-    workspace.values = values; workspace.value_capacity = 16u;
+    workspace.blocks = blocks; workspace.block_capacity = 32u;
+    workspace.values = values; workspace.value_capacity = 32u;
+    workspace.runtime_check_obligations = runtime_check_obligations;
+    workspace.runtime_check_obligation_capacity = 8u;
     workspace.locals = locals; workspace.local_capacity = 8u;
-    workspace.instructions = instructions; workspace.instruction_capacity = 32u;
-    workspace.operands = operands; workspace.operand_capacity = 64u;
+    workspace.instructions = instructions; workspace.instruction_capacity = 64u;
+    workspace.operands = operands; workspace.operand_capacity = 128u;
     workspace.strings = module_strings; workspace.string_capacity = sizeof(module_strings);
     {
         OirStatus lower_status = oir_lower_semantic_ast_return(&artifact, &workspace,
@@ -972,7 +1010,9 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             goto cleanup;
         }
     }
-    if (module.type_count != ((arithmetic == 5 || arithmetic == 6) ? 4u : 3u) ||
+    if ((arithmetic == 10
+            ? module.type_count < 4u
+            : module.type_count != ((arithmetic == 5 || arithmetic == 6) ? 4u : 3u)) ||
         module.function_count != 1u) {
         fprintf(stderr, "fixture=%d header types=%u functions=%u blocks=%u ins=%u values=%u\\n",
             arithmetic,module.type_count,module.function_count,module.block_count,
@@ -1053,6 +1093,17 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                !module_find_opcode(&module,OIR_OP_CMP_GT,compare_index+1u,&compare2_index) ||
                branch_count!=2u || return_count!=3u || cast_count<5u)
                 goto cleanup;
+        } else if (arithmetic == 10) {
+            uint32_t check_index=0u, guard_branch_index=0u, trap_index=0u;
+            if (module.runtime_check_obligation_count != 1u ||
+                !module_find_opcode(&module,OIR_OP_CHECK,0u,&check_index) ||
+                !module_find_opcode(&module,OIR_OP_COND_BRANCH,check_index+1u,&guard_branch_index) ||
+                !module_find_opcode(&module,OIR_OP_TRAP,guard_branch_index+1u,&trap_index) ||
+                !module_find_opcode(&module,OIR_OP_CAST,trap_index+1u,&cast_index) ||
+                !(check_index < guard_branch_index && guard_branch_index < trap_index &&
+                  trap_index < cast_index && cast_index < return_index) ||
+                branch_count != 1u || cast_count < 2u)
+                goto cleanup;
         } else {
             uint16_t bit_opcode=arithmetic==7 ? OIR_OP_BIT_AND :
                 (arithmetic==8 ? OIR_OP_BIT_SHL : OIR_OP_BIT_SHR);
@@ -1065,7 +1116,8 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     if (!test_lowering_stage_module(stage_module,verifier_module,
             semantic_artifact, semantic_length,
             module.type_count, module.block_count,
-            artifact.has_conversions ? artifact.conversions.record_count : 0u)) {
+            artifact.has_conversions ? artifact.conversions.record_count : 0u,
+            artifact.has_runtime_checks ? artifact.runtime_checks.record_count : 0u)) {
         fprintf(stderr, "if fixture: direct lowerer passed but stage DLL invocation failed\\n");
         goto cleanup;
     }
@@ -1231,6 +1283,9 @@ int main(int argc, char** argv) {
         static const uint8_t bitwise_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a & b; }";
         static const uint8_t bit_shift_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a <<< b; }";
         static const uint8_t bit_shift_right_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a >>> b; }";
+        static const uint8_t scalar_runtime_check_source[] =
+            "f:main() !i32 { v:index!u32 = 300; index = index + 1; "
+            "v:letter!char = cast(index, char); ret 0; }";
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, local_source, sizeof(local_source)-1u, 2));
@@ -1241,6 +1296,8 @@ int main(int argc, char** argv) {
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bitwise_source, sizeof(bitwise_source)-1u, 7));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_source, sizeof(bit_shift_source)-1u, 8));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_right_source, sizeof(bit_shift_right_source)-1u, 9));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module,
+            scalar_runtime_check_source, sizeof(scalar_runtime_check_source)-1u, 10));
     }
     assert(conversion_mutation8_tested);
     assert(test_lowering_stage_rejects_bad_input(&stage_module));
