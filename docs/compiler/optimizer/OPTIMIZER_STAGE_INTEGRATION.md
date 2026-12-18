@@ -67,7 +67,9 @@ The producer-stage policy belongs in a shared stage registry/helper or an explic
 - CLI accepts at most one of `--o1`, `--o2`, `--o3`, `--o4`; no option means optimizer skipped.
 - The host maps the selected option to `OccCompilationOptions.optimization_level`.
 - The existing `OccStageDescriptorV1` and `OccModuleInvocationV1` layouts remain unchanged.
-- Before implementation, define a stage-specific, versioned encoding for the selected level and pass ID. The existing `flags` field may be considered only if unknown bits are rejected and its bit allocation is documented; otherwise use a bounded, versioned configuration artifact. Do not silently infer the level from the output path or environment.
+- `occ_module_validate_invocation_v1()` currently requires `invocation.flags == 0`. Do not bypass this invariant or repurpose the field without a separately versioned common-ABI change.
+- **Selected transport:** a bounded, versioned `OIR_KIND_OPTIMIZER_CONFIG` artifact (append-only artifact kind ID 12). Its schema 1.0 payload carries request version, optimization level, stable pass ID and zero-reserved flags. It is a second input beside the verified OIR_MODULE; its producer must be OCC host, validity/job ID must match, and exactly one config must be supplied.
+- The module API artifact-kind allow-list and `valid_artifact_kind()` must be extended for kind 12. Existing artifact kind IDs and OIR_MODULE payload schemas remain unchanged.
 - The host chooses the pass sequence from the frozen inventory. The DLL executes one requested pass per invocation; it does not choose a different level or reorder host policy.
 - The first optimizer increment is architecture-independent. No target descriptor is passed to it until the target model has a normalized artifact contract.
 
