@@ -1287,6 +1287,7 @@ if(BUILD_TESTING)
     add_executable(test_oir_optimizer_config
         "${C_SOURCE_DIR}/tests/test_oir_optimizer_config.c"
     )
+    target_include_directories(test_oir_optimizer_config PRIVATE "${C_SOURCE_DIR}/core")
     target_link_libraries(test_oir_optimizer_config PRIVATE occ_oir_optimizer_config)
     if(MSVC)
         target_compile_options(test_oir_optimizer_config PRIVATE /W4)
