@@ -1112,6 +1112,7 @@ OirOptimizerPassStatus oir_optimizer_cleanup_local_cfg(
     OirModulePointerDescriptor* pointer_descriptors = NULL;
     OirModuleMemoryAccess* memory_accesses = NULL;
     OirModuleFunctionEffect* function_effects = NULL;
+    uint8_t* collapsed_branches = NULL;
     uint8_t* output = NULL;
     size_t output_length = 0u;
     uint32_t i, j, operand_count = 0u, collapsed = 0u;
@@ -1156,6 +1157,7 @@ OirOptimizerPassStatus oir_optimizer_cleanup_local_cfg(
     CFG_ALLOC(pointer_descriptors, module.pointer_descriptor_count, OirModulePointerDescriptor);
     CFG_ALLOC(memory_accesses, module.memory_access_count, OirModuleMemoryAccess);
     CFG_ALLOC(function_effects, module.function_effect_count, OirModuleFunctionEffect);
+    CFG_ALLOC(collapsed_branches, module.instruction_count, uint8_t);
 #undef CFG_ALLOC
 
 #define CFG_READ(count, getter, array) do { \
@@ -1185,7 +1187,8 @@ OirOptimizerPassStatus oir_optimizer_cleanup_local_cfg(
     {
         uint32_t expected_first = 0u;
         for (i = 0u; i < module.block_count; ++i) {
-            if (blocks[i].first_instruction != expected_first ||
+            if (expected_first > module.instruction_count ||
+                blocks[i].first_instruction != expected_first ||
                 blocks[i].instruction_count > module.instruction_count - expected_first)
                 goto cleanup;
             for (j = expected_first; j < expected_first + blocks[i].instruction_count; ++j)
@@ -1231,6 +1234,7 @@ OirOptimizerPassStatus oir_optimizer_cleanup_local_cfg(
             if (block_found) {
                 instruction->opcode_id = OIR_OP_BRANCH;
                 instruction->operand_count = 1u;
+                collapsed_branches[i] = 1u;
                 /* Mark the original condition operand as no longer used. The
                    operand table is rebuilt below, so the target is copied only. */
                 collapsed++;
@@ -1247,18 +1251,10 @@ OirOptimizerPassStatus oir_optimizer_cleanup_local_cfg(
     for (i = 0u; i < module.instruction_count; ++i) {
         OirModuleInstruction* instruction = &instructions[i];
         uint32_t old_first = instruction->first_operand;
-        uint32_t old_count = instruction->opcode_id == OIR_OP_BRANCH &&
-            instruction->operand_count == 1u &&
-            /* Original conditional branch is identified by its three source
-               operands, with the same-target pattern still visible here. */
-            old_first + 2u < module.operand_count &&
-            operands[old_first + 1u].kind == OIR_OPERAND_BLOCK &&
-            operands[old_first + 2u].kind == OIR_OPERAND_BLOCK &&
-            operands[old_first + 1u].reference_id == operands[old_first + 2u].reference_id
-                ? 3u : instruction->operand_count;
+        uint32_t old_count = collapsed_branches[i] ? 3u : instruction->operand_count;
         uint32_t k;
         instruction->first_operand = operand_count;
-        if (old_count == 3u && instruction->opcode_id == OIR_OP_BRANCH) {
+        if (collapsed_branches[i] != 0u) {
             new_operands[operand_count++] = operands[old_first + 1u];
         } else {
             for (k = 0u; k < old_count; ++k)
@@ -1321,5 +1317,6 @@ cleanup:
     free(signatures); free(parameter_types); free(obligations);
     free(block_parameters); free(edge_arguments); free(address_spaces);
     free(pointer_descriptors); free(memory_accesses); free(function_effects);
+    free(collapsed_branches);
     return status;
 }
