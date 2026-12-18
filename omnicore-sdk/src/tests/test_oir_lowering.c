@@ -1483,6 +1483,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             goto cleanup;
         }
     }
+    failed_at = "OIR module type/return contract";
     if ((arithmetic == 10 || arithmetic == 11 || arithmetic == 12
             ? module.type_count < 4u
             : module.type_count != ((arithmetic == 5 || arithmetic == 6) ? 4u : 3u)) ||
@@ -1517,6 +1518,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
            (return_type.flags&OIR_MODULE_TYPE_FLAG_HARD)==0u)
             goto cleanup;
     }
+    failed_at = "OIR instruction shape";
     {
         uint32_t constant_index=0u, cast_index=0u, return_index=0u;
         uint32_t add_index=0u, mul_index=0u, sub_index=0u;
@@ -1598,6 +1600,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                 goto cleanup;
         }
     }
+    failed_at = "OIR stage/Verifier integration";
     if (!test_lowering_stage_module(stage_module,verifier_module,
             semantic_artifact, semantic_length,
             module.type_count, module.block_count,
