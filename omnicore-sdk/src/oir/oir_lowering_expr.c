@@ -301,6 +301,7 @@ static OirStatus apply_semantic_conversion(
     uint32_t trap_instruction_id = 0u, check_result_value_id = 0u;
     uint32_t success_block_id = 0u, failure_block_id = 0u;
     int found = 0, has_runtime_check = 0;
+    int source_scalar = 0, destination_scalar = 0;
     OirStatus status;
 
     if (!st || !inout_value_id || !*inout_value_id || *inout_value_id > st->values)
@@ -339,8 +340,8 @@ static OirStatus apply_semantic_conversion(
     destination_type = st->ws->types[destination_module_type_id - 1u];
     {
         uint32_t scalar_flags = OIR_MODULE_TYPE_FLAG_CHAR | OIR_MODULE_TYPE_FLAG_RUNE;
-        int source_scalar = (source_type.flags & scalar_flags) != 0u;
-        int destination_scalar = (destination_type.flags & scalar_flags) != 0u;
+        source_scalar = (source_type.flags & scalar_flags) != 0u;
+        destination_scalar = (destination_type.flags & scalar_flags) != 0u;
         if (source_type.kind == OIR_MODULE_TYPE_FLOAT &&
             destination_type.kind == OIR_MODULE_TYPE_FLOAT &&
             (source_type.flags & (OIR_MODULE_TYPE_FLAG_FLOAT_BINARY |
