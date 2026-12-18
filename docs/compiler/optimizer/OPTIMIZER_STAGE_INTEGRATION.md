@@ -1,7 +1,7 @@
 # OIR Optimizer Stage — Integration Design
 
 **Document ID:** OC2-OIR-OPTIMIZER-STAGE-001  
-**Status:** Stage ID 9, module ID `0x00010007`, the Verifier producer allow-list, artifact kind 12, fixed-width config payload/envelope codec and isolated Optimizer DLL are implemented. The DLL supports pass ID 0 (identity) and pass ID 1 (O1 unsigned integer ADD/SUB/MUL constant folding). CLI profile parsing and host driver pass loop remain pending.  
+**Status:** Stage ID 9, module ID `0x00010007`, the Verifier producer allow-list, artifact kind 12, fixed-width config payload/envelope codec and isolated Optimizer DLL are implemented. The DLL supports pass ID 0 (identity) and pass ID 1 (O1 unsigned integer ADD/SUB/MUL constant folding). The host now accepts `--o1`, invokes pass ID 1, and sends the changed artifact through the independent Verifier with the originating SEMANTIC_AST evidence before Codegen. `--o2`–`--o4` remain rejected until implemented passes exist. Ubuntu and ASan/UBSan pass; Windows and Valgrind are running, macOS is queued.  
 **Related:** [Pass inventory](OPTIMIZER_PASS_INVENTORY.md), [Optimizer config artifact](../../oir/OIR_OPTIMIZER_CONFIG.md), [OIR Verifier](../../oir/OIR_VERIFIER_SPEC.md), [OCC module ABI](../../abi/OCC_MODULE_ABI.md)
 
 ## 1. Existing integration facts
@@ -17,7 +17,7 @@ The current C implementation provides the required extension points:
 - The Verifier now accepts only the explicit registered OIR producers: Lowering and Optimizer. The shared `occ_stage_registry.h` allow-list enforces this. Its output remains stamped `OCC_STAGE_OIR_VERIFY`.
 - Codegen currently requires `OCC_STAGE_OIR_VERIFY` as its input producer.
 - `OccCompilationOptions` already contains `optimization_level`, but the active CLI does not parse `--o1`–`--o4` and the driver does not populate this field.
-- The current driver runs Lowering → Verifier → Codegen. The optimizer DLL and post-pass Verifier loop are not yet loaded or invoked by the driver.
+- With no optimization flag, the driver runs Lowering → Verifier → Codegen and does not load the Optimizer. With `--o1`, it runs Lowering → Verifier → Optimizer(pass 1) → Verifier → Codegen. The originating SEMANTIC_AST artifact is retained as read-only evidence for the post-pass Verifier.
 
 ## 2. Allocated stable identities
 
