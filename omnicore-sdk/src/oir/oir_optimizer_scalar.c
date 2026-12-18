@@ -590,6 +590,87 @@ cleanup:
 }
 
 
+static int optimizer_dce_is_removable(
+    const OirModuleView* module,
+    const OirModuleInstruction* instruction
+) {
+    const OirOpcodeDescriptor* descriptor;
+    OirModuleValue result_value;
+    OirModuleType result_type;
+    uint64_t maximum;
+    uint32_t i;
+    if (!module || !instruction || instruction->result_value_id == 0u)
+        return 0;
+    descriptor = oir_opcode_lookup(instruction->opcode_id);
+    if (!descriptor ||
+        (descriptor->flags & OIR_OPCODE_FLAG_PURE) == 0u ||
+        (descriptor->flags & (OIR_OPCODE_FLAG_MAY_TRAP |
+            OIR_OPCODE_FLAG_READS_MEMORY | OIR_OPCODE_FLAG_WRITES_MEMORY |
+            OIR_OPCODE_FLAG_TERMINATOR)) != 0u ||
+        descriptor->result_rule != OIR_OPCODE_RESULT_REQUIRED)
+        return 0;
+    if (oir_module_get_value(module, instruction->result_value_id - 1u,
+        &result_value) != OIR_STATUS_OK ||
+        oir_module_get_type(module, result_value.type_id - 1u,
+        &result_type) != OIR_STATUS_OK)
+        return 0;
+
+    /* Until type-dependent overflow/FP effects have their own descriptor,
+       DCE is restricted to bit-exact unsigned operations and constants. */
+    if (instruction->opcode_id == OIR_OP_CONST_INT)
+        return optimizer_unsigned_integer_type(&result_type, &maximum);
+    if (instruction->opcode_id == OIR_OP_CONST_BOOL)
+        return optimizer_is_boolean_type(&result_type);
+    if (instruction->opcode_id == OIR_OP_BIT_NOT ||
+        instruction->opcode_id == OIR_OP_BIT_AND ||
+        instruction->opcode_id == OIR_OP_BIT_OR ||
+        instruction->opcode_id == OIR_OP_BIT_XOR) {
+        if (!optimizer_unsigned_integer_type(&result_type, &maximum) ||
+            instruction->operand_count !=
+                (instruction->opcode_id == OIR_OP_BIT_NOT ? 1u : 2u))
+            return 0;
+        for (i = 0u; i < instruction->operand_count; ++i) {
+            OirModuleOperand operand;
+            OirModuleValue source_value;
+            if (oir_module_get_operand(module,
+                instruction->first_operand + i, &operand) != OIR_STATUS_OK ||
+                operand.kind != OIR_OPERAND_VALUE ||
+                operand.reference_id == 0u ||
+                oir_module_get_value(module, operand.reference_id - 1u,
+                    &source_value) != OIR_STATUS_OK ||
+                source_value.type_id != result_value.type_id)
+                return 0;
+        }
+        return 1;
+    }
+    if (instruction->opcode_id >= OIR_OP_CMP_EQ &&
+        instruction->opcode_id <= OIR_OP_CMP_GE) {
+        OirModuleOperand left_operand, right_operand;
+        OirModuleValue left_value, right_value;
+        OirModuleType operand_type;
+        if (!optimizer_is_boolean_type(&result_type) ||
+            instruction->operand_count != 2u ||
+            oir_module_get_operand(module, instruction->first_operand,
+                &left_operand) != OIR_STATUS_OK ||
+            oir_module_get_operand(module, instruction->first_operand + 1u,
+                &right_operand) != OIR_STATUS_OK ||
+            left_operand.kind != OIR_OPERAND_VALUE ||
+            right_operand.kind != OIR_OPERAND_VALUE ||
+            left_operand.reference_id == 0u ||
+            right_operand.reference_id == 0u ||
+            oir_module_get_value(module, left_operand.reference_id - 1u,
+                &left_value) != OIR_STATUS_OK ||
+            oir_module_get_value(module, right_operand.reference_id - 1u,
+                &right_value) != OIR_STATUS_OK ||
+            left_value.type_id != right_value.type_id ||
+            oir_module_get_type(module, left_value.type_id - 1u,
+                &operand_type) != OIR_STATUS_OK)
+            return 0;
+        return optimizer_unsigned_integer_type(&operand_type, &maximum);
+    }
+    return 0;
+}
+
 static int optimizer_dce_mark_value(
     const OirModuleView* module,
     uint32_t value_id,
@@ -753,15 +834,8 @@ OirOptimizerPassStatus oir_optimizer_eliminate_dead_pure_values(
     /* Any instruction whose effect is not explicitly PURE and non-trapping
        is a root. Unknown opcodes are roots as well (fail closed). */
     for (i = 0u; i < module.instruction_count; ++i) {
-        const OirOpcodeDescriptor* descriptor =
-            oir_opcode_lookup(instructions[i].opcode_id);
-        int removable = descriptor != NULL &&
-            (descriptor->flags & OIR_OPCODE_FLAG_PURE) != 0u &&
-            (descriptor->flags & (OIR_OPCODE_FLAG_MAY_TRAP |
-                OIR_OPCODE_FLAG_READS_MEMORY | OIR_OPCODE_FLAG_WRITES_MEMORY |
-                OIR_OPCODE_FLAG_TERMINATOR)) == 0u &&
-            descriptor->result_rule == OIR_OPCODE_RESULT_REQUIRED &&
-            instructions[i].result_value_id != 0u;
+        int removable = optimizer_dce_is_removable(&module,
+            &instructions[i]);
         if (!removable) {
             live_instructions[instructions[i].id] = 1u;
             worklist[worklist_count++] = instructions[i].id;
