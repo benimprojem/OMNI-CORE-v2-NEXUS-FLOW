@@ -799,9 +799,7 @@ CONVERSION_MAP cross-artifact negatif entegrasyon seti dokuz mutasyona çıkarı
 
 **Doğrulama — CI run 50333392458, commit 6e41fec6:** Ubuntu, Windows, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Önceki mutation-8 fixture hatası deterministik alternatif SSA seçimiyle giderildi; dokuzuncu test seti CI'da çalıştı.
 
-OIR SOURCE_MAP / CONVERSION_MAP doğrulama durumu ve açık kalan işler `docs/oir/OIR_SOURCE_MAP_CONVERSION_MAP.md` içinde güncellendi. OIR runtime-check katmanının sınırı `docs/oir/OIR_RUNTIME_CHECKS.md` içinde netleştirildi: bağımsız Verifier modül seviyesinde scalar guard zincirini doğrulayabiliyor, ancak lowerer henüz CHECK/COND_BRANCH/TRAP ve obligation üretmiyor; Semantic runtime-check kaydının CONVERSION_MAP ve OIR obligation ile cross-artifact bağlanması tamamlanmadı.
-
-**Açık işler:** binary/decimal float family mismatch için özel cross-artifact mutasyonları; runtime-checked scalar conversion lowering; Semantic runtime-check → CONVERSION_MAP → OIR obligation kanıt zinciri ve pozitif/negatif entegrasyon testleri. Bu işler kapanmadan Optimizer kapısı açılmaz.
+OIR SOURCE_MAP / CONVERSION_MAP doğrulama durumu ve o tarihteki açık işler `docs/oir/OIR_SOURCE_MAP_CONVERSION_MAP.md` içinde kaydedildi. Bu bölüm 1cc04d12 commitindeki durumu tarihsel olarak gösterir; runtime-check lowering ve float-family testlerinin güncel durumu aşağıdaki 18 Aralık 2026 scalar guard entegrasyon kaydında güncellenmiştir.
 
 ## 18 Aralık 2026 — CONVERSION_MAP dokümantasyon CI kapanışı
 
@@ -822,9 +820,11 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - Her guard için OIR_MODULE 1.7 obligation kaydı yazılır: kaynak AST node'u, checked SSA değeri, hedef module type, CHECK/branch/TRAP ve korunan CAST kimlikleri.
 - Lowering workspace kapasiteleri guard başına iki block, bir ek SSA value, üç instruction, dokuz operand ve bir obligation içerecek şekilde checked arithmetic ile büyütüldü. Yeni workspace alanları mevcut alan offset'lerini korumak için struct sonuna eklendi.
 - Bağımsız Verifier artık Semantic runtime-check kaydını tam bir CONVERSION_MAP kaydı ve tam bir OIR obligation ile bağlar. Scalar conversion tür kontrolü Semantic'in gerçek NARROWING, SIGNEDNESS, HARD_TYPE sınıflandırmasını dikkate alır; compile-time-safe scalar dönüşümler için verifier kaynak sabitini ayrıca doğrular.
-- Gerçek fixture i32 → char checked conversion yolunu, OIR obligation'ı ve bağımsız Verifier kabulünü kapsar. Yanlış fakat geçerli AST source-node kimliği mutasyonu cross-artifact Verifier tarafından reddedilecek şekilde eklendi.
+- Gerçek fixture i32 → char checked conversion yolunu, OIR obligation'ı ve bağımsız Verifier kabulünü kapsar.
+- Runtime obligation negatif matrisi; source-map içinde bulunan yanlış AST node'u, operand ordinal, checked SSA, constraint type, subject CAST, CHECK/branch/TRAP instruction kimlikleri, eksik/fazla obligation ve yinelenen canonical key durumlarını kapsar.
+- Binary/decimal float-family flag mismatch için iki yönlü, yapısal olarak geçerli OIR type-record mutasyonları eklendi; Verifier'ın Semantic→OIR type identity karşılaştırmasıyla reddedilmeleri bekleniyor.
 - STRING_BYTE_INDEX_BOUNDS lowerer'da hâlâ fail-closed; string byte-length temsili ve runtime bounds guard bu kapsamda açılmadı.
 
-**CI durumu:** Commit 46d30171 üzerinde Ubuntu build/test, Windows build/test ve ASan/UBSan başarılı; Ubuntu CTest 80/80 geçti. Valgrind ve macOS işleri bu kayıt hazırlanırken henüz tamamlanmamıştı. Sonraki runtime-obligation yanlış-AST-node negatif testi commit 32167d58 ile eklendi; bu commit için tüm-platform CI sonucu bekleniyor.
+**CI durumu:** CI run 50359364531 üzerinde Ubuntu build/test, Windows build/test ve ASan/UBSan başarılı; Ubuntu CTest 80/80 geçti. Valgrind çalışması sürüyor, macOS işi sırada. Debug çıktısı temizlenmiş son test revizyonu ve dokümantasyon commitleri için yeni CI kapanışı bekleniyor.
 
-**Açık Verifier işi:** Binary/decimal float-family mismatch için özel cross-artifact mutation testleri. Bu testler ve yeni runtime-obligation negatif setinin CI kapanışı tamamlanmadan Optimizer aşamasına geçilmeyecek.
+**Açık Verifier işi:** STRING_BYTE_INDEX_BOUNDS için uzunluk taşıyan OIR string temsili ve gerçek bounds-check lowering henüz yok. Bu destek ve tüm-platform CI kapanışı tamamlanmadan Verifier aşaması tamamlanmış, Optimizer kapısı açılmış sayılmayacak.
