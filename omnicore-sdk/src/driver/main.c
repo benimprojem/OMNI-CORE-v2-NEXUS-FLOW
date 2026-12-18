@@ -343,6 +343,7 @@ static int occ_run_optimizer_pipeline(
     const char* optimizer_filename;
     const char* verifier_filename;
     int success = 0;
+    size_t diagnostics_before;
 
     memset(&optimizer_loaded, 0, sizeof(optimizer_loaded));
     memset(&verifier_loaded, 0, sizeof(verifier_loaded));
@@ -418,10 +419,11 @@ static int occ_run_optimizer_pipeline(
     optimizer_inputs[0].length = (uint64_t)verified_module_length;
     optimizer_inputs[1].bytes = config_artifact;
     optimizer_inputs[1].length = (uint64_t)config_artifact_length;
+    diagnostics_before = occ_diagnostics_count(&job->diagnostics);
     if (occ_module_loader_invoke(&optimizer_loaded, optimizer_inputs, 2u,
             job->job_id, &job->diagnostics, 4096u, OCC_MODULE_OUTPUT_MAX,
             &optimizer_output, &optimizer_output_length) != OCC_MODULE_LOADER_OK) {
-        if (occ_diagnostics_count(&job->diagnostics) == 0u) {
+        if (occ_diagnostics_count(&job->diagnostics) == diagnostics_before) {
             occ_add_host_diagnostic(job, OCC_STAGE_OIR_OPTIMIZER, 6037u,
                 "The OIR Optimizer failed to produce a transformed OIR_MODULE.");
         }
@@ -440,10 +442,11 @@ static int occ_run_optimizer_pipeline(
     verifier_inputs[0].length = (uint64_t)optimizer_output_length;
     verifier_inputs[1].bytes = semantic_artifact;
     verifier_inputs[1].length = (uint64_t)semantic_artifact_length;
+    diagnostics_before = occ_diagnostics_count(&job->diagnostics);
     if (occ_module_loader_invoke(&verifier_loaded, verifier_inputs, 2u,
             job->job_id, &job->diagnostics, 4096u, OCC_VERIFIER_OUTPUT_MAX,
             &verifier_output, &verifier_output_length) != OCC_MODULE_LOADER_OK) {
-        if (occ_diagnostics_count(&job->diagnostics) == 0u) {
+        if (occ_diagnostics_count(&job->diagnostics) == diagnostics_before) {
             occ_add_host_diagnostic(job, OCC_STAGE_OIR_VERIFY, 6039u,
                 "The independent OIR Verifier rejected the Optimizer output.");
         }
