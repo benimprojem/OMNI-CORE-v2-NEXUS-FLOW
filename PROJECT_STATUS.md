@@ -802,3 +802,11 @@ CONVERSION_MAP cross-artifact negatif entegrasyon seti dokuz mutasyona çıkarı
 OIR SOURCE_MAP / CONVERSION_MAP doğrulama durumu ve açık kalan işler `docs/oir/OIR_SOURCE_MAP_CONVERSION_MAP.md` içinde güncellendi. OIR runtime-check katmanının sınırı `docs/oir/OIR_RUNTIME_CHECKS.md` içinde netleştirildi: bağımsız Verifier modül seviyesinde scalar guard zincirini doğrulayabiliyor, ancak lowerer henüz CHECK/COND_BRANCH/TRAP ve obligation üretmiyor; Semantic runtime-check kaydının CONVERSION_MAP ve OIR obligation ile cross-artifact bağlanması tamamlanmadı.
 
 **Açık işler:** binary/decimal float family mismatch için özel cross-artifact mutasyonları; runtime-checked scalar conversion lowering; Semantic runtime-check → CONVERSION_MAP → OIR obligation kanıt zinciri ve pozitif/negatif entegrasyon testleri. Bu işler kapanmadan Optimizer kapısı açılmaz.
+
+## 18 Aralık 2026 — CONVERSION_MAP dokümantasyon CI kapanışı
+
+Önceki CONVERSION_MAP doğrulama durumunu ve runtime-check sınırlarını kaydeden dokümantasyon commitleri için CI tamamlandı.
+
+**Doğrulama — CI run 50334648794, commit 1cc04d12:** Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Böylece bu dokümantasyon güncellemesinin platform matrisi de doğrulandı.
+
+Kod tarafındaki sonraki iş değişmedi: yalnızca `SCALAR_TARGET_RANGE` için lowerer CHECK → COND_BRANCH → TRAP / başarılı yol CAST ve OIR obligation üretimini destekleyecek; ardından Verifier Semantic runtime-check kaydını tam olarak bir CONVERSION_MAP kaydı ve bir obligation ile eşleştirecek. `STRING_BYTE_INDEX_BOUNDS` bu aşamada fail-closed kalacak. Optimizer kapısı kapalıdır.
