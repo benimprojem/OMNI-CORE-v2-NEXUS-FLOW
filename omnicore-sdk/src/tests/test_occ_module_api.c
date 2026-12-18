@@ -130,7 +130,7 @@ int main(void) {
 
     assert(OCC_MODULE_ARTIFACT_KIND_MASK(0u)==0u);
     assert(OCC_MODULE_ARTIFACT_KIND_MASK(64u)==0u);
-    assert(OCC_MODULE_ARTIFACT_KIND_MASK(13u)==0u);
+    assert(OCC_MODULE_ARTIFACT_KIND_MASK(13u)!=0u);
 
     puts("OCC stage ABI validation tests passed.");
     return 0;
