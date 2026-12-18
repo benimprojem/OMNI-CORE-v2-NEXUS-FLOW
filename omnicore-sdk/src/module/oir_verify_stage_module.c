@@ -1872,16 +1872,37 @@ static OirStatus verify_conversion_provenance(
         has_scalar_guard = provenance_has_scalar_runtime_guard(semantic,
             mapping.node_id, mapping.operand_ordinal,
             mapping.source_semantic_type_id, mapping.destination_semantic_type_id);
-        if (scalar_conversion &&
-            kind != OIR_SEMANTIC_CONVERSION_IDENTITY) {
-            if (kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
-                flags != OIR_CONVERSION_MAP_FLAG_EXPLICIT ||
-                !provenance_integer_storage_type(&source_module_type) ||
-                !provenance_integer_storage_type(&destination_module_type) ||
-                (destination_scalar && !has_scalar_guard &&
-                 !provenance_scalar_cast_constant_safe(module, &mapping,
-                    &source_module_type, &destination_module_type)))
+        if (scalar_conversion) {
+            if (has_scalar_guard &&
+                ((kind != OIR_SEMANTIC_CONVERSION_NARROWING &&
+                  kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) ||
+                 flags != OIR_CONVERSION_MAP_FLAG_EXPLICIT ||
+                 !destination_scalar ||
+                 !provenance_integer_storage_type(&source_module_type) ||
+                 !provenance_integer_storage_type(&destination_module_type)))
                 goto done;
+            if (kind == OIR_SEMANTIC_CONVERSION_NARROWING ||
+                kind == OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) {
+                if (flags != OIR_CONVERSION_MAP_FLAG_EXPLICIT ||
+                    !provenance_integer_storage_type(&source_module_type) ||
+                    !provenance_integer_storage_type(&destination_module_type) ||
+                    (destination_scalar && !has_scalar_guard &&
+                     !provenance_scalar_cast_constant_safe(module, &mapping,
+                        &source_module_type, &destination_module_type)))
+                    goto done;
+            } else if (kind != OIR_SEMANTIC_CONVERSION_IDENTITY &&
+                       kind != OIR_SEMANTIC_CONVERSION_WIDENING &&
+                       kind != OIR_SEMANTIC_CONVERSION_SIGNEDNESS &&
+                       kind != OIR_SEMANTIC_CONVERSION_HARD_TYPE) {
+                goto done;
+            } else if (destination_scalar &&
+                       kind != OIR_SEMANTIC_CONVERSION_IDENTITY &&
+                       kind != OIR_SEMANTIC_CONVERSION_HARD_TYPE &&
+                       !has_scalar_guard &&
+                       !provenance_scalar_cast_constant_safe(module, &mapping,
+                            &source_module_type, &destination_module_type)) {
+                goto done;
+            }
         }
         if (source_module_type.kind==OIR_MODULE_TYPE_FLOAT &&
             destination_module_type.kind==OIR_MODULE_TYPE_FLOAT &&
