@@ -825,6 +825,6 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - Binary/decimal float-family flag mismatch için iki yönlü, yapısal olarak geçerli OIR type-record mutasyonları eklendi; Verifier'ın Semantic→OIR type identity karşılaştırmasıyla reddedilmeleri bekleniyor.
 - STRING_BYTE_INDEX_BOUNDS lowerer'da hâlâ fail-closed; string byte-length temsili ve runtime bounds guard bu kapsamda açılmadı.
 
-**CI durumu:** CI run 50359364531 üzerinde Ubuntu build/test, Windows build/test ve ASan/UBSan başarılı; Ubuntu CTest 80/80 geçti. Valgrind çalışması sürüyor, macOS işi sırada. Debug çıktısı temizlenmiş son test revizyonu ve dokümantasyon commitleri için yeni CI kapanışı bekleniyor.
+**CI durumu:** CI run 50359928588 üzerinde Ubuntu build/test, Windows build/test, ASan/UBSan ve Valgrind başarılı; Ubuntu CTest 80/80 geçti. MacOS işi hâlâ sırada. Debug çıktısı temizlenmiş ve fixture boyut hesapları checked arithmetic kullanan son test revizyonu bu dört kontrolü geçti.
 
 **Açık Verifier işi:** STRING_BYTE_INDEX_BOUNDS için uzunluk taşıyan OIR string temsili ve gerçek bounds-check lowering henüz yok. Bu destek ve tüm-platform CI kapanışı tamamlanmadan Verifier aşaması tamamlanmış, Optimizer kapısı açılmış sayılmayacak.
