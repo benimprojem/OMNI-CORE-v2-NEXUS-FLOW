@@ -600,7 +600,6 @@ static int test_lowering_stage_module(
             }
         }
     }
-    fprintf(stderr,"stage module structure and conversion map passed\\n");
     {
         OccModuleArtifactInputV1 verify_inputs[2];
         OirArtifactView verified_envelope;
@@ -643,7 +642,6 @@ static int test_lowering_stage_module(
             goto cleanup;
         }
     }
-    fprintf(stderr,"stage independent verifier passed\\n");
 
     if (expected_runtime_check_count != 0u) {
         OirModuleRuntimeCheckObligation obligation;
@@ -651,19 +649,6 @@ static int test_lowering_stage_module(
         OirModuleOperand operand;
         OirStatus obligation_status =
             oir_module_get_runtime_check_obligation(&module, 0u, &obligation);
-        fprintf(stderr,"runtime registry check=%u/%u expected=%u/%u fault=%u/%u expected=%u/%u get=%u\\n",
-            module.check_registry_major, module.check_registry_minor,
-            OIR_RUNTIME_CHECK_REGISTRY_MAJOR, OIR_RUNTIME_CHECK_REGISTRY_MINOR,
-            module.fault_registry_major, module.fault_registry_minor,
-            OIR_RUNTIME_FAULT_REGISTRY_MAJOR, OIR_RUNTIME_FAULT_REGISTRY_MINOR,
-            (unsigned)obligation_status);
-        if (obligation_status == OIR_STATUS_OK)
-            fprintf(stderr,"runtime obligation id=%u kind=%u flags=%u node=%u subject=%u operand=%u value=%u type=%u check=%u branch=%u trap=%u\\n",
-                obligation.obligation_id, obligation.check_kind_id, obligation.flags,
-                obligation.source_node_id, obligation.subject_instruction_id,
-                obligation.subject_operand_ordinal, obligation.checked_value_id,
-                obligation.constraint_type_id, obligation.check_instruction_id,
-                obligation.branch_instruction_id, obligation.trap_instruction_id);
         if (expected_runtime_check_count != 1u ||
             module.check_registry_major != OIR_RUNTIME_CHECK_REGISTRY_MAJOR ||
             module.fault_registry_major != OIR_RUNTIME_FAULT_REGISTRY_MAJOR ||
@@ -693,7 +678,6 @@ static int test_lowering_stage_module(
             fprintf(stderr,"runtime obligation structure assertion failed\\n");
             goto cleanup;
         }
-        fprintf(stderr,"runtime obligation structure passed\\n");
     }
 
     /* Runtime-check association negative matrix. Each mutation remains
@@ -701,8 +685,6 @@ static int test_lowering_stage_module(
        canonical obligation keys. */
     if (expected_runtime_check_count != 0u) {
         OirModuleRuntimeCheckObligation original, variant, pair[2];
-        fprintf(stderr,"runtime guard stage reached: obligations=%u conversions=%u\\n",
-            module.runtime_check_obligation_count, expected_conversion_count);
         if (expected_runtime_check_count != 1u ||
             oir_module_get_runtime_check_obligation(&module, 0u,
                 &original) != OIR_STATUS_OK ||
@@ -733,7 +715,6 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
-        fprintf(stderr,"runtime mutation operand-ordinal\\n");
         variant.subject_operand_ordinal = 1u;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
@@ -741,7 +722,6 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
-        fprintf(stderr,"runtime mutation checked-value\\n");
         variant.checked_value_id =
             original.checked_value_id == module.value_count ? 1u : module.value_count;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
@@ -750,7 +730,6 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
-        fprintf(stderr,"runtime mutation constraint-type\\n");
         variant.constraint_type_id =
             original.constraint_type_id == 1u ? 2u : 1u;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
@@ -759,7 +738,6 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
-        fprintf(stderr,"runtime mutation subject-instruction\\n");
         variant.subject_instruction_id = original.branch_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
@@ -767,7 +745,6 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
-        fprintf(stderr,"runtime mutation check-instruction\\n");
         variant.check_instruction_id = original.branch_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
@@ -775,7 +752,6 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
-        fprintf(stderr,"runtime mutation branch-instruction\\n");
         variant.branch_instruction_id = original.check_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
@@ -783,7 +759,6 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
-        fprintf(stderr,"runtime mutation trap-instruction\\n");
         variant.trap_instruction_id = original.check_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
@@ -1131,17 +1106,6 @@ static int test_rejects_runtime_module_variant(
             obligations, obligation_count, module_bytes, sizeof(module_bytes),
             &module_written))
         return 0;
-    if (obligations && obligation_count == 1u &&
-        obligations[0].subject_operand_ordinal != 0u) {
-        OirModuleView mutated_view;
-        OirModuleRuntimeCheckObligation mutated_obligation;
-        if (oir_module_open(module_bytes, module_written, &mutated_view) != OIR_STATUS_OK ||
-            oir_module_get_runtime_check_obligation(&mutated_view, 0u,
-                &mutated_obligation) != OIR_STATUS_OK)
-            return 0;
-        fprintf(stderr,"serialized operand ordinal=%u\\n",
-            mutated_obligation.subject_operand_ordinal);
-    }
     if (oir_artifact_open(original_artifact, original_artifact_length,
             &envelope) != OIR_STATUS_OK || envelope.section_count > 4u)
         return 0;
