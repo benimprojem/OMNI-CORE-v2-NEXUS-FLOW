@@ -453,8 +453,25 @@ int main(void) {
         assert(compacted.value_count == 0u);
     }
 
+
+    /* Pass 4 is registered and accepts a verified CFG with no eligible
+       rewrite; a no-change result remains a valid stage output. */
+    assert(write_dce_module_artifact(module_bytes,
+        sizeof(module_bytes), 55u, &module_length));
+    inputs[1].bytes = module_bytes;
+    inputs[1].length = module_length;
+    config.pass_id = OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP;
+    assert(oir_optimizer_config_artifact_write(config_bytes,
+        sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
+        &config_length) == OIR_OPTIMIZER_CONFIG_OK);
+    inputs[0].length = config_length;
+    invocation.output_capacity = sizeof(output_bytes);
+    memset(&result, 0, sizeof(result));
+    result.struct_size = (uint32_t)sizeof(result);
+    assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
+
     /* The stage rejects an unregistered future pass ID. */
-    config.pass_id = 4u; /* Reserved/unregistered pass ID. */
+    config.pass_id = 5u; /* Reserved/unregistered pass ID. */
     assert(oir_optimizer_config_artifact_write(config_bytes,
         sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
         &config_length) == OIR_OPTIMIZER_CONFIG_OK);
