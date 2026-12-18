@@ -5,7 +5,7 @@
 **Aktif geliştirme dalı:** `refactor/c-core-roadmap`  
 **Yayın dalı:** `main` — bu çalışma sırasında değiştirilmez.  
 **Belge türü:** Güncel, kanıta dayalı geliştirme planı  
-**Son güncelleme:** 17 Aralık 2026
+**Son güncelleme:** 18 Aralık 2026
 
 > Temel kural: Bir özelliğin syntax referansında, AST'de veya kaynak kodda bulunması tek başına tamamlandığı anlamına gelmez. Tamamlanma için modül sorumluluğu, pozitif/negatif testler, platform CI ve ilgili belge uyumu gerekir.
 
@@ -56,7 +56,7 @@ AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanm
 | OIR Verifier | Bağımsız modül; schema 1.1–1.7 uygulandı, conversion proof matrisi kısmi | CFG, SSA, dominance, opcode/type, CALL, runtime-check proof, block-parameter/edge-argument SSA ve memory/effect kontrolleri. SOURCE_MAP ve CONVERSION_MAP için OIR_MODULE + kaynak SEMANTIC_AST iki-artifact doğrulaması uygulanmıştır. Dangling source SSA mapping içeren codec-geçerli CONVERSION_MAP sidecar'ını reddeden negatif entegrasyon fixture'ı eklendi. Runtime-check içeren conversion ve char/rune yolları fail-closed. Kalan iş: eksik/fazla/duplicate mapping, dangling type, yanlış CAST destination/result/origin, numeric-family ve runtime-check fixture matrisi. CI run `50135348112`: Ubuntu, Windows ve ASan/UBSan başarılı; Valgrind sürüyor, macOS kuyrukta. |
 | OIR lowering | Kısıtlı alt küme; SOURCE_MAP ve CONVERSION_MAP üretimi CI'da doğrulanma aşamasında | Tek fonksiyon/parametresiz scalar ve belirli CFG kapsamı. Lowerer her üretilen talimata AST origin bağlayıp SOURCE_MAP sidecar'ını yazar; desteklenen Semantic scalar conversions için Semantic type→OIR type map'i kurar ve her kararı CAST/SSA bağlantılı CONVERSION_MAP kaydına dönüştürür. Fonksiyon effect summary, üretilen opcode descriptor flag'lerinden türetilir; MAY_TRAP etkileri eksik bırakılmaz. Unsupported scalar families, char/rune runtime-check yolları ve runtime-check içeren conversion tabloları fail-closed kalır. Parametreli fonksiyon, genel çağrı lowering'i, aggregate ve genel loop lowering'i tamamlanmış değildir. |
 | Codegen | Kısıtlı backend | Mevcut x86-64 NASM profili dışında genel platform/ABI desteği varsayılmaz. |
-| Optimizer | Tasarım kapısı bekliyor; uygulama yok | Varsayılan olarak atlanır. `--o1`–`--o4` pass envanteri ve bağımlılık sırası hazırlanacak. ZONE için 64-byte minimum hizalama adayı; hedef ABI/cache-line doğrulaması, false-sharing ve padding etkileriyle değerlendirilecek. 64-byte hizalama L2/L3'e doğrudan yerleşim veya residency garantisi değildir. Her pass çıktısı Verifier'dan geçer. |
+| Optimizer | Pass envanteri ve güvenlik sözleşmesi yazıldı; uygulama yok | [Pass inventory](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md) `--o1`–`--o4` seviyelerini, bağımlılıkları, invalidation ve doğrulama sınırlarını tanımlar. Kodlama öncesi ABI/driver entegrasyon noktaları ve OIR metadata koruması netleştirilecek. ZONE 64-byte hizalama yalnızca aday politika; L2/L3 yerleşimi/residency garantisi değildir. |
 
 OIR_MODULE schema 1.6 payload'unu değiştirmeden provenance metadata için SOURCE_MAP (ID 2) ve CONVERSION_MAP (ID 14) sidecar yaklaşımı onaylandı. Wire sözleşmesi `docs/oir/OIR_SOURCE_MAP_CONVERSION_MAP.md` içinde tanımlıdır. AST source_id round-trip düzeltmesi, section registry/codec, frontend SOURCE_MAP üretimi, Semantic passthrough, lowering instruction-origin ve iki-artifact SOURCE_MAP Verifier proof'u önceki CI run'larıyla doğrulandı. Şimdi Semantic→OIR primitive type eşlemesi, schema 1.7 float family flags, CONVERSION_MAP lowering ve Verifier CAST/SSA çapraz kontrolleri eklendi. Run `50121472805`: Ubuntu, Windows, ASan/UBSan ve Valgrind başarılı; macOS kuyrukta. Lowering CONVERSION_MAP integration fixture ve Semantic conversion regresyon testleri yeni CI run'ında. Runtime-check/char/rune proof ve conversion cross-artifact negatif fixture matrisi hâlâ açık.
 
@@ -185,12 +185,12 @@ OIR 1.3 function signature codec ve Verifier CALL semantiği uygulanmıştır. B
 
 Optimizer geliştirmesine başlamadan önce ayrı bir algoritma envanteri hazırlanır. Bu envanter uygulama planı değil, önce değerlendirilecek ve sıralanacak tasarım listesidir.
 
-- [ ] Optimizasyon algoritmalarını `--o1` (temel), `--o2` (standart), `--o3` (ileri) ve `--o4` (agresif) seviyelerine göre sınıflandır.
-- [ ] Her algoritma için OIR önkoşullarını, bağımlı olduğu analizleri, önce/sonra çalışması gereken pass'leri, invalidated analysis verilerini ve etkileşimlerini kaydet.
-- [ ] Her pass için davranış koruma koşulunu, risk alanını, deterministik çıktı beklentisini ve pozitif/negatif testlerini belirle.
-- [ ] Mimari bağımsız OIR pass'lerini hedefe özel dönüşümlerden ayır; Codegen/target bilgisi gerektiren işleri OIR optimizer'a taşımama.
-- [ ] Mevcut optimizer taslak belgelerini bu envanterle uzlaştır; belgede yazıyor olması bir algoritmanın kabul edildiği veya uygulanacağı anlamına gelmez.
-- [ ] Pass ABI, profile parser ve kesin pass sıralamasını envanter onaylandıktan sonra tanımla; her pass çıktısını bağımsız Verifier'dan geçir.
+- [x] Optimizasyon algoritmalarını `--o1` (temel), `--o2` (standart), `--o3` (ileri) ve `--o4` (agresif) seviyelerine göre sınıflandır: [OPTIMIZER_PASS_INVENTORY.md](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md).
+- [x] Her algoritma için OIR önkoşullarını, bağımlı analizleri, sıralamayı ve invalidation kurallarını kaydet.
+- [x] Her pass için davranış koruma, risk, determinism, pozitif/negatif test ve fail-closed şartlarını kaydet.
+- [x] Mimari bağımsız OIR pass'lerini target/Codegen'a özgü işlerden ayır.
+- [x] Mevcut optimizer taslaklarını envanterle uzlaştır; uygulanmış davranış gibi sunulan desteklenmeyen iddiaları tarihsel/taslak olarak sınırla.
+- [ ] Pass ABI, profile parser ve kesin driver entegrasyonunu kaynak/call graph incelemesinden sonra tanımla; her pass çıktısını bağımsız Verifier'dan geçir.
 - [ ] OIR ve Verifier çıkış ölçütleri kapanmadan backend kapsamını genişletme.
 - [ ] Target modelini OS, architecture, ABI, CPU features, object format ve toolchain olarak ayır.
 - [ ] x86-64 Windows/System V/macOS ABI backend'lerini ayrı doğrula.
