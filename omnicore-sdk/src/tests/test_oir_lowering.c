@@ -554,7 +554,14 @@ static int test_lowering_stage_module(
         source_map.entity_count != module.instruction_count ||
         source_map.source_count == 0u || source_map.span_count == 0u ||
         oir_module_get_function(&module, 0u, &function) != OIR_STATUS_OK ||
-        function.id != 1u || function.entry_block_id != 1u) goto cleanup;
+        function.id != 1u || function.entry_block_id != 1u) {
+        fprintf(stderr,"stage module structure mismatch: types=%u/%u blocks=%u/%u obligations=%u/%u instructions=%u source-map=%u\\n",
+            module.type_count, expected_type_count, module.block_count,
+            expected_block_count, module.runtime_check_obligation_count,
+            expected_runtime_check_count, module.instruction_count,
+            source_map.entity_count);
+        goto cleanup;
+    }
     for (i = 0u; i < source_map.entity_count; ++i) {
         OirSourceMapEntity entity;
         if (oir_source_map_get_entity(&source_map, i, &entity) != OIR_STATUS_OK ||
@@ -674,6 +681,8 @@ static int test_lowering_stage_module(
        canonical obligation keys. */
     if (expected_runtime_check_count != 0u) {
         OirModuleRuntimeCheckObligation original, variant, pair[2];
+        fprintf(stderr,"runtime guard stage reached: obligations=%u conversions=%u\\n",
+            module.runtime_check_obligation_count, expected_conversion_count);
         if (expected_runtime_check_count != 1u ||
             oir_module_get_runtime_check_obligation(&module, 0u,
                 &original) != OIR_STATUS_OK ||
