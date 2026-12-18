@@ -1619,6 +1619,34 @@ if(BUILD_TESTING)
         COMMAND test_oir_verify_stage_module "$<TARGET_FILE:occ_oir_verify_stage>"
     )
 
+    # Verify the actual output of the local-CFG optimizer pass with the
+    # separately loaded OIR Verifier DLL.
+    add_executable(test_oir_optimizer_cfg_verifier
+        "${C_SOURCE_DIR}/tests/test_oir_optimizer_cfg_verifier.c"
+    )
+    target_link_libraries(test_oir_optimizer_cfg_verifier PRIVATE
+        occ_module_loader
+        occ_oir_optimizer_scalar
+        occ_oir
+        occ_oir_module
+        occ_diagnostics
+        ${CMAKE_DL_LIBS}
+    )
+    target_include_directories(test_oir_optimizer_cfg_verifier PRIVATE
+        "${C_SOURCE_DIR}/module"
+        "${C_SOURCE_DIR}/oir"
+        "${C_SOURCE_DIR}/core"
+    )
+    add_dependencies(test_oir_optimizer_cfg_verifier occ_oir_verify_stage)
+    if(MSVC)
+        target_compile_options(test_oir_optimizer_cfg_verifier PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_optimizer_cfg_verifier PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME optimized_local_cfg_accepted_by_independent_verifier
+        COMMAND test_oir_optimizer_cfg_verifier "$<TARGET_FILE:occ_oir_verify_stage>"
+    )
+
     add_executable(test_oir_optimizer_stage_module
         "${C_SOURCE_DIR}/tests/test_oir_optimizer_stage_module.c"
     )
