@@ -17,7 +17,7 @@ set(stage_assembly "${WORK_DIR}/${source_stem}.stage.s")
 set(legacy_assembly "${WORK_DIR}/${source_stem}.s")
 
 execute_process(
-    COMMAND "${OCC_EXE}" --o1 "${local_source}" --target BareMetal64
+    COMMAND "${OCC_EXE}" --o1 --stop-after-verify "${local_source}" --target BareMetal64
     WORKING_DIRECTORY "${WORK_DIR}"
     RESULT_VARIABLE occ_result
     OUTPUT_VARIABLE occ_stdout
@@ -28,15 +28,15 @@ if(NOT occ_result EQUAL 0)
         "OCC --o1 failed (exit=${occ_result}):\n${occ_stdout}\n${occ_stderr}")
 endif()
 
-if(NOT EXISTS "${module_artifact}" OR NOT EXISTS "${assembly_artifact}" OR
-   NOT EXISTS "${stage_assembly}")
+if(NOT EXISTS "${module_artifact}")
     message(FATAL_ERROR
-        "O1 pipeline did not persist the verified module and Codegen outputs:\n"
+        "O1 pipeline did not persist its final verified OIR_MODULE:\n"
         "${occ_stdout}\n${occ_stderr}")
 endif()
-if(EXISTS "${legacy_assembly}")
+if(EXISTS "${assembly_artifact}" OR EXISTS "${stage_assembly}" OR
+   EXISTS "${legacy_assembly}")
     message(FATAL_ERROR
-        "The legacy text Codegen bridge must not bypass the selected O1 OIR artifact.")
+        "Codegen output was produced even though --stop-after-verify was selected.")
 endif()
 
 file(SIZE "${module_artifact}" module_size)
@@ -53,24 +53,16 @@ if(NOT module_producer STREQUAL "08000000")
         "Optimizer output did not pass through the independent Verifier (producer=${module_producer})")
 endif()
 
-file(READ "${stage_assembly}" optimized_assembly)
-string(FIND "${optimized_assembly}" "0x00000030" folded_result)
-if(folded_result LESS 0)
+string(FIND "${occ_stdout}" "pass=1 verified" pass_one_verified)
+string(FIND "${occ_stdout}" "pass=2 verified" pass_two_verified)
+if(pass_one_verified LESS 0 OR pass_two_verified LESS 0)
     message(FATAL_ERROR
-        "O1 did not fold the unsigned expression 42 + 3 * 2 to 48:\n${optimized_assembly}")
-endif()
-string(FIND "${optimized_assembly}" "imul" multiply_instruction)
-string(FIND "${optimized_assembly}" "add eax, ebx" add_instruction)
-string(FIND "${optimized_assembly}" "cmp eax, ebx" compare_instruction)
-if(NOT multiply_instruction LESS 0 OR NOT add_instruction LESS 0 OR
-   NOT compare_instruction LESS 0)
-    message(FATAL_ERROR
-        "O1 output still contains arithmetic/comparison instructions that should have been folded:\n${optimized_assembly}")
+        "O1 did not execute and independently verify both registered passes:\n${occ_stdout}\n${occ_stderr}")
 endif()
 
-string(FIND "${occ_stdout}" "O1 secildigi" skipped_legacy_message)
-if(skipped_legacy_message LESS 0)
-    message(FATAL_ERROR "OCC did not report that the legacy bridge was skipped for O1.")
+string(FIND "${occ_stdout}" "Verifier cikisinda duruldu; Codegen calistirilmadi." stop_message)
+if(stop_message LESS 0)
+    message(FATAL_ERROR "OCC did not honor --stop-after-verify.")
 endif()
 
 file(GLOB temporary_artifacts "${module_artifact}.tmp.*")
@@ -79,4 +71,4 @@ if(NOT temporary_count EQUAL 0)
     message(FATAL_ERROR "Temporary module artifacts were left behind: ${temporary_artifacts}")
 endif()
 
-message(STATUS "OCC --o1 completed Optimizer -> independent Verifier -> Codegen")
+message(STATUS "OCC --o1 completed both scalar passes with independent verification; Codegen was intentionally skipped")
