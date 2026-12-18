@@ -487,16 +487,6 @@ static int occ_run_optimizer_pipeline(
         optimizer_output_length = 0u;
         current_verified_module = owned_verified_module;
         current_verified_module_length = owned_verified_module_length;
-        { 
-            OirArtifactView current_artifact;
-            if (oir_artifact_open(current_verified_module,
-                    current_verified_module_length, &current_artifact) != OIR_STATUS_OK) {
-                /* Length is set from the verifier output before ownership moves. */
-                occ_add_host_diagnostic(job, OCC_STAGE_OIR_VERIFY, 6041u,
-                    "The verified pass output could not be reopened for the next pass.");
-                goto cleanup;
-            }
-        }
     }
 
     *out_verified_module = owned_verified_module;
