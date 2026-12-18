@@ -366,7 +366,8 @@ static OirStatus apply_semantic_conversion(
                 st->ws->runtime_check_obligation_count >=
                     st->ws->runtime_check_obligation_capacity)
                 return OIR_STATUS_INVALID_SECTION;
-        } else if (source_scalar || destination_scalar) {
+        } else if ((source_scalar || destination_scalar) &&
+                   conversion.kind != OIR_SEMANTIC_CONVERSION_IDENTITY) {
             /* char/rune conversions are integer-valued explicit casts. Semantic
                runtime checks are present only when the target range is dynamic. */
             if (conversion.kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
