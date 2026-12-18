@@ -113,11 +113,14 @@ static int test_rejects_conversion_provenance_variant(
                     goto cleanup;
                 found_map = 1;
             }
-            if (section.length > SIZE_MAX - artifact_capacity -
-                    OIR_SECTION_HEADER_SIZE)
-                goto cleanup;
-            artifact_capacity += OIR_SECTION_HEADER_SIZE +
-                (size_t)section.length;
+            {
+                size_t section_bytes;
+                if (!checked_size_add((size_t)section.length,
+                        OIR_SECTION_HEADER_SIZE, &section_bytes) ||
+                    !checked_size_add(artifact_capacity, section_bytes,
+                        &artifact_capacity))
+                    goto cleanup;
+            }
         }
         if (!found_payload || !found_map || map_view.record_count == 0u)
             goto cleanup;
@@ -343,10 +346,14 @@ static int test_rejects_source_map_variant(
                 goto cleanup;
             replaced = 1;
         }
-        if (section.length > SIZE_MAX - artifact_capacity -
-                OIR_SECTION_HEADER_SIZE)
-            goto cleanup;
-        artifact_capacity += OIR_SECTION_HEADER_SIZE + (size_t)section.length;
+        {
+            size_t section_bytes;
+            if (!checked_size_add((size_t)section.length,
+                    OIR_SECTION_HEADER_SIZE, &section_bytes) ||
+                !checked_size_add(artifact_capacity, section_bytes,
+                    &artifact_capacity))
+                goto cleanup;
+        }
     }
     if (!replaced || map_view.source_count == 0u ||
         map_view.span_count == 0u || map_view.entity_count == 0u)
@@ -840,12 +847,14 @@ static int test_lowering_stage_module(
             if(section.type==OIR_SECTION_CONVERSION_MAP) {
                 OirConversionMapView sidecar;
                 uint32_t record_index;
+                size_t bad_record_bytes;
                 if(replaced_conversion ||
                    oir_conversion_map_open(section.data,(size_t)section.length,&sidecar)!=OIR_STATUS_OK ||
                    sidecar.record_count==0u ||
-                   sidecar.record_count>SIZE_MAX/sizeof(*bad_records))
+                   !checked_size_multiply((size_t)sidecar.record_count,
+                       sizeof(*bad_records), &bad_record_bytes))
                     goto negative_cleanup;
-                bad_records=(OirConversionMapRecord*)calloc(sidecar.record_count,sizeof(*bad_records));
+                bad_records=(OirConversionMapRecord*)calloc(1u,bad_record_bytes);
                 bad_conversion_capacity=OIR_CONVERSION_MAP_HEADER_SIZE+
                     (size_t)sidecar.record_count*OIR_CONVERSION_MAP_RECORD_SIZE;
                 bad_conversion_bytes=(uint8_t*)malloc(bad_conversion_capacity);
@@ -1144,11 +1153,14 @@ static int test_rejects_runtime_module_variant(
             sections[i].length = module_written;
             replaced_payload = 1;
         }
-        if (sections[i].length > SIZE_MAX - bad_artifact_capacity -
-                OIR_SECTION_HEADER_SIZE)
-            return 0;
-        bad_artifact_capacity += OIR_SECTION_HEADER_SIZE +
-            (size_t)sections[i].length;
+        {
+            size_t section_bytes;
+            if (!checked_size_add((size_t)sections[i].length,
+                    OIR_SECTION_HEADER_SIZE, &section_bytes) ||
+                !checked_size_add(bad_artifact_capacity, section_bytes,
+                    &bad_artifact_capacity))
+                return 0;
+        }
     }
     if (!replaced_payload || bad_artifact_capacity > sizeof(bad_artifact))
         return 0;
@@ -1255,10 +1267,14 @@ static int test_rejects_float_family_flag_variant(
             sections[i].length = module_length;
             replaced_payload = 1;
         }
-        if (sections[i].length > SIZE_MAX - artifact_capacity -
-                OIR_SECTION_HEADER_SIZE)
-            return 0;
-        artifact_capacity += OIR_SECTION_HEADER_SIZE + (size_t)sections[i].length;
+        {
+            size_t section_bytes;
+            if (!checked_size_add((size_t)sections[i].length,
+                    OIR_SECTION_HEADER_SIZE, &section_bytes) ||
+                !checked_size_add(artifact_capacity, section_bytes,
+                    &artifact_capacity))
+                return 0;
+        }
     }
     if (!replaced_payload || artifact_capacity > sizeof(bad_artifact)) return 0;
     header = envelope.header;
