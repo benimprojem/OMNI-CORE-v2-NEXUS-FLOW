@@ -658,7 +658,6 @@ static int test_lowering_stage_module(
        canonical obligation keys. */
     if (expected_runtime_check_count != 0u) {
         OirModuleRuntimeCheckObligation original, variant, pair[2];
-        uint32_t other_instruction;
         if (expected_runtime_check_count != 1u ||
             oir_module_get_runtime_check_obligation(&module, 0u,
                 &original) != OIR_STATUS_OK ||
