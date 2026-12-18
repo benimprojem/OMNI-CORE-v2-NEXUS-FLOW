@@ -124,7 +124,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     if (config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER ||
         config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER) {
+            OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION) {
         OirSectionView payload_section;
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status;
@@ -146,6 +148,25 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                 "verified OIR module does not contain exactly one payload");
         }
+
+        /* DCE rewrites instruction/value IDs. Until section-specific remappers
+           exist, retain a strict payload-only gate rather than copying opaque
+           sidecars whose references could become stale. */
+        if (config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION) {
+            for (i = 0u; i < module_artifact.section_count; ++i) {
+                OirSectionView section_view;
+                if (oir_artifact_get_section(&module_artifact, i,
+                    &section_view) != OIR_STATUS_OK)
+                    return optimizer_fail(invocation, result,
+                        OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                        "optimizer could not inspect DCE sidecar sections");
+                if (section_view.type != OIR_SECTION_PAYLOAD) {
+                    pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+                    break;
+                }
+            }
+        }
 #if SIZE_MAX < UINT64_MAX
         if (payload_section.length > (uint64_t)SIZE_MAX) {
             return optimizer_fail(invocation, result,
@@ -159,8 +180,14 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 payload_section.data, (size_t)payload_section.length,
                 &optimized_payload, &optimized_payload_length,
                 &folded_instruction_count);
-        } else {
+        } else if (config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER) {
             pass_status = oir_optimizer_simplify_unsigned_integer_identities(
+                payload_section.data, (size_t)payload_section.length,
+                &optimized_payload, &optimized_payload_length,
+                &folded_instruction_count);
+        } else if (pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+            pass_status = oir_optimizer_eliminate_dead_pure_values(
                 payload_section.data, (size_t)payload_section.length,
                 &optimized_payload, &optimized_payload_length,
                 &folded_instruction_count);
