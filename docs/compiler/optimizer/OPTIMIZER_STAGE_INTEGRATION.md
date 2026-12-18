@@ -1,7 +1,7 @@
 # OIR Optimizer Stage — Integration Design
 
 **Document ID:** OC2-OIR-OPTIMIZER-STAGE-001  
-**Status:** Integration audit implemented in part. Stage ID 9, the Verifier's explicit producer allow-list, artifact kind 12 and its 16-byte payload codec are in code. Host config artifact assembly, optimizer module ID allocation, DLL, profile loop and driver integration are not implemented.  
+**Status:** Stage ID 9, module ID `0x00010007`, the Verifier producer allow-list, artifact kind 12, fixed-width config payload/envelope codec and isolated no-op Optimizer DLL are implemented. The DLL supports only integration pass ID 0; CLI profile parsing and host driver pass loop are not implemented.  
 **Related:** [Pass inventory](OPTIMIZER_PASS_INVENTORY.md), [Optimizer config artifact](../../oir/OIR_OPTIMIZER_CONFIG.md), [OIR Verifier](../../oir/OIR_VERIFIER_SPEC.md), [OCC module ABI](../../abi/OCC_MODULE_ABI.md)
 
 ## 1. Existing integration facts
@@ -26,9 +26,9 @@ Stage ID 9 is allocated append-only. The module ID remains a proposal and must b
 | Identity | Proposed value | Rule |
 |---|---:|---|
 | Diagnostic/stage ID | 9 | Allocated as `OCC_STAGE_OIR_OPTIMIZER`; never renumber 1–8 |
-| Module ID | `0x00010007` | Continue the existing module family |
-| Module name | `occ-oir-optimizer` | Stable diagnostic/descriptor name |
-| Shared library output | `occ_oir_optimizer_stage` | Platform filename follows current stage DLL conventions |
+| Module ID | `0x00010007` | Allocated in the Optimizer DLL; continues the existing module family |
+| Module name | `occ-oir-optimizer` | Allocated in the Optimizer DLL descriptor |
+| Shared library output | `occ_oir_optimizer_stage` | CMake target exists; platform filename follows current stage DLL conventions |
 
 These are proposals, not values currently present in the source tree.
 
@@ -128,6 +128,6 @@ Do not implement the optimizer DLL or change common ABI until:
 3. a bounded profile/pass configuration encoding is selected;
 4. the direct Verifier and driver test matrix above is ready.
 
-**Completed coding increment:** append stage ID 9, add the shared OIR producer allow-list, and update the Verifier to accept Optimizer-produced OIR while rejecting Verifier/arbitrary producer IDs. Direct positive/negative tests are added; CI is pending.
+**Completed coding increments:** append stage ID 9 and module ID `0x00010007`; add the shared OIR producer allow-list; update the Verifier to accept Optimizer-produced OIR while rejecting Verifier/arbitrary producer IDs; add artifact kind 12 and the versioned config codec; build a separate no-op Optimizer DLL using the common ABI. Direct positive/negative tests cover producer identity, request envelope, pass rejection, output capacity and section preservation.
 
-**Next coding increment after CI:** define and test the bounded pass/profile request encoding, then add a minimal no-op Optimizer DLL using the common ABI. The first real optimization pass is a separate increment.
+**Next coding increment:** implement the first real O1 scalar constant-folding pass. Keep it separate from CLI/driver integration until its OIR rewrite and metadata-preservation tests pass.
