@@ -347,6 +347,7 @@ static int occ_run_optimizer_pipeline(
     const uint8_t* current_verified_module;
     size_t current_verified_module_length;
     uint8_t* owned_verified_module = NULL;
+    size_t owned_verified_module_length = 0u;
     const uint32_t pass_ids[] = {
         OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER,
         OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER
@@ -478,18 +479,18 @@ static int occ_run_optimizer_pipeline(
 
         free(owned_verified_module);
         owned_verified_module = verifier_output;
+        owned_verified_module_length = verifier_output_length;
         verifier_output = NULL;
         verifier_output_length = 0u;
         free(optimizer_output);
         optimizer_output = NULL;
         optimizer_output_length = 0u;
         current_verified_module = owned_verified_module;
-        current_verified_module_length = 0u;
-        {
+        current_verified_module_length = owned_verified_module_length;
+        { 
             OirArtifactView current_artifact;
             if (oir_artifact_open(current_verified_module,
-                    owned_verified_module ? (size_t)current_verified_module_length : 0u,
-                    &current_artifact) != OIR_STATUS_OK) {
+                    current_verified_module_length, &current_artifact) != OIR_STATUS_OK) {
                 /* Length is set from the verifier output before ownership moves. */
                 occ_add_host_diagnostic(job, OCC_STAGE_OIR_VERIFY, 6041u,
                     "The verified pass output could not be reopened for the next pass.");
@@ -499,7 +500,7 @@ static int occ_run_optimizer_pipeline(
     }
 
     *out_verified_module = owned_verified_module;
-    *out_verified_module_length = current_verified_module_length;
+    *out_verified_module_length = owned_verified_module_length;
     owned_verified_module = NULL;
     success = 1;
 
