@@ -58,9 +58,9 @@ string(FIND "${occ_stdout}" "pass=2 verified" pass_two_verified)
 string(FIND "${occ_stdout}" "pass=3 verified" pass_three_verified)
 string(FIND "${occ_stdout}" "pass=4 verified" pass_four_verified)
 if(pass_one_verified LESS 0 OR pass_two_verified LESS 0 OR
-   pass_three_verified LESS 0)
+   pass_three_verified LESS 0 OR pass_four_verified LESS 0)
     message(FATAL_ERROR
-        "O1 did not execute and independently verify all three registered passes:\n${occ_stdout}\n${occ_stderr}")
+        "O1 did not execute and independently verify all four registered passes:\n${occ_stdout}\n${occ_stderr}")
 endif()
 
 string(FIND "${occ_stdout}" "Verifier cikisinda duruldu; Codegen calistirilmadi." stop_message)
@@ -74,4 +74,4 @@ if(NOT temporary_count EQUAL 0)
     message(FATAL_ERROR "Temporary module artifacts were left behind: ${temporary_artifacts}")
 endif()
 
-message(STATUS "OCC --o1 completed both scalar passes with independent verification; Codegen was intentionally skipped")
+message(STATUS "OCC --o1 completed all registered passes with independent verification; Codegen was intentionally skipped")
