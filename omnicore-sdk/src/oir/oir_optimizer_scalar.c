@@ -105,14 +105,6 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
     if (module.instruction_count == 0u || module.operand_count == 0u ||
         module.value_count == 0u) return OIR_OPTIMIZER_PASS_NO_CHANGE;
 
-    if ((size_t)module.instruction_count > SIZE_MAX / sizeof(*instructions) ||
-        (size_t)module.operand_count > SIZE_MAX / sizeof(*operands) ||
-        (size_t)module.value_count + 1u > SIZE_MAX / sizeof(*constants) ||
-        (size_t)module.operand_count > SIZE_MAX / sizeof(*operand_owners) ||
-        (size_t)module.operand_count > SIZE_MAX / sizeof(*operand_map)) {
-        return OIR_OPTIMIZER_PASS_INVALID_MODULE;
-    }
-
     instructions = (OirModuleInstruction*)calloc(
         module.instruction_count, sizeof(*instructions));
     operands = (OirModuleOperand*)calloc(module.operand_count, sizeof(*operands));
@@ -306,8 +298,7 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
         (size_t)module.instruction_count * 24u >
             operand_offset - instruction_offset ||
         tail_offset > module_payload_length ||
-        (size_t)(module.operand_count - new_operand_count) >
-            (module_payload_length / 16u)) {
+        new_operand_count > module.operand_count) {
         goto cleanup;
     }
     tail_length = module_payload_length - tail_offset;
