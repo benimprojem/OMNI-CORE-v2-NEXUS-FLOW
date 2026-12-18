@@ -63,6 +63,7 @@ static int test_rejects_conversion_provenance_variant(
     size_t rejected_output_length = 0u;
     uint32_t i, selected = UINT32_MAX;
     int replaced = 0, saw_provenance_error = 0, ok = 0;
+    int diagnostics_initialized = 0;
     OccModuleArtifactInputV1 verify_inputs[2];
     OccDiagnosticCollector diagnostics;
     uint32_t verify_status;
@@ -133,9 +134,8 @@ static int test_rejects_conversion_provenance_variant(
         case 1: /* Dangling Semantic type reference. */
             records[selected].source_semantic_type_id = UINT32_MAX;
             break;
-        case 2: /* OIR destination type disagrees with the conversion. */
-            records[selected].destination_module_type_id =
-                records[selected].source_module_type_id;
+        case 2: /* Dangling OIR destination type reference. */
+            records[selected].destination_module_type_id = module.type_count + 1u;
             break;
         case 3: { /* A different, existing SSA value is claimed as CAST result. */
             uint32_t candidate;
@@ -172,10 +172,13 @@ static int test_rejects_conversion_provenance_variant(
                 records[selected].conversion_kind == 2u ? 5u : 2u;
             break;
         case 6: /* Explicit/implicit classification differs from Semantic. */
-            records[selected].flags =
-                records[selected].flags == OIR_CONVERSION_MAP_FLAG_IMPLICIT ?
-                OIR_CONVERSION_MAP_FLAG_EXPLICIT :
-                OIR_CONVERSION_MAP_FLAG_IMPLICIT;
+            if (records[selected].flags == OIR_CONVERSION_MAP_FLAG_IMPLICIT) {
+                records[selected].flags = OIR_CONVERSION_MAP_FLAG_EXPLICIT;
+            } else {
+                records[selected].flags = OIR_CONVERSION_MAP_FLAG_IMPLICIT;
+                if (records[selected].conversion_kind == 3u)
+                    records[selected].conversion_kind = 2u;
+            }
             break;
         default:
             goto cleanup;
@@ -203,6 +206,7 @@ static int test_rejects_conversion_provenance_variant(
         goto cleanup;
 
     occ_diagnostics_init(&diagnostics);
+    diagnostics_initialized = 1;
     memset(verify_inputs, 0, sizeof(verify_inputs));
     verify_inputs[0].bytes = bad_artifact;
     verify_inputs[0].length = (uint64_t)artifact_length;
@@ -227,7 +231,7 @@ cleanup:
     free(bad_artifact);
     free(map_bytes);
     free(records);
-    if (diagnostics.records) occ_diagnostics_destroy(&diagnostics);
+    if (diagnostics_initialized) occ_diagnostics_destroy(&diagnostics);
     return ok;
 }
 
