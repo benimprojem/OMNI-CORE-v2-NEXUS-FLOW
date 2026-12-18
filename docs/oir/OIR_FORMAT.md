@@ -40,8 +40,9 @@ Initial artifact kinds:
 | `ASSEMBLY` | backend | assembler |
 | `OBJECT` | assembler | linker |
 | `LINK_INPUT` | linker/packager input stage | linker/packager |
+| `OPTIMIZER_CONFIG` | OCC host | OIR Optimizer stage |
 
-The list is extensible. New artifact kinds require a registered stable identifier and a schema version; they must not reuse an existing identifier with changed meaning.
+The list is extensible. New artifact kinds require a registered stable identifier and a schema version; they must not reuse an existing identifier with changed meaning. `OPTIMIZER_CONFIG` kind 12 carries the versioned per-pass request described in [OIR_OPTIMIZER_CONFIG.md](OIR_OPTIMIZER_CONFIG.md); its codec and host integration are being implemented separately.
 
 ## 3. Container envelope
 
@@ -110,6 +111,9 @@ Section payload bytes follow immediately. The next section starts immediately af
 | 7 | ASSEMBLY |
 | 8 | OBJECT |
 | 9 | LINK_INPUT |
+| 10 | MODULE_INTERFACE |
+| 11 | MODULE_IMPORTS |
+| 12 | OPTIMIZER_CONFIG |
 
 | Validity ID | State |
 |---:|---|
