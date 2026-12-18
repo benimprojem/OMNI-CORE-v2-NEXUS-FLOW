@@ -1304,23 +1304,23 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     size_t source_length, int arithmetic) {
     ParserContext* parser = NULL;
     SemanticContext semantic;
-    OirAstPointerIndexEntry index[64];
-    OirAstNodeRecord records[64];
-    uint8_t fields[4096], strings[1024], ast_payload[8192];
+    OirAstPointerIndexEntry index[256];
+    OirAstNodeRecord records[256];
+    uint8_t fields[16384], strings[4096], ast_payload[32768];
     uint32_t node_count = 0u;
     OirAstFrontendRequirements requirements;
     TestResolver resolver;
-    uint8_t semantic_artifact[32768];
-    uint8_t ast_artifact_bytes[16384], source_map_payload[2048];
-    OirSourceMapSpan source_spans[64];
+    uint8_t semantic_artifact[65536];
+    uint8_t ast_artifact_bytes[32768], source_map_payload[8192];
+    OirSourceMapSpan source_spans[256];
     size_t semantic_length = 0u, ast_artifact_length = 0u, ast_artifact_required = 0u;
     OirSemanticAstArtifactView artifact;
     OirArtifactView ast_envelope;
     OirSectionView ast_payload_section = {0}, ast_source_map_section = {0};
     int found_ast_payload = 0, found_ast_source_map = 0;
-    uint32_t incoming[64], owner_scope[65];
-    uint8_t visited[64];
-    OirAstGraphStackEntry graph_stack[64];
+    uint32_t incoming[256], owner_scope[257];
+    uint8_t visited[256];
+    OirAstGraphStackEntry graph_stack[256];
     OirLoweringWorkspace workspace;
     OirModuleType module_types[64];
     uint32_t semantic_type_map[64];
@@ -1353,13 +1353,13 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     failed_at = "AST frontend index/measure/write";
     {
         OirStatus ast_status = oir_ast_frontend_index_build((ASTNode*)parser->ast_root,
-            index, 64u, &node_count);
+            index, 256u, &node_count);
         if (ast_status != OIR_STATUS_OK) {
             if (arithmetic == 8) fprintf(stderr, "bit fixture=8 AST index status=%u\\n", (unsigned)ast_status);
             goto cleanup;
         }
         ast_status = oir_ast_frontend_measure((ASTNode*)parser->ast_root,
-            index, 64u, node_count, &requirements);
+            index, 256u, node_count, &requirements);
         if (ast_status != OIR_STATUS_OK ||
             requirements.field_data_length > sizeof(fields) ||
             requirements.string_table_length > sizeof(strings) ||
@@ -1370,7 +1370,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             goto cleanup;
         }
         ast_status = oir_ast_artifact_write_frontend_ast_with_source_map(
-            (ASTNode*)parser->ast_root,index,64u,node_count,records,64u,
+            (ASTNode*)parser->ast_root,index,256u,node_count,records,256u,
             fields,sizeof(fields),strings,sizeof(strings),ast_payload,sizeof(ast_payload),
             0u,(uint64_t)source_length,source_spans,64u,
             source_map_payload,sizeof(source_map_payload),ast_artifact_bytes,
@@ -1397,7 +1397,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
 
     failed_at = "Semantic check/finalize";
     resolver.entries = index;
-    resolver.capacity = 64u;
+    resolver.capacity = 256u;
     semantic_init(&semantic, "real-lowering.nxf", NULL);
     semantic_initialized = 1;
     semantic_attach_node_id_resolver(&semantic, test_resolve_node_id, &resolver);
