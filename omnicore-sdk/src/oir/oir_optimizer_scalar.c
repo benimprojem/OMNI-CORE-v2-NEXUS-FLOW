@@ -207,9 +207,9 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
                 right_operand.reference_id == 0u ||
                 left_operand.reference_id > module.value_count ||
                 right_operand.reference_id > module.value_count ||
-                oir_module_get_value(&module, instruction->result_value_id,
+                oir_module_get_value(&module, instruction->result_value_id - 1u,
                     &result_value) != OIR_STATUS_OK ||
-                oir_module_get_type(&module, result_value.type_id,
+                oir_module_get_type(&module, result_value.type_id - 1u,
                     &result_type) != OIR_STATUS_OK ||
                 !optimizer_unsigned_integer_type(&result_type, &maximum) ||
                 oir_module_get_value(&module, left_operand.reference_id - 1u,
