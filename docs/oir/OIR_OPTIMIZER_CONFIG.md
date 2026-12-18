@@ -1,0 +1,68 @@
+# OIR Optimizer Configuration Artifact
+
+**Artifact kind:** `OIR_KIND_OPTIMIZER_CONFIG = 12` (proposed append-only ID)  
+**Payload schema:** 1.0  
+**Status:** Design; no codec or artifact kind has been implemented yet.  
+**Owner:** OCC host creates requests; the independent Optimizer DLL validates and consumes them.
+
+## 1. Purpose
+
+The Optimizer receives two independent inputs:
+1. a verified OIR_MODULE artifact;
+2. one optimizer configuration artifact identifying exactly one requested pass.
+
+This keeps pass policy outside the DLL, preserves the common stage ABI and avoids overloading `OccModuleInvocationV1.flags`, which the current common ABI validator requires to be zero.
+
+## 2. Envelope
+
+The request is a normal OIR container:
+- artifact kind: 12 (`OIR_KIND_OPTIMIZER_CONFIG`);
+- payload schema: major 1, minor 0;
+- producer stage: `OCC_STAGE_OCC_HOST`;
+- validity: `OIR_VALIDITY_VALID`;
+- job ID: exactly the active compilation job ID;
+- exactly one required `OIR_SECTION_PAYLOAD`, version 1;
+- no other sections in schema 1.0.
+
+Unknown required sections, unsupported schema versions, wrong producer, invalid validity or mismatched job identity are rejected.
+
+## 3. Payload v1.0
+
+Exactly 16 bytes, little-endian:
+
+| Offset | Width | Field | Contract |
+|---:|---:|---|---|
+| 0 | 4 | `request_version` | Must equal 1 |
+| 4 | 4 | `optimization_level` | Integer 1–4 |
+| 8 | 4 | `pass_id` | Stable pass-registry ID; 0 reserved for identity/no-op integration tests only |
+| 12 | 4 | `request_flags` | Must be zero in v1.0 |
+
+The decoder must reject truncated or extended payloads, nonzero reserved flags, unsupported request versions and levels outside 1–4. No native C struct is serialized directly.
+
+## 4. Invocation contract
+
+The Optimizer DLL descriptor:
+- accepts `OIR_KIND_MODULE` and `OIR_KIND_OPTIMIZER_CONFIG`;
+- requires one OIR_MODULE;
+- requires exactly two total inputs;
+- emits OIR_MODULE;
+- declares deterministic, reentrant, stateless and diagnostic-reporting capabilities.
+
+Input order is not semantically significant; the stage identifies artifacts by kind and rejects duplicates or missing kinds. The OIR_MODULE must be valid, match the job ID and have producer `OCC_STAGE_OIR_VERIFY`. The config must be valid, match the job ID and have producer `OCC_STAGE_OCC_HOST`.
+
+The host creates one config artifact for each pass invocation. The stage executes exactly the requested registered pass and never selects, reorders or chains passes itself.
+
+## 5. Versioning and compatibility
+
+- Artifact kind 12 is appended; existing kind IDs 1–11 are unchanged.
+- The module ABI structures and version remain unchanged.
+- The common module artifact-kind validator must recognize kind 12 before the Optimizer descriptor can load.
+- Payload schema 1.1 may append fields only through an explicitly versioned layout; schema 1.0 remains readable.
+- A pass ID is never reused. Pass removal leaves its ID reserved.
+- A level/pass mismatch is rejected, not silently remapped.
+
+## 6. Initial no-op integration request
+
+Pass ID 0 is reserved for integration tests. It copies OIR_MODULE sections without changing payload or sidecars and changes only the container producer stage to `OCC_STAGE_OIR_OPTIMIZER`. The independent Verifier must accept the result and re-emit a Verifier-produced artifact. This proves DLL loading, config transport, output ownership and the mandatory post-pass verification boundary before any optimization algorithm is enabled.
+
+Pass ID 0 is not a production optimization and must not be shown as an active optimization pass in CLI help or completion status.
