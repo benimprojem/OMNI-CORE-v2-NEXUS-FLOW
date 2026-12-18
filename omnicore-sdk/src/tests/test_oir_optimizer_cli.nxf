@@ -1,0 +1,7 @@
+# OCC O1 CLI integration fixture: all scalar arithmetic is unsigned and constant.
+f:main() !u32 {
+    v:x!u32 = 42;
+    v:y!u32 = 3;
+    v:z!u32 = x + y * 2;
+    ret z;
+}
