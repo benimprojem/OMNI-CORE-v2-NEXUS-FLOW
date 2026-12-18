@@ -1294,11 +1294,6 @@ static int test_rejects_float_family_flag_variant(
     rejected = verify_status == OCC_MODULE_LOADER_INVOKE_FAILED &&
         rejected_output == NULL && rejected_output_length == 0u &&
         occ_diagnostics_count(&diagnostics) != 0u;
-    if (obligations && obligation_count == 1u &&
-        obligations[0].subject_operand_ordinal != 0u)
-        fprintf(stderr,"operand ordinal mutation verifier status=%u errors=%zu output=%p\\n",
-            verify_status, occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR),
-            (void*)rejected_output);
     free(rejected_output);
     occ_diagnostics_destroy(&diagnostics);
     return rejected;
