@@ -357,7 +357,8 @@ static OirStatus apply_semantic_conversion(
                 runtime_check.operand_ordinal != operand_ordinal ||
                 runtime_check.source_type_id != conversion.source_type_id ||
                 runtime_check.constraint_type_id != conversion.destination_type_id ||
-                conversion.kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
+                (conversion.kind != OIR_SEMANTIC_CONVERSION_NARROWING &&
+                 conversion.kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) ||
                 conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT ||
                 !destination_scalar ||
                 !is_integer_storage_type(&source_type) ||
@@ -368,16 +369,8 @@ static OirStatus apply_semantic_conversion(
                     st->ws->runtime_check_obligation_capacity)
                 return OIR_STATUS_INVALID_SECTION;
         } else if (source_scalar || destination_scalar) {
-            if (has_runtime_check) {
-                if ((conversion.kind != OIR_SEMANTIC_CONVERSION_NARROWING &&
-                     conversion.kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) ||
-                    conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT ||
-                    !destination_scalar ||
-                    !is_integer_storage_type(&source_type) ||
-                    !is_integer_storage_type(&destination_type))
-                    return OIR_STATUS_INVALID_SECTION;
-            } else if (conversion.kind == OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
-                       conversion.kind == OIR_SEMANTIC_CONVERSION_NARROWING) {
+            if (conversion.kind == OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
+                conversion.kind == OIR_SEMANTIC_CONVERSION_NARROWING) {
                 if (conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT ||
                     !is_integer_storage_type(&source_type) ||
                     !is_integer_storage_type(&destination_type))
