@@ -79,6 +79,14 @@ target_include_directories(occ_oir_optimizer_config PUBLIC "${C_SOURCE_DIR}/oir"
 target_link_libraries(occ_oir_optimizer_config PUBLIC occ_oir)
 set_target_properties(occ_oir_optimizer_config PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Conservative O1 scalar transformations; kept separate from the stage DLL.
+add_library(occ_oir_optimizer_scalar STATIC
+    "${C_SOURCE_DIR}/oir/oir_optimizer_scalar.c"
+)
+target_include_directories(occ_oir_optimizer_scalar PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_optimizer_scalar PUBLIC occ_oir)
+set_target_properties(occ_oir_optimizer_scalar PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Stable OIR_MODULE opcode registry. This metadata is shared by lowering,
 # module verification and downstream optimizer/backend stages.
 add_library(occ_oir_module_opcode STATIC
@@ -671,6 +679,7 @@ target_include_directories(occ_oir_optimizer_stage PRIVATE
 target_link_libraries(occ_oir_optimizer_stage PRIVATE
     occ_module_abi
     occ_oir_optimizer_config
+    occ_oir_optimizer_scalar
     occ_oir
 )
 set_target_properties(occ_oir_optimizer_stage PROPERTIES
@@ -1307,6 +1316,21 @@ if(BUILD_TESTING)
         target_compile_options(test_oir_module PRIVATE -Wall -Wextra)
     endif()
     add_test(NAME oir_module_payload_roundtrip_and_validation COMMAND test_oir_module)
+
+    add_executable(test_oir_optimizer_scalar
+        "${C_SOURCE_DIR}/tests/test_oir_optimizer_scalar.c"
+    )
+    target_link_libraries(test_oir_optimizer_scalar PRIVATE
+        occ_oir_optimizer_scalar
+        occ_oir
+    )
+    if(MSVC)
+        target_compile_options(test_oir_optimizer_scalar PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_optimizer_scalar PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_optimizer_unsigned_constant_folding
+        COMMAND test_oir_optimizer_scalar)
 
     add_executable(test_oir_optimizer_config
         "${C_SOURCE_DIR}/tests/test_oir_optimizer_config.c"
