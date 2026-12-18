@@ -1,7 +1,7 @@
 # OCC OIR Optimizer — Pass Inventory and Safety Contract
 
 **Document ID:** OC2-OIR-OPTIMIZER-001  
-**Status:** Design baseline for real optimization passes. The separate Optimizer DLL and the first narrow O1 unsigned-integer constant-fold pass are implemented. O1 remains incomplete; O2–O4 transformations are pending; the initial `--o1` host invocation and mandatory post-pass Verifier step are implemented.  
+**Status:** The separate Optimizer DLL is implemented. O1 currently has two distinct scalar passes: same-block unsigned constant folding (pass 1) and a narrow local absorbing-identity pass (pass 2). The host executes them in inventory order and independently verifies after each. O1 remains incomplete because dead pure value elimination and local CFG cleanup are pending; O2–O4 remain pending.  
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
@@ -51,7 +51,12 @@ Levels are cumulative. A pass is enabled only when every prerequisite below is p
 | 3 | Dead pure value elimination | SSA use counts, opcode effect descriptor, result/use validity | Remove only unused, PURE, non-trapping instructions with no required provenance obligation | Never remove MAY_TRAP, CHECK/TRAP, CALL, LOAD/STORE, volatile/atomic, terminators or required conversion/runtime-check records |
 | 4 | Local CFG cleanup | Verified CFG and edge-argument/block-parameter consistency | Remove only a provably redundant unconditional branch or merge a single-predecessor block when all edge parameters and metadata can be rewritten | No unreachable-block deletion until all sidecars and debug/source provenance have a canonical remapping rule |
 
-**Implemented O1 subset:** unsigned integer constant folding and absorbing identities for 8/16/32/64-bit integer types and ADD/SUB/MUL/DIV/REM/BIT_AND/BIT_OR/BIT_XOR/BIT_NOT and unsigned CMP_EQ/CMP_NE/CMP_LT/CMP_LE/CMP_GT/CMP_GE only. Two-constant operations are folded only when both constants are earlier in the same block and the exact result is representable. Absorbing identities require only the matching constant operand and leave the other SSA definition untouched. The pass preserves instruction IDs, result SSA IDs and sidecar sections; it compacts only the operand table. Signed, CHAR/RUNE, float, 128-bit, overflow/underflow, zero-divisor, cross-block and runtime-obligation-protected operations remain unchanged. The direct scalar test covers both two-constant folding and one-constant absorbing identities; the stage-ABI end-to-end test covers the DLL path. This is not the complete O1 profile.
+**Implemented O1 scalar subset (two independent pass IDs):**
+
+- **Pass 1 — constant folding:** unsigned integer ADD/SUB/MUL/DIV/REM/BIT_AND/BIT_OR/BIT_XOR, unary BIT_NOT, and unsigned CMP_EQ/CMP_NE/CMP_LT/CMP_LE/CMP_GT/CMP_GE for 8/16/32/64-bit supported types. Binary operations require both constants to be earlier in the same block; results must be exactly representable. Division/remainder by zero and overflow/underflow remain unchanged.
+- **Pass 2 — local algebraic simplification:** `x * 0 -> 0`, `x & 0 -> 0`, `x | MAX -> MAX`, and `x % 1 -> 0` for supported unsigned integer widths. Exactly one operand must be a known same-block constant; the other SSA definition is preserved. Both-constant cases are left to pass 1.
+
+Both passes preserve instruction IDs, result SSA IDs and sidecar sections; only the operand table is compacted. Signed, CHAR/RUNE, float, 128-bit, cross-block and runtime-obligation-protected operations remain unchanged. Direct scalar tests assert that pass 1 does not perform pass 2 identities and that pass 2 performs only its registered transformations. This remains a partial O1 implementation; DCE and local CFG cleanup are not implemented.
 
 ### `--o2` — standard scalar data-flow optimization
 
