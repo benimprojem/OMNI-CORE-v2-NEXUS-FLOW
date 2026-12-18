@@ -487,6 +487,7 @@ static int occ_run_optimizer_pipeline(
         optimizer_output_length = 0u;
         current_verified_module = owned_verified_module;
         current_verified_module_length = owned_verified_module_length;
+        printf("[OCC optimizer] pass=%u verified\\n", pass_ids[pass_index]);
     }
 
     *out_verified_module = owned_verified_module;
