@@ -495,8 +495,11 @@ negative_cleanup:
         for (mutation = 1; mutation <= 6; ++mutation) {
             if (!test_rejects_conversion_provenance_variant(verifier_loaded,
                     output, output_length, semantic_bytes, semantic_length,
-                    mutation))
+                    mutation)) {
+                fprintf(stderr, "cross-artifact negative mutation %d was not rejected as expected\\n",
+                    mutation);
                 goto cleanup;
+            }
         }
     }
     ok = 1;
