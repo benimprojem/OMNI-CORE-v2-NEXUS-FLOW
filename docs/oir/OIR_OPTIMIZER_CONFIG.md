@@ -33,7 +33,7 @@ Exactly 16 bytes, little-endian:
 |---:|---:|---|---|
 | 0 | 4 | `request_version` | Must equal 1 |
 | 4 | 4 | `optimization_level` | Integer 1–4 |
-| 8 | 4 | `pass_id` | Stable pass-registry ID; 0 reserved for identity/no-op integration tests only |
+| 8 | 4 | `pass_id` | Stable pass-registry ID; 0 is identity/no-op, 1 is O1 unsigned integer ADD/SUB/MUL constant folding |
 | 12 | 4 | `request_flags` | Must be zero in v1.0 |
 
 The C codec in `oir/oir_optimizer_config.c` implements this exact layout and rejects truncated or extended payloads, nonzero reserved flags, unsupported request versions and levels outside 1–4. Its envelope writer/reader also validates artifact kind, schema, validity, producer, job ID and the single required payload section. The round-trip/boundary test is `test_oir_optimizer_config`. No native C struct is serialized directly.
@@ -62,6 +62,8 @@ The host creates one config artifact for each pass invocation. The stage execute
 
 ## 6. Initial no-op integration request
 
-Pass ID 0 is reserved for integration tests. It copies OIR_MODULE sections without changing payload or sidecars and changes only the container producer stage to `OCC_STAGE_OIR_OPTIMIZER`. The independent Verifier must accept the result and re-emit a Verifier-produced artifact. This proves DLL loading, config transport, output ownership and the mandatory post-pass verification boundary before any optimization algorithm is enabled.
+Pass ID 0 is reserved for identity/integration tests. It copies OIR_MODULE sections without changing payload or sidecars and changes only the container producer stage to `OCC_STAGE_OIR_OPTIMIZER`.
 
-Pass ID 0 is not a production optimization and must not be shown as an active optimization pass in CLI help or completion status.
+Pass ID 1 is the first production transformation: conservative unsigned integer constant folding for 8/16/32/64-bit ADD/SUB/MUL operations in the same block, where operands are earlier constants and the result is exactly representable. The scalar pass and DLL-level end-to-end tests cover this subset. It preserves instruction IDs, result SSA IDs and sidecar sections. It does not implement the complete O1 profile.
+
+The independent Verifier must accept every changed output and re-emit a Verifier-produced artifact before the host may invoke another pass or Codegen. Host-side pass orchestration is not implemented yet.
