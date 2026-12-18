@@ -487,7 +487,7 @@ static int occ_run_optimizer_pipeline(
         optimizer_output_length = 0u;
         current_verified_module = owned_verified_module;
         current_verified_module_length = owned_verified_module_length;
-        printf("[OCC optimizer] pass=%u verified\\n", pass_ids[pass_index]);
+        printf("[OCC optimizer] pass=%u verified\n", pass_ids[pass_index]);
     }
 
     *out_verified_module = owned_verified_module;
@@ -1303,7 +1303,7 @@ int main(int argc, char **argv) {
                 printf("OIR_MODULE kaydedildi: %s\\n", module_path);
 
                 if (stop_after_verify) {
-                    printf("Verifier cikisinda duruldu; Codegen calistirilmadi.\\n");
+                    printf("Verifier cikisinda duruldu; Codegen calistirilmadi.\n");
                 } else if (!occ_run_codegen_stage(executable_dir, target_path,
                     base_name, module_artifact, module_artifact_length, &job)) {
                     exit_code = 1;
