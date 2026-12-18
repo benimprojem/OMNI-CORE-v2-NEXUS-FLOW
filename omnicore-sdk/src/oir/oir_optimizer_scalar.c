@@ -183,7 +183,10 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
              instruction->opcode_id != OIR_OP_SUB &&
              instruction->opcode_id != OIR_OP_MUL &&
              instruction->opcode_id != OIR_OP_DIV &&
-             instruction->opcode_id != OIR_OP_REM) ||
+             instruction->opcode_id != OIR_OP_REM &&
+             instruction->opcode_id != OIR_OP_BIT_AND &&
+             instruction->opcode_id != OIR_OP_BIT_OR &&
+             instruction->opcode_id != OIR_OP_BIT_XOR) ||
             instruction->result_value_id == 0u ||
             instruction->operand_count != 2u ||
             protected_instructions[instruction->id] != 0u ||
@@ -266,6 +269,18 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
                         folded_value = left_constant->value % right_constant->value;
                         can_fold = 1;
                     }
+                    break;
+                case OIR_OP_BIT_AND:
+                    folded_value = left_constant->value & right_constant->value;
+                    can_fold = 1;
+                    break;
+                case OIR_OP_BIT_OR:
+                    folded_value = left_constant->value | right_constant->value;
+                    can_fold = 1;
+                    break;
+                case OIR_OP_BIT_XOR:
+                    folded_value = left_constant->value ^ right_constant->value;
+                    can_fold = 1;
                     break;
                 default:
                     break;
