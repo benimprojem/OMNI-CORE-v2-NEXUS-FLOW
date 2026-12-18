@@ -22,6 +22,7 @@ int main(void) {
     uint8_t artifact[OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE +
         OIR_OPTIMIZER_CONFIG_PAYLOAD_SIZE];
     size_t artifact_length = 0u;
+    size_t valid_artifact_length = 0u;
     OirOptimizerConfigArtifactView artifact_view;
     OirOptimizerConfig config;
     OirOptimizerConfig decoded;
@@ -120,7 +121,8 @@ int main(void) {
         OCC_STAGE_OCC_HOST, 77u, &config, &artifact_length) ==
         OIR_OPTIMIZER_CONFIG_OK);
     assert(artifact_length == sizeof(artifact));
-    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+    valid_artifact_length = artifact_length;
+    assert(oir_optimizer_config_artifact_open(artifact, valid_artifact_length,
         OCC_STAGE_OCC_HOST, 77u, &artifact_view) == OIR_OPTIMIZER_CONFIG_OK);
     assert(artifact_view.header.artifact_kind == OIR_KIND_OPTIMIZER_CONFIG);
     assert(artifact_view.header.producer_stage_id == OCC_STAGE_OCC_HOST);
@@ -134,7 +136,7 @@ int main(void) {
     assert(oir_optimizer_config_artifact_write(artifact, sizeof(artifact),
         OCC_STAGE_OCC_HOST, 0u, &config, &artifact_length) ==
         OIR_OPTIMIZER_CONFIG_INVALID_ARGUMENT);
-    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+    assert(oir_optimizer_config_artifact_open(artifact, valid_artifact_length,
         OCC_STAGE_OIR_LOWERING, 77u, &artifact_view) ==
         OIR_OPTIMIZER_CONFIG_PRODUCER_MISMATCH);
     assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
