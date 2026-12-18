@@ -589,6 +589,384 @@ cleanup:
     return result;
 }
 
+
+static int optimizer_dce_mark_value(
+    const OirModuleView* module,
+    uint32_t value_id,
+    uint8_t* live_values,
+    uint8_t* live_instructions,
+    uint32_t* worklist,
+    uint32_t* worklist_count
+) {
+    OirModuleValue value;
+    uint32_t instruction_id;
+    if (value_id == 0u || value_id > module->value_count) return 0;
+    if (live_values[value_id] != 0u) return 1;
+    if (oir_module_get_value(module, value_id - 1u, &value) != OIR_STATUS_OK)
+        return 0;
+    live_values[value_id] = 1u;
+    instruction_id = value.defining_instruction_id;
+    if (instruction_id != 0u) {
+        if (instruction_id > module->instruction_count) return 0;
+        if (live_instructions[instruction_id] == 0u) {
+            live_instructions[instruction_id] = 1u;
+            worklist[(*worklist_count)++] = instruction_id;
+        }
+    }
+    return 1;
+}
+
+OirOptimizerPassStatus oir_optimizer_eliminate_dead_pure_values(
+    const uint8_t* module_payload,
+    size_t module_payload_length,
+    uint8_t** out_payload,
+    size_t* out_payload_length,
+    uint32_t* out_removed_instruction_count
+) {
+    OirModuleView module;
+    OirModuleInput input;
+    OirOptimizerPassStatus status = OIR_OPTIMIZER_PASS_INVALID_MODULE;
+    OirModuleType* types = NULL;
+    OirModuleFunction* functions = NULL;
+    OirModuleBlock* blocks = NULL;
+    OirModuleValue* values = NULL;
+    OirModuleValue* new_values = NULL;
+    OirModuleInstruction* instructions = NULL;
+    OirModuleInstruction* new_instructions = NULL;
+    OirModuleOperand* operands = NULL;
+    OirModuleOperand* new_operands = NULL;
+    OirModuleFunctionSignature* signatures = NULL;
+    uint32_t* parameter_types = NULL;
+    OirModuleRuntimeCheckObligation* obligations = NULL;
+    OirModuleBlockParameter* block_parameters = NULL;
+    OirModuleEdgeArgument* edge_arguments = NULL;
+    OirModuleAddressSpace* address_spaces = NULL;
+    OirModulePointerDescriptor* pointer_descriptors = NULL;
+    OirModuleMemoryAccess* memory_accesses = NULL;
+    OirModuleFunctionEffect* function_effects = NULL;
+    uint8_t* live_instructions = NULL;
+    uint8_t* live_values = NULL;
+    uint32_t* worklist = NULL;
+    uint32_t* instruction_map = NULL;
+    uint32_t* value_map = NULL;
+    uint32_t worklist_count = 0u, worklist_read = 0u;
+    uint32_t new_instruction_count = 0u, new_value_count = 0u;
+    uint32_t new_operand_count = 0u, removed_count = 0u;
+    uint32_t i, j;
+    uint8_t* output = NULL;
+    size_t output_length = 0u;
+
+    if (out_payload) *out_payload = NULL;
+    if (out_payload_length) *out_payload_length = module_payload_length;
+    if (out_removed_instruction_count) *out_removed_instruction_count = 0u;
+    if (!module_payload || !out_payload || !out_payload_length ||
+        !out_removed_instruction_count)
+        return OIR_OPTIMIZER_PASS_INVALID_ARGUMENT;
+    if (oir_module_open(module_payload, module_payload_length, &module) !=
+        OIR_STATUS_OK) return OIR_OPTIMIZER_PASS_INVALID_MODULE;
+
+    /* The remapper below understands every ID-bearing table in schema 1.7.
+       Earlier schemas are also accepted because absent tables have count zero. */
+    if (module.instruction_count == 0u || module.value_count == 0u)
+        return OIR_OPTIMIZER_PASS_NO_CHANGE;
+
+#define DCE_ALLOC(ptr, count, type) do { \
+    if ((count) != 0u) { \
+        (ptr) = (type*)calloc((size_t)(count), sizeof(type)); \
+        if (!(ptr)) { status = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY; goto cleanup; } \
+    } \
+} while (0)
+    DCE_ALLOC(types, module.type_count, OirModuleType);
+    DCE_ALLOC(functions, module.function_count, OirModuleFunction);
+    DCE_ALLOC(blocks, module.block_count, OirModuleBlock);
+    DCE_ALLOC(values, module.value_count, OirModuleValue);
+    DCE_ALLOC(new_values, module.value_count, OirModuleValue);
+    DCE_ALLOC(instructions, module.instruction_count, OirModuleInstruction);
+    DCE_ALLOC(new_instructions, module.instruction_count, OirModuleInstruction);
+    DCE_ALLOC(operands, module.operand_count, OirModuleOperand);
+    DCE_ALLOC(new_operands, module.operand_count, OirModuleOperand);
+    DCE_ALLOC(signatures, module.function_signature_count, OirModuleFunctionSignature);
+    DCE_ALLOC(parameter_types, module.parameter_type_count, uint32_t);
+    DCE_ALLOC(obligations, module.runtime_check_obligation_count, OirModuleRuntimeCheckObligation);
+    DCE_ALLOC(block_parameters, module.block_parameter_count, OirModuleBlockParameter);
+    DCE_ALLOC(edge_arguments, module.edge_argument_count, OirModuleEdgeArgument);
+    DCE_ALLOC(address_spaces, module.address_space_count, OirModuleAddressSpace);
+    DCE_ALLOC(pointer_descriptors, module.pointer_descriptor_count, OirModulePointerDescriptor);
+    DCE_ALLOC(memory_accesses, module.memory_access_count, OirModuleMemoryAccess);
+    DCE_ALLOC(function_effects, module.function_effect_count, OirModuleFunctionEffect);
+    DCE_ALLOC(live_instructions, module.instruction_count + 1u, uint8_t);
+    DCE_ALLOC(live_values, module.value_count + 1u, uint8_t);
+    DCE_ALLOC(worklist, module.instruction_count, uint32_t);
+    DCE_ALLOC(instruction_map, module.instruction_count + 1u, uint32_t);
+    DCE_ALLOC(value_map, module.value_count + 1u, uint32_t);
+#undef DCE_ALLOC
+
+    for (i = 0u; i < module.type_count; ++i)
+        if (oir_module_get_type(&module, i, &types[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.function_count; ++i)
+        if (oir_module_get_function(&module, i, &functions[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.block_count; ++i)
+        if (oir_module_get_block(&module, i, &blocks[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.value_count; ++i)
+        if (oir_module_get_value(&module, i, &values[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.instruction_count; ++i)
+        if (oir_module_get_instruction(&module, i, &instructions[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.operand_count; ++i)
+        if (oir_module_get_operand(&module, i, &operands[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.function_signature_count; ++i)
+        if (oir_module_get_function_signature(&module, i, &signatures[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.parameter_type_count; ++i)
+        if (oir_module_get_parameter_type_id(&module, i, &parameter_types[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.runtime_check_obligation_count; ++i)
+        if (oir_module_get_runtime_check_obligation(&module, i, &obligations[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.block_parameter_count; ++i)
+        if (oir_module_get_block_parameter(&module, i, &block_parameters[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.edge_argument_count; ++i)
+        if (oir_module_get_edge_argument(&module, i, &edge_arguments[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.address_space_count; ++i)
+        if (oir_module_get_address_space(&module, i, &address_spaces[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.pointer_descriptor_count; ++i)
+        if (oir_module_get_pointer_descriptor(&module, i, &pointer_descriptors[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.memory_access_count; ++i)
+        if (oir_module_get_memory_access(&module, i, &memory_accesses[i]) != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < module.function_effect_count; ++i)
+        if (oir_module_get_function_effect(&module, i, &function_effects[i]) != OIR_STATUS_OK) goto cleanup;
+
+    /* Any instruction whose effect is not explicitly PURE and non-trapping
+       is a root. Unknown opcodes are roots as well (fail closed). */
+    for (i = 0u; i < module.instruction_count; ++i) {
+        const OirOpcodeDescriptor* descriptor =
+            oir_opcode_lookup(instructions[i].opcode_id);
+        int removable = descriptor != NULL &&
+            (descriptor->flags & OIR_OPCODE_FLAG_PURE) != 0u &&
+            (descriptor->flags & (OIR_OPCODE_FLAG_MAY_TRAP |
+                OIR_OPCODE_FLAG_READS_MEMORY | OIR_OPCODE_FLAG_WRITES_MEMORY |
+                OIR_OPCODE_FLAG_TERMINATOR)) == 0u &&
+            descriptor->result_rule == OIR_OPCODE_RESULT_REQUIRED &&
+            instructions[i].result_value_id != 0u;
+        if (!removable) {
+            live_instructions[instructions[i].id] = 1u;
+            worklist[worklist_count++] = instructions[i].id;
+        }
+    }
+
+    /* Runtime-check records and memory-access records are explicit roots. */
+    for (i = 0u; i < module.runtime_check_obligation_count; ++i) {
+        uint32_t refs[4] = { obligations[i].subject_instruction_id,
+            obligations[i].check_instruction_id,
+            obligations[i].branch_instruction_id,
+            obligations[i].trap_instruction_id };
+        for (j = 0u; j < 4u; ++j) {
+            if (refs[j] != 0u && refs[j] <= module.instruction_count &&
+                live_instructions[refs[j]] == 0u) {
+                live_instructions[refs[j]] = 1u;
+                worklist[worklist_count++] = refs[j];
+            }
+        }
+        if (obligations[i].checked_value_id != 0u &&
+            !optimizer_dce_mark_value(&module, obligations[i].checked_value_id,
+                live_values, live_instructions, worklist, &worklist_count))
+            goto cleanup;
+    }
+    for (i = 0u; i < module.memory_access_count; ++i) {
+        uint32_t id = memory_accesses[i].instruction_id;
+        if (id == 0u || id > module.instruction_count) goto cleanup;
+        if (live_instructions[id] == 0u) {
+            live_instructions[id] = 1u;
+            worklist[worklist_count++] = id;
+        }
+    }
+    for (i = 0u; i < module.block_parameter_count; ++i)
+        if (!optimizer_dce_mark_value(&module, block_parameters[i].value_id,
+            live_values, live_instructions, worklist, &worklist_count)) goto cleanup;
+    for (i = 0u; i < module.edge_argument_count; ++i)
+        if (!optimizer_dce_mark_value(&module, edge_arguments[i].value_id,
+            live_values, live_instructions, worklist, &worklist_count)) goto cleanup;
+
+    while (worklist_read < worklist_count) {
+        uint32_t id = worklist[worklist_read++];
+        OirModuleInstruction* instruction;
+        if (id == 0u || id > module.instruction_count) goto cleanup;
+        instruction = &instructions[id - 1u];
+        for (j = 0u; j < instruction->operand_count; ++j) {
+            OirModuleOperand* operand =
+                &operands[instruction->first_operand + j];
+            if (operand->kind == OIR_OPERAND_VALUE &&
+                !optimizer_dce_mark_value(&module, operand->reference_id,
+                    live_values, live_instructions, worklist, &worklist_count))
+                goto cleanup;
+        }
+    }
+
+    /* Keep externally supplied values and all values whose producers survived. */
+    for (i = 0u; i < module.value_count; ++i) {
+        if (values[i].defining_instruction_id == 0u)
+            live_values[values[i].id] = 1u;
+        else if (values[i].defining_instruction_id <= module.instruction_count &&
+            live_instructions[values[i].defining_instruction_id] != 0u)
+            live_values[values[i].id] = 1u;
+    }
+
+    for (i = 0u; i < module.value_count; ++i) {
+        if (live_values[values[i].id] != 0u)
+            value_map[values[i].id] = ++new_value_count;
+    }
+    for (i = 0u; i < module.instruction_count; ++i) {
+        if (live_instructions[instructions[i].id] != 0u)
+            instruction_map[instructions[i].id] = ++new_instruction_count;
+        else
+            removed_count++;
+    }
+    if (removed_count == 0u) {
+        status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+        goto cleanup;
+    }
+
+    /* Rebuild each block in original order, preserving block IDs. */
+    new_instruction_count = 0u;
+    new_operand_count = 0u;
+    for (i = 0u; i < module.block_count; ++i) {
+        uint32_t old_end = blocks[i].first_instruction + blocks[i].instruction_count;
+        uint32_t old_index;
+        blocks[i].first_instruction = new_instruction_count;
+        blocks[i].instruction_count = 0u;
+        for (old_index = 0u; old_index < module.instruction_count; ++old_index) {
+            OirModuleInstruction old_instruction = instructions[old_index];
+            OirModuleInstruction rebuilt;
+            if (old_instruction.block_id != blocks[i].id ||
+                live_instructions[old_instruction.id] == 0u) continue;
+            if (old_index < blocks[i].first_instruction || old_index >= old_end) {
+                /* The block range was overwritten above; validate membership
+                   using the original instruction's block_id and rely on the
+                   module verifier for canonical ordering. */
+            }
+            rebuilt = old_instruction;
+            rebuilt.id = new_instruction_count + 1u;
+            rebuilt.first_operand = new_operand_count;
+            if (rebuilt.result_value_id != 0u) {
+                if (value_map[rebuilt.result_value_id] == 0u) goto cleanup;
+                rebuilt.result_value_id = value_map[rebuilt.result_value_id];
+            }
+            for (j = 0u; j < old_instruction.operand_count; ++j) {
+                OirModuleOperand operand =
+                    operands[old_instruction.first_operand + j];
+                if (operand.kind == OIR_OPERAND_VALUE) {
+                    if (operand.reference_id == 0u ||
+                        operand.reference_id > module.value_count ||
+                        value_map[operand.reference_id] == 0u) goto cleanup;
+                    operand.reference_id = value_map[operand.reference_id];
+                }
+                new_operands[new_operand_count++] = operand;
+            }
+            new_instructions[new_instruction_count++] = rebuilt;
+            blocks[i].instruction_count++;
+        }
+    }
+
+    for (i = 0u; i < module.value_count; ++i) {
+        if (live_values[values[i].id] == 0u) continue;
+        new_values[value_map[values[i].id] - 1u] = values[i];
+        new_values[value_map[values[i].id] - 1u].id = value_map[values[i].id];
+        if (values[i].defining_instruction_id != 0u) {
+            uint32_t mapped = instruction_map[values[i].defining_instruction_id];
+            if (mapped == 0u) goto cleanup;
+            new_values[value_map[values[i].id] - 1u].defining_instruction_id = mapped;
+        }
+    }
+    for (i = 0u; i < module.runtime_check_obligation_count; ++i) {
+        uint32_t* refs[4] = { &obligations[i].subject_instruction_id,
+            &obligations[i].check_instruction_id,
+            &obligations[i].branch_instruction_id,
+            &obligations[i].trap_instruction_id };
+        for (j = 0u; j < 4u; ++j) if (*refs[j] != 0u) {
+            uint32_t mapped = instruction_map[*refs[j]];
+            if (mapped == 0u) goto cleanup;
+            *refs[j] = mapped;
+        }
+        if (obligations[i].checked_value_id != 0u) {
+            uint32_t mapped = value_map[obligations[i].checked_value_id];
+            if (mapped == 0u) goto cleanup;
+            obligations[i].checked_value_id = mapped;
+        }
+    }
+    for (i = 0u; i < module.block_parameter_count; ++i) {
+        uint32_t mapped = value_map[block_parameters[i].value_id];
+        if (mapped == 0u) goto cleanup;
+        block_parameters[i].value_id = mapped;
+    }
+    for (i = 0u; i < module.edge_argument_count; ++i) {
+        uint32_t mapped_instruction =
+            instruction_map[edge_arguments[i].terminator_instruction_id];
+        uint32_t mapped_value = value_map[edge_arguments[i].value_id];
+        if (mapped_instruction == 0u || mapped_value == 0u) goto cleanup;
+        edge_arguments[i].terminator_instruction_id = mapped_instruction;
+        edge_arguments[i].value_id = mapped_value;
+    }
+    for (i = 0u; i < module.memory_access_count; ++i) {
+        uint32_t mapped = instruction_map[memory_accesses[i].instruction_id];
+        if (mapped == 0u) goto cleanup;
+        memory_accesses[i].instruction_id = mapped;
+    }
+
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = module.type_count;
+    input.functions = functions; input.function_count = module.function_count;
+    input.blocks = blocks; input.block_count = module.block_count;
+    input.values = new_values; input.value_count = new_value_count;
+    input.instructions = new_instructions; input.instruction_count = new_instruction_count;
+    input.operands = new_operands; input.operand_count = new_operand_count;
+    input.strings = module.strings; input.strings_length = module.strings_length;
+    input.schema_minor = module.schema_minor;
+    input.function_signatures = signatures;
+    input.function_signature_count = module.function_signature_count;
+    input.parameter_type_ids = parameter_types;
+    input.parameter_type_count = module.parameter_type_count;
+    input.runtime_check_obligations = obligations;
+    input.runtime_check_obligation_count = module.runtime_check_obligation_count;
+    input.runtime_check_payload = module.runtime_check_payload;
+    input.runtime_check_payload_length = module.runtime_check_payload_length;
+    input.check_registry_major = module.check_registry_major;
+    input.check_registry_minor = module.check_registry_minor;
+    input.fault_registry_major = module.fault_registry_major;
+    input.fault_registry_minor = module.fault_registry_minor;
+    input.block_parameters = block_parameters;
+    input.block_parameter_count = module.block_parameter_count;
+    input.edge_arguments = edge_arguments;
+    input.edge_argument_count = module.edge_argument_count;
+    input.address_spaces = address_spaces;
+    input.address_space_count = module.address_space_count;
+    input.pointer_descriptors = pointer_descriptors;
+    input.pointer_descriptor_count = module.pointer_descriptor_count;
+    input.memory_accesses = memory_accesses;
+    input.memory_access_count = module.memory_access_count;
+    input.function_effects = function_effects;
+    input.function_effect_count = module.function_effect_count;
+
+    output = (uint8_t*)malloc(module_payload_length);
+    if (!output) {
+        status = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY;
+        goto cleanup;
+    }
+    if (oir_module_write(output, module_payload_length, &input,
+            &output_length) != OIR_STATUS_OK) goto cleanup;
+    *out_payload = output;
+    *out_payload_length = output_length;
+    *out_removed_instruction_count = removed_count;
+    output = NULL;
+    status = OIR_OPTIMIZER_PASS_CHANGED;
+
+cleanup:
+    free(output);
+    free(types); free(functions); free(blocks); free(values); free(new_values);
+    free(instructions); free(new_instructions); free(operands); free(new_operands);
+    free(signatures); free(parameter_types); free(obligations);
+    free(block_parameters); free(edge_arguments); free(address_spaces);
+    free(pointer_descriptors); free(memory_accesses); free(function_effects);
+    free(live_instructions); free(live_values); free(worklist);
+    free(instruction_map); free(value_map);
+    return status;
+}
+
 OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
     const uint8_t* module_payload,
     size_t module_payload_length,
