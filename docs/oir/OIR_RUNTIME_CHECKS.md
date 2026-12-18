@@ -245,7 +245,7 @@ Do not allocate a new opcode when the generic CHECK/TRAP shape is sufficient. Do
 - OIR_MODULE schema 1.4 header, obligation records, payload area, accessor and basic structural validation: implemented in source. A header-capacity accounting defect was fixed and an exact-capacity/one-byte-short regression was added; full CI verification is pending.
 - Runtime-check execution model and initial check/fault contracts: approved and documented.
 - Lowering of checked scalar conversions and `str[index]`: not implemented.
-- Independent Verifier runtime-check proof pass: not implemented.
+- Independent Verifier runtime-check proof pass: module-level validation is implemented for the initial scalar integer/byte range guard. It verifies CHECK shape and checked SSA value, the exact CAST target, branch polarity, success-path dominance, failure-only TRAP placement and fault payload identity. This does not yet prove that the obligation is the one required by the originating SEMANTIC_AST runtime-check record; cross-artifact binding to the Semantic conversion `(node_id, operand_ordinal, source_type_id, constraint_type_id)` and its CONVERSION_MAP entry remains unimplemented. The Verifier currently fails closed when Semantic runtime-check and conversion records coexist.
 - Host runtime fault-event ABI and target dispatch: not implemented.
 - Codegen support for these checks: not started and remains gated behind Verifier completion.
 
