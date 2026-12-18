@@ -1,7 +1,7 @@
 # OIR Optimizer Stage — Integration Design
 
 **Document ID:** OC2-OIR-OPTIMIZER-STAGE-001  
-**Status:** Stage ID 9 and module ID `0x00010007` are implemented with the Verifier producer allow-list, artifact kind 12, fixed-width config codec and isolated Optimizer DLL. The DLL supports pass ID 0 (identity), pass ID 1 (unsigned constant folding), pass ID 2 (local unsigned absorbing identities) and pass ID 3 (dead pure value elimination). The `--o1` host sequence invokes all three passes in order and independently verifies each output with the originating SEMANTIC_AST evidence. Pass 3 remaps OIR_MODULE schema 1.7 IDs; the stage runs it only for payload-only artifacts and preserves the input unchanged when external sidecars exist. `--o2`–`--o4` remain rejected. The latest DCE implementation commit still requires CI validation.  
+**Status:** Stage ID 9 and module ID `0x00010007` are implemented with the Verifier producer allow-list, artifact kind 12, fixed-width config codec and isolated Optimizer DLL. The DLL supports pass ID 0 (identity), pass ID 1 (unsigned constant folding), pass ID 2 (local unsigned absorbing identities), pass ID 3 (dead pure value elimination) and pass ID 4 (local CFG cleanup). The `--o1` host sequence invokes all four passes in order and independently verifies each output with the originating SEMANTIC_AST evidence. Pass 3 remaps OIR_MODULE schema 1.7 IDs and runs only for payload-only artifacts. Pass 4 collapses identical-destination conditional branches while preserving instruction/value/block IDs; it declines modules with block parameters, edge arguments or runtime-check obligations. `--o2`–`--o4` remain rejected. Pass 4 requires CI validation.  
 **Related:** [Pass inventory](OPTIMIZER_PASS_INVENTORY.md), [Optimizer config artifact](../../oir/OIR_OPTIMIZER_CONFIG.md), [OIR Verifier](../../oir/OIR_VERIFIER_SPEC.md), [OCC module ABI](../../abi/OCC_MODULE_ABI.md)
 
 ## 1. Existing integration facts
@@ -17,7 +17,7 @@ The current C implementation provides the required extension points:
 - The Verifier now accepts only the explicit registered OIR producers: Lowering and Optimizer. The shared `occ_stage_registry.h` allow-list enforces this. Its output remains stamped `OCC_STAGE_OIR_VERIFY`.
 - Codegen currently requires `OCC_STAGE_OIR_VERIFY` as its input producer.
 - `OccCompilationOptions.optimization_level` is populated by the CLI. `--o1` is supported; `--o2`–`--o4` are explicitly rejected until their passes exist.
-- With no optimization flag, the driver runs Lowering → Verifier → Codegen and does not load the Optimizer. With `--o1`, it runs Lowering → Verifier → Optimizer(pass 1) → Verifier → Optimizer(pass 2) → Verifier → Optimizer(pass 3) → Verifier → Codegen. The originating SEMANTIC_AST artifact is retained as read-only evidence for each post-pass Verifier invocation. `--stop-after-verify` persists the final verified OIR_MODULE and deliberately skips Codegen.
+- With no optimization flag, the driver runs Lowering → Verifier → Codegen and does not load the Optimizer. With `--o1`, it runs Lowering → Verifier → Optimizer(pass 1) → Verifier → Optimizer(pass 2) → Verifier → Optimizer(pass 3) → Verifier → Optimizer(pass 4) → Verifier → Codegen. The originating SEMANTIC_AST artifact is retained as read-only evidence for each post-pass Verifier invocation. `--stop-after-verify` persists the final verified OIR_MODULE and deliberately skips Codegen.
 
 ## 2. Allocated stable identities
 
@@ -71,7 +71,7 @@ The producer-stage policy belongs in a shared stage registry/helper or an explic
 - **Selected transport:** a bounded, versioned `OIR_KIND_OPTIMIZER_CONFIG` artifact (append-only artifact kind ID 12). Its schema 1.0 payload carries request version, optimization level, stable pass ID and zero-reserved flags. It is a second input beside the verified OIR_MODULE; its producer must be OCC host, validity/job ID must match, and exactly one config must be supplied.
 - The module API artifact-kind allow-list and `valid_artifact_kind()` now recognize kind 12; `test_occ_module_api` covers descriptor/input acceptance. Existing artifact kind IDs and OIR_MODULE payload schemas remain unchanged.
 - The host chooses the pass sequence from the frozen inventory. The DLL executes one requested pass per invocation; it does not choose a different level or reorder host policy.
-- Passes 1–3 are architecture-independent transformations and consume no target descriptor. Pass 1 folds eligible constants; pass 2 applies separately registered local absorbing identities; pass 3 removes unused pure, non-trapping SSA definitions with deterministic ID remapping. No target-specific pass is enabled until the target model has a normalized artifact contract.
+- Passes 1–4 are architecture-independent transformations and consume no target descriptor. Pass 1 folds eligible constants; pass 2 applies separately registered local absorbing identities; pass 3 removes unused pure, non-trapping SSA definitions with deterministic ID remapping; pass 4 collapses identical-destination conditional branches under a strict no-edge-metadata precondition. No target-specific pass is enabled until the target model has a normalized artifact contract.
 
 ## 6. Artifact and sidecar ownership
 
@@ -91,7 +91,7 @@ The active driver work belongs in `omnicore-sdk/src/driver/main.c`:
 - keep CLI parsing for the implemented `--o1` profile and reject unimplemented levels;
 - set `OccCompilationOptions.optimization_level`;
 - add an optimizer DLL path/name beside the existing Lowering and Verifier paths;
-- implement the host-controlled ordered pass loop: Verifier → Optimizer(pass 1) → Verifier → Optimizer(pass 2) → Verifier → Optimizer(pass 3) → Verifier;
+- implement the host-controlled ordered pass loop: Verifier → Optimizer(pass 1) → Verifier → Optimizer(pass 2) → Verifier → Optimizer(pass 3) → Verifier → Optimizer(pass 4) → Verifier;
 - validate every stage descriptor, artifact kind, producer ID, job ID, validity and OIR schema at each handoff;
 - pass the same originating Semantic AST artifact to each Verifier invocation;
 - skip optimizer loading entirely when no optimization level is selected;
@@ -130,4 +130,4 @@ Do not implement the optimizer DLL or change common ABI until:
 
 **Completed coding increments:** append stage ID 9 and module ID `0x00010007`; add the shared OIR producer allow-list; update the Verifier to accept Optimizer-produced OIR while rejecting Verifier/arbitrary producer IDs; add artifact kind 12 and the versioned config codec; build a separate no-op Optimizer DLL using the common ABI. Direct positive/negative tests cover producer identity, request envelope, pass rejection, output capacity and section preservation.
 
-**Next coding increment:** implement the first real O1 scalar constant-folding pass. Keep it separate from CLI/driver integration until its OIR rewrite and metadata-preservation tests pass.
+**Current coding increment:** pass 4 local CFG cleanup is implemented with a conservative identical-destination branch rewrite. Validate direct OIR rewrite, stage registration, full `--o1` post-pass verification and cross-platform CI before widening its scope.
