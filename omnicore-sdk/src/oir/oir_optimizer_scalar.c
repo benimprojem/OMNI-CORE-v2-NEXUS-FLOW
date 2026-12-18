@@ -159,9 +159,9 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
         if (instruction->opcode_id == OIR_OP_CONST_INT &&
             instruction->result_value_id != 0u &&
             instruction->operand_count == 1u &&
-            oir_module_get_value(&module, instruction->result_value_id,
+            oir_module_get_value(&module, instruction->result_value_id - 1u,
                 &result_value) == OIR_STATUS_OK &&
-            oir_module_get_type(&module, result_value.type_id,
+            oir_module_get_type(&module, result_value.type_id - 1u,
                 &result_type) == OIR_STATUS_OK &&
             optimizer_unsigned_integer_type(&result_type, &maximum)) {
             OirModuleOperand immediate =
@@ -212,9 +212,9 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
                 oir_module_get_type(&module, result_value.type_id,
                     &result_type) != OIR_STATUS_OK ||
                 !optimizer_unsigned_integer_type(&result_type, &maximum) ||
-                oir_module_get_value(&module, left_operand.reference_id,
+                oir_module_get_value(&module, left_operand.reference_id - 1u,
                     &left_value) != OIR_STATUS_OK ||
-                oir_module_get_value(&module, right_operand.reference_id,
+                oir_module_get_value(&module, right_operand.reference_id - 1u,
                     &right_value) != OIR_STATUS_OK ||
                 left_value.type_id != result_value.type_id ||
                 right_value.type_id != result_value.type_id) {
