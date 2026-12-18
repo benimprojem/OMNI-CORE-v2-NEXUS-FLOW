@@ -1,7 +1,7 @@
 # OCC OIR Optimizer — Pass Inventory and Safety Contract
 
 **Document ID:** OC2-OIR-OPTIMIZER-001  
-**Status:** Design baseline for real optimization passes. The separate Optimizer DLL and the first narrow O1 unsigned-integer constant-fold pass are implemented. O1 remains incomplete; O2–O4 transformations and host orchestration are pending.  
+**Status:** Design baseline for real optimization passes. The separate Optimizer DLL and the first narrow O1 unsigned-integer constant-fold pass are implemented. O1 remains incomplete; O2–O4 transformations are pending; the initial `--o1` host invocation and mandatory post-pass Verifier step are implemented.  
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
