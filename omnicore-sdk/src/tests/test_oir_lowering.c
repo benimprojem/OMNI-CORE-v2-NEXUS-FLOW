@@ -1483,7 +1483,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             goto cleanup;
         }
     }
-    if ((arithmetic == 10 || arithmetic == 11
+    if ((arithmetic == 10 || arithmetic == 11 || arithmetic == 12
             ? module.type_count < 4u
             : module.type_count != ((arithmetic == 5 || arithmetic == 6) ? 4u : 3u)) ||
         module.function_count != 1u) {
@@ -1565,6 +1565,12 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                !module_find_opcode(&module,OIR_OP_CMP_LT,0u,&compare_index) ||
                !module_find_opcode(&module,OIR_OP_CMP_GT,compare_index+1u,&compare2_index) ||
                branch_count!=2u || return_count!=3u || cast_count<5u)
+                goto cleanup;
+        } else if (arithmetic == 12) {
+            if (module.block_count != 1u ||
+                module.runtime_check_obligation_count != 0u ||
+                !module_find_opcode(&module, OIR_OP_CAST, 0u, &cast_index) ||
+                cast_count < 3u || branch_count != 0u)
                 goto cleanup;
         } else if (arithmetic == 11) {
             if (module.block_count != 1u ||
@@ -1769,6 +1775,10 @@ int main(int argc, char** argv) {
         static const uint8_t float_family_source[] =
             "f:main() !i32 { v:binary = cast(1, f32); "
             "v:decimal = cast(2, d32); ret 0; }";
+        static const uint8_t scalar_constant_source[] =
+            "f:main() !i32 { v:letter!char = cast(65, char); "
+            "v:ascii!char = cast(r'\\u{41}', char); "
+            "v:unicode!rune = cast('A', rune); ret 0; }";
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, local_source, sizeof(local_source)-1u, 2));
@@ -1783,6 +1793,8 @@ int main(int argc, char** argv) {
             scalar_runtime_check_source, sizeof(scalar_runtime_check_source)-1u, 10));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module,
             float_family_source, sizeof(float_family_source)-1u, 11));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module,
+            scalar_constant_source, sizeof(scalar_constant_source)-1u, 12));
     }
     assert(conversion_mutation8_tested);
     assert(test_lowering_stage_rejects_bad_input(&stage_module));
