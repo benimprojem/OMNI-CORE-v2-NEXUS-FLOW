@@ -1,0 +1,199 @@
+# OCC OIR Optimizer — Pass Inventory and Safety Contract
+
+**Document ID:** OC2-OIR-OPTIMIZER-001  
+**Status:** Design baseline; no optimizer implementation is implied.  
+**Branch:** `refactor/c-core-roadmap`  
+**Scope:** Architecture-independent OIR transformations before target-specific Codegen.
+
+## 1. Purpose and stage boundary
+
+The Optimizer consumes only an OIR artifact accepted by the independent OIR Verifier. It emits a new OIR artifact and never emits machine code. The host must run the independent Verifier again after every pass that changes the artifact. A failed pass or failed post-pass verification prevents the artifact from reaching Codegen.
+
+Pipeline:
+
+```text
+Semantic AST -> OIR Lowering -> Independent Verifier
+                                  |
+                                  v
+                            OIR Optimizer
+                                  |
+                         verify after each pass
+                                  |
+                                  v
+                               Codegen
+```
+
+No optimization is requested by default; the Optimizer is skipped. `--o1` through `--o4` select cumulative pass profiles. The optimizer stage is optional, but its verification boundary is not.
+
+## 2. Non-negotiable safety rules
+
+1. **Verified input only.** Accept only OIR_MODULE artifacts whose producer stage is the registered Lowering stage or a registered Optimizer stage and whose validity/job identity is accepted by the host. Never accept an arbitrary producer ID.
+2. **Verifier remains independent.** Optimizer checks are not a substitute for the Verifier. The Optimizer does not repair malformed input.
+3. **Verify each changed output.** Each pass produces a complete artifact; the host invokes the independent Verifier before another pass or Codegen consumes it. A pass that makes no change may return the original artifact identity without fabricating a new producer.
+4. **Fail closed.** Unknown required sections, opcodes, type forms, effects, or analysis states disable the affected transformation or fail the pass. Never guess language semantics.
+5. **Determinism.** Given identical verified OIR, target capability input, profile and pass versions, pass order, IDs, output bytes (apart from documented envelope provenance), and diagnostics must be deterministic. No wall-clock, random, thread-scheduling or hash-iteration ordering may affect results.
+6. **Semantic preservation.** Preserve observable results, traps, control-flow behavior, memory effects, atomic/volatile operations, calling convention and source/provenance obligations.
+7. **Metadata is part of the artifact.** SOURCE_MAP, CONVERSION_MAP, runtime-check obligations and all unknown optional sections must be preserved or rewritten by a section-specific, versioned rule. Dropping a sidecar is not an acceptable optimization.
+8. **Target facts are explicit.** Target-dependent transformations require a normalized target capability/profile input. Host CPU properties must not be substituted for target facts.
+9. **No unproven memory reasoning.** Until Semantic ownership/lifetime and alias provenance are represented and verified, memory-affecting operations are ordering barriers. No load/store motion, dead-store elimination, alias-based CSE, allocation coalescing or memory promotion.
+10. **No cache-placement claims.** Alignment is an address guarantee, not an L2/L3 placement or residency guarantee.
+
+## 3. Pass catalogue by optimization level
+
+Levels are cumulative. A pass is enabled only when every prerequisite below is present in the verified artifact and the target profile, if needed, is known.
+
+### `--o1` — conservative scalar cleanup
+
+| Order | Pass | Required facts | Allowed initial scope | Explicit exclusions |
+|---:|---|---|---|---|
+| 1 | Constant evaluation / folding | Exact OIR type, width, signedness, float family and opcode semantics | Fold scalar integer/boolean operations only when the result is exactly representable and no runtime trap/overflow behavior changes | No host-C overflow assumptions; no unsupported 128-bit immediate; no NaN/FP reassociation; no uncertain signed division |
+| 2 | Local algebraic simplification | Exact scalar type and operation semantics | Identity rewrites proven equivalent for the active type (e.g. add zero only where signed/overflow semantics permit) | No reassociation, distributivity, fast-math or bit-width assumptions |
+| 3 | Dead pure value elimination | SSA use counts, opcode effect descriptor, result/use validity | Remove only unused, PURE, non-trapping instructions with no required provenance obligation | Never remove MAY_TRAP, CHECK/TRAP, CALL, LOAD/STORE, volatile/atomic, terminators or required conversion/runtime-check records |
+| 4 | Local CFG cleanup | Verified CFG and edge-argument/block-parameter consistency | Remove only a provably redundant unconditional branch or merge a single-predecessor block when all edge parameters and metadata can be rewritten | No unreachable-block deletion until all sidecars and debug/source provenance have a canonical remapping rule |
+
+**Initial implementation candidate:** constant folding on a narrowly supported integer/boolean subset, preserving the original instruction ID and result SSA ID when replacing an instruction in place. This candidate still requires proof that the exact constant encoding and arithmetic semantics are supported by the active OIR schema. It is not yet implemented.
+
+### `--o2` — standard scalar data-flow optimization
+
+| Order | Pass | Required facts | Scope | Exclusions |
+|---:|---|---|---|---|
+| 1 | All eligible O1 passes | O1 prerequisites | As above | As above |
+| 2 | Dominator-scoped common subexpression elimination | Verified dominator tree, exact operand identity/order, pure non-trapping opcode | Identical scalar operations within a dominating region | Exclude MAY_TRAP, CALL, memory, CHECK/TRAP, volatile/atomic, unknown effects and any operation whose flags are not fully modeled |
+| 3 | Copy propagation | Exact CAST/copy equivalence, SSA dominance and type identity | Replace a value with its proven equivalent where the definition dominates all rewritten uses | Do not erase explicit conversion provenance or alter hard-type/char/rune conversion semantics |
+| 4 | Sparse conditional constant propagation | CFG, block parameters, edge arguments, constant lattice and exact branch predicate semantics | Propagate constants and mark edges executable without changing observable trap behavior | No speculative evaluation; no unsupported arithmetic/float cases |
+| 5 | Redundant comparison/branch simplification | SCCP result and exact boolean/branch semantics | Simplify a condition only when proven constant | Do not remove required runtime guards or alter trap reachability |
+
+### `--o3` — advanced control-flow and scalar optimization
+
+| Order | Pass | Required facts | Scope | Exclusions |
+|---:|---|---|---|---|
+| 1 | All eligible O1/O2 passes | Prior-level prerequisites | As above | As above |
+| 2 | Loop-invariant code motion | Natural-loop/dominance analysis, side-effect and trap model | Initially only pure, non-trapping scalar expressions whose operands dominate the loop preheader | No memory operations, calls, MAY_TRAP operations, allocation/lifetime changes or speculation |
+| 3 | Loop strength reduction | Canonical induction-variable and exact integer overflow semantics | Only when the language's wrap/trap behavior is explicit and preserved | No assumed wraparound; no floating-point reassociation |
+| 4 | Conservative loop unrolling | Static trip count, side-effect-free body proof, code-size budget | Small bounded loops only | No unknown trip count, volatile/atomic/memory/call/trap behavior or code-size blowup |
+
+### `--o4` — aggressive, target-aware optimization
+
+| Order | Pass | Required facts | Scope | Exclusions |
+|---:|---|---|---|---|
+| 1 | All eligible O1–O3 passes | Prior-level prerequisites | As above | As above |
+| 2 | Target-aware instruction selection hints / scalar scheduling | Explicit target ISA, latency/throughput and register-file descriptors | Reorder only independent pure non-trapping scalar instructions where dependency and observable order are preserved | No target guessing; no reordering across effects or traps |
+| 3 | Register-pressure-aware scheduling | Verified liveness, target register classes/counts and ABI reserved-register set | Prefer schedules that reduce peak live ranges | Register assignment/spilling is a backend concern unless a future target-independent virtual-register contract is defined |
+| 4 | Profile-guided transforms (future) | Versioned, validated profile data and deterministic policy | Only after profile format and reproducibility contract exist | Not part of the first optimizer implementation |
+
+O4 does not mean “unsafe by default.” Every transformation remains subject to the same semantic-preservation and independent-verification gates.
+
+## 4. Analysis dependency and invalidation model
+
+Analyses are invocation-local and keyed to the exact immutable input artifact identity plus schema/registry versions. A pass must declare the analyses it reads and invalidates.
+
+| Analysis | Depends on | Invalidated by |
+|---|---|---|
+| Type/effect facts | Verified OIR type, opcode and memory/effect tables | Any type, opcode, effect or memory metadata rewrite |
+| Use-def chains | Instruction/value/operand tables | Instruction, operand, result or block-parameter rewrite |
+| CFG / predecessor graph | Blocks, terminators, branch operands | Terminator, block or edge-argument rewrite |
+| Dominators / reachability | Verified CFG | Any CFG rewrite |
+| Liveness | CFG + use-def | Any instruction, operand, CFG or edge-argument rewrite |
+| Loop forest | CFG + dominators | Any CFG rewrite |
+| Constant lattice | Type/effect facts + use-def + CFG | Any relevant instruction, operand, type or CFG rewrite |
+| Alias / memory dependence | Not available in current contract | Must not be consumed until explicit provenance analysis exists |
+
+After an invalidating pass, dependent analyses are recomputed before reuse. A pass may not mutate the input artifact while an analysis still references it.
+
+## 5. Ordering constraints
+
+- Input Verifier precedes all passes.
+- Constant evaluation precedes DCE and branch simplification.
+- CFG simplification precedes recomputation of dominators, liveness and loop information.
+- Copy propagation precedes CSE when it can canonicalize operands; CSE precedes DCE.
+- SCCP must not make speculative evaluations of trapping operations.
+- Loop transforms run only after CFG, dominator and loop analyses are valid.
+- Any pass changing instruction IDs, blocks, edges, types or metadata must update SOURCE_MAP, CONVERSION_MAP, runtime-check obligations and every section it owns; otherwise the pass is rejected.
+- Independent Verifier runs after every artifact-changing pass, not only at the end of the selected level.
+
+## 6. ZONE alignment policy — candidate, not a cache guarantee
+
+ZONE's proposed minimum alignment is **64 bytes** for eligible allocations/objects, subject to target capability validation. This is not yet an OIR 1.6 memory-access rule and must not be silently applied to existing memory metadata.
+
+The design must distinguish:
+
+- **requested alignment**: what the allocation/producer asks for;
+- **guaranteed alignment**: what the allocator/target contract proves;
+- **object alignment**: alignment of an individual object;
+- **stride alignment**: alignment between adjacent elements/records;
+- **base alignment**: alignment of the allocation region itself.
+
+Rules for the eventual implementation:
+
+1. A 64-byte guarantee is emitted only when the target allocator/ABI guarantees it or the runtime performs a validated over-allocation-and-adjustment scheme.
+2. Existing stronger explicit alignment is preserved; weaker explicit alignment is not silently upgraded unless the allocation contract permits the added padding and cost.
+3. The optimizer must not infer alignment from a variable name, address-space ID, cache topology or source-level `zone` keyword alone. It requires verified Semantic allocation provenance.
+4. False-sharing reduction is evaluated against padding, memory footprint, allocator fragmentation and stride effects.
+5. If the target cache-line size is unknown or differs, use the target's explicit alignment capability or keep the optimization disabled.
+6. Alignment does not choose a cache level, map an object to L2/L3, pin it, or guarantee residency. Cache placement is hardware-controlled.
+
+**Current decision:** retain 64 bytes as a ZONE optimization candidate. Do not emit a 64-byte memory-access guarantee or claim L2/L3 targeting until Semantic provenance, target allocator guarantees and tests are present.
+
+## 7. Memory, effects and trap barriers
+
+Under the current OIR schema 1.6 contract:
+- LOAD and STORE carry typed pointer/address-space/access metadata.
+- Function effects are conservative upper bounds and CALL effects are transitively verified.
+- The verifier does not yet prove allocation identity, liveness, bounds, exclusive borrow or alias disjointness.
+- Therefore LOAD, STORE, CALL, CHECK, TRAP, volatile and atomic operations are barriers for the initial optimizer.
+- No memory-sensitive optimization is enabled by this document.
+
+A future memory optimizer requires a separate accepted design increment for Semantic ownership/lifetime provenance, alias analysis, memory dependence, allocation identity and target/runtime behavior.
+
+## 8. Artifact, provenance and deterministic ID rules
+
+- The original OIR artifact is immutable during each pass.
+- A pass writes to a distinct output buffer and publishes it only after successful serialization.
+- IDs are stable where an in-place semantic replacement is possible; new IDs are allocated monotonically after the current maximum in deterministic traversal order.
+- Removed IDs are not reused within an optimization pipeline.
+- Every rewritten or removed instruction's source/conversion/runtime-check provenance is handled by an explicit mapping rule. If no rule exists, the transformation is not legal.
+- Unknown optional sections are copied byte-for-byte and in original canonical order. Unknown required sections fail closed.
+- Pass diagnostics use stable pass ID + diagnostic code + affected OIR identifiers; iteration order is deterministic.
+
+## 9. Pass ABI and module boundary
+
+The Optimizer is a separate shared-library stage using the existing `OccStageModuleV1` ABI. It must not expose a parallel optimizer-specific ABI.
+
+The stage descriptor must identify:
+- stable optimizer module/stage IDs;
+- accepted input artifact kind/schema range;
+- registered input producer stages (Lowering and Optimizer only);
+- supported optimization levels and pass IDs;
+- target/profile requirements;
+- determinism and reentrancy flags.
+
+The host owns input/output artifact buffers and invokes the Verifier between passes. The optimizer owns only invocation-local temporary memory and releases it before returning. It must not retain host pointers or mutate the input artifact.
+
+The exact stage ID, descriptor extension and pass configuration encoding are reserved for a follow-up ABI design. Do not allocate IDs or modify the common ABI until the inventory and module resolver/driver integration points have been checked.
+
+## 10. Existing draft reconciliation
+
+The existing documents under this directory contain useful candidate topics but also claims that are not established by the current OIR or C implementation:
+
+- AST desugaring, HLO, SIMD/multithreaded tokenization and target pruning belong to frontend/parser/lexer/semantic design, not this OIR Optimizer.
+- Runtime format-string conversion is a lowering/runtime contract, not a generic OIR optimization pass.
+- “DAG prevents deadlocks/races”, fixed-size memory gives deterministic latency, O(1) ready maps/timing wheels, cache-line isolation and zero-CPU wait behavior are runtime/scheduler or target/runtime topics; they are not proven by current OIR.
+- Graph-coloring allocation, register mapping, spill insertion and inline-assembly register protection are not implemented by the current OIR Optimizer and should not be described as existing behavior.
+- Claims that 64-byte alignment eliminates false sharing or targets L2/L3 are too strong. Alignment can help isolate objects only under a verified allocation/stride contract and still has padding costs.
+- Compile-time format conversion is a candidate frontend/lowering/runtime optimization and needs a concrete format-string AST/ABI contract before implementation.
+
+These documents remain historical/design notes until individually reconciled with an implemented and tested pass. This inventory is the controlling optimizer safety and sequencing document.
+
+## 11. Implementation exit criteria
+
+The Optimizer is not complete until all of the following are true:
+
+- Pass inventory and dependencies are accepted and reflected in the driver/CLI profile.
+- Separate C shared-library module uses the common stage ABI.
+- Only registered verified OIR producer stages are accepted.
+- Each pass has positive, negative, boundary, determinism and semantic-equivalence tests.
+- Every changed pass output is independently verified before the next pass.
+- Sidecar and unknown optional-section preservation is tested.
+- Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI pass on the exact commit.
+- Target-dependent passes have target capability fixtures; unsupported targets fail closed.
+- Documentation and project status describe only implemented/tested passes.
