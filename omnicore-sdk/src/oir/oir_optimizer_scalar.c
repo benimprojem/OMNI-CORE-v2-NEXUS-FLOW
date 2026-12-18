@@ -732,6 +732,23 @@ OirOptimizerPassStatus oir_optimizer_eliminate_dead_pure_values(
     for (i = 0u; i < module.function_effect_count; ++i)
         if (oir_module_get_function_effect(&module, i, &function_effects[i]) != OIR_STATUS_OK) goto cleanup;
 
+    /* Require canonical, contiguous block ranges before changing IDs. */
+    {
+        uint32_t expected_first = 0u;
+        for (i = 0u; i < module.block_count; ++i) {
+            uint32_t end;
+            if (blocks[i].first_instruction != expected_first ||
+                blocks[i].instruction_count >
+                    module.instruction_count - expected_first)
+                goto cleanup;
+            end = expected_first + blocks[i].instruction_count;
+            for (j = expected_first; j < end; ++j)
+                if (instructions[j].block_id != blocks[i].id) goto cleanup;
+            expected_first = end;
+        }
+        if (expected_first != module.instruction_count) goto cleanup;
+    }
+
     /* Any instruction whose effect is not explicitly PURE and non-trapping
        is a root. Unknown opcodes are roots as well (fail closed). */
     for (i = 0u; i < module.instruction_count; ++i) {
