@@ -245,12 +245,17 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     string_capacity = ast_table.string_table_length;
     if (string_capacity == 0u) string_capacity = 1u;
 
-    if (semantic_artifact.types.record_count >= OIR_MODULE_TABLE_COUNT_MAX) {
-        (void)report_lowering_error(invocation,result,8406u,
-            "Semantic type table exceeds the bounded OIR lowering limit.");
-        goto cleanup;
+    {
+        size_t reserved_type_slots = runtime_check_count != 0u ? 2u : 1u;
+        if ((size_t)semantic_artifact.types.record_count >
+            (size_t)OIR_MODULE_TABLE_COUNT_MAX - reserved_type_slots) {
+            (void)report_lowering_error(invocation,result,8406u,
+                "Semantic and synthesized OIR types exceed the bounded module type limit.");
+            goto cleanup;
+        }
+        workspace.type_capacity =
+            semantic_artifact.types.record_count + (uint32_t)reserved_type_slots;
     }
-    workspace.type_capacity = semantic_artifact.types.record_count + 1u;
     workspace.semantic_type_map_capacity = semantic_artifact.types.record_count + 1u;
     workspace.conversion_map_capacity = semantic_artifact.has_conversions ?
         semantic_artifact.conversions.record_count : 0u;
