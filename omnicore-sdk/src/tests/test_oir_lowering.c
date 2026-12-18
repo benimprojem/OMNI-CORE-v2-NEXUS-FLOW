@@ -1569,10 +1569,6 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                branch_count!=2u || return_count!=3u || cast_count<5u)
                 goto cleanup;
         } else if (arithmetic == 12) {
-            fprintf(stderr,"scalar constant shape blocks=%u obligations=%u casts=%u branches=%u semantic-checks=%u conversions=%u\\n",
-                module.block_count, module.runtime_check_obligation_count,
-                cast_count, branch_count, artifact.runtime_checks.record_count,
-                artifact.conversions.record_count);
             if (module.block_count != 1u ||
                 module.runtime_check_obligation_count != 0u ||
                 !module_find_opcode(&module, OIR_OP_CAST, 0u, &cast_index) ||
