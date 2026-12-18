@@ -1870,8 +1870,8 @@ static OirStatus verify_conversion_provenance(
         for (i = 0u; i < runtime_count; ++i) {
             OirSemanticRuntimeCheck semantic_check;
             uint32_t j, conversion_matches = 0u, obligation_matches = 0u;
-            OirConversionMapRecord mapping;
-            OirModuleRuntimeCheckObligation obligation;
+            OirConversionMapRecord mapping = {0};
+            OirModuleRuntimeCheckObligation obligation = {0};
             if (oir_semantic_runtime_checks_get(&semantic->runtime_checks, i,
                     &semantic_check) != OIR_STATUS_OK ||
                 semantic_check.kind != OIR_SEMANTIC_RUNTIME_CHECK_SCALAR_TARGET_RANGE)
