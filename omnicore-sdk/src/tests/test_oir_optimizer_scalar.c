@@ -124,6 +124,7 @@ static void assert_absorbing_fold(
     uint32_t folded_count = 0u;
     OirModuleView view;
     OirModuleInstruction instruction;
+    OirModuleInstruction preserved_definition;
     OirModuleOperand immediate;
 
     assert(build_absorbing_identity_fixture(input, sizeof(input), opcode,
@@ -133,6 +134,8 @@ static void assert_absorbing_fold(
     assert(output != NULL);
     assert(folded_count == 1u);
     assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
+    assert(oir_module_get_instruction(&view, 1u, &preserved_definition) == OIR_STATUS_OK);
+    assert(preserved_definition.opcode_id == OIR_OP_BIT_NOT);
     assert(oir_module_get_instruction(&view, 3u, &instruction) == OIR_STATUS_OK);
     assert(instruction.opcode_id == OIR_OP_CONST_INT);
     assert(instruction.operand_count == 1u);
