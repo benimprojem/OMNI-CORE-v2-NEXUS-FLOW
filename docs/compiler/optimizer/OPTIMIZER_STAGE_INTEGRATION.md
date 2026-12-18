@@ -16,8 +16,8 @@ The current C implementation provides the required extension points:
 - Existing stage module IDs follow the `0x000100NN` family: Parser `0x00010001`, Lexer `0x00010002`, Semantic `0x00010003`, OIR Lowering `0x00010004`, Codegen `0x00010005`, OIR Verifier `0x00010006`. The next sequential module ID `0x00010007` has been allocated to the Optimizer.
 - The Verifier now accepts only the explicit registered OIR producers: Lowering and Optimizer. The shared `occ_stage_registry.h` allow-list enforces this. Its output remains stamped `OCC_STAGE_OIR_VERIFY`.
 - Codegen currently requires `OCC_STAGE_OIR_VERIFY` as its input producer.
-- `OccCompilationOptions` already contains `optimization_level`, but the active CLI does not parse `--o1`–`--o4` and the driver does not populate this field.
-- With no optimization flag, the driver runs Lowering → Verifier → Codegen and does not load the Optimizer. With `--o1`, it runs Lowering → Verifier → Optimizer(pass 1) → Verifier → Optimizer(pass 2) → Verifier → Codegen. The originating SEMANTIC_AST artifact is retained as read-only evidence for each post-pass Verifier invocation.
+- `OccCompilationOptions.optimization_level` is populated by the CLI. `--o1` is supported; `--o2`–`--o4` are explicitly rejected until their passes exist.
+- With no optimization flag, the driver runs Lowering → Verifier → Codegen and does not load the Optimizer. With `--o1`, it runs Lowering → Verifier → Optimizer(pass 1) → Verifier → Optimizer(pass 2) → Verifier → Codegen. The originating SEMANTIC_AST artifact is retained as read-only evidence for each post-pass Verifier invocation. `--stop-after-verify` persists the final verified OIR_MODULE and deliberately skips Codegen.
 
 ## 2. Allocated stable identities
 
@@ -88,7 +88,7 @@ The independent Verifier remains read-only and revalidates the complete artifact
 ## 7. Driver integration points
 
 The active driver work belongs in `omnicore-sdk/src/driver/main.c`:
-- extend CLI parsing for one optimization-level flag;
+- keep CLI parsing for the implemented `--o1` profile and reject unimplemented levels;
 - set `OccCompilationOptions.optimization_level`;
 - add an optimizer DLL path/name beside the existing Lowering and Verifier paths;
 - implement the host-controlled ordered pass loop: Verifier → Optimizer(pass 1) → Verifier → Optimizer(pass 2) → Verifier;
