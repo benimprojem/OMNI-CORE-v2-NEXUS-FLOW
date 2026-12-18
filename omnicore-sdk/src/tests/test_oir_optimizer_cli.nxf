@@ -3,5 +3,9 @@ f:main() !u32 {
     v:x!u32 = 42;
     v:y!u32 = 3;
     v:z!u32 = x + y * 2;
-    ret z;
+    if (z < 50) {
+        ret z;
+    } els {
+        ret 0;
+    }
 }
