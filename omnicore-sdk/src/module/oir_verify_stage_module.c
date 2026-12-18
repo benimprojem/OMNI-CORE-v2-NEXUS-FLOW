@@ -1742,10 +1742,42 @@ static int provenance_constant_integer_value(
     uint32_t value_id,
     uint32_t depth,
     uint64_t* out_value
+);
+
+static int provenance_constant_signed_value(
+    const OirModuleView* module,
+    uint32_t value_id,
+    uint32_t depth,
+    int64_t* out_value
+) {
+    OirModuleValue value;
+    OirModuleType type;
+    uint64_t raw;
+    if (!module || !value_id || !out_value ||
+        !provenance_constant_integer_value(module, value_id, depth, &raw) ||
+        !get_value(module, value_id, &value) ||
+        value.type_id == 0u || value.type_id > module->type_count ||
+        oir_module_get_type(module, value.type_id - 1u, &type) != OIR_STATUS_OK)
+        return 0;
+    if ((type.flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u) {
+        memcpy(out_value, &raw, sizeof(*out_value));
+        return 1;
+    }
+    if (raw > (uint64_t)INT64_MAX) return 0;
+    *out_value = (int64_t)raw;
+    return 1;
+}
+
+static int provenance_constant_integer_value(
+    const OirModuleView* module,
+    uint32_t value_id,
+    uint32_t depth,
+    uint64_t* out_value
 ) {
     OirModuleValue value;
     OirModuleInstruction defining_instruction;
-    OirModuleOperand operand;
+    OirModuleOperand left_operand, right_operand;
+    int64_t left, right, result;
     if (!module || !value_id || !out_value || depth > 8u ||
         !get_value(module, value_id, &value) ||
         value.defining_instruction_id == 0u ||
@@ -1755,22 +1787,84 @@ static int provenance_constant_integer_value(
         defining_instruction.result_value_id != value_id)
         return 0;
     if (defining_instruction.opcode_id == OIR_OP_CONST_INT) {
-        if (!get_operand(module, &defining_instruction, 0u, &operand) ||
-            operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE)
+        if (!get_operand(module, &defining_instruction, 0u, &left_operand) ||
+            left_operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE)
             return 0;
-        *out_value = operand.immediate;
+        *out_value = left_operand.immediate;
         return 1;
     }
     if (defining_instruction.opcode_id == OIR_OP_CAST) {
-        if (!get_operand(module, &defining_instruction, 0u, &operand) ||
-            operand.kind != OIR_OPERAND_VALUE)
+        if (!get_operand(module, &defining_instruction, 0u, &left_operand) ||
+            left_operand.kind != OIR_OPERAND_VALUE)
             return 0;
         return provenance_constant_integer_value(module,
-            operand.reference_id, depth + 1u, out_value);
+            left_operand.reference_id, depth + 1u, out_value);
     }
-    return 0;
+    if (defining_instruction.opcode_id == OIR_OP_NEG) {
+        if (!get_operand(module, &defining_instruction, 0u, &left_operand) ||
+            left_operand.kind != OIR_OPERAND_VALUE ||
+            !provenance_constant_signed_value(module,
+                left_operand.reference_id, depth + 1u, &left) ||
+            left == INT64_MIN)
+            return 0;
+        *out_value = (uint64_t)(-left);
+        return 1;
+    }
+    if (defining_instruction.opcode_id != OIR_OP_ADD &&
+        defining_instruction.opcode_id != OIR_OP_SUB &&
+        defining_instruction.opcode_id != OIR_OP_MUL &&
+        defining_instruction.opcode_id != OIR_OP_DIV &&
+        defining_instruction.opcode_id != OIR_OP_REM)
+        return 0;
+    if (!get_operand(module, &defining_instruction, 0u, &left_operand) ||
+        !get_operand(module, &defining_instruction, 1u, &right_operand) ||
+        left_operand.kind != OIR_OPERAND_VALUE ||
+        right_operand.kind != OIR_OPERAND_VALUE ||
+        !provenance_constant_signed_value(module, left_operand.reference_id,
+            depth + 1u, &left) ||
+        !provenance_constant_signed_value(module, right_operand.reference_id,
+            depth + 1u, &right))
+        return 0;
+    switch (defining_instruction.opcode_id) {
+        case OIR_OP_ADD:
+            if ((right > 0 && left > INT64_MAX - right) ||
+                (right < 0 && left < INT64_MIN - right)) return 0;
+            result = left + right;
+            break;
+        case OIR_OP_SUB:
+            if ((right < 0 && left > INT64_MAX + right) ||
+                (right > 0 && left < INT64_MIN + right)) return 0;
+            result = left - right;
+            break;
+        case OIR_OP_MUL:
+            if (left == 0 || right == 0) result = 0;
+            else {
+                if ((left == -1 && right == INT64_MIN) ||
+                    (right == -1 && left == INT64_MIN)) return 0;
+                if (left > 0) {
+                    if ((right > 0 && left > INT64_MAX / right) ||
+                        (right < 0 && right < INT64_MIN / left)) return 0;
+                } else {
+                    if ((right > 0 && left < INT64_MIN / right) ||
+                        (right < 0 && left < INT64_MAX / right)) return 0;
+                }
+                result = left * right;
+            }
+            break;
+        case OIR_OP_DIV:
+            if (right == 0 || (left == INT64_MIN && right == -1)) return 0;
+            result = left / right;
+            break;
+        case OIR_OP_REM:
+            if (right == 0 || (left == INT64_MIN && right == -1)) return 0;
+            result = left % right;
+            break;
+        default:
+            return 0;
+    }
+    *out_value = (uint64_t)result;
+    return 1;
 }
-
 /* A scalar target without a runtime guard is accepted only when the source
    is a statically known safe constant. Constant CAST chains are followed;
    char -> rune is intrinsically safe. */
