@@ -221,9 +221,10 @@ static OirStatus find_semantic_conversion(
     uint32_t operand_ordinal, uint32_t* out_index,
     OirSemanticConversion* out_conversion, int* out_found
 ) {
-    uint32_t lo=0u, hi=artifact->conversions.record_count;
+    uint32_t lo=0u, hi;
     if (!artifact || !out_index || !out_conversion || !out_found)
         return OIR_STATUS_INVALID_ARGUMENT;
+    hi=artifact->conversions.record_count;
     *out_found=0; *out_index=0u;
     while(lo<hi) {
         uint32_t mid=lo+(hi-lo)/2u;
