@@ -826,7 +826,6 @@ OirOptimizerPassStatus oir_optimizer_eliminate_dead_pure_values(
     new_instruction_count = 0u;
     new_operand_count = 0u;
     for (i = 0u; i < module.block_count; ++i) {
-        uint32_t old_end = blocks[i].first_instruction + blocks[i].instruction_count;
         uint32_t old_index;
         blocks[i].first_instruction = new_instruction_count;
         blocks[i].instruction_count = 0u;
@@ -835,11 +834,6 @@ OirOptimizerPassStatus oir_optimizer_eliminate_dead_pure_values(
             OirModuleInstruction rebuilt;
             if (old_instruction.block_id != blocks[i].id ||
                 live_instructions[old_instruction.id] == 0u) continue;
-            if (old_index < blocks[i].first_instruction || old_index >= old_end) {
-                /* The block range was overwritten above; validate membership
-                   using the original instruction's block_id and rely on the
-                   module verifier for canonical ordering. */
-            }
             rebuilt = old_instruction;
             rebuilt.id = new_instruction_count + 1u;
             rebuilt.first_operand = new_operand_count;
