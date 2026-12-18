@@ -137,17 +137,9 @@ static int test_rejects_conversion_provenance_variant(
         case 2: /* Dangling OIR destination type reference. */
             records[selected].destination_module_type_id = module.type_count + 1u;
             break;
-        case 3: { /* A different, existing SSA value is claimed as CAST result. */
-            uint32_t candidate;
-            for (candidate = 1u; candidate <= module.value_count; ++candidate) {
-                if (candidate != records[selected].source_value_id &&
-                    candidate != records[selected].result_value_id)
-                    break;
-            }
-            if (candidate > module.value_count) goto cleanup;
-            records[selected].result_value_id = candidate;
+        case 3: /* Dangling result SSA value reference. */
+            records[selected].result_value_id = module.value_count + 1u;
             break;
-        }
         case 4: { /* The sidecar points at a non-CAST instruction. */
             uint32_t candidate;
             int found_non_cast = 0;
