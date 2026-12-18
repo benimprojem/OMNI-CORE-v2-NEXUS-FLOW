@@ -5,6 +5,7 @@
 #include "oir_optimizer_config.h"
 #include "diagnostics.h"
 #include "oir_module.h"
+#include "oir_optimizer_scalar.h"
 
 #include <assert.h>
 #include <stdint.h>
