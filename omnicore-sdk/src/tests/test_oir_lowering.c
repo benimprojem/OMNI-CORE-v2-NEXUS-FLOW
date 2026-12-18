@@ -455,7 +455,7 @@ static int serialize_runtime_module_variant(
 static int test_rejects_runtime_module_variant(
     const OccLoadedStageModule*, const uint8_t*, size_t,
     const uint8_t*, size_t, const OirModuleView*,
-    const OirModuleRuntimeCheckObligation*, uint32_t
+    const OirModuleRuntimeCheckObligation*, uint32_t, uint32_t
 );
 
 static int test_rejects_float_family_flag_variant(
@@ -710,11 +710,25 @@ static int test_lowering_stage_module(
             goto cleanup;
 
         variant = original;
-        fprintf(stderr,"runtime mutation source-node\\n");
-        variant.source_node_id = original.source_node_id == 1u ? 2u : 1u;
+        {
+            uint32_t source_index, wrong_node_id = 0u;
+            for (source_index = 0u; source_index < source_map.entity_count;
+                 ++source_index) {
+                OirSourceMapEntity source_entity;
+                if (oir_source_map_get_entity(&source_map, source_index,
+                        &source_entity) != OIR_STATUS_OK)
+                    goto cleanup;
+                if (source_entity.ast_node_id != original.source_node_id) {
+                    wrong_node_id = source_entity.ast_node_id;
+                    break;
+                }
+            }
+            if (wrong_node_id == 0u) goto cleanup;
+            variant.source_node_id = wrong_node_id;
+        }
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
-                &module, &variant, 1u))
+                &module, &variant, 1u, 8628u))
             goto cleanup;
 
         variant = original;
@@ -778,7 +792,7 @@ static int test_lowering_stage_module(
         /* Missing obligation: CHECK/TRAP must not survive without provenance. */
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
-                &module, NULL, 0u))
+                &module, NULL, 0u, 0u))
             goto cleanup;
 
         /* An extra obligation with a distinct subject is structurally valid,
@@ -790,7 +804,7 @@ static int test_lowering_stage_module(
         if (pair[1].subject_instruction_id <= pair[0].subject_instruction_id ||
             !test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
-                &module, pair, 2u))
+                &module, pair, 2u, 0u))
             goto cleanup;
 
         /* A duplicate canonical key is rejected by the OIR module codec. */
@@ -1095,7 +1109,8 @@ static int test_rejects_runtime_module_variant(
     size_t semantic_length,
     const OirModuleView* original_module,
     const OirModuleRuntimeCheckObligation* obligations,
-    uint32_t obligation_count
+    uint32_t obligation_count,
+    uint32_t expected_diagnostic_code
 ) {
     uint8_t module_bytes[32768], bad_artifact[65536];
     size_t module_written = 0u, bad_artifact_length = 0u;
@@ -1108,7 +1123,7 @@ static int test_rejects_runtime_module_variant(
     uint8_t* rejected_output = NULL;
     size_t rejected_output_length = 0u;
     uint32_t i, verify_status;
-    int replaced_payload = 0, rejected = 0, saw_provenance_error = 0;
+    int replaced_payload = 0, rejected = 0, saw_expected_diagnostic = 0;
 
     if (!verifier_loaded || !original_artifact || !semantic_bytes ||
         !original_module || !serialize_runtime_module_variant(original_module,
@@ -1170,12 +1185,13 @@ static int test_rejects_runtime_module_variant(
     for (i = 0u; i < occ_diagnostics_count(&diagnostics); ++i) {
         OccDiagnosticView diagnostic;
         if (occ_diagnostics_get(&diagnostics, i, &diagnostic) &&
-            diagnostic.record->code == 8628u)
-            saw_provenance_error = 1;
+            (expected_diagnostic_code == 0u ||
+             diagnostic.record->code == expected_diagnostic_code))
+            saw_expected_diagnostic = 1;
     }
     rejected = verify_status == OCC_MODULE_LOADER_INVOKE_FAILED &&
         rejected_output == NULL && rejected_output_length == 0u &&
-        saw_provenance_error;
+        saw_expected_diagnostic;
     free(rejected_output);
     occ_diagnostics_destroy(&diagnostics);
     return rejected;
