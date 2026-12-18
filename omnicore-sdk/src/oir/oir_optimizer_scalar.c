@@ -77,12 +77,13 @@ static int optimizer_is_runtime_obligation_instruction(
     return 1;
 }
 
-OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
+static OirOptimizerPassStatus optimizer_transform_unsigned_integer(
     const uint8_t* module_payload,
     size_t module_payload_length,
     uint8_t** out_payload,
     size_t* out_payload_length,
-    uint32_t* out_folded_instruction_count
+    uint32_t* out_folded_instruction_count,
+    int algebraic_only
 ) {
     OirModuleView module;
     OirModuleInstruction* instructions = NULL;
@@ -187,7 +188,7 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
             continue;
         }
 
-        if (instruction->opcode_id == OIR_OP_BIT_NOT &&
+        if (!algebraic_only && instruction->opcode_id == OIR_OP_BIT_NOT &&
             instruction->result_value_id != 0u &&
             instruction->operand_count == 1u &&
             protected_instructions[instruction->id] == 0u &&
@@ -231,7 +232,7 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
             continue;
         }
 
-        if (instruction->opcode_id >= OIR_OP_CMP_EQ &&
+        if (!algebraic_only && instruction->opcode_id >= OIR_OP_CMP_EQ &&
             instruction->opcode_id <= OIR_OP_CMP_GE &&
             instruction->result_value_id != 0u &&
             instruction->operand_count == 2u &&
@@ -390,7 +391,7 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
                 continue;
             }
 
-            if (left_known && right_known) {
+            if (left_known && right_known && !algebraic_only) {
                 switch (instruction->opcode_id) {
                 case OIR_OP_ADD:
                     if (left_constant->value <= maximum - right_constant->value) {
@@ -438,9 +439,9 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
                 default:
                     break;
                 }
-            } else {
-                /* Safe absorbing identities do not require the other SSA value
-                 * to be constant; its defining instruction remains untouched.
+            } else if (algebraic_only && (left_known != right_known)) {
+                /* Local algebraic pass: one same-block unsigned constant and
+                 * one SSA value. The non-constant definition remains intact.
                  */
                 switch (instruction->opcode_id) {
                     case OIR_OP_MUL:
@@ -587,3 +588,28 @@ cleanup:
     free(folded_values);
     return result;
 }
+
+OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
+    const uint8_t* module_payload,
+    size_t module_payload_length,
+    uint8_t** out_payload,
+    size_t* out_payload_length,
+    uint32_t* out_folded_instruction_count
+) {
+    return optimizer_transform_unsigned_integer(module_payload,
+        module_payload_length, out_payload, out_payload_length,
+        out_folded_instruction_count, 0);
+}
+
+OirOptimizerPassStatus oir_optimizer_simplify_unsigned_integer_identities(
+    const uint8_t* module_payload,
+    size_t module_payload_length,
+    uint8_t** out_payload,
+    size_t* out_payload_length,
+    uint32_t* out_simplified_instruction_count
+) {
+    return optimizer_transform_unsigned_integer(module_payload,
+        module_payload_length, out_payload, out_payload_length,
+        out_simplified_instruction_count, 1);
+}
+
