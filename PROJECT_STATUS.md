@@ -829,3 +829,14 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 **CI durumu:** CI run 50363474446 üzerinde Ubuntu build/test, Windows build/test, ASan/UBSan ve Valgrind başarılı; Ubuntu CTest 80/80 geçti. MacOS işi hâlâ sırada. Son fixture tüm desteklenen sabit arithmetic op'larını ve nested scalar CAST zincirlerini de kapsıyor.
 
 **Açık Verifier işi:** STRING_BYTE_INDEX_BOUNDS için uzunluk taşıyan OIR string temsili ve gerçek bounds-check lowering henüz yok. Bu destek ve tüm-platform CI kapanışı tamamlanmadan Verifier aşaması tamamlanmış, Optimizer kapısı açılmış sayılmayacak.
+
+
+## 18 Aralık 2026 — Verifier kapanışı ve Optimizer tasarım başlangıcı
+
+**Verifier CI kapanışı:** Çalışma dalı ile `main` senkronizasyonunu taşıyan commit `21a857089abff1945f1502617aaab98450f0f542` için CI run `50364503677` tamamlandı. Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Bu sonuç, mevcut desteklenen OIR sözleşmeleri ve test kapsamı için geçerlidir; `STRING_BYTE_INDEX_BOUNDS` henüz desteklenmediği için lowerer fail-closed davranmaya devam eder.
+
+**Optimizer pass envanteri:** [OPTIMIZER_PASS_INVENTORY.md](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md) eklendi. `--o1`–`--o4` pass aileleri, analiz bağımlılıkları/invalidation, pass sırası, determinism, metadata/SOURCE_MAP/CONVERSION_MAP/runtime-check obligation koruması, trap/effect/memory bariyerleri ve her artifact-changing pass sonrasında bağımsız Verifier şartı tanımlandı. Bu bir tasarım belgesidir; Optimizer kodu henüz uygulanmadı.
+
+**ZONE hizalama kararı:** 64-byte alignment yalnızca aday politika olarak envantere alındı. Requested/guaranteed alignment ile allocation base/object/stride hizalamaları ayrıldı. Target allocator/ABI garantisi ve Semantic allocation provenance olmadan mevcut OIR memory metadata yükseltilmeyecek. 64-byte hizalama L2/L3 yerleşimi veya cache residency garantisi değildir.
+
+**Sonraki ölçülebilir iş:** Ortak `OccStageModuleV1` ABI, module resolver, pipeline scheduler ve CLI seçenek akışını inceleyerek Optimizer stage entegrasyon tasarımını mevcut modüllerle uyumlu hale getirmek. Henüz stage ID, ABI alanı veya optimizer C modülü eklenmedi.
