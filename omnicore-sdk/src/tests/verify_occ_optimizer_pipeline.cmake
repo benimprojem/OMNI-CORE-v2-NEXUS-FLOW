@@ -55,9 +55,11 @@ endif()
 
 string(FIND "${occ_stdout}" "pass=1 verified" pass_one_verified)
 string(FIND "${occ_stdout}" "pass=2 verified" pass_two_verified)
-if(pass_one_verified LESS 0 OR pass_two_verified LESS 0)
+string(FIND "${occ_stdout}" "pass=3 verified" pass_three_verified)
+if(pass_one_verified LESS 0 OR pass_two_verified LESS 0 OR
+   pass_three_verified LESS 0)
     message(FATAL_ERROR
-        "O1 did not execute and independently verify both registered passes:\n${occ_stdout}\n${occ_stderr}")
+        "O1 did not execute and independently verify all three registered passes:\n${occ_stdout}\n${occ_stderr}")
 endif()
 
 string(FIND "${occ_stdout}" "Verifier cikisinda duruldu; Codegen calistirilmadi." stop_message)
