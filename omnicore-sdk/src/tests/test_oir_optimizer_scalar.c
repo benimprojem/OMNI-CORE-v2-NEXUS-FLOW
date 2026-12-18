@@ -499,6 +499,7 @@ static void test_local_cfg_cleanup_same_destination(void) {
     OirModuleView view;
     OirModuleInstruction branch;
     OirModuleOperand target;
+    OirModuleOperand different_operands[4];
 
     memset(&input, 0, sizeof(input));
     input.types = types; input.type_count = 2u;
@@ -526,12 +527,17 @@ static void test_local_cfg_cleanup_same_destination(void) {
     assert(target.kind == OIR_OPERAND_BLOCK && target.reference_id == 2u);
     free(output);
 
+    /* Different destinations must remain conditional. */
+    memcpy(different_operands, operands, sizeof(operands));
+    different_operands[3].reference_id = 1u;
+    input.operands = different_operands;
+    assert(oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) == OIR_STATUS_OK);
     output = NULL;
     collapsed = 99u;
     assert(oir_optimizer_cleanup_local_cfg(payload, payload_length,
-        &output, &output_length, &collapsed) == OIR_OPTIMIZER_PASS_CHANGED);
-    assert(collapsed == 1u);
-    free(output);
+        &output, &output_length, &collapsed) == OIR_OPTIMIZER_PASS_NO_CHANGE);
+    assert(output == NULL && collapsed == 0u);
 }
 
 int main(void) {
