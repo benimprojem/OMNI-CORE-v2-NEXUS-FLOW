@@ -1372,7 +1372,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
         ast_status = oir_ast_artifact_write_frontend_ast_with_source_map(
             (ASTNode*)parser->ast_root,index,256u,node_count,records,256u,
             fields,sizeof(fields),strings,sizeof(strings),ast_payload,sizeof(ast_payload),
-            0u,(uint64_t)source_length,source_spans,64u,
+            0u,(uint64_t)source_length,source_spans,256u,
             source_map_payload,sizeof(source_map_payload),ast_artifact_bytes,
             sizeof(ast_artifact_bytes),1u,&ast_artifact_length,
             &ast_artifact_required,&requirements);
@@ -1417,8 +1417,8 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
         goto cleanup;
     failed_at = "Semantic AST artifact open/graph validation";
     if (oir_semantic_ast_artifact_open(semantic_artifact, semantic_length,
-            &artifact, incoming, 64u, visited, 64u, graph_stack, 64u,
-            owner_scope, 65u) != OIR_STATUS_OK)
+            &artifact, incoming, 256u, visited, 256u, graph_stack, 256u,
+            owner_scope, 257u) != OIR_STATUS_OK)
         goto cleanup;
 
     failed_at = "OIR lowering";
