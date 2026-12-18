@@ -7,4 +7,5 @@ Compiler architecture, frontend implementation, build constraints, diagnostics, 
 - [Build](build/COMPILER_RESOURCE_LIMITS.md) — build constraints and resource limits.
 - [Errors](errors/DIAGNOSTICS_AND_CONTEXT.md) — diagnostics and compilation context.
 - [Targets](targets/TARGET_MODEL.md) — target model, hardware profile and pipeline contract.
+- [Optimizer](optimizer/README.md) — OIR pass inventory, optimization levels and safety contract.
 - [Reports](reports/CODEBASE_INDEX.md) — source index, progress and migration/specification audits.
