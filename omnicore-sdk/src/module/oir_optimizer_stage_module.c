@@ -154,6 +154,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
            sidecars whose references could become stale. */
         if (config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION) {
+            pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             for (i = 0u; i < module_artifact.section_count; ++i) {
                 OirSectionView section_view;
                 if (oir_artifact_get_section(&module_artifact, i,
