@@ -737,7 +737,8 @@ OirOptimizerPassStatus oir_optimizer_eliminate_dead_pure_values(
         uint32_t expected_first = 0u;
         for (i = 0u; i < module.block_count; ++i) {
             uint32_t end;
-            if (blocks[i].first_instruction != expected_first ||
+            if (expected_first > module.instruction_count ||
+                blocks[i].first_instruction != expected_first ||
                 blocks[i].instruction_count >
                     module.instruction_count - expected_first)
                 goto cleanup;
