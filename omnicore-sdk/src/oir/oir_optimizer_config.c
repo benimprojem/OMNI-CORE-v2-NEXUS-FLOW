@@ -164,10 +164,13 @@ OirOptimizerConfigStatus oir_optimizer_config_artifact_open(
     if (artifact.section_count != 1u ||
         oir_artifact_get_section(&artifact, 0u, &section) != OIR_STATUS_OK ||
         section.type != OIR_SECTION_PAYLOAD || section.version != 1u ||
-        section.flags != OIR_SECTION_FLAG_REQUIRED ||
-        section.length > (uint64_t)SIZE_MAX) {
+        section.flags != OIR_SECTION_FLAG_REQUIRED) {
         return OIR_OPTIMIZER_CONFIG_INVALID_SECTION;
     }
+#if SIZE_MAX < UINT64_MAX
+    if (section.length > (uint64_t)SIZE_MAX)
+        return OIR_OPTIMIZER_CONFIG_INVALID_SECTION;
+#endif
 
     memset(&view, 0, sizeof(view));
     view.header = artifact.header;
