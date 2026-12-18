@@ -131,6 +131,9 @@ int main(void) {
     assert_folded(OIR_OP_MUL, 32u, 5u, 3u, 15u);
     assert_folded(OIR_OP_DIV, 32u, 15u, 3u, 5u);
     assert_folded(OIR_OP_REM, 32u, 17u, 5u, 2u);
+    assert_folded(OIR_OP_BIT_AND, 32u, 5u, 3u, 1u);
+    assert_folded(OIR_OP_BIT_OR, 32u, 5u, 2u, 7u);
+    assert_folded(OIR_OP_BIT_XOR, 32u, 7u, 3u, 4u);
     assert_folded(OIR_OP_ADD, 64u, UINT64_MAX - 1u, 1u, UINT64_MAX);
 
     /* Overflow/underflow, signed and 128-bit operations fail closed. */
