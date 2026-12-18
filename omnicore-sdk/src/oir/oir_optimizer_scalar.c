@@ -187,6 +187,50 @@ OirOptimizerPassStatus oir_optimizer_fold_unsigned_integer_constants(
             continue;
         }
 
+        if (instruction->opcode_id == OIR_OP_BIT_NOT &&
+            instruction->result_value_id != 0u &&
+            instruction->operand_count == 1u &&
+            protected_instructions[instruction->id] == 0u &&
+            operand_owners[instruction->first_operand] == 1u) {
+            OirModuleOperand operand = operands[instruction->first_operand];
+            OirModuleValue source_value, result_value;
+            OirModuleType source_type, result_type;
+            if (operand.kind == OIR_OPERAND_VALUE &&
+                operand.reference_id != 0u &&
+                operand.reference_id <= module.value_count &&
+                oir_module_get_value(&module, operand.reference_id - 1u,
+                    &source_value) == OIR_STATUS_OK &&
+                oir_module_get_value(&module, instruction->result_value_id - 1u,
+                    &result_value) == OIR_STATUS_OK &&
+                source_value.type_id == result_value.type_id &&
+                oir_module_get_type(&module, source_value.type_id - 1u,
+                    &source_type) == OIR_STATUS_OK &&
+                oir_module_get_type(&module, result_value.type_id - 1u,
+                    &result_type) == OIR_STATUS_OK &&
+                optimizer_unsigned_integer_type(&source_type, &maximum) &&
+                optimizer_unsigned_integer_type(&result_type, &maximum)) {
+                OirOptimizerConstant* source_constant =
+                    &constants[operand.reference_id];
+                if (source_constant->known &&
+                    source_constant->type_id == source_value.type_id &&
+                    source_constant->block_id == instruction->block_id &&
+                    source_constant->instruction_id < instruction->id) {
+                    OirOptimizerConstant* result_constant =
+                        &constants[instruction->result_value_id];
+                    folded[i] = 1u;
+                    folded_opcodes[i] = OIR_OP_CONST_INT;
+                    folded_values[i] = maximum ^ source_constant->value;
+                    result_constant->known = 1u;
+                    result_constant->type_id = result_value.type_id;
+                    result_constant->block_id = instruction->block_id;
+                    result_constant->instruction_id = instruction->id;
+                    result_constant->value = folded_values[i];
+                    folded_count++;
+                }
+            }
+            continue;
+        }
+
         if (instruction->opcode_id >= OIR_OP_CMP_EQ &&
             instruction->opcode_id <= OIR_OP_CMP_GE &&
             instruction->result_value_id != 0u &&
