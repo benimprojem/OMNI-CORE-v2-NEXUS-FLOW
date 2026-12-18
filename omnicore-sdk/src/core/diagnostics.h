@@ -16,7 +16,8 @@ typedef enum OccDiagnosticStage {
     OCC_STAGE_CODEGEN = 5,
     OCC_STAGE_OCC_HOST = 6,
     OCC_STAGE_OIR_LOWERING = 7,
-    OCC_STAGE_OIR_VERIFY = 8
+    OCC_STAGE_OIR_VERIFY = 8,
+    OCC_STAGE_OIR_OPTIMIZER = 9
 } OccDiagnosticStage;
 
 typedef enum OccDiagnosticSeverity {
