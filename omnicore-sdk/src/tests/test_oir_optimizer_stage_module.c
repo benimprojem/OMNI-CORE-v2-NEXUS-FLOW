@@ -360,8 +360,10 @@ int main(void) {
     }
 
     /* Pass 3 compacts dead pure values and remaps instruction/value IDs. */
-    memcpy(module_bytes, output_bytes, (size_t)result.bytes_written);
-    module_length = (size_t)result.bytes_written;
+    /* Each Optimizer output must be independently verified before it can
+       become the next pass input. Use a fresh Verifier-produced fixture here. */
+    assert(write_absorbing_identity_module_artifact(module_bytes,
+        sizeof(module_bytes), 55u, &module_length));
     inputs[1].bytes = module_bytes;
     inputs[1].length = module_length;
     config.pass_id = OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION;
