@@ -862,7 +862,7 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - OCC host `--o1` seçeneğini destekliyor: Verifier → Optimizer(pass 1) → bağımsız Verifier → Codegen. Post-pass Verifier'a orijinal SEMANTIC_AST kanıtı tekrar verilir. O1 seçilmezse Optimizer DLL'i yüklenmez; eski metin Codegen köprüsü O1 yolunda atlanır.
 - `--o2`–`--o4` henüz desteklenmiyor ve sessizce daha düşük profile düşürülmek yerine reddediliyor. O1 pass envanterinin tamamı da henüz bitmiş değil.
 - Testler: scalar pass sınır/aritmetik/bitwise/absorbing-identity testleri, DLL ABI testi ve `occ --o1` uçtan uca pipeline testi eklendi.
-- CI run `50386036769` (unsigned bitwise ve absorbing-identity artışları): Ubuntu, Windows, ASan/UBSan ve Valgrind başarılı; macOS runner kuyruğunda kaldı. Ardından eklenen unsigned comparison folding değişikliğinin ayrı CI koşusu henüz başlamadı; bu son ekleme doğrulanmış kabul edilmiyor.
+- CI run `50386036769` (unsigned bitwise ve absorbing-identity artışları): Ubuntu, Windows, ASan/UBSan ve Valgrind başarılı; macOS runner kuyruğunda kaldı. Unsigned comparison folding CI run `50386417293` üzerinde Ubuntu, Windows, ASan/UBSan ve Valgrind ile başarılı; macOS kuyruğa takıldı. Ardından eklenen unary BIT_NOT folding ve tanımlayıcı SSA talimatının korunması testi ayrı CI run `50386743622` üzerinde çalışıyor.
 - ZONE için 64-byte alignment hâlâ aday politika. Semantic allocation provenance ve target allocator/ABI garantisi olmadan OIR alignment metadata'sı değiştirilmedi; hizalama L2/L3 cache yerleşimi garantisi değildir.
 
 **Sonraki adım:** Son O1 scalar genişletmesinin CI sonucunu kapat; ardından O1 pass listesindeki sıradaki dönüşümü ve host pass sıralamasını küçük, ayrı testli adımlarla tamamla. Codegen'e geçme.
