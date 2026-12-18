@@ -7,8 +7,8 @@ The optimizer is a separate, optional OIR stage. Its controlling design baseline
 - Pass inventory and safety contract: authored.
 - Stage ID 9, module ID `0x00010007` and explicit Lowering/Optimizer producer allow-list: implemented.
 - Optimizer config artifact kind 12, fixed 16-byte payload codec and OIR envelope writer/reader: implemented.
-- Separate `occ_oir_optimizer_stage` DLL: implemented. Pass ID 0 is the identity/no-op integration path; pass ID 1 runs conservative O1 unsigned integer constant folding. The stage ABI test exercises the real pass end-to-end. Ubuntu, Windows and ASan/UBSan pass; Valgrind is running and macOS is queued.
-- Host driver: `--o1` now invokes the Optimizer DLL and independently re-verifies its output using the originating SEMANTIC_AST evidence before Codegen. The end-to-end CLI test passes on Ubuntu and ASan/UBSan; Windows and Valgrind are still running, macOS is queued.
+- Separate `occ_oir_optimizer_stage` DLL: implemented. Pass ID 0 is the identity/no-op integration path; pass ID 1 runs conservative O1 unsigned integer constant folding. The stage ABI test exercises the real pass end-to-end. Ubuntu, Windows, ASan/UBSan and Valgrind pass; macOS remains queued.
+- Host driver: `--o1` now invokes the Optimizer DLL and independently re-verifies its output using the originating SEMANTIC_AST evidence before Codegen. The end-to-end CLI test passes on Ubuntu and ASan/UBSan; Windows and Valgrind pass; macOS remains queued.
 - `--o2`–`--o4` remain explicitly rejected until their pass inventories are implemented.
 - Input and output verification: mandatory before the optimizer consumes OIR and after each artifact-changing pass.
 - Memory-sensitive optimization: disabled until Semantic ownership/lifetime and alias provenance are represented and independently verified.
