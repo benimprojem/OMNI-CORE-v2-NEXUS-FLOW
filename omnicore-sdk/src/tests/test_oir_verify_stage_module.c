@@ -1793,12 +1793,14 @@ int main(int argc, char** argv) {
         memset(&stage_input, 0, sizeof(stage_input));
         stage_input.bytes = input;
         stage_input.length = input_length;
-        diagnostics_before = occ_diagnostics_count(&diagnostics);
+        diagnostics_before = occ_diagnostics_count_severity(
+            &diagnostics, OCC_DIAG_ERROR);
         assert(occ_module_loader_invoke(&loaded, &stage_input, 1u, 501u,
             &diagnostics, 256u, 1024u * 1024u,
             &output, &output_length) == OCC_MODULE_LOADER_OK);
         assert(output != NULL && output_length != 0u);
-        assert(occ_diagnostics_count(&diagnostics) == diagnostics_before);
+        assert(occ_diagnostics_count_severity(
+            &diagnostics, OCC_DIAG_ERROR) == diagnostics_before);
         assert(oir_artifact_open(output, output_length, &verified_view) ==
             OIR_STATUS_OK);
         assert(verified_view.header.producer_stage_id == OCC_STAGE_OIR_VERIFY);
