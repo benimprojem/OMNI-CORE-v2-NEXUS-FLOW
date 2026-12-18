@@ -227,6 +227,172 @@ cleanup:
     return ok;
 }
 
+
+static int test_rejects_source_map_variant(
+    const OccLoadedStageModule* verifier_loaded,
+    const uint8_t* module_artifact_bytes, size_t module_artifact_length,
+    const uint8_t* semantic_bytes, size_t semantic_length,
+    int mutation
+) {
+    OirArtifactView envelope;
+    OirSectionView section;
+    OirModuleView module;
+    OirSourceMapView map_view;
+    OirSectionInput sections[8];
+    OirSourceMapSource* sources = NULL;
+    OirSourceMapSpan* spans = NULL;
+    OirSourceMapEntity* entities = NULL;
+    uint8_t* map_bytes = NULL;
+    uint8_t* bad_artifact = NULL;
+    uint8_t* rejected_output = NULL;
+    size_t map_capacity = 0u, map_length = 0u;
+    size_t artifact_capacity = OIR_HEADER_SIZE, artifact_length = 0u;
+    size_t rejected_output_length = 0u;
+    uint32_t i;
+    int replaced = 0, saw_provenance_error = 0, ok = 0;
+    int diagnostics_initialized = 0;
+    OccModuleArtifactInputV1 verify_inputs[2];
+    OccDiagnosticCollector diagnostics;
+    uint32_t verify_status;
+
+    memset(&diagnostics, 0, sizeof(diagnostics));
+    memset(&map_view, 0, sizeof(map_view));
+    memset(&module, 0, sizeof(module));
+    if (!verifier_loaded || !module_artifact_bytes || !semantic_bytes ||
+        oir_artifact_open(module_artifact_bytes, module_artifact_length,
+            &envelope) != OIR_STATUS_OK || envelope.section_count > 8u)
+        return 0;
+
+    memset(sections, 0, sizeof(sections));
+    for (i = 0u; i < envelope.section_count; ++i) {
+        if (oir_artifact_get_section(&envelope, i, &section) != OIR_STATUS_OK)
+            goto cleanup;
+        sections[i].type = section.type;
+        sections[i].version = section.version;
+        sections[i].flags = section.flags;
+        sections[i].data = section.data;
+        sections[i].length = section.length;
+        if (section.type == OIR_SECTION_PAYLOAD) {
+            if (oir_module_open(section.data, (size_t)section.length,
+                    &module) != OIR_STATUS_OK)
+                goto cleanup;
+        } else if (section.type == OIR_SECTION_SOURCE_MAP) {
+            if (replaced ||
+                oir_source_map_open(section.data, (size_t)section.length,
+                    &map_view) != OIR_STATUS_OK)
+                goto cleanup;
+            replaced = 1;
+        }
+        if (section.length > SIZE_MAX - artifact_capacity -
+                OIR_SECTION_HEADER_SIZE)
+            goto cleanup;
+        artifact_capacity += OIR_SECTION_HEADER_SIZE + (size_t)section.length;
+    }
+    if (!replaced || map_view.source_count == 0u ||
+        map_view.span_count == 0u || map_view.entity_count == 0u)
+        goto cleanup;
+
+    sources = (OirSourceMapSource*)calloc(map_view.source_count, sizeof(*sources));
+    spans = (OirSourceMapSpan*)calloc(map_view.span_count, sizeof(*spans));
+    entities = (OirSourceMapEntity*)calloc(map_view.entity_count, sizeof(*entities));
+    map_capacity = OIR_SOURCE_MAP_HEADER_SIZE +
+        (size_t)map_view.source_count * OIR_SOURCE_MAP_SOURCE_RECORD_SIZE +
+        (size_t)map_view.span_count * OIR_SOURCE_MAP_SPAN_RECORD_SIZE +
+        (size_t)map_view.entity_count * OIR_SOURCE_MAP_ENTITY_RECORD_SIZE;
+    map_bytes = (uint8_t*)malloc(map_capacity);
+    if (!sources || !spans || !entities || !map_bytes)
+        goto cleanup;
+
+    for (i = 0u; i < map_view.source_count; ++i)
+        if (oir_source_map_get_source(&map_view, i, &sources[i]) != OIR_STATUS_OK)
+            goto cleanup;
+    for (i = 0u; i < map_view.span_count; ++i)
+        if (oir_source_map_get_span(&map_view, i, &spans[i]) != OIR_STATUS_OK)
+            goto cleanup;
+    for (i = 0u; i < map_view.entity_count; ++i)
+        if (oir_source_map_get_entity(&map_view, i, &entities[i]) != OIR_STATUS_OK)
+            goto cleanup;
+
+    switch (mutation) {
+        case 1: /* Valid coordinates, but the AST span is shifted. */
+            if (spans[0].start_column == UINT32_MAX ||
+                spans[0].end_column == UINT32_MAX)
+                goto cleanup;
+            ++spans[0].start_column;
+            ++spans[0].end_column;
+            break;
+        case 2: /* Source length disagrees with the Semantic artifact. */
+            if (sources[0].source_length == UINT64_MAX)
+                goto cleanup;
+            ++sources[0].source_length;
+            break;
+        case 3: /* Valid bounded offsets, but not the AST's original range. */
+            if (spans[0].end_offset < sources[0].source_length) {
+                ++spans[0].start_offset;
+                ++spans[0].end_offset;
+            } else if (spans[0].start_offset != 0u) {
+                --spans[0].start_offset;
+                --spans[0].end_offset;
+            } else {
+                goto cleanup;
+            }
+            break;
+        default:
+            goto cleanup;
+    }
+
+    if (oir_source_map_write(map_bytes, map_capacity,
+            sources, map_view.source_count, spans, map_view.span_count,
+            entities, map_view.entity_count, &map_length) != OIR_STATUS_OK)
+        goto cleanup;
+    for (i = 0u; i < envelope.section_count; ++i) {
+        if (sections[i].type == OIR_SECTION_SOURCE_MAP) {
+            sections[i].data = map_bytes;
+            sections[i].length = map_length;
+            break;
+        }
+    }
+    if (i == envelope.section_count)
+        goto cleanup;
+    bad_artifact = (uint8_t*)malloc(artifact_capacity);
+    if (!bad_artifact ||
+        oir_artifact_write(bad_artifact, artifact_capacity,
+            &envelope.header, sections, envelope.section_count,
+            &artifact_length) != OIR_STATUS_OK)
+        goto cleanup;
+
+    occ_diagnostics_init(&diagnostics);
+    diagnostics_initialized = 1;
+    memset(verify_inputs, 0, sizeof(verify_inputs));
+    verify_inputs[0].bytes = bad_artifact;
+    verify_inputs[0].length = (uint64_t)artifact_length;
+    verify_inputs[1].bytes = semantic_bytes;
+    verify_inputs[1].length = (uint64_t)semantic_length;
+    verify_status = occ_module_loader_invoke(verifier_loaded,
+        verify_inputs, 2u, envelope.header.job_id, &diagnostics,
+        64u, 16u * 1024u * 1024u, &rejected_output,
+        &rejected_output_length);
+    for (i = 0u; i < occ_diagnostics_count(&diagnostics); ++i) {
+        OccDiagnosticView diagnostic;
+        if (occ_diagnostics_get(&diagnostics, i, &diagnostic) &&
+            diagnostic.record->code == 8628u)
+            saw_provenance_error = 1;
+    }
+    ok = verify_status == OCC_MODULE_LOADER_INVOKE_FAILED &&
+        rejected_output == NULL && rejected_output_length == 0u &&
+        saw_provenance_error;
+
+cleanup:
+    free(rejected_output);
+    free(bad_artifact);
+    free(map_bytes);
+    free(entities);
+    free(spans);
+    free(sources);
+    if (diagnostics_initialized) occ_diagnostics_destroy(&diagnostics);
+    return ok;
+}
+
 static int test_lowering_stage_module(
     const OccLoadedStageModule* loaded,
     const OccLoadedStageModule* verifier_loaded,
@@ -490,13 +656,25 @@ negative_cleanup:
         free(bad_records);
         if(!negative_ok) goto cleanup;
     }
+    {
+        int mutation;
+        for (mutation = 1; mutation <= 3; ++mutation) {
+            if (!test_rejects_source_map_variant(verifier_loaded,
+                    output, output_length, semantic_bytes, semantic_length,
+                    mutation)) {
+                fprintf(stderr, "cross-artifact SOURCE_MAP mutation %d was not rejected as expected\\n",
+                    mutation);
+                goto cleanup;
+            }
+        }
+    }
     if (expected_conversion_count != 0u) {
         int mutation;
         for (mutation = 1; mutation <= 6; ++mutation) {
             if (!test_rejects_conversion_provenance_variant(verifier_loaded,
                     output, output_length, semantic_bytes, semantic_length,
                     mutation)) {
-                fprintf(stderr, "cross-artifact negative mutation %d was not rejected as expected\\n",
+                fprintf(stderr, "cross-artifact CONVERSION_MAP mutation %d was not rejected as expected\\n",
                     mutation);
                 goto cleanup;
             }
