@@ -1187,7 +1187,21 @@ OirStatus oir_lower_semantic_ast_return(
                 memcmp(semantic_name,"bool",4u)==0)
                 bool_type_id=w->semantic_type_to_module_type_ids[semantic_type.type_id];
         }
+        if (bool_type_id == 0u &&
+            a->has_runtime_checks && a->runtime_checks.record_count != 0u) {
+            OirModuleType* bool_type;
+            if (module_type_count + 1u >= w->type_capacity)
+                return OIR_STATUS_BUFFER_TOO_SMALL;
+            bool_type = &w->types[module_type_count];
+            memset(bool_type, 0, sizeof(*bool_type));
+            bool_type->id = module_type_count + 1u;
+            bool_type->kind = OIR_MODULE_TYPE_BOOLEAN;
+            bool_type->bit_width = 1u;
+            ++module_type_count;
+            bool_type_id = module_type_count;
+        }
         st.bool_type_id=bool_type_id;
+        st.module_type_count=module_type_count;
     }
     if ((s=begin_block(&st,1u))!=OIR_STATUS_OK) return s;
 
