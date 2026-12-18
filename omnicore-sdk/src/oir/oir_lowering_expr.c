@@ -358,6 +358,7 @@ static OirStatus apply_semantic_conversion(
                 runtime_check.source_type_id != conversion.source_type_id ||
                 runtime_check.constraint_type_id != conversion.destination_type_id ||
                 (conversion.kind != OIR_SEMANTIC_CONVERSION_NARROWING &&
+                 conversion.kind != OIR_SEMANTIC_CONVERSION_SIGNEDNESS &&
                  conversion.kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) ||
                 conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT ||
                 !destination_scalar ||
@@ -427,10 +428,13 @@ static OirStatus apply_semantic_conversion(
                     OIR_MODULE_TYPE_FLAG_SIGNED) != 0u))
                 return OIR_STATUS_INVALID_SECTION;
         } else if (conversion.kind == OIR_SEMANTIC_CONVERSION_SIGNEDNESS) {
-            if (has_runtime_check ||
+            if ((has_runtime_check &&
+                 (!destination_scalar ||
+                  conversion.flags != OIR_SEMANTIC_CONVERSION_FLAG_EXPLICIT)) ||
                 source_type.kind != OIR_MODULE_TYPE_INTEGER ||
                 destination_type.kind != OIR_MODULE_TYPE_INTEGER ||
-                source_type.bit_width != destination_type.bit_width ||
+                ((!source_scalar && !destination_scalar) &&
+                 source_type.bit_width != destination_type.bit_width) ||
                 ((source_type.flags ^ destination_type.flags) &
                     OIR_MODULE_TYPE_FLAG_SIGNED) == 0u)
                 return OIR_STATUS_INVALID_SECTION;
