@@ -840,3 +840,14 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 **ZONE hizalama kararı:** 64-byte alignment yalnızca aday politika olarak envantere alındı. Requested/guaranteed alignment ile allocation base/object/stride hizalamaları ayrıldı. Target allocator/ABI garantisi ve Semantic allocation provenance olmadan mevcut OIR memory metadata yükseltilmeyecek. 64-byte hizalama L2/L3 yerleşimi veya cache residency garantisi değildir.
 
 **Sonraki ölçülebilir iş:** Ortak `OccStageModuleV1` ABI, module resolver, pipeline scheduler ve CLI seçenek akışını inceleyerek Optimizer stage entegrasyon tasarımını mevcut modüllerle uyumlu hale getirmek. Henüz stage ID, ABI alanı veya optimizer C modülü eklenmedi.
+
+
+## 18 Aralık 2026 — Optimizer stage foundation
+
+- Added append-only `OCC_STAGE_OIR_OPTIMIZER = 9` and shared OIR producer policy. The independent Verifier accepts only Lowering or Optimizer as OIR_MODULE producers; Verifier output and arbitrary producer IDs are rejected.
+- Added append-only artifact kind `OIR_KIND_OPTIMIZER_CONFIG = 12`. The fixed 16-byte schema 1.0 codec and full OIR envelope writer/reader validate request version, optimization level, pass ID, reserved flags, artifact kind/schema, validity, producer stage, job identity and the single required payload section.
+- Added the separate `occ_oir_optimizer_stage` DLL (module ID `0x00010007`). Its only supported pass is ID 0, an integration-only identity transform that preserves all OIR sections and changes the producer stage to Optimizer. It rejects raw/unverified OIR, unsupported pass IDs and insufficient output buffers.
+- Added direct tests for producer-stage acceptance/rejection, config payload/envelope boundaries, module API artifact-kind acceptance and no-op stage behavior. On CI run `50380433887`, Ubuntu, Windows, ASan/UBSan and Valgrind passed; macOS was still queued at the time of this status entry.
+- No real O1–O4 transformation pass is implemented. The CLI does not expose `--o1`–`--o4`, and the host driver does not yet invoke the Optimizer DLL. The no-op pass is not presented as an optimization.
+
+**Next:** implement the first O1 scalar constant-folding pass with explicit integer-width/overflow rules and instruction/provenance preservation. Then integrate the host-controlled Verifier → one pass → Verifier loop and CLI profile selection. ZONE 64-byte alignment remains a design candidate only; no L2/L3 placement guarantee.
