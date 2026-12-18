@@ -1788,8 +1788,8 @@ int main(int argc, char** argv) {
         assert(!occ_stage_is_verified_oir_producer(OCC_STAGE_OIR_OPTIMIZER));
 
         assert(build_module_artifact(&input, &input_length, 0));
-        /* producer_stage_id is the little-endian u32 at byte offset 12. */
-        test_put_u32(input + 12u, (uint32_t)OCC_STAGE_OIR_OPTIMIZER);
+        /* producer_stage_id is the little-endian u32 at byte offset 20. */
+        test_put_u32(input + 20u, (uint32_t)OCC_STAGE_OIR_OPTIMIZER);
         memset(&stage_input, 0, sizeof(stage_input));
         stage_input.bytes = input;
         stage_input.length = input_length;
@@ -1806,7 +1806,7 @@ int main(int argc, char** argv) {
         free(output); output = NULL; output_length = 0u;
 
         assert(build_module_artifact(&input, &input_length, 0));
-        test_put_u32(input + 12u, (uint32_t)OCC_STAGE_OIR_VERIFY);
+        test_put_u32(input + 20u, (uint32_t)OCC_STAGE_OIR_VERIFY);
         memset(&stage_input, 0, sizeof(stage_input));
         stage_input.bytes = input;
         stage_input.length = input_length;
@@ -1820,7 +1820,7 @@ int main(int argc, char** argv) {
         free(input); input = NULL; input_length = 0u;
 
         assert(build_module_artifact(&input, &input_length, 0));
-        test_put_u32(input + 12u, UINT32_C(0x7ffffffe));
+        test_put_u32(input + 20u, UINT32_C(0x7ffffffe));
         memset(&stage_input, 0, sizeof(stage_input));
         stage_input.bytes = input;
         stage_input.length = input_length;
