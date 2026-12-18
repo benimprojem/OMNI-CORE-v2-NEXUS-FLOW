@@ -869,7 +869,7 @@ static int validate_dominance(const OirModuleView* m,
             changed = 0;
             for (b = 1u; b <= m->block_count; ++b) {
                 uint64_t* row = dom + (size_t)b * words;
-                uint64_t* pred_row;
+                const uint64_t* pred_row;
                 int have_pred = 0;
                 if (block_function[b] != fn.id || b == fn.entry_block_id || !reachable[b]) continue;
                 if (failure) failure->block_id = b;
