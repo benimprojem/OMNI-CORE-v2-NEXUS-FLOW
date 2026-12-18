@@ -143,6 +143,76 @@ static void assert_absorbing_fold(
     free(output);
 }
 
+static int build_unary_fixture(
+    uint8_t* output,
+    size_t capacity,
+    uint16_t opcode,
+    uint64_t immediate_value,
+    size_t* out_length
+) {
+    static const uint8_t name[] = { 'f' };
+    OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 3u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u },
+        { 2u, 1u, 2u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, opcode, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_RETURN, 0u, 0u, 2u, 0u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, immediate_value },
+        { OIR_OPERAND_VALUE, 1u, 0u }
+    };
+    OirModuleInput input;
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = 2u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 2u;
+    input.instructions = instructions; input.instruction_count = 3u;
+    input.operands = operands; input.operand_count = 2u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    return oir_module_write(output, capacity, &input, out_length) ==
+        OIR_STATUS_OK;
+}
+
+static void assert_unary_fold(uint16_t opcode, uint64_t input_value,
+    uint64_t expected) {
+    uint8_t input[1024], *output = NULL;
+    size_t input_length = 0u, output_length = 0u;
+    uint32_t folded_count = 0u;
+    OirModuleView view;
+    OirModuleInstruction instruction;
+    OirModuleOperand immediate;
+    assert(build_unary_fixture(input, sizeof(input), opcode, input_value,
+        &input_length));
+    assert(oir_optimizer_fold_unsigned_integer_constants(input, input_length,
+        &output, &output_length, &folded_count) == OIR_OPTIMIZER_PASS_CHANGED);
+    assert(output != NULL);
+    assert(folded_count == 1u);
+    assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
+    assert(oir_module_get_instruction(&view, 1u, &instruction) == OIR_STATUS_OK);
+    assert(instruction.opcode_id == OIR_OP_CONST_INT);
+    assert(instruction.operand_count == 1u);
+    assert(oir_module_get_operand(&view, instruction.first_operand,
+        &immediate) == OIR_STATUS_OK);
+    assert(immediate.kind == OIR_OPERAND_INTEGER_IMMEDIATE);
+    assert(immediate.immediate == expected);
+    free(output);
+}
+
 static int build_comparison_fixture(
     uint8_t* output,
     size_t capacity,
@@ -296,6 +366,7 @@ int main(void) {
     assert_folded(OIR_OP_BIT_AND, 32u, 5u, 3u, 1u);
     assert_folded(OIR_OP_BIT_OR, 32u, 5u, 2u, 7u);
     assert_folded(OIR_OP_BIT_XOR, 32u, 7u, 3u, 4u);
+    assert_unary_fold(OIR_OP_BIT_NOT, 5u, UINT32_MAX ^ UINT64_C(5));
     /* One-constant absorbing identities retain the other SSA definition. */
     assert_absorbing_fold(OIR_OP_MUL, 0u, 0u);
     assert_absorbing_fold(OIR_OP_BIT_AND, 0u, 0u);
