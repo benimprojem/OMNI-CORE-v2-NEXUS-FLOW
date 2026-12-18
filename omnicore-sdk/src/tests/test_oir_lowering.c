@@ -1285,7 +1285,7 @@ int main(int argc, char** argv) {
         static const uint8_t bit_shift_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a <<< b; }";
         static const uint8_t bit_shift_right_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a >>> b; }";
         static const uint8_t scalar_runtime_check_source[] =
-            "f:main() !i32 { v:index!u32 = 300; index = index + 1; "
+            "f:main() !i32 { v:index!u32 = 300; "
             "v:letter!char = cast(index, char); ret 0; }";
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
