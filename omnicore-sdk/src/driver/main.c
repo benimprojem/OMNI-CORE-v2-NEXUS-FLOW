@@ -1102,6 +1102,7 @@ int main(int argc, char **argv) {
 
     if (argc < 2) {
         printf("%s\n", msg_get(MSG_USAGE));
+        printf("  --o1 : guvenli unsigned integer sabit katlama optimizasyonu\n");
         list_targets(target_dir);
         return 1;
     }
@@ -1115,6 +1116,7 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             printf("%s\n", msg_get(MSG_USAGE));
+        printf("  --o1 : guvenli unsigned integer sabit katlama optimizasyonu\n");
             list_targets(target_dir);
             return 0;
         } else if (strcmp(argv[i], "--o1") == 0) {
@@ -1148,6 +1150,7 @@ int main(int argc, char **argv) {
 
     if (!source_file) {
         printf("%s\n", msg_get(MSG_USAGE));
+        printf("  --o1 : guvenli unsigned integer sabit katlama optimizasyonu\n");
         list_targets(target_dir);
         return 1;
     }
