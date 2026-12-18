@@ -56,7 +56,7 @@ AST ve Semantic temel altyapısı ile runtime-check üretim/aktarımı tamamlanm
 | OIR Verifier | Desteklenen OIR 1.2–1.7 kapsamı CI ile doğrulandı | CFG, SSA, dominance, opcode/type, CALL, runtime-check proof, block-parameter/edge-argument SSA, memory/effect ve Semantic↔OIR SOURCE_MAP/CONVERSION_MAP çapraz doğrulamaları. Scalar runtime guard ve sabit char/rune cast/arithmetic proof testleri eklendi. CI run `50364503677`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı. `STRING_BYTE_INDEX_BOUNDS` alt kümesi hâlâ fail-closed; host runtime fault dispatch ayrı iştir. |
 | OIR lowering | Kısıtlı alt küme; SOURCE_MAP ve CONVERSION_MAP üretimi CI'da doğrulanma aşamasında | Tek fonksiyon/parametresiz scalar ve belirli CFG kapsamı. Lowerer her üretilen talimata AST origin bağlayıp SOURCE_MAP sidecar'ını yazar; desteklenen Semantic scalar conversions için Semantic type→OIR type map'i kurar ve her kararı CAST/SSA bağlantılı CONVERSION_MAP kaydına dönüştürür. Fonksiyon effect summary, üretilen opcode descriptor flag'lerinden türetilir; MAY_TRAP etkileri eksik bırakılmaz. Unsupported scalar families, char/rune runtime-check yolları ve runtime-check içeren conversion tabloları fail-closed kalır. Parametreli fonksiyon, genel çağrı lowering'i, aggregate ve genel loop lowering'i tamamlanmış değildir. |
 | Codegen | Kısıtlı backend | Mevcut x86-64 NASM profili dışında genel platform/ABI desteği varsayılmaz. |
-| Optimizer | Pass envanteri ve güvenlik sözleşmesi yazıldı; uygulama yok | [Pass inventory](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md) `--o1`–`--o4` seviyelerini, bağımlılıkları, invalidation ve doğrulama sınırlarını tanımlar. Kodlama öncesi ABI/driver entegrasyon noktaları ve OIR metadata koruması netleştirilecek. ZONE 64-byte hizalama yalnızca aday politika; L2/L3 yerleşimi/residency garantisi değildir. |
+| Optimizer | Ayrı no-op DLL ve config codec eklendi; gerçek pass yok | [Pass inventory](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md) O1–O4 pass sözleşmelerini tanımlar. Stage ID 9, module ID `0x00010007`, config artifact kind 12, producer allow-list ve pass ID 0 identity DLL mevcut. Ubuntu/Windows/ASan/Valgrind geçti; macOS CI kuyruğunda. CLI/driver loop ve gerçek O1 pass bekliyor. ZONE 64-byte alignment yalnızca aday politika; L2/L3 residency garantisi değildir. |
 
 OIR_MODULE schema 1.6 payload'unu değiştirmeden provenance metadata için SOURCE_MAP (ID 2) ve CONVERSION_MAP (ID 14) sidecar yaklaşımı onaylandı. Wire sözleşmesi `docs/oir/OIR_SOURCE_MAP_CONVERSION_MAP.md` içinde tanımlıdır. AST source_id round-trip düzeltmesi, section registry/codec, frontend SOURCE_MAP üretimi, Semantic passthrough, lowering instruction-origin ve iki-artifact SOURCE_MAP Verifier proof'u önceki CI run'larıyla doğrulandı. Şimdi Semantic→OIR primitive type eşlemesi, schema 1.7 float family flags, CONVERSION_MAP lowering ve Verifier CAST/SSA çapraz kontrolleri eklendi. Run `50121472805`: Ubuntu, Windows, ASan/UBSan ve Valgrind başarılı; macOS kuyrukta. Lowering CONVERSION_MAP integration fixture ve Semantic conversion regresyon testleri yeni CI run'ında. Runtime-check/char/rune proof ve conversion cross-artifact negatif fixture matrisi hâlâ açık.
 
@@ -183,7 +183,7 @@ OIR 1.3 function signature codec ve Verifier CALL semantiği uygulanmıştır. B
 
 ## 6. Optimizer tasarımı, Codegen ve hedefler
 
-Optimizer geliştirmesine başlamadan önce ayrı bir algoritma envanteri hazırlanır. Bu envanter uygulama planı değil, önce değerlendirilecek ve sıralanacak tasarım listesidir.
+O1–O4 pass envanteri ve güvenlik sözleşmesi hazırdır. Ayrı no-op DLL yalnızca stage/Verifier entegrasyonunu sınar; gerçek optimizasyon pass'i olarak sayılmaz.
 
 - [x] Optimizasyon algoritmalarını `--o1` (temel), `--o2` (standart), `--o3` (ileri) ve `--o4` (agresif) seviyelerine göre sınıflandır: [OPTIMIZER_PASS_INVENTORY.md](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md).
 - [x] Her algoritma için OIR önkoşullarını, bağımlı analizleri, sıralamayı ve invalidation kurallarını kaydet.
@@ -191,8 +191,9 @@ Optimizer geliştirmesine başlamadan önce ayrı bir algoritma envanteri hazır
 - [x] Mimari bağımsız OIR pass'lerini target/Codegen'a özgü işlerden ayır.
 - [x] Mevcut optimizer taslaklarını envanterle uzlaştır; uygulanmış davranış gibi sunulan desteklenmeyen iddiaları tarihsel/taslak olarak sınırla.
 - [x] Ortak ABI, resolver, scheduler, Verifier producer gate ve driver entegrasyon noktalarını incele: [OPTIMIZER_STAGE_INTEGRATION.md](docs/compiler/optimizer/OPTIMIZER_STAGE_INTEGRATION.md).
-- [x] Stage ID 9 ve Lowering/Optimizer producer allow-list eklendi; Verifier testleri CI doğrulamasını bekliyor.
-- [ ] Profile/pass isteği için bounded encoding ve host kontrollü Verifier → tek pass → Verifier döngüsünü uygula; ardından no-op Optimizer DLL ekle.
+- [x] Stage ID 9, module ID `0x00010007`, artifact kind 12, config codec, Lowering/Optimizer producer allow-list ve ayrı no-op Optimizer DLL eklendi. Direct stage testleri Ubuntu, Windows, ASan/UBSan ve Valgrind'da başarılı; macOS kuyrukta.
+- [ ] İlk gerçek O1 scalar constant-folding pass'ini OIR type/width/overflow ve sidecar-preservation kurallarıyla uygula.
+- [ ] CLI `--o1`–`--o4` ve host kontrollü Verifier → tek pass → Verifier driver döngüsünü gerçek pass hazır olduktan sonra entegre et.
 - [ ] OIR ve Verifier çıkış ölçütleri kapanmadan backend kapsamını genişletme.
 - [ ] Target modelini OS, architecture, ABI, CPU features, object format ve toolchain olarak ayır.
 - [ ] x86-64 Windows/System V/macOS ABI backend'lerini ayrı doğrula.
@@ -223,7 +224,7 @@ Optimizer geliştirmesine başlamadan önce ayrı bir algoritma envanteri hazır
 5. [ ] Block parameter/phi merge sözleşmesini parameter SSA modeliyle birlikte netleştir ve doğrula.
 6. [ ] Memory/effect metadata ve LOAD/STORE sözleşmesini tanımla; ardından Verifier testlerini ekle.
 7. [ ] Aggregate/source-map ve dil genelinde conversion/promotion doğrulamasını OIR temsilleri hazır oldukça sırayla ekle.
-8. [ ] Bu Verifier/schema işleri kapanınca Optimizer algoritma envanterini değerlendir; pass implementasyonu envanter kararı ve Verifier kapısı olmadan başlamaz.
+8. [x] Verifier desteklenen OIR sözleşmeleri için CI çıkış kapısı kapandı; Optimizer pass envanteri, stage registry, config codec ve no-op DLL temeli eklendi. Sonraki iş gerçek O1 constant-folding pass'i.
 
 ## 9. Tamamlanma raporu
 
