@@ -318,6 +318,158 @@ cleanup:
     return ok;
 }
 
+static int occ_run_optimizer_pipeline(
+    const char* executable_dir,
+    const uint8_t* verified_module,
+    size_t verified_module_length,
+    const uint8_t* semantic_artifact,
+    size_t semantic_artifact_length,
+    OccCompilationContext* job,
+    uint8_t** out_verified_module,
+    size_t* out_verified_module_length
+) {
+    OccLoadedStageModule optimizer_loaded, verifier_loaded;
+    OccModuleArtifactInputV1 optimizer_inputs[2], verifier_inputs[2];
+    OirOptimizerConfig config;
+    uint8_t config_artifact[OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE +
+        OIR_OPTIMIZER_CONFIG_PAYLOAD_SIZE];
+    size_t config_artifact_length = 0u;
+    uint8_t* optimizer_output = NULL;
+    size_t optimizer_output_length = 0u;
+    uint8_t* verifier_output = NULL;
+    size_t verifier_output_length = 0u;
+    char optimizer_path[OCC_PATH_BUFFER], verifier_path[OCC_PATH_BUFFER];
+    char optimizer_error[512] = {0}, verifier_error[512] = {0};
+    const char* optimizer_filename;
+    const char* verifier_filename;
+    int success = 0;
+
+    memset(&optimizer_loaded, 0, sizeof(optimizer_loaded));
+    memset(&verifier_loaded, 0, sizeof(verifier_loaded));
+    if (out_verified_module) *out_verified_module = NULL;
+    if (out_verified_module_length) *out_verified_module_length = 0u;
+    if (!executable_dir || !verified_module || verified_module_length == 0u ||
+        !semantic_artifact || semantic_artifact_length == 0u || !job ||
+        !out_verified_module || !out_verified_module_length ||
+        job->optimization_level != 1u) {
+        if (job) occ_add_host_diagnostic(job, OCC_STAGE_OCC_HOST, 6030u,
+            "The requested optimizer profile or its input evidence is invalid.");
+        return 0;
+    }
+
+#if defined(_WIN32)
+    optimizer_filename = "occ_oir_optimizer_stage.dll";
+    verifier_filename = "occ_oir_verify_stage.dll";
+#elif defined(__APPLE__)
+    optimizer_filename = "libocc_oir_optimizer_stage.dylib";
+    verifier_filename = "libocc_oir_verify_stage.dylib";
+#else
+    optimizer_filename = "libocc_oir_optimizer_stage.so";
+    verifier_filename = "libocc_oir_verify_stage.so";
+#endif
+    if (!path_join(optimizer_path, sizeof(optimizer_path),
+            executable_dir, optimizer_filename) ||
+        !path_join(verifier_path, sizeof(verifier_path),
+            executable_dir, verifier_filename)) {
+        occ_add_host_diagnostic(job, OCC_STAGE_OIR_OPTIMIZER, 6031u,
+            "An Optimizer or Verifier module path could not be constructed.");
+        goto cleanup;
+    }
+    if (occ_module_loader_open(&optimizer_loaded, optimizer_path,
+            optimizer_error, sizeof(optimizer_error)) != OCC_MODULE_LOADER_OK) {
+        occ_add_host_diagnostic(job, OCC_STAGE_OIR_OPTIMIZER, 6032u,
+            optimizer_error[0] ? optimizer_error : "The OIR Optimizer module could not be loaded.");
+        goto cleanup;
+    }
+    if (optimizer_loaded.module->descriptor.stage_id != OCC_STAGE_OIR_OPTIMIZER ||
+        optimizer_loaded.module->descriptor.output_artifact_kind != OIR_KIND_MODULE) {
+        occ_add_host_diagnostic(job, OCC_STAGE_OIR_OPTIMIZER, 6033u,
+            "The loaded Optimizer DLL does not match the registered OIR stage contract.");
+        goto cleanup;
+    }
+    if (occ_module_loader_open(&verifier_loaded, verifier_path,
+            verifier_error, sizeof(verifier_error)) != OCC_MODULE_LOADER_OK) {
+        occ_add_host_diagnostic(job, OCC_STAGE_OIR_VERIFY, 6034u,
+            verifier_error[0] ? verifier_error : "The OIR Verifier module could not be loaded for post-pass validation.");
+        goto cleanup;
+    }
+    if (verifier_loaded.module->descriptor.stage_id != OCC_STAGE_OIR_VERIFY ||
+        verifier_loaded.module->descriptor.output_artifact_kind != OIR_KIND_MODULE) {
+        occ_add_host_diagnostic(job, OCC_STAGE_OIR_VERIFY, 6035u,
+            "The loaded Verifier DLL does not match the registered OIR stage contract.");
+        goto cleanup;
+    }
+
+    memset(&config, 0, sizeof(config));
+    config.request_version = OIR_OPTIMIZER_CONFIG_REQUEST_VERSION;
+    config.optimization_level = job->optimization_level;
+    config.pass_id = OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER;
+    config.request_flags = 0u;
+    if (oir_optimizer_config_artifact_write(config_artifact,
+            sizeof(config_artifact), OCC_STAGE_OCC_HOST, job->job_id,
+            &config, &config_artifact_length) != OIR_OPTIMIZER_CONFIG_OK) {
+        occ_add_host_diagnostic(job, OCC_STAGE_OIR_OPTIMIZER, 6036u,
+            "The OCC host could not create the versioned Optimizer pass request.");
+        goto cleanup;
+    }
+
+    memset(optimizer_inputs, 0, sizeof(optimizer_inputs));
+    optimizer_inputs[0].bytes = verified_module;
+    optimizer_inputs[0].length = (uint64_t)verified_module_length;
+    optimizer_inputs[1].bytes = config_artifact;
+    optimizer_inputs[1].length = (uint64_t)config_artifact_length;
+    if (occ_module_loader_invoke(&optimizer_loaded, optimizer_inputs, 2u,
+            job->job_id, &job->diagnostics, 4096u, OCC_MODULE_OUTPUT_MAX,
+            &optimizer_output, &optimizer_output_length) != OCC_MODULE_LOADER_OK) {
+        if (occ_diagnostics_count(&job->diagnostics) == 0u) {
+            occ_add_host_diagnostic(job, OCC_STAGE_OIR_OPTIMIZER, 6037u,
+                "The OIR Optimizer failed to produce a transformed OIR_MODULE.");
+        }
+        goto cleanup;
+    }
+    if (!occ_validate_module_artifact(optimizer_output,
+            optimizer_output_length, job->job_id, OCC_STAGE_OIR_OPTIMIZER)) {
+        occ_add_host_diagnostic(job, OCC_STAGE_OIR_OPTIMIZER, 6038u,
+            "The Optimizer output failed host-side OIR_MODULE validation.");
+        goto cleanup;
+    }
+
+    /* Every artifact-changing pass crosses the independent Verifier again. */
+    memset(verifier_inputs, 0, sizeof(verifier_inputs));
+    verifier_inputs[0].bytes = optimizer_output;
+    verifier_inputs[0].length = (uint64_t)optimizer_output_length;
+    verifier_inputs[1].bytes = semantic_artifact;
+    verifier_inputs[1].length = (uint64_t)semantic_artifact_length;
+    if (occ_module_loader_invoke(&verifier_loaded, verifier_inputs, 2u,
+            job->job_id, &job->diagnostics, 4096u, OCC_VERIFIER_OUTPUT_MAX,
+            &verifier_output, &verifier_output_length) != OCC_MODULE_LOADER_OK) {
+        if (occ_diagnostics_count(&job->diagnostics) == 0u) {
+            occ_add_host_diagnostic(job, OCC_STAGE_OIR_VERIFY, 6039u,
+                "The independent OIR Verifier rejected the Optimizer output.");
+        }
+        goto cleanup;
+    }
+    if (!occ_validate_module_artifact(verifier_output,
+            verifier_output_length, job->job_id, OCC_STAGE_OIR_VERIFY)) {
+        occ_add_host_diagnostic(job, OCC_STAGE_OIR_VERIFY, 6040u,
+            "The post-optimization Verifier output failed host-side OIR_MODULE validation.");
+        goto cleanup;
+    }
+
+    *out_verified_module = verifier_output;
+    *out_verified_module_length = verifier_output_length;
+    verifier_output = NULL;
+    verifier_output_length = 0u;
+    success = 1;
+
+cleanup:
+    free(optimizer_output);
+    free(verifier_output);
+    occ_module_loader_close(&optimizer_loaded);
+    occ_module_loader_close(&verifier_loaded);
+    return success;
+}
+
 static int occ_build_and_run_parser_module(
     const char* source_path,
     const char* executable_dir,
