@@ -2,7 +2,7 @@
 
 **Artifact kind:** `OIR_KIND_OPTIMIZER_CONFIG = 12` (allocated append-only ID)  
 **Payload schema:** 1.0  
-**Status:** Artifact kind, fixed-width payload codec and complete OIR envelope writer/reader implemented; host orchestration and Optimizer DLL consumption remain pending.
+**Status:** Artifact kind, fixed-width payload codec, complete OIR envelope writer/reader and no-op Optimizer DLL consumer implemented; CLI/driver orchestration remains pending.
 
 ## 1. Purpose
 
