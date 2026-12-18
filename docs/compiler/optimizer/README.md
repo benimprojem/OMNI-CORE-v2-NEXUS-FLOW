@@ -7,8 +7,8 @@ The optimizer is a separate, optional OIR stage. Its controlling design baseline
 - Pass inventory and safety contract: authored.
 - Stage ID 9, module ID `0x00010007` and explicit Lowering/Optimizer producer allow-list: implemented.
 - Optimizer config artifact kind 12, fixed 16-byte payload codec and OIR envelope writer/reader: implemented.
-- Separate `occ_oir_optimizer_stage` DLL: implemented with integration-only pass ID 0; direct module tests pass on Ubuntu, Windows, ASan/UBSan and Valgrind. macOS CI is still queued.
-- CLI profile parsing and host driver pass loop: not yet implemented; no real optimization pass is enabled.
+- Separate `occ_oir_optimizer_stage` DLL: implemented. Pass ID 0 is the identity/no-op integration path; pass ID 1 runs conservative O1 unsigned integer constant folding. The stage ABI test exercises the real pass end-to-end. Ubuntu, Windows and ASan/UBSan pass; Valgrind is running and macOS is queued.
+- CLI profile parsing and host driver pass loop: not yet implemented; the real pass is available through the stage ABI but is not yet selected by the compiler driver.
 - Input and output verification: mandatory before the optimizer consumes OIR and after each artifact-changing pass.
 - Memory-sensitive optimization: disabled until Semantic ownership/lifetime and alias provenance are represented and independently verified.
 - ZONE 64-byte alignment: candidate policy only; not a cache-placement or L2/L3 residency guarantee.
