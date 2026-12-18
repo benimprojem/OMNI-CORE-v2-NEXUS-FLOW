@@ -13,6 +13,7 @@
 #include "oir_ast_artifact.h"
 #include "oir_source_map.h"
 #include "oir_conversion_map.h"
+#include "oir_runtime_check_registry.h"
 #include "oir_ast_graph.h"
 
 #include <assert.h>
