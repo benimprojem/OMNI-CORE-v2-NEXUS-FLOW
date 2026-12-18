@@ -525,6 +525,16 @@ static void test_local_cfg_cleanup_same_destination(void) {
     assert(oir_module_get_operand(&view, branch.first_operand, &target) ==
         OIR_STATUS_OK);
     assert(target.kind == OIR_OPERAND_BLOCK && target.reference_id == 2u);
+    {
+        uint8_t* second_output = NULL;
+        size_t second_length = 0u;
+        uint32_t second_collapsed = 99u;
+        assert(oir_optimizer_cleanup_local_cfg(output, output_length,
+            &second_output, &second_length, &second_collapsed) ==
+            OIR_OPTIMIZER_PASS_NO_CHANGE);
+        assert(second_output == NULL && second_collapsed == 0u);
+        assert(second_length == output_length);
+    }
     free(output);
 
     /* Different destinations must remain conditional. */
