@@ -495,6 +495,7 @@ static OirStatus apply_semantic_conversion(
             st->ws->values[check_result_value_id - 1u].id = check_result_value_id;
             st->ws->values[check_result_value_id - 1u].type_id = st->bool_type_id;
             st->ws->values[check_result_value_id - 1u].defining_instruction_id = iid;
+            st->ws->values[check_result_value_id - 1u].flags = 0u;
 
             if ((status = alloc_inst(st, 3u, node_id, &iid, &first)) != OIR_STATUS_OK)
                 return status;
