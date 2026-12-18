@@ -88,14 +88,15 @@ static int build_absorbing_identity_fixture(
     };
     const OirModuleInstruction instructions[] = {
         { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
-        { 2u, 1u, OIR_OP_BIT_NOT, 0u, 2u, 1u, 1u },
-        { 3u, 1u, OIR_OP_CONST_INT, 0u, 3u, 2u, 1u },
-        { 4u, 1u, opcode, 0u, 4u, 3u, 2u },
-        { 5u, 1u, OIR_OP_RETURN, 0u, 0u, 5u, 0u }
+        { 2u, 1u, OIR_OP_CAST, 0u, 2u, 1u, 2u },
+        { 3u, 1u, OIR_OP_CONST_INT, 0u, 3u, 3u, 1u },
+        { 4u, 1u, opcode, 0u, 4u, 4u, 2u },
+        { 5u, 1u, OIR_OP_RETURN, 0u, 0u, 6u, 0u }
     };
     const OirModuleOperand operands[] = {
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 2u },
         { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_TYPE, 1u, 0u },
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, known_value },
         { OIR_OPERAND_VALUE, 2u, 0u },
         { OIR_OPERAND_VALUE, 3u, 0u }
@@ -107,7 +108,7 @@ static int build_absorbing_identity_fixture(
     input.blocks = blocks; input.block_count = 1u;
     input.values = values; input.value_count = 4u;
     input.instructions = instructions; input.instruction_count = 5u;
-    input.operands = operands; input.operand_count = 5u;
+    input.operands = operands; input.operand_count = 6u;
     input.strings = name; input.strings_length = sizeof(name);
     input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
     return oir_module_write(output, capacity, &input, out_length) ==
@@ -135,7 +136,7 @@ static void assert_absorbing_fold(
     assert(folded_count == 1u);
     assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
     assert(oir_module_get_instruction(&view, 1u, &preserved_definition) == OIR_STATUS_OK);
-    assert(preserved_definition.opcode_id == OIR_OP_BIT_NOT);
+    assert(preserved_definition.opcode_id == OIR_OP_CAST);
     assert(oir_module_get_instruction(&view, 3u, &instruction) == OIR_STATUS_OK);
     assert(instruction.opcode_id == OIR_OP_CONST_INT);
     assert(instruction.operand_count == 1u);
