@@ -139,23 +139,23 @@ int main(void) {
     assert(oir_optimizer_config_artifact_open(artifact, valid_artifact_length,
         OCC_STAGE_OIR_LOWERING, 77u, &artifact_view) ==
         OIR_OPTIMIZER_CONFIG_PRODUCER_MISMATCH);
-    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+    assert(oir_optimizer_config_artifact_open(artifact, valid_artifact_length,
         OCC_STAGE_OCC_HOST, 78u, &artifact_view) ==
         OIR_OPTIMIZER_CONFIG_JOB_MISMATCH);
 
     /* Envelope validity/schema and required payload section are strict. */
     artifact[24] = (uint8_t)OIR_VALIDITY_INVALID;
-    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+    assert(oir_optimizer_config_artifact_open(artifact, valid_artifact_length,
         OCC_STAGE_OCC_HOST, 77u, &artifact_view) ==
         OIR_OPTIMIZER_CONFIG_INVALID_ARTIFACT);
     artifact[24] = (uint8_t)OIR_VALIDITY_VALID;
     put_u32(artifact + 16u, 2u);
-    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+    assert(oir_optimizer_config_artifact_open(artifact, valid_artifact_length,
         OCC_STAGE_OCC_HOST, 77u, &artifact_view) ==
         OIR_OPTIMIZER_CONFIG_INVALID_ARTIFACT);
     put_u32(artifact + 16u, OIR_OPTIMIZER_CONFIG_SCHEMA_MAJOR);
     put_u32(artifact + 48u, 0u);
-    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+    assert(oir_optimizer_config_artifact_open(artifact, valid_artifact_length,
         OCC_STAGE_OCC_HOST, 77u, &artifact_view) ==
         OIR_OPTIMIZER_CONFIG_INVALID_SECTION);
 
