@@ -1,7 +1,7 @@
 # OIR Optimizer Stage — Integration Design
 
 **Document ID:** OC2-OIR-OPTIMIZER-STAGE-001  
-**Status:** Integration audit and proposal; no stage IDs or ABI fields have been allocated in code.  
+**Status:** Integration audit implemented in part. Stage ID 9 and the Verifier's explicit producer allow-list are in code; optimizer module ID, DLL, profile transport and driver loop are not implemented.  
 **Related:** [Pass inventory](OPTIMIZER_PASS_INVENTORY.md), [OIR Verifier](../../oir/OIR_VERIFIER_SPEC.md), [OCC module ABI](../../abi/OCC_MODULE_ABI.md)
 
 ## 1. Existing integration facts
@@ -12,20 +12,20 @@ The current C implementation provides the required extension points:
 - `OccModuleInvocationV1` already contains a 64-bit `flags` field, but no optimizer-specific bit assignments exist. Do not overload it until the stage-specific encoding is documented and validated.
 - `OccModuleLoader` validates the loaded descriptor and requires the output artifact's producer stage to equal the invoked module's stage ID.
 - `OirArtifactHeader.producer_stage_id` records the producer; it is not an optimization-pass ID.
-- The diagnostics stage enum currently assigns IDs 1–8: Lexer, Parser, Semantic, OIR, Codegen, OCC host, OIR Lowering and OIR Verifier. The next append-only stage ID is 9.
+- The diagnostics stage enum assigns IDs 1–8 to Lexer, Parser, Semantic, OIR, Codegen, OCC host, OIR Lowering and OIR Verifier. `OCC_STAGE_OIR_OPTIMIZER = 9` is now appended.
 - Existing stage module IDs follow the `0x000100NN` family: Parser `0x00010001`, Lexer `0x00010002`, Semantic `0x00010003`, OIR Lowering `0x00010004`, Codegen `0x00010005`, OIR Verifier `0x00010006`. The next unused sequential candidate is `0x00010007`.
-- The Verifier currently rejects every OIR_MODULE whose producer is not `OCC_STAGE_OIR_LOWERING`. Its output is stamped `OCC_STAGE_OIR_VERIFY`.
+- The Verifier now accepts only the explicit registered OIR producers: Lowering and Optimizer. The shared `occ_stage_registry.h` allow-list enforces this. Its output remains stamped `OCC_STAGE_OIR_VERIFY`.
 - Codegen currently requires `OCC_STAGE_OIR_VERIFY` as its input producer.
 - `OccCompilationOptions` already contains `optimization_level`, but the active CLI does not parse `--o1`–`--o4` and the driver does not populate this field.
 - The current driver runs Lowering → Verifier → Codegen. The optimizer DLL is not loaded or invoked.
 
 ## 2. Proposed stable identities
 
-Reserve only after the stage integration implementation begins and tests prove no conflicting ID exists:
+Stage ID 9 is allocated append-only. The module ID remains a proposal and must be confirmed before creating the optimizer DLL:
 
 | Identity | Proposed value | Rule |
 |---|---:|---|
-| Diagnostic/stage ID | 9 | Append `OCC_STAGE_OIR_OPTIMIZER`; never renumber 1–8 |
+| Diagnostic/stage ID | 9 | Allocated as `OCC_STAGE_OIR_OPTIMIZER`; never renumber 1–8 |
 | Module ID | `0x00010007` | Continue the existing module family |
 | Module name | `occ-oir-optimizer` | Stable diagnostic/descriptor name |
 | Shared library output | `occ_oir_optimizer_stage` | Platform filename follows current stage DLL conventions |
@@ -47,9 +47,11 @@ This host-controlled one-pass-at-a-time design makes the “Verifier after every
 
 ## 4. Producer acceptance policy
 
-The Verifier's OIR_MODULE producer gate must accept exactly:
+The Verifier's OIR_MODULE producer gate accepts exactly:
 - `OCC_STAGE_OIR_LOWERING` for the initial pre-optimization verification;
 - `OCC_STAGE_OIR_OPTIMIZER` for a transformed artifact.
+
+This allow-list is implemented in `omnicore-sdk/src/module/occ_stage_registry.h` and consumed by the Verifier.
 
 It must reject:
 - `OCC_STAGE_OIR_VERIFY` as an input producer (Verifier output is a host handoff, not a new transformation);
@@ -124,4 +126,6 @@ Do not implement the optimizer DLL or change common ABI until:
 3. a bounded profile/pass configuration encoding is selected;
 4. the direct Verifier and driver test matrix above is ready.
 
-The current next coding increment should be the shared stage identity/producer registry and Verifier producer-gate tests, followed by the minimal no-op optimizer stage only after those tests pass. The first real optimization pass is a separate increment.
+**Completed coding increment:** append stage ID 9, add the shared OIR producer allow-list, and update the Verifier to accept Optimizer-produced OIR while rejecting Verifier/arbitrary producer IDs. Direct positive/negative tests are added; CI is pending.
+
+**Next coding increment after CI:** define and test the bounded pass/profile request encoding, then add a minimal no-op Optimizer DLL using the common ABI. The first real optimization pass is a separate increment.
