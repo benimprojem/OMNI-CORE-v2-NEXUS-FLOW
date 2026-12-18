@@ -1610,7 +1610,8 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     ok = 1;
 
 cleanup:
-    if (!ok && arithmetic == 8) fprintf(stderr, "bit fixture=8 failed at %s\\n", failed_at);
+    if (!ok && (arithmetic == 8 || arithmetic == 12))
+        fprintf(stderr, "fixture=%d failed at %s\\n", arithmetic, failed_at);
     if (semantic_initialized) semantic_destroy(&semantic);
     if (parser) parser_destroy(parser);
     return ok;
