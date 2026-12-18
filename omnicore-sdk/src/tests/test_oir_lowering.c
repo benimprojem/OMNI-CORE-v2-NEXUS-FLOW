@@ -458,6 +458,11 @@ static int test_rejects_runtime_module_variant(
     const OirModuleRuntimeCheckObligation*, uint32_t
 );
 
+static int test_rejects_float_family_flag_variant(
+    const OccLoadedStageModule*, const uint8_t*, size_t,
+    const uint8_t*, size_t, const OirModuleView*, uint32_t, uint32_t
+);
+
 static int test_lowering_stage_module(
     const OccLoadedStageModule* loaded,
     const OccLoadedStageModule* verifier_loaded,
@@ -1080,6 +1085,108 @@ static int test_rejects_runtime_module_variant(
     verify_inputs[1].length = (uint64_t)semantic_length;
     verify_status = occ_module_loader_invoke(verifier_loaded, verify_inputs,
         2u, 1u, &diagnostics, 64u, 16u * 1024u * 1024u,
+        &rejected_output, &rejected_output_length);
+    rejected = verify_status == OCC_MODULE_LOADER_INVOKE_FAILED &&
+        rejected_output == NULL && rejected_output_length == 0u &&
+        occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR) != 0u;
+    free(rejected_output);
+    occ_diagnostics_destroy(&diagnostics);
+    return rejected;
+}
+
+static int test_rejects_float_family_flag_variant(
+    const OccLoadedStageModule* verifier_loaded,
+    const uint8_t* original_artifact,
+    size_t original_artifact_length,
+    const uint8_t* semantic_bytes,
+    size_t semantic_length,
+    const OirModuleView* module,
+    uint32_t type_id,
+    uint32_t replacement_flags
+) {
+    uint8_t module_bytes[32768], bad_artifact[65536];
+    size_t module_length = 0u, artifact_length = 0u;
+    size_t artifact_capacity = OIR_HEADER_SIZE;
+    OirArtifactView envelope;
+    OirSectionInput sections[4];
+    OirArtifactHeader header;
+    OccModuleArtifactInputV1 inputs[2];
+    OccDiagnosticCollector diagnostics;
+    uint8_t* rejected_output = NULL;
+    size_t rejected_output_length = 0u;
+    size_t type_offset;
+    uint32_t i, verify_status;
+    int replaced_payload = 0, rejected = 0;
+
+    if (!verifier_loaded || !original_artifact || !semantic_bytes || !module ||
+        type_id == 0u || type_id > module->type_count ||
+        !module->types || !module->types[0] ||
+        oir_artifact_open(original_artifact, original_artifact_length,
+            &envelope) != OIR_STATUS_OK || envelope.section_count > 4u)
+        return 0;
+    {
+        OirSectionView payload;
+        int found = 0;
+        for (i = 0u; i < envelope.section_count; ++i) {
+            OirSectionView section;
+            if (oir_artifact_get_section(&envelope, i, &section) != OIR_STATUS_OK)
+                return 0;
+            if (section.type == OIR_SECTION_PAYLOAD) {
+                payload = section;
+                found = 1;
+                break;
+            }
+        }
+        if (!found || payload.length > sizeof(module_bytes)) return 0;
+        if (module->types < payload.data ||
+            module->types >= payload.data + payload.length)
+            return 0;
+        type_offset = (size_t)(module->types - payload.data);
+        if (type_offset > (size_t)payload.length ||
+            (size_t)payload.length - type_offset <
+                (size_t)module->type_count * 12u)
+            return 0;
+        memcpy(module_bytes, payload.data, (size_t)payload.length);
+        put32(module_bytes + type_offset + (size_t)(type_id - 1u) * 12u + 8u,
+            replacement_flags);
+        module_length = (size_t)payload.length;
+    }
+
+    memset(sections, 0, sizeof(sections));
+    for (i = 0u; i < envelope.section_count; ++i) {
+        OirSectionView section;
+        if (oir_artifact_get_section(&envelope, i, &section) != OIR_STATUS_OK)
+            return 0;
+        sections[i].type = section.type;
+        sections[i].version = section.version;
+        sections[i].flags = section.flags;
+        sections[i].data = section.data;
+        sections[i].length = section.length;
+        if (section.type == OIR_SECTION_PAYLOAD) {
+            if (replaced_payload) return 0;
+            sections[i].data = module_bytes;
+            sections[i].length = module_length;
+            replaced_payload = 1;
+        }
+        if (sections[i].length > SIZE_MAX - artifact_capacity -
+                OIR_SECTION_HEADER_SIZE)
+            return 0;
+        artifact_capacity += OIR_SECTION_HEADER_SIZE + (size_t)sections[i].length;
+    }
+    if (!replaced_payload || artifact_capacity > sizeof(bad_artifact)) return 0;
+    header = envelope.header;
+    if (oir_artifact_write(bad_artifact, sizeof(bad_artifact), &header,
+            sections, envelope.section_count, &artifact_length) != OIR_STATUS_OK)
+        return 0;
+
+    occ_diagnostics_init(&diagnostics);
+    memset(inputs, 0, sizeof(inputs));
+    inputs[0].bytes = bad_artifact;
+    inputs[0].length = (uint64_t)artifact_length;
+    inputs[1].bytes = semantic_bytes;
+    inputs[1].length = (uint64_t)semantic_length;
+    verify_status = occ_module_loader_invoke(verifier_loaded, inputs, 2u,
+        1u, &diagnostics, 64u, 16u * 1024u * 1024u,
         &rejected_output, &rejected_output_length);
     rejected = verify_status == OCC_MODULE_LOADER_INVOKE_FAILED &&
         rejected_output == NULL && rejected_output_length == 0u &&
