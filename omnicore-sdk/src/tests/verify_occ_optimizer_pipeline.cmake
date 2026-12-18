@@ -61,9 +61,11 @@ if(folded_result LESS 0)
 endif()
 string(FIND "${optimized_assembly}" "imul" multiply_instruction)
 string(FIND "${optimized_assembly}" "add eax, ebx" add_instruction)
-if(NOT multiply_instruction LESS 0 OR NOT add_instruction LESS 0)
+string(FIND "${optimized_assembly}" "cmp eax, ebx" compare_instruction)
+if(NOT multiply_instruction LESS 0 OR NOT add_instruction LESS 0 OR
+   NOT compare_instruction LESS 0)
     message(FATAL_ERROR
-        "O1 output still contains arithmetic that should have been folded:\n${optimized_assembly}")
+        "O1 output still contains arithmetic/comparison instructions that should have been folded:\n${optimized_assembly}")
 endif()
 
 string(FIND "${occ_stdout}" "O1 secildigi" skipped_legacy_message)
