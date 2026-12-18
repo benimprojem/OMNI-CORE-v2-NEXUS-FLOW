@@ -185,19 +185,13 @@ static int test_rejects_conversion_provenance_variant(
             if (!found_alternative) goto cleanup;
             break;
         }
-        case 8: { /* Wrong CAST result, but still a valid SSA value ID. */
-            uint32_t candidate;
-            int found_alternative = 0;
-            for (candidate = 1u; candidate <= module.value_count; ++candidate) {
-                if (candidate != records[selected].result_value_id) {
-                    records[selected].result_value_id = candidate;
-                    found_alternative = 1;
-                    break;
-                }
-            }
-            if (!found_alternative) goto cleanup;
+        case 8: /* Use the distinct, valid source SSA value as the wrong result. */
+            if (records[selected].source_value_id == 0u ||
+                records[selected].source_value_id == records[selected].result_value_id ||
+                records[selected].source_value_id > module.value_count)
+                goto cleanup;
+            records[selected].result_value_id = records[selected].source_value_id;
             break;
-        }
         case 9: /* Wrong AST origin using a different nonzero node ID. */
             records[selected].node_id =
                 records[selected].node_id == 1u ? 2u : 1u;
