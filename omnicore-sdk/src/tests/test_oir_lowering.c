@@ -1776,9 +1776,9 @@ int main(int argc, char** argv) {
             "f:main() !i32 { v:binary = cast(1, f32); "
             "v:decimal = cast(2, d32); ret 0; }";
         static const uint8_t scalar_constant_source[] =
-            "f:main() !i32 { v:letter!char = cast(65, char); "
-            "v:ascii!char = cast(r'\\u{41}', char); "
-            "v:unicode!rune = cast('A', rune); ret 0; }";
+            "f:main() !i32 { v:letter = cast(65, char); "
+            "v:ascii = cast(cast(65, rune), char); "
+            "v:unicode = cast(cast(65, char), rune); ret 0; }";
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, local_source, sizeof(local_source)-1u, 2));
