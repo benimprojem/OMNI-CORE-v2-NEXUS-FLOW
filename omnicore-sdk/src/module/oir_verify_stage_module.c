@@ -1757,8 +1757,10 @@ static int provenance_scalar_cast_constant_safe(
         return 1;
     if (!get_value(module, mapping->source_value_id, &source_value) ||
         source_value.defining_instruction_id == 0u ||
-        !get_instruction(module, source_value.defining_instruction_id,
-            &defining_instruction) ||
+        source_value.defining_instruction_id > module->instruction_count ||
+        oir_module_get_instruction(module,
+            source_value.defining_instruction_id - 1u,
+            &defining_instruction) != OIR_STATUS_OK ||
         defining_instruction.opcode_id != OIR_OP_CONST_INT ||
         defining_instruction.result_value_id != mapping->source_value_id ||
         !get_operand(module, &defining_instruction, 0u, &literal) ||
