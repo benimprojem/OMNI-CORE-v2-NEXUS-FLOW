@@ -130,7 +130,13 @@ static void assert_absorbing_fold(
 
     assert(build_absorbing_identity_fixture(input, sizeof(input), opcode,
         known_value, &input_length));
+    /* Constant folding must not consume one-constant algebraic identities. */
     assert(oir_optimizer_fold_unsigned_integer_constants(input, input_length,
+        &output, &output_length, &folded_count) == OIR_OPTIMIZER_PASS_NO_CHANGE);
+    assert(output == NULL);
+    assert(output_length == input_length);
+    assert(folded_count == 0u);
+    assert(oir_optimizer_simplify_unsigned_integer_identities(input, input_length,
         &output, &output_length, &folded_count) == OIR_OPTIMIZER_PASS_CHANGED);
     assert(output != NULL);
     assert(folded_count == 1u);
