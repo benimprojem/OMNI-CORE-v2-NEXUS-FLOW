@@ -665,8 +665,8 @@ set_target_properties(occ_oir_verify_stage PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
 
-# Independent OIR optimizer DLL. The initial pass ID 0 is an integration-only
-# identity transform; real optimization passes are added independently.
+# Independent OIR optimizer DLL. Pass ID 0 remains the identity path;
+# O1 scalar constant folding and local algebraic simplification are registered.
 add_library(occ_oir_optimizer_stage SHARED
     "${C_SOURCE_DIR}/module/oir_optimizer_stage_module.c"
 )
