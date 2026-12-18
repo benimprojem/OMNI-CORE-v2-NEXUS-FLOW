@@ -1,6 +1,7 @@
 #include "occ_module_api.h"
 #include "occ_stage_registry.h"
 #include "oir_optimizer_config.h"
+#include "oir_optimizer_scalar.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -52,6 +53,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     OirOptimizerConfigArtifactView config_artifact;
     OirArtifactHeader output_header;
     OirSectionInput* output_sections = NULL;
+    uint8_t* optimized_payload = NULL;
+    size_t optimized_payload_length = 0u;
+    uint32_t folded_instruction_count = 0u;
     uint32_t i;
     size_t output_length = 0u;
     OirStatus write_status;
@@ -110,20 +114,59 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     if (status != (uint32_t)OIR_OPTIMIZER_CONFIG_OK)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
 
-    /* Pass ID zero is the integration-only identity transform. Real passes
-       are added to the registry in separate, individually verified steps. */
-    if (config_artifact.config.pass_id != OIR_OPTIMIZER_PASS_ID_NOOP) {
-        return optimizer_fail(invocation, result,
-            OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
-            "optimizer pass ID is not implemented by this stage version");
-    }
-
     if (invocation->output_capacity < module_input->length) {
         result->required_output_capacity = module_input->length;
         return OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER;
     }
     if (!invocation->output_buffer)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
+
+    if (config_artifact.config.pass_id ==
+        OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER) {
+        OirSectionView payload_section;
+        uint32_t payload_sections = 0u;
+        OirOptimizerPassStatus pass_status;
+        for (i = 0u; i < module_artifact.section_count; ++i) {
+            OirSectionView section_view;
+            if (oir_artifact_get_section(&module_artifact, i,
+                &section_view) != OIR_STATUS_OK) {
+                return optimizer_fail(invocation, result,
+                    OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                    "optimizer could not inspect the verified OIR sections");
+            }
+            if (section_view.type == OIR_SECTION_PAYLOAD) {
+                payload_section = section_view;
+                payload_sections++;
+            }
+        }
+        if (payload_sections != 1u) {
+            return optimizer_fail(invocation, result,
+                OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                "verified OIR module does not contain exactly one payload");
+        }
+#if SIZE_MAX < UINT64_MAX
+        if (payload_section.length > (uint64_t)SIZE_MAX) {
+            return optimizer_fail(invocation, result,
+                OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                "verified OIR payload exceeds host addressable memory");
+        }
+#endif
+        pass_status = oir_optimizer_fold_unsigned_integer_constants(
+            payload_section.data, (size_t)payload_section.length,
+            &optimized_payload, &optimized_payload_length,
+            &folded_instruction_count);
+        if (pass_status != OIR_OPTIMIZER_PASS_CHANGED &&
+            pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+            free(optimized_payload);
+            return optimizer_fail(invocation, result,
+                OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                "O1 unsigned constant-fold pass rejected the verified OIR payload");
+        }
+    } else if (config_artifact.config.pass_id != OIR_OPTIMIZER_PASS_NOOP) {
+        return optimizer_fail(invocation, result,
+            OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
+            "optimizer pass ID is not registered by this stage version");
+    }
 
 #if SIZE_MAX < UINT64_MAX
     if (module_artifact.section_count > SIZE_MAX / sizeof(*output_sections))
@@ -134,6 +177,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     output_sections = (OirSectionInput*)calloc(
         (size_t)module_artifact.section_count, sizeof(*output_sections));
     if (!output_sections) {
+        free(optimized_payload);
         return optimizer_fail(invocation, result,
             OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
             "optimizer could not allocate its section table");
@@ -144,6 +188,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         if (oir_artifact_get_section(&module_artifact, i, &section_view) !=
             OIR_STATUS_OK) {
             free(output_sections);
+            free(optimized_payload);
             return optimizer_fail(invocation, result,
                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                 "optimizer could not read a verified OIR section");
@@ -153,6 +198,10 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         output_sections[i].flags = section_view.flags;
         output_sections[i].data = section_view.data;
         output_sections[i].length = section_view.length;
+        if (optimized_payload && section_view.type == OIR_SECTION_PAYLOAD) {
+            output_sections[i].data = optimized_payload;
+            output_sections[i].length = optimized_payload_length;
+        }
     }
 
     output_header = module_artifact.header;
@@ -163,6 +212,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         &output_header, output_sections, module_artifact.section_count,
         &output_length);
     free(output_sections);
+    free(optimized_payload);
 
     if (write_status == OIR_STATUS_BUFFER_TOO_SMALL) {
         result->required_output_capacity = module_input->length;
