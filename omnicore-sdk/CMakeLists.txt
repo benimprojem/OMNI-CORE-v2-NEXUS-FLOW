@@ -1068,7 +1068,7 @@ if(BUILD_TESTING)
     add_test(NAME occ_cli_o1_optimizer_reverifies_before_codegen
         COMMAND ${CMAKE_COMMAND}
             "-DOCC_EXE=$<TARGET_FILE:occ>"
-            "-DSOURCE_FILE=${C_SOURCE_DIR}/tests/test_oir_lowering_cli.nxf"
+            "-DSOURCE_FILE=${C_SOURCE_DIR}/tests/test_oir_optimizer_cli.nxf"
             "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/occ_optimizer_pipeline_test"
             -P "${C_SOURCE_DIR}/tests/verify_occ_optimizer_pipeline.cmake"
     )
