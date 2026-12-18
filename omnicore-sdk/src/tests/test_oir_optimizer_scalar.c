@@ -129,12 +129,16 @@ int main(void) {
     assert_folded(OIR_OP_ADD, 32u, 2u, 3u, 5u);
     assert_folded(OIR_OP_SUB, 32u, 8u, 3u, 5u);
     assert_folded(OIR_OP_MUL, 32u, 5u, 3u, 15u);
+    assert_folded(OIR_OP_DIV, 32u, 15u, 3u, 5u);
+    assert_folded(OIR_OP_REM, 32u, 17u, 5u, 2u);
     assert_folded(OIR_OP_ADD, 64u, UINT64_MAX - 1u, 1u, UINT64_MAX);
 
     /* Overflow/underflow, signed and 128-bit operations fail closed. */
     assert_not_folded(OIR_OP_ADD, 8u, 0u, 250u, 10u);
     assert_not_folded(OIR_OP_SUB, 8u, 0u, 3u, 5u);
     assert_not_folded(OIR_OP_MUL, 8u, 0u, 20u, 20u);
+    assert_not_folded(OIR_OP_DIV, 32u, 0u, 12u, 0u);
+    assert_not_folded(OIR_OP_REM, 32u, 0u, 12u, 0u);
     assert_not_folded(OIR_OP_ADD, 32u, OIR_MODULE_TYPE_FLAG_SIGNED, 2u, 3u);
     assert_not_folded(OIR_OP_ADD, 128u, 0u, 2u, 3u);
 
