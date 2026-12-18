@@ -1299,8 +1299,8 @@ int main(int argc, char **argv) {
                     "The validated OIR_MODULE artifact could not be persisted.");
                 exit_code = 1;
             } else {
-                printf("IR kaydedildi: %s\\n", ir_path);
-                printf("OIR_MODULE kaydedildi: %s\\n", module_path);
+                printf("IR kaydedildi: %s\n", ir_path);
+                printf("OIR_MODULE kaydedildi: %s\n", module_path);
 
                 if (stop_after_verify) {
                     printf("Verifier cikisinda duruldu; Codegen calistirilmadi.\n");
