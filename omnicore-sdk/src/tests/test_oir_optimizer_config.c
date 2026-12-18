@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include "oir_optimizer_config.h"
+#include "diagnostics.h"
 
 #include <assert.h>
 #include <stdint.h>
@@ -18,6 +19,10 @@ static void put_u32(uint8_t* p, uint32_t value) {
 int main(void) {
     uint8_t bytes[OIR_OPTIMIZER_CONFIG_PAYLOAD_SIZE];
     uint8_t expected[OIR_OPTIMIZER_CONFIG_PAYLOAD_SIZE];
+    uint8_t artifact[OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE +
+        OIR_OPTIMIZER_CONFIG_PAYLOAD_SIZE];
+    size_t artifact_length = 0u;
+    OirOptimizerConfigArtifactView artifact_view;
     OirOptimizerConfig config;
     OirOptimizerConfig decoded;
     size_t written = 0u;
@@ -105,6 +110,52 @@ int main(void) {
         OIR_OPTIMIZER_CONFIG_INVALID_ARGUMENT);
     assert(oir_optimizer_config_open(bytes, sizeof(bytes), NULL) ==
         OIR_OPTIMIZER_CONFIG_INVALID_ARGUMENT);
+
+    /* Complete request envelope is bound to the OCC host and job identity. */
+    config.request_version = OIR_OPTIMIZER_CONFIG_REQUEST_VERSION;
+    config.optimization_level = 3u;
+    config.pass_id = OIR_OPTIMIZER_PASS_ID_NOOP;
+    config.request_flags = 0u;
+    assert(oir_optimizer_config_artifact_write(artifact, sizeof(artifact),
+        OCC_STAGE_OCC_HOST, 77u, &config, &artifact_length) ==
+        OIR_OPTIMIZER_CONFIG_OK);
+    assert(artifact_length == sizeof(artifact));
+    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+        OCC_STAGE_OCC_HOST, 77u, &artifact_view) == OIR_OPTIMIZER_CONFIG_OK);
+    assert(artifact_view.header.artifact_kind == OIR_KIND_OPTIMIZER_CONFIG);
+    assert(artifact_view.header.producer_stage_id == OCC_STAGE_OCC_HOST);
+    assert(artifact_view.header.job_id == 77u);
+    assert(artifact_view.config.optimization_level == 3u);
+    assert(artifact_view.config.pass_id == OIR_OPTIMIZER_PASS_ID_NOOP);
+
+    assert(oir_optimizer_config_artifact_write(artifact, sizeof(artifact),
+        0u, 77u, &config, &artifact_length) ==
+        OIR_OPTIMIZER_CONFIG_INVALID_ARGUMENT);
+    assert(oir_optimizer_config_artifact_write(artifact, sizeof(artifact),
+        OCC_STAGE_OCC_HOST, 0u, &config, &artifact_length) ==
+        OIR_OPTIMIZER_CONFIG_INVALID_ARGUMENT);
+    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+        OCC_STAGE_OIR_LOWERING, 77u, &artifact_view) ==
+        OIR_OPTIMIZER_CONFIG_PRODUCER_MISMATCH);
+    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+        OCC_STAGE_OCC_HOST, 78u, &artifact_view) ==
+        OIR_OPTIMIZER_CONFIG_JOB_MISMATCH);
+
+    /* Envelope validity/schema and required payload section are strict. */
+    artifact[24] = (uint8_t)OIR_VALIDITY_INVALID;
+    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+        OCC_STAGE_OCC_HOST, 77u, &artifact_view) ==
+        OIR_OPTIMIZER_CONFIG_INVALID_ARTIFACT);
+    artifact[24] = (uint8_t)OIR_VALIDITY_VALID;
+    put_u32(artifact + 16u, 2u);
+    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+        OCC_STAGE_OCC_HOST, 77u, &artifact_view) ==
+        OIR_OPTIMIZER_CONFIG_INVALID_ARTIFACT);
+    put_u32(artifact + 16u, OIR_OPTIMIZER_CONFIG_SCHEMA_MAJOR);
+    put_u32(artifact + 48u, 0u);
+    assert(oir_optimizer_config_artifact_open(artifact, artifact_length,
+        OCC_STAGE_OCC_HOST, 77u, &artifact_view) ==
+        OIR_OPTIMIZER_CONFIG_INVALID_SECTION);
 
     puts("OIR optimizer configuration codec tests passed.");
     return 0;
