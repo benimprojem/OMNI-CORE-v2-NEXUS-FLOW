@@ -326,17 +326,26 @@ static int test_rejects_source_map_variant(
                 goto cleanup;
             ++sources[0].source_length;
             break;
-        case 3: /* Valid bounded offsets, but not the AST's original range. */
-            if (spans[0].end_offset < sources[0].source_length) {
-                ++spans[0].start_offset;
-                ++spans[0].end_offset;
-            } else if (spans[0].start_offset != 0u) {
-                --spans[0].start_offset;
-                --spans[0].end_offset;
-            } else {
-                goto cleanup;
+        case 3: { /* Valid bounded offsets, but not the AST's original range. */
+            uint32_t span_index;
+            int changed = 0;
+            for (span_index = 0u; span_index < map_view.span_count; ++span_index) {
+                if (spans[span_index].end_offset < sources[0].source_length) {
+                    ++spans[span_index].start_offset;
+                    ++spans[span_index].end_offset;
+                    changed = 1;
+                    break;
+                }
+                if (spans[span_index].start_offset != 0u) {
+                    --spans[span_index].start_offset;
+                    --spans[span_index].end_offset;
+                    changed = 1;
+                    break;
+                }
             }
+            if (!changed) goto cleanup;
             break;
+        }
         default:
             goto cleanup;
     }
