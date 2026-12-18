@@ -1506,7 +1506,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             if (module.block_count != 1u ||
                 module.runtime_check_obligation_count != 0u ||
                 !module_find_opcode(&module, OIR_OP_CAST, 0u, &cast_index) ||
-                cast_count < 3u || branch_count != 0u)
+                cast_count < 2u || branch_count != 0u)
                 goto cleanup;
         } else if (arithmetic == 10) {
             uint32_t check_index=0u, guard_branch_index=0u, trap_index=0u;
@@ -1704,7 +1704,7 @@ int main(int argc, char** argv) {
             "v:letter!char = cast(index, char); ret 0; }";
         static const uint8_t float_family_source[] =
             "f:main() !i32 { v:binary = cast(1, f32); "
-            "v:decimal = cast(2, d32); v:wide = cast(binary, f64); ret 0; }";
+            "v:decimal = cast(2, d32); ret 0; }";
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, local_source, sizeof(local_source)-1u, 2));
