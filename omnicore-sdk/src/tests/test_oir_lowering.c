@@ -934,6 +934,158 @@ static int module_find_opcode(
     return 0;
 }
 
+static int serialize_runtime_module_variant(
+    const OirModuleView* module,
+    const OirModuleRuntimeCheckObligation* obligations,
+    uint32_t obligation_count,
+    uint8_t* output,
+    size_t output_capacity,
+    size_t* out_written
+) {
+    OirModuleType types[64];
+    OirModuleFunction functions[8];
+    OirModuleBlock blocks[64];
+    OirModuleValue values[128];
+    OirModuleInstruction instructions[128];
+    OirModuleOperand operands[256];
+    OirModuleFunctionSignature signatures[8];
+    OirModuleFunctionEffect effects[8];
+    OirModuleInput input;
+    uint32_t i;
+    if (out_written) *out_written = 0u;
+    if (!module || !output || !out_written ||
+        module->type_count > 64u || module->function_count > 8u ||
+        module->block_count > 64u || module->value_count > 128u ||
+        module->instruction_count > 128u || module->operand_count > 256u ||
+        module->function_signature_count > 8u ||
+        module->function_effect_count > 8u ||
+        module->parameter_type_count != 0u ||
+        module->runtime_check_payload_length != 0u ||
+        module->block_parameter_count != 0u ||
+        module->edge_argument_count != 0u ||
+        module->address_space_count != 0u ||
+        module->pointer_descriptor_count != 0u ||
+        module->memory_access_count != 0u ||
+        (obligation_count != 0u && !obligations))
+        return 0;
+    for (i = 0u; i < module->type_count; ++i)
+        if (oir_module_get_type(module, i, &types[i]) != OIR_STATUS_OK) return 0;
+    for (i = 0u; i < module->function_count; ++i)
+        if (oir_module_get_function(module, i, &functions[i]) != OIR_STATUS_OK) return 0;
+    for (i = 0u; i < module->block_count; ++i)
+        if (oir_module_get_block(module, i, &blocks[i]) != OIR_STATUS_OK) return 0;
+    for (i = 0u; i < module->value_count; ++i)
+        if (oir_module_get_value(module, i, &values[i]) != OIR_STATUS_OK) return 0;
+    for (i = 0u; i < module->instruction_count; ++i)
+        if (oir_module_get_instruction(module, i, &instructions[i]) != OIR_STATUS_OK) return 0;
+    for (i = 0u; i < module->operand_count; ++i)
+        if (oir_module_get_operand(module, i, &operands[i]) != OIR_STATUS_OK) return 0;
+    for (i = 0u; i < module->function_signature_count; ++i)
+        if (oir_module_get_function_signature(module, i, &signatures[i]) != OIR_STATUS_OK) return 0;
+    for (i = 0u; i < module->function_effect_count; ++i)
+        if (oir_module_get_function_effect(module, i, &effects[i]) != OIR_STATUS_OK) return 0;
+
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = module->type_count;
+    input.functions = functions; input.function_count = module->function_count;
+    input.blocks = blocks; input.block_count = module->block_count;
+    input.values = values; input.value_count = module->value_count;
+    input.instructions = instructions; input.instruction_count = module->instruction_count;
+    input.operands = operands; input.operand_count = module->operand_count;
+    input.strings = module->strings; input.strings_length = module->strings_length;
+    input.schema_minor = module->schema_minor;
+    input.function_signatures = signatures;
+    input.function_signature_count = module->function_signature_count;
+    input.runtime_check_obligations = obligations;
+    input.runtime_check_obligation_count = obligation_count;
+    if (obligation_count != 0u) {
+        input.check_registry_major = module->check_registry_major;
+        input.check_registry_minor = module->check_registry_minor;
+        input.fault_registry_major = module->fault_registry_major;
+        input.fault_registry_minor = module->fault_registry_minor;
+    }
+    input.function_effects = effects;
+    input.function_effect_count = module->function_effect_count;
+    return oir_module_write(output, output_capacity, &input, out_written) == OIR_STATUS_OK;
+}
+
+static int test_rejects_runtime_module_variant(
+    const OccLoadedStageModule* verifier_loaded,
+    const uint8_t* original_artifact,
+    size_t original_artifact_length,
+    const uint8_t* semantic_bytes,
+    size_t semantic_length,
+    const OirModuleView* original_module,
+    const OirModuleRuntimeCheckObligation* obligations,
+    uint32_t obligation_count
+) {
+    uint8_t module_bytes[32768], bad_artifact[65536];
+    size_t module_written = 0u, bad_artifact_length = 0u;
+    size_t bad_artifact_capacity = OIR_HEADER_SIZE;
+    OirArtifactView envelope;
+    OirSectionInput sections[4];
+    OirArtifactHeader header;
+    OccModuleArtifactInputV1 verify_inputs[2];
+    OccDiagnosticCollector diagnostics;
+    uint8_t* rejected_output = NULL;
+    size_t rejected_output_length = 0u;
+    uint32_t i, verify_status;
+    int replaced_payload = 0, rejected = 0;
+
+    if (!verifier_loaded || !original_artifact || !semantic_bytes ||
+        !original_module || !serialize_runtime_module_variant(original_module,
+            obligations, obligation_count, module_bytes, sizeof(module_bytes),
+            &module_written) ||
+        oir_artifact_open(original_artifact, original_artifact_length,
+            &envelope) != OIR_STATUS_OK ||
+        envelope.section_count > 4u)
+        return 0;
+    memset(sections, 0, sizeof(sections));
+    for (i = 0u; i < envelope.section_count; ++i) {
+        OirSectionView section;
+        if (oir_artifact_get_section(&envelope, i, &section) != OIR_STATUS_OK)
+            return 0;
+        sections[i].type = section.type;
+        sections[i].version = section.version;
+        sections[i].flags = section.flags;
+        sections[i].data = section.data;
+        sections[i].length = section.length;
+        if (section.type == OIR_SECTION_PAYLOAD) {
+            if (replaced_payload) return 0;
+            sections[i].data = module_bytes;
+            sections[i].length = module_written;
+            replaced_payload = 1;
+        }
+        if (sections[i].length > SIZE_MAX - bad_artifact_capacity -
+                OIR_SECTION_HEADER_SIZE)
+            return 0;
+        bad_artifact_capacity += OIR_SECTION_HEADER_SIZE +
+            (size_t)sections[i].length;
+    }
+    if (!replaced_payload || bad_artifact_capacity > sizeof(bad_artifact))
+        return 0;
+    header = envelope.header;
+    if (oir_artifact_write(bad_artifact, sizeof(bad_artifact), &header,
+            sections, envelope.section_count, &bad_artifact_length) != OIR_STATUS_OK)
+        return 0;
+
+    occ_diagnostics_init(&diagnostics);
+    memset(verify_inputs, 0, sizeof(verify_inputs));
+    verify_inputs[0].bytes = bad_artifact;
+    verify_inputs[0].length = (uint64_t)bad_artifact_length;
+    verify_inputs[1].bytes = semantic_bytes;
+    verify_inputs[1].length = (uint64_t)semantic_length;
+    verify_status = occ_module_loader_invoke(verifier_loaded, verify_inputs,
+        2u, 1u, &diagnostics, 64u, 16u * 1024u * 1024u,
+        &rejected_output, &rejected_output_length);
+    rejected = verify_status == OCC_MODULE_LOADER_INVOKE_FAILED &&
+        rejected_output == NULL && rejected_output_length == 0u &&
+        occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR) != 0u;
+    free(rejected_output);
+    occ_diagnostics_destroy(&diagnostics);
+    return rejected;
+}
+
 static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module,
     const OccLoadedStageModule* verifier_module, const uint8_t* source,
     size_t source_length, int arithmetic) {
