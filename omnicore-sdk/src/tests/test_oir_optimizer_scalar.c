@@ -463,6 +463,77 @@ static void test_dead_pure_value_elimination(void) {
     free(output);
 }
 
+
+static void test_local_cfg_cleanup_same_destination(void) {
+    const uint8_t name[] = { 'm' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 2u },
+        { 2u, 1u, 2u, 1u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 1u, 3u },
+        { 3u, 2u, OIR_OP_RETURN, 0u, 0u, 4u, 0u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u }
+    };
+    OirModuleInput input;
+    uint8_t payload[512];
+    size_t payload_length = 0u, output_length = 0u;
+    uint8_t* output = NULL;
+    uint32_t collapsed = 0u;
+    OirModuleView view;
+    OirModuleInstruction branch;
+    OirModuleOperand target;
+
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = 2u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 2u;
+    input.values = values; input.value_count = 1u;
+    input.instructions = instructions; input.instruction_count = 3u;
+    input.operands = operands; input.operand_count = 4u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    assert(oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) == OIR_STATUS_OK);
+
+    assert(oir_optimizer_cleanup_local_cfg(payload, payload_length,
+        &output, &output_length, &collapsed) == OIR_OPTIMIZER_PASS_CHANGED);
+    assert(output != NULL && collapsed == 1u);
+    assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
+    assert(view.instruction_count == 3u);
+    assert(view.operand_count == 2u);
+    assert(oir_module_get_instruction(&view, 1u, &branch) == OIR_STATUS_OK);
+    assert(branch.id == 2u && branch.opcode_id == OIR_OP_BRANCH);
+    assert(branch.first_operand == 1u && branch.operand_count == 1u);
+    assert(oir_module_get_operand(&view, branch.first_operand, &target) ==
+        OIR_STATUS_OK);
+    assert(target.kind == OIR_OPERAND_BLOCK && target.reference_id == 2u);
+    free(output);
+
+    output = NULL;
+    collapsed = 99u;
+    assert(oir_optimizer_cleanup_local_cfg(payload, payload_length,
+        &output, &output_length, &collapsed) == OIR_OPTIMIZER_PASS_CHANGED);
+    assert(collapsed == 1u);
+    free(output);
+}
+
 int main(void) {
     uint8_t malformed[] = { 0u, 1u, 2u };
     uint8_t* output = NULL;
@@ -470,6 +541,7 @@ int main(void) {
     uint32_t folded_count = 0u;
 
     test_dead_pure_value_elimination();
+    test_local_cfg_cleanup_same_destination();
     assert_folded(OIR_OP_ADD, 32u, 2u, 3u, 5u);
     assert_folded(OIR_OP_SUB, 32u, 8u, 3u, 5u);
     assert_folded(OIR_OP_MUL, 32u, 5u, 3u, 15u);
