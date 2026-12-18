@@ -23,7 +23,8 @@ static uint32_t resolve_node_id(void* user_context, const ASTNode* node) {
 int main(void) {
     static const char source[] =
         "f:main(index!u32) { v:text!str = \"abc\"; v:item!byte = text[index]; "
-        "v:letter!char = cast(index, char); }";
+        "v:letter!char = cast(index, char); "
+        "v:constant!char = cast(cast(65, rune), char); }";
     ParserContext* parser = parser_init_source(
         "runtime-check-writer.nxf", (const uint8_t*)source, sizeof(source) - 1u);
     OirAstPointerIndexEntry index[128];
