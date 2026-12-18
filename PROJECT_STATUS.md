@@ -792,3 +792,13 @@ Doğrudan DLL testi üç bloklu conditional CFG artifact'ını Codegen'e verir v
 Codegen artık signed/unsigned integer karşılaştırmalarını, f32/f64 karşılaştırmalarını ve boolean EQ/NE işlemlerini boolean SSA sonucu olarak üretir. Integer koşullarında signedness flag uygun SETcc seçimini belirler. Float koşullarında UCOMISS/UCOMISD sonrasında parity flag'leri kullanılarak NaN/unordered durumları IEEE davranışına göre filtrelenir: ordered ilişkiler/equality NaN için false, inequality true olur.
 
 Testler integer CMP_LT ve f64 CMP_LT sonuçlarını ayrı CFG dallarına bağlar. **CI run 41376451054:** Windows, Ubuntu ve macOS build/test başarılı; Ubuntu CTest **59/59**; ASan/UBSan başarılı. Valgrind henüz tamamlanmadı.
+
+## 18 Aralık 2026 — CONVERSION_MAP negatif doğrulama kapanışı
+
+CONVERSION_MAP cross-artifact negatif entegrasyon seti dokuz mutasyona çıkarıldı. Kapsam: geçersiz Semantic type, OIR type, sonuç SSA değeri, CAST olmayan instruction, conversion kind, explicit/implicit sınıflandırması, geçerli fakat yanlış CAST hedef tipi, geçerli fakat yanlış CAST sonuç SSA kimliği ve yanlış nonzero AST origin.
+
+**Doğrulama — CI run 50333392458, commit 6e41fec6:** Ubuntu, Windows, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Önceki mutation-8 fixture hatası deterministik alternatif SSA seçimiyle giderildi; dokuzuncu test seti CI'da çalıştı.
+
+OIR SOURCE_MAP / CONVERSION_MAP doğrulama durumu ve açık kalan işler `docs/oir/OIR_SOURCE_MAP_CONVERSION_MAP.md` içinde güncellendi. OIR runtime-check katmanının sınırı `docs/oir/OIR_RUNTIME_CHECKS.md` içinde netleştirildi: bağımsız Verifier modül seviyesinde scalar guard zincirini doğrulayabiliyor, ancak lowerer henüz CHECK/COND_BRANCH/TRAP ve obligation üretmiyor; Semantic runtime-check kaydının CONVERSION_MAP ve OIR obligation ile cross-artifact bağlanması tamamlanmadı.
+
+**Açık işler:** binary/decimal float family mismatch için özel cross-artifact mutasyonları; runtime-checked scalar conversion lowering; Semantic runtime-check → CONVERSION_MAP → OIR obligation kanıt zinciri ve pozitif/negatif entegrasyon testleri. Bu işler kapanmadan Optimizer kapısı açılmaz.
