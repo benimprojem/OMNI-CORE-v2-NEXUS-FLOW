@@ -33,7 +33,7 @@ Exactly 16 bytes, little-endian:
 |---:|---:|---|---|
 | 0 | 4 | `request_version` | Must equal 1 |
 | 4 | 4 | `optimization_level` | Integer 1–4 |
-| 8 | 4 | `pass_id` | Stable pass-registry ID; 0 is identity/no-op, 1 is O1 unsigned integer ADD/SUB/MUL/DIV/REM/BIT_AND/BIT_OR/BIT_XOR constant folding |
+| 8 | 4 | `pass_id` | Stable pass-registry ID; 0 is identity/no-op, 1 is O1 unsigned integer ADD/SUB/MUL/DIV/REM/BIT_AND/BIT_OR/BIT_XOR and unsigned CMP_EQ/CMP_NE/CMP_LT/CMP_LE/CMP_GT/CMP_GE constant folding |
 | 12 | 4 | `request_flags` | Must be zero in v1.0 |
 
 The C codec in `oir/oir_optimizer_config.c` implements this exact layout and rejects truncated or extended payloads, nonzero reserved flags, unsupported request versions and levels outside 1–4. Its envelope writer/reader also validates artifact kind, schema, validity, producer, job ID and the single required payload section. The round-trip/boundary test is `test_oir_optimizer_config`. No native C struct is serialized directly.
@@ -64,6 +64,6 @@ The host creates one config artifact for each pass invocation. The initial `--o1
 
 Pass ID 0 is reserved for identity/integration tests. It copies OIR_MODULE sections without changing payload or sidecars and changes only the container producer stage to `OCC_STAGE_OIR_OPTIMIZER`.
 
-Pass ID 1 is the first production transformation: conservative unsigned integer constant folding for 8/16/32/64-bit ADD/SUB/MUL/DIV/REM/BIT_AND/BIT_OR/BIT_XOR operations in the same block, where operands are earlier constants and the result is exactly representable, plus safe one-constant absorbing identities (`x * 0`, `x & 0`, `x | all_ones`, `x % 1`) that leave the other SSA definition intact. The scalar pass and DLL-level end-to-end tests cover this subset. It preserves instruction IDs, result SSA IDs and sidecar sections. It does not implement the complete O1 profile.
+Pass ID 1 is the first production transformation: conservative unsigned integer constant folding for 8/16/32/64-bit ADD/SUB/MUL/DIV/REM/BIT_AND/BIT_OR/BIT_XOR and unsigned comparison operations in the same block, where operands are earlier constants and the result is exactly representable, plus safe one-constant absorbing identities (`x * 0`, `x & 0`, `x | all_ones`, `x % 1`) that leave the other SSA definition intact; and unsigned integer comparisons that fold to `CONST_BOOL`. The scalar pass and DLL-level end-to-end tests cover this subset. It preserves instruction IDs, result SSA IDs and sidecar sections. It does not implement the complete O1 profile.
 
 The independent Verifier must accept every changed output and re-emit a Verifier-produced artifact before the host may invoke another pass or Codegen. The host-side `--o1` pass orchestration is implemented. Further pass scheduling is added only as new passes become available.
