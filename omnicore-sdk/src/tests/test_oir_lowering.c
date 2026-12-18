@@ -600,6 +600,7 @@ static int test_lowering_stage_module(
             }
         }
     }
+    fprintf(stderr,"stage module structure and conversion map passed\\n");
     {
         OccModuleArtifactInputV1 verify_inputs[2];
         OirArtifactView verified_envelope;
@@ -642,6 +643,7 @@ static int test_lowering_stage_module(
             goto cleanup;
         }
     }
+    fprintf(stderr,"stage independent verifier passed\\n");
 
     if (expected_runtime_check_count != 0u) {
         OirModuleRuntimeCheckObligation obligation;
