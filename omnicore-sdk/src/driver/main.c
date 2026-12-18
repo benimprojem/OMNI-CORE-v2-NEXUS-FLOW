@@ -16,6 +16,8 @@
 #include "oir/oir_ast_node_table.h"
 #include "oir/oir_ast_graph.h"
 #include "oir/oir_module.h"
+#include "oir/oir_optimizer_config.h"
+#include "oir/oir_optimizer_scalar.h"
 #include "target_parser.h"
 #include "core/compilation.h"
 #include "core/failure_store.h"
@@ -322,7 +324,9 @@ static int occ_build_and_run_parser_module(
     OccCompilationContext* job,
     ParserContext** out_context,
     uint8_t** out_module_artifact,
-    size_t* out_module_artifact_length
+    size_t* out_module_artifact_length,
+    uint8_t** out_semantic_artifact,
+    size_t* out_semantic_artifact_length
 ) {
     ParserContext* source_context = NULL;
     uint8_t *source_payload = NULL, *source_artifact = NULL;
@@ -363,8 +367,11 @@ static int occ_build_and_run_parser_module(
     memset(&verifier_loaded, 0, sizeof(verifier_loaded));
     if (out_module_artifact) *out_module_artifact = NULL;
     if (out_module_artifact_length) *out_module_artifact_length = 0u;
+    if (out_semantic_artifact) *out_semantic_artifact = NULL;
+    if (out_semantic_artifact_length) *out_semantic_artifact_length = 0u;
     if (!source_path || !executable_dir || !job || !out_context ||
-        !out_module_artifact || !out_module_artifact_length) return 0;
+        !out_module_artifact || !out_module_artifact_length ||
+        !out_semantic_artifact || !out_semantic_artifact_length) return 0;
 
     source_context = parser_init(source_path);
     if (!source_context) {
@@ -629,6 +636,10 @@ static int occ_build_and_run_parser_module(
     *out_module_artifact_length = verified_artifact_length;
     verified_artifact = NULL;
     verified_artifact_length = 0u;
+    *out_semantic_artifact = semantic_artifact;
+    *out_semantic_artifact_length = semantic_artifact_length;
+    semantic_artifact = NULL;
+    semantic_artifact_length = 0u;
     success = 1;
     goto cleanup;
 
