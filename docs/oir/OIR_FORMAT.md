@@ -42,7 +42,7 @@ Initial artifact kinds:
 | `LINK_INPUT` | linker/packager input stage | linker/packager |
 | `OPTIMIZER_CONFIG` | OCC host | OIR Optimizer stage |
 
-The list is extensible. New artifact kinds require a registered stable identifier and a schema version; they must not reuse an existing identifier with changed meaning. `OPTIMIZER_CONFIG` kind 12 carries the versioned per-pass request described in [OIR_OPTIMIZER_CONFIG.md](OIR_OPTIMIZER_CONFIG.md); its codec and host integration are being implemented separately.
+The list is extensible. New artifact kinds require a registered stable identifier and a schema version; they must not reuse an existing identifier with changed meaning. `OPTIMIZER_CONFIG` kind 12 carries the versioned per-pass request described in [OIR_OPTIMIZER_CONFIG.md](OIR_OPTIMIZER_CONFIG.md); its fixed-width codec and OIR envelope writer/reader are implemented; the host driver does not yet create or consume these requests.
 
 ## 3. Container envelope
 
