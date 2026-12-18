@@ -43,6 +43,10 @@ typedef struct OirLoweringWorkspace {
     OirConversionMapRecord* conversion_map_records;
     uint32_t conversion_map_capacity;
     uint32_t conversion_map_count;
+    /* One OIR proof obligation for each lowered Semantic runtime guard. */
+    OirModuleRuntimeCheckObligation* runtime_check_obligations;
+    uint32_t runtime_check_obligation_capacity;
+    uint32_t runtime_check_obligation_count;
     OirModuleOperand* operands;
     uint32_t operand_capacity;
     uint8_t* strings;
