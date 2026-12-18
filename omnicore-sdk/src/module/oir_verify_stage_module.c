@@ -1711,6 +1711,80 @@ static OirStatus provenance_conversion_map_find(
     return OIR_STATUS_OK;
 }
 
+static int provenance_has_scalar_runtime_guard(
+    const OirSemanticAstArtifactView* semantic,
+    uint32_t node_id, uint32_t operand_ordinal,
+    uint32_t source_type_id, uint32_t destination_type_id
+) {
+    uint32_t i;
+    if (!semantic || !semantic->has_runtime_checks) return 0;
+    for (i = 0u; i < semantic->runtime_checks.record_count; ++i) {
+        OirSemanticRuntimeCheck check;
+        if (oir_semantic_runtime_checks_get(&semantic->runtime_checks, i,
+                &check) != OIR_STATUS_OK)
+            return 0;
+        if (check.node_id == node_id &&
+            check.operand_ordinal == operand_ordinal &&
+            check.source_type_id == source_type_id &&
+            check.constraint_type_id == destination_type_id)
+            return check.kind == OIR_SEMANTIC_RUNTIME_CHECK_SCALAR_TARGET_RANGE;
+    }
+    return 0;
+}
+
+static int provenance_integer_storage_type(const OirModuleType* type) {
+    return type && (type->kind == OIR_MODULE_TYPE_INTEGER ||
+                    type->kind == OIR_MODULE_TYPE_BYTE);
+}
+
+/* A scalar target without a runtime guard is accepted only when the source
+   is a statically known safe constant. char -> rune is intrinsically safe. */
+static int provenance_scalar_cast_constant_safe(
+    const OirModuleView* module,
+    const OirConversionMapRecord* mapping,
+    const OirModuleType* source_type,
+    const OirModuleType* destination_type
+) {
+    OirModuleValue source_value;
+    OirModuleInstruction defining_instruction;
+    OirModuleOperand literal;
+    uint64_t value;
+    uint32_t width;
+    if (!module || !mapping || !source_type || !destination_type)
+        return 0;
+    if ((source_type->flags & OIR_MODULE_TYPE_FLAG_CHAR) != 0u &&
+        (destination_type->flags & OIR_MODULE_TYPE_FLAG_RUNE) != 0u)
+        return 1;
+    if (!get_value(module, mapping->source_value_id, &source_value) ||
+        source_value.defining_instruction_id == 0u ||
+        !get_instruction(module, source_value.defining_instruction_id,
+            &defining_instruction) ||
+        defining_instruction.opcode_id != OIR_OP_CONST_INT ||
+        defining_instruction.result_value_id != mapping->source_value_id ||
+        !get_operand(module, &defining_instruction, 0u, &literal) ||
+        literal.kind != OIR_OPERAND_INTEGER_IMMEDIATE)
+        return 0;
+    value = literal.immediate;
+    if ((source_type->flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u) {
+        width = source_type->bit_width;
+        if (width == 0u || width > 64u) return 0;
+        if (width < 64u) {
+            uint64_t mask = (UINT64_C(1) << width) - UINT64_C(1);
+            uint64_t sign = UINT64_C(1) << (width - 1u);
+            value &= mask;
+            if ((value & sign) != 0u) return 0;
+        } else if ((value & (UINT64_C(1) << 63u)) != 0u) {
+            return 0;
+        }
+    }
+    if ((destination_type->flags & OIR_MODULE_TYPE_FLAG_CHAR) != 0u)
+        return value <= UINT64_C(0xff);
+    if ((destination_type->flags & OIR_MODULE_TYPE_FLAG_RUNE) != 0u)
+        return value <= UINT64_C(0x10ffff) &&
+            !(value >= UINT64_C(0xd800) && value <= UINT64_C(0xdfff));
+    return 0;
+}
+
 static int provenance_module_type_matches_semantic(
     const OirModuleView* module, const OirSemanticAstArtifactView* semantic,
     uint32_t semantic_type_id, uint32_t module_type_id
@@ -1756,6 +1830,7 @@ static OirStatus verify_conversion_provenance(
         OirModuleType source_module_type, destination_module_type;
         OirModuleValue source_value, result_value;
         uint16_t flags, kind;
+        int source_scalar, destination_scalar, scalar_conversion, has_scalar_guard;
         if (oir_semantic_conversions_get(&semantic->conversions,i,
                 &semantic_conversion)!=OIR_STATUS_OK ||
             oir_conversion_map_get(conversion_map,i,&mapping)!=OIR_STATUS_OK ||
@@ -1787,11 +1862,24 @@ static OirStatus verify_conversion_provenance(
         if (flags != OIR_CONVERSION_MAP_FLAG_IMPLICIT &&
             flags != OIR_CONVERSION_MAP_FLAG_EXPLICIT)
             goto done;
-        if ((source_module_type.flags & (OIR_MODULE_TYPE_FLAG_CHAR |
-                OIR_MODULE_TYPE_FLAG_RUNE)) != 0u ||
-            (destination_module_type.flags & (OIR_MODULE_TYPE_FLAG_CHAR |
-                OIR_MODULE_TYPE_FLAG_RUNE)) != 0u)
-            goto done;
+        source_scalar = (source_module_type.flags &
+            (OIR_MODULE_TYPE_FLAG_CHAR | OIR_MODULE_TYPE_FLAG_RUNE)) != 0u;
+        destination_scalar = (destination_module_type.flags &
+            (OIR_MODULE_TYPE_FLAG_CHAR | OIR_MODULE_TYPE_FLAG_RUNE)) != 0u;
+        scalar_conversion = source_scalar || destination_scalar;
+        has_scalar_guard = provenance_has_scalar_runtime_guard(semantic,
+            mapping.node_id, mapping.operand_ordinal,
+            mapping.source_semantic_type_id, mapping.destination_semantic_type_id);
+        if (scalar_conversion) {
+            if (kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
+                flags != OIR_CONVERSION_MAP_FLAG_EXPLICIT ||
+                !provenance_integer_storage_type(&source_module_type) ||
+                !provenance_integer_storage_type(&destination_module_type) ||
+                (destination_scalar && !has_scalar_guard &&
+                 !provenance_scalar_cast_constant_safe(module, &mapping,
+                    &source_module_type, &destination_module_type)))
+                goto done;
+        }
         if (source_module_type.kind==OIR_MODULE_TYPE_FLOAT &&
             destination_module_type.kind==OIR_MODULE_TYPE_FLOAT &&
             (source_module_type.flags & (OIR_MODULE_TYPE_FLAG_FLOAT_BINARY |
@@ -1859,10 +1947,13 @@ static OirStatus verify_conversion_provenance(
                 goto done;
         } else if (kind==OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST) {
             if (flags!=OIR_CONVERSION_MAP_FLAG_EXPLICIT ||
-                (source_module_type.kind!=OIR_MODULE_TYPE_INTEGER &&
-                 source_module_type.kind!=OIR_MODULE_TYPE_FLOAT) ||
-                (destination_module_type.kind!=OIR_MODULE_TYPE_INTEGER &&
-                 destination_module_type.kind!=OIR_MODULE_TYPE_FLOAT))
+                (scalar_conversion
+                    ? (!provenance_integer_storage_type(&source_module_type) ||
+                       !provenance_integer_storage_type(&destination_module_type))
+                    : ((source_module_type.kind!=OIR_MODULE_TYPE_INTEGER &&
+                        source_module_type.kind!=OIR_MODULE_TYPE_FLOAT) ||
+                       (destination_module_type.kind!=OIR_MODULE_TYPE_INTEGER &&
+                        destination_module_type.kind!=OIR_MODULE_TYPE_FLOAT))))
                 goto done;
         } else if (kind==OIR_SEMANTIC_CONVERSION_HARD_TYPE) {
             uint32_t hard_mask=OIR_MODULE_TYPE_FLAG_HARD;
