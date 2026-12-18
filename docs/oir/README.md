@@ -27,3 +27,5 @@ Numbered MR-OIR tests and control-flow semantics are tracked in the [Multi-Rule 
 
 
 - [OIR_MEMORY_EFFECTS.md](OIR_MEMORY_EFFECTS.md) — LOAD/STORE pointer metadata, address spaces, memory ordering and interprocedural effect summary design proposal (not yet frozen).
+
+- [OIR Optimizer Configuration](OIR_OPTIMIZER_CONFIG.md) — versioned pass request artifact (design; not implemented).
