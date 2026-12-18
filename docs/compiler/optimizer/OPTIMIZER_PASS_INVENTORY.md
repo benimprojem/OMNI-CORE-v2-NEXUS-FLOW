@@ -1,7 +1,7 @@
 # OCC OIR Optimizer — Pass Inventory and Safety Contract
 
 **Document ID:** OC2-OIR-OPTIMIZER-001  
-**Status:** Design baseline; no optimizer implementation is implied.  
+**Status:** Design baseline for real optimization passes. The separate no-op integration DLL exists, but no O1–O4 transformation pass is implemented yet.  
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
@@ -169,7 +169,7 @@ The stage descriptor must identify:
 
 The host owns input/output artifact buffers and invokes the Verifier between passes. The optimizer owns only invocation-local temporary memory and releases it before returning. It must not retain host pointers or mutate the input artifact.
 
-The exact stage ID, descriptor extension and pass configuration encoding are reserved for a follow-up ABI design. Do not allocate IDs or modify the common ABI until the inventory and module resolver/driver integration points have been checked.
+Stage identities, the config artifact kind and pass request encoding are specified in [Optimizer Stage Integration](OPTIMIZER_STAGE_INTEGRATION.md) and [OIR Optimizer Configuration](../../oir/OIR_OPTIMIZER_CONFIG.md). Do not allocate IDs or modify the common ABI until the inventory and module resolver/driver integration points have been checked.
 
 ## 10. Existing draft reconciliation
 
