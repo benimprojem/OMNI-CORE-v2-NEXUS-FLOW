@@ -1153,7 +1153,7 @@ static int test_rejects_float_family_flag_variant(
 
     if (!verifier_loaded || !original_artifact || !semantic_bytes || !module ||
         type_id == 0u || type_id > module->type_count ||
-        !module->types || !module->types[0] ||
+        !module->types ||
         oir_artifact_open(original_artifact, original_artifact_length,
             &envelope) != OIR_STATUS_OK || envelope.section_count > 4u)
         return 0;
