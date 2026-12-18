@@ -1872,7 +1872,8 @@ static OirStatus verify_conversion_provenance(
         has_scalar_guard = provenance_has_scalar_runtime_guard(semantic,
             mapping.node_id, mapping.operand_ordinal,
             mapping.source_semantic_type_id, mapping.destination_semantic_type_id);
-        if (scalar_conversion) {
+        if (scalar_conversion &&
+            kind != OIR_SEMANTIC_CONVERSION_IDENTITY) {
             if (kind != OIR_SEMANTIC_CONVERSION_EXPLICIT_CAST ||
                 flags != OIR_CONVERSION_MAP_FLAG_EXPLICIT ||
                 !provenance_integer_storage_type(&source_module_type) ||
