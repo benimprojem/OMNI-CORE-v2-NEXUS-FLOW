@@ -1113,10 +1113,21 @@ static int test_rejects_runtime_module_variant(
     if (!verifier_loaded || !original_artifact || !semantic_bytes ||
         !original_module || !serialize_runtime_module_variant(original_module,
             obligations, obligation_count, module_bytes, sizeof(module_bytes),
-            &module_written) ||
-        oir_artifact_open(original_artifact, original_artifact_length,
-            &envelope) != OIR_STATUS_OK ||
-        envelope.section_count > 4u)
+            &module_written))
+        return 0;
+    if (obligations && obligation_count == 1u &&
+        obligations[0].subject_operand_ordinal != 0u) {
+        OirModuleView mutated_view;
+        OirModuleRuntimeCheckObligation mutated_obligation;
+        if (oir_module_open(module_bytes, module_written, &mutated_view) != OIR_STATUS_OK ||
+            oir_module_get_runtime_check_obligation(&mutated_view, 0u,
+                &mutated_obligation) != OIR_STATUS_OK)
+            return 0;
+        fprintf(stderr,"serialized operand ordinal=%u\\n",
+            mutated_obligation.subject_operand_ordinal);
+    }
+    if (oir_artifact_open(original_artifact, original_artifact_length,
+            &envelope) != OIR_STATUS_OK || envelope.section_count > 4u)
         return 0;
     memset(sections, 0, sizeof(sections));
     for (i = 0u; i < envelope.section_count; ++i) {
@@ -1267,6 +1278,11 @@ static int test_rejects_float_family_flag_variant(
     rejected = verify_status == OCC_MODULE_LOADER_INVOKE_FAILED &&
         rejected_output == NULL && rejected_output_length == 0u &&
         occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR) != 0u;
+    if (obligations && obligation_count == 1u &&
+        obligations[0].subject_operand_ordinal != 0u)
+        fprintf(stderr,"operand ordinal mutation verifier status=%u errors=%zu output=%p\\n",
+            verify_status, occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR),
+            (void*)rejected_output);
     free(rejected_output);
     occ_diagnostics_destroy(&diagnostics);
     return rejected;
