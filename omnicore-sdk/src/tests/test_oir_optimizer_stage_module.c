@@ -126,7 +126,7 @@ int main(void) {
     assert(result.output_validity == OIR_VALIDITY_NONE);
 
     /* The integration-only stage rejects every not-yet-registered real pass. */
-    config.pass_id = 1u;
+    config.pass_id = 2u; /* Reserved/unregistered pass ID. */
     assert(oir_optimizer_config_artifact_write(config_bytes,
         sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
         &config_length) == OIR_OPTIMIZER_CONFIG_OK);
