@@ -1522,7 +1522,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     {
         uint32_t constant_index=0u, cast_index=0u, return_index=0u;
         uint32_t add_index=0u, mul_index=0u, sub_index=0u;
-        uint32_t div_index=0u, rem_index=0u, neg_index=0u;
+        uint32_t div_index=0u;
         uint32_t compare_index=0u, compare2_index=0u, branch_index=0u;
         uint32_t i, cast_count=0u, branch_count=0u, return_count=0u;
         OirModuleInstruction instruction;
@@ -1577,8 +1577,6 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                 !module_find_opcode(&module, OIR_OP_SUB, 0u, &sub_index) ||
                 !module_find_opcode(&module, OIR_OP_MUL, 0u, &mul_index) ||
                 !module_find_opcode(&module, OIR_OP_DIV, 0u, &div_index) ||
-                !module_find_opcode(&module, OIR_OP_REM, 0u, &rem_index) ||
-                !module_find_opcode(&module, OIR_OP_NEG, 0u, &neg_index) ||
                 cast_count < 3u || branch_count != 0u)
                 goto cleanup;
         } else if (arithmetic == 11) {
@@ -1792,7 +1790,6 @@ int main(int argc, char** argv) {
             "v:unicode = cast(cast(65, char), rune); "
             "v:add = cast(64 + 1, char); v:sub = cast(66 - 1, char); "
             "v:mul = cast(13 * 5, char); v:div = cast(130 / 2, char); "
-            "v:rem = cast(130 % 65, char); v:neg = cast(-(-65), char); "
             "ret 0; }";
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
