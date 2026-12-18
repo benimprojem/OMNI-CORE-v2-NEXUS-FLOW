@@ -81,7 +81,10 @@ int main(void) {
     module.descriptor.capability_flags=UINT64_C(1)<<20;
     assert(occ_module_validate_descriptor_v1(&module)==OCC_MODULE_STATUS_INVALID_INVOCATION);
     module.descriptor.capability_flags=0u;
-    module.descriptor.accepted_input_kind_mask |= (UINT64_C(1)<<12);
+    module.descriptor.accepted_input_kind_mask |= OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_OPTIMIZER_CONFIG);
+    assert(occ_module_validate_descriptor_v1(&module)==OCC_MODULE_STATUS_OK);
+    module.descriptor.accepted_input_kind_mask=OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_AST);
+    module.descriptor.accepted_input_kind_mask |= (UINT64_C(1)<<13);
     assert(occ_module_validate_descriptor_v1(&module)==OCC_MODULE_STATUS_INVALID_INVOCATION);
     module.descriptor.accepted_input_kind_mask=OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_AST);
     module.descriptor.output_artifact_kind=63u;
@@ -98,8 +101,34 @@ int main(void) {
     invocation.input_count=0u;
     assert(occ_module_validate_invocation_v1(&module.descriptor,&invocation,&result)==
         OCC_MODULE_STATUS_INVALID_INVOCATION);
+    /* Artifact kind 12 is reserved for the versioned Optimizer pass request. */
+    header.artifact_kind=OIR_KIND_OPTIMIZER_CONFIG;
+    header.payload_schema_major=1u;
+    header.payload_schema_minor=0u;
+    header.producer_stage_id=OCC_STAGE_OCC_HOST;
+    header.validity=OIR_VALIDITY_VALID;
+    header.job_id=19u;
+    assert(oir_artifact_write(artifact,sizeof(artifact),&header,&section,1u,
+        &artifact_length)==OIR_STATUS_OK);
+    input.bytes=artifact;
+    input.length=artifact_length;
+    module.descriptor.module_id=0x00010007u;
+    module.descriptor.stage_id=OCC_STAGE_OIR_OPTIMIZER;
+    module.descriptor.accepted_input_kind_mask=
+        OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_OPTIMIZER_CONFIG);
+    module.descriptor.required_input_kind_mask=
+        OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_OPTIMIZER_CONFIG);
+    module.descriptor.output_artifact_kind=OIR_KIND_MODULE;
+    module.descriptor.min_input_count=1u;
+    module.descriptor.max_input_count=1u;
+    module.descriptor.module_name="optimizer-config-kind-test";
+    assert(occ_module_validate_descriptor_v1(&module)==OCC_MODULE_STATUS_OK);
+    assert(occ_module_validate_invocation_v1(&module.descriptor,&invocation,&result)==
+        OCC_MODULE_STATUS_OK);
+
     assert(OCC_MODULE_ARTIFACT_KIND_MASK(0u)==0u);
     assert(OCC_MODULE_ARTIFACT_KIND_MASK(64u)==0u);
+    assert(OCC_MODULE_ARTIFACT_KIND_MASK(13u)==0u);
 
     puts("OCC stage ABI validation tests passed.");
     return 0;
