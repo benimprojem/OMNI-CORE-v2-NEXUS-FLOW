@@ -128,7 +128,8 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     uint8_t *visited = NULL, *module_bytes = NULL;
     OirAstGraphStackEntry *graph_stack = NULL;
     size_t node_count, values_capacity, instruction_capacity;
-    size_t operand_capacity, string_capacity, module_capacity = OIR_MODULE_HEADER_SIZE;
+    size_t block_capacity, operand_capacity, string_capacity, runtime_check_count = 0u;
+    size_t module_capacity = OIR_MODULE_HEADER_SIZE;
     size_t artifact_required, module_written = 0u, artifact_written = 0u;
     OirStatus status;
     uint32_t module_status = OCC_MODULE_STATUS_FAILED;
@@ -196,23 +197,51 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
         module_status = OCC_MODULE_STATUS_INVALID_INVOCATION;
         goto cleanup;
     }
-    /* Runtime-checked conversions remain fail-closed until CHECK/trap lowering is complete. */
-    if (semantic_artifact.has_runtime_checks &&
-        semantic_artifact.runtime_checks.record_count != 0u) {
-        module_status = OCC_MODULE_STATUS_FAILED;
-        (void)report_lowering_error(invocation, result, 8407u,
-            "Runtime-checked conversions are not yet supported by this OIR lowering slice.");
-        goto cleanup;
+    runtime_check_count = semantic_artifact.has_runtime_checks
+        ? semantic_artifact.runtime_checks.record_count : 0u;
+    if (runtime_check_count != 0u) {
+        uint32_t check_index;
+        for (check_index = 0u; check_index < runtime_check_count; ++check_index) {
+            OirSemanticRuntimeCheck runtime_check;
+            if (oir_semantic_runtime_checks_get(&semantic_artifact.runtime_checks,
+                    check_index, &runtime_check) != OIR_STATUS_OK ||
+                runtime_check.kind != OIR_SEMANTIC_RUNTIME_CHECK_SCALAR_TARGET_RANGE) {
+                module_status = OCC_MODULE_STATUS_FAILED;
+                (void)report_lowering_error(invocation, result, 8407u,
+                    "This OIR lowering slice supports scalar target-range guards only.");
+                goto cleanup;
+            }
+        }
+        if (!semantic_artifact.has_conversions ||
+            runtime_check_count > semantic_artifact.conversions.record_count) {
+            module_status = OCC_MODULE_STATUS_FAILED;
+            (void)report_lowering_error(invocation, result, 8407u,
+                "A Semantic runtime guard has no corresponding conversion record.");
+            goto cleanup;
+        }
     }
 
-    values_capacity = node_count;
-    if (values_capacity > OIR_MODULE_TABLE_COUNT_MAX)
-        values_capacity = OIR_MODULE_TABLE_COUNT_MAX;
-    instruction_capacity = node_count + 1u;
-    if (instruction_capacity > OIR_MODULE_TABLE_COUNT_MAX)
-        instruction_capacity = OIR_MODULE_TABLE_COUNT_MAX;
-    operand_capacity = node_count > (OIR_MODULE_TABLE_COUNT_MAX - 1u) / 2u
-        ? OIR_MODULE_TABLE_COUNT_MAX : node_count * 2u + 1u;
+    if (runtime_check_count > (SIZE_MAX - node_count) / 2u ||
+        runtime_check_count > (SIZE_MAX - node_count - 1u) / 3u ||
+        runtime_check_count > (SIZE_MAX - node_count * 2u - 1u) / 9u) {
+        module_status = OCC_MODULE_STATUS_FAILED;
+        (void)report_lowering_error(invocation, result, 8405u,
+            "Runtime-check lowering workspace size overflow.");
+        goto cleanup;
+    }
+    block_capacity = node_count + runtime_check_count * 2u;
+    values_capacity = node_count + runtime_check_count;
+    instruction_capacity = node_count + 1u + runtime_check_count * 3u;
+    operand_capacity = node_count * 2u + 1u + runtime_check_count * 9u;
+    if (block_capacity > OIR_MODULE_TABLE_COUNT_MAX ||
+        values_capacity > OIR_MODULE_TABLE_COUNT_MAX ||
+        instruction_capacity > OIR_MODULE_TABLE_COUNT_MAX ||
+        operand_capacity > OIR_MODULE_TABLE_COUNT_MAX) {
+        module_status = OCC_MODULE_STATUS_FAILED;
+        (void)report_lowering_error(invocation, result, 8403u,
+            "Runtime-check lowering exceeds the bounded OIR module table limits.");
+        goto cleanup;
+    }
     string_capacity = ast_table.string_table_length;
     if (string_capacity == 0u) string_capacity = 1u;
 
@@ -225,8 +254,9 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     workspace.semantic_type_map_capacity = semantic_artifact.types.record_count + 1u;
     workspace.conversion_map_capacity = semantic_artifact.has_conversions ?
         semantic_artifact.conversions.record_count : 0u;
+    workspace.runtime_check_obligation_capacity = (uint32_t)runtime_check_count;
     workspace.function_capacity = 1u;
-    workspace.block_capacity = (uint32_t)node_count;
+    workspace.block_capacity = (uint32_t)block_capacity;
     workspace.value_capacity = (uint32_t)values_capacity;
     workspace.instruction_capacity = (uint32_t)instruction_capacity;
     workspace.instruction_origin_capacity = (uint32_t)instruction_capacity;
@@ -240,6 +270,10 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     workspace.conversion_map_records = workspace.conversion_map_capacity ?
         (OirConversionMapRecord*)calloc(workspace.conversion_map_capacity,
             sizeof(*workspace.conversion_map_records)) : NULL;
+    workspace.runtime_check_obligations = workspace.runtime_check_obligation_capacity ?
+        (OirModuleRuntimeCheckObligation*)calloc(
+            workspace.runtime_check_obligation_capacity,
+            sizeof(*workspace.runtime_check_obligations)) : NULL;
     workspace.functions = (OirModuleFunction*)calloc(workspace.function_capacity, sizeof(*workspace.functions));
     workspace.blocks = (OirModuleBlock*)calloc(workspace.block_capacity, sizeof(*workspace.blocks));
     workspace.values = (OirModuleValue*)calloc(workspace.value_capacity, sizeof(*workspace.values));
@@ -250,6 +284,8 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     workspace.locals = (OirLoweringLocal*)calloc(workspace.local_capacity, sizeof(*workspace.locals));
     if (!workspace.types || !workspace.semantic_type_to_module_type_ids ||
         (workspace.conversion_map_capacity && !workspace.conversion_map_records) ||
+        (workspace.runtime_check_obligation_capacity &&
+            !workspace.runtime_check_obligations) ||
         !workspace.functions || !workspace.blocks ||
         !workspace.values || !workspace.instructions || !workspace.instruction_ast_node_ids || !workspace.operands ||
         !workspace.strings || !workspace.locals) goto allocation_failure;
@@ -262,6 +298,8 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
         !add_array_bytes(&module_capacity, workspace.value_capacity, 16u) ||
         !add_array_bytes(&module_capacity, workspace.instruction_capacity, 24u) ||
         !add_array_bytes(&module_capacity, workspace.operand_capacity, 16u) ||
+        !add_array_bytes(&module_capacity,
+            workspace.runtime_check_obligation_capacity, 52u) ||
         !add_array_bytes(&module_capacity, string_capacity, 1u)) {
         module_status = OCC_MODULE_STATUS_FAILED;
         (void)report_lowering_error(invocation, result, 8405u,
@@ -488,6 +526,7 @@ cleanup:
     free(workspace.types);
     free(workspace.semantic_type_to_module_type_ids);
     free(workspace.conversion_map_records);
+    free(workspace.runtime_check_obligations);
     free(workspace.functions);
     free(workspace.blocks);
     free(workspace.values);
