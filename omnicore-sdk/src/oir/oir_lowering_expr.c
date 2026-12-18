@@ -453,7 +453,6 @@ static OirStatus apply_semantic_conversion(
 
         if (has_runtime_check) {
             uint32_t iid = 0u, first = 0u;
-            OirModuleRuntimeCheckObligation* obligation;
             if (st->ws->block_capacity < 2u ||
                 st->block_count > st->ws->block_capacity - 2u ||
                 st->ws->value_capacity < 2u ||
