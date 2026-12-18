@@ -49,7 +49,7 @@ The Optimizer DLL descriptor:
 
 Input order is not semantically significant; the stage identifies artifacts by kind and rejects duplicates or missing kinds. The OIR_MODULE must be valid, match the job ID and have producer `OCC_STAGE_OIR_VERIFY`. The config must be valid, match the job ID and have producer `OCC_STAGE_OCC_HOST`.
 
-The host creates one config artifact for each pass invocation. The stage executes exactly the requested registered pass and never selects, reorders or chains passes itself.
+The host creates one config artifact for each pass invocation. The initial `--o1` driver path invokes registered pass ID 1 once, then re-verifies the output with the originating SEMANTIC_AST artifact before Codegen. The stage executes exactly the requested registered pass and never selects, reorders or chains passes itself.
 
 ## 5. Versioning and compatibility
 
@@ -66,4 +66,4 @@ Pass ID 0 is reserved for identity/integration tests. It copies OIR_MODULE secti
 
 Pass ID 1 is the first production transformation: conservative unsigned integer constant folding for 8/16/32/64-bit ADD/SUB/MUL operations in the same block, where operands are earlier constants and the result is exactly representable. The scalar pass and DLL-level end-to-end tests cover this subset. It preserves instruction IDs, result SSA IDs and sidecar sections. It does not implement the complete O1 profile.
 
-The independent Verifier must accept every changed output and re-emit a Verifier-produced artifact before the host may invoke another pass or Codegen. Host-side pass orchestration is not implemented yet.
+The independent Verifier must accept every changed output and re-emit a Verifier-produced artifact before the host may invoke another pass or Codegen. The host-side `--o1` pass orchestration is implemented. Further pass scheduling is added only as new passes become available.
