@@ -1,0 +1,211 @@
+#include "occ_module_api.h"
+#include "occ_stage_registry.h"
+#include "oir_optimizer_config.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+enum {
+    OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS = 9701u,
+    OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE = 9702u
+};
+
+static const OccStageModuleV1 g_oir_optimizer_module;
+
+static uint32_t optimizer_fail(
+    const OccModuleInvocationV1* invocation,
+    OccModuleResultV1* result,
+    uint32_t code,
+    const char* message
+) {
+    OccModuleDiagnosticV1 diagnostic;
+    size_t message_length = message ? strlen(message) : 0u;
+    if (result) {
+        result->bytes_written = 0u;
+        result->required_output_capacity = 0u;
+        result->output_validity = OIR_VALIDITY_NONE;
+        result->failure_code = code;
+        result->diagnostics_count = 0u;
+    }
+    if (!invocation || !result || !invocation->diagnostic_sink.report)
+        return OCC_MODULE_STATUS_FAILED;
+    memset(&diagnostic, 0, sizeof(diagnostic));
+    diagnostic.struct_size = (uint32_t)sizeof(diagnostic);
+    diagnostic.code = code;
+    diagnostic.severity = OCC_DIAG_ERROR;
+    diagnostic.message = message;
+    diagnostic.message_length = (uint64_t)message_length;
+    if (invocation->diagnostic_sink.report(
+        invocation->diagnostic_sink.user_context, &diagnostic)) {
+        result->diagnostics_count = 1u;
+    }
+    return OCC_MODULE_STATUS_FAILED;
+}
+
+static uint32_t OCC_MODULE_CALL optimizer_process(
+    const OccModuleInvocationV1* invocation,
+    OccModuleResultV1* result
+) {
+    const OccModuleArtifactInputV1* module_input = NULL;
+    const OccModuleArtifactInputV1* config_input = NULL;
+    OirArtifactView module_artifact;
+    OirOptimizerConfigArtifactView config_artifact;
+    OirArtifactHeader output_header;
+    OirSectionInput* output_sections = NULL;
+    uint32_t i;
+    size_t output_length = 0u;
+    OirStatus write_status;
+    uint32_t status;
+
+    status = occ_module_validate_invocation_v1(
+        &g_oir_optimizer_module.descriptor, invocation, result);
+    if (status != OCC_MODULE_STATUS_OK) return status;
+
+    result->diagnostics_count = 0u;
+    result->bytes_written = 0u;
+    result->required_output_capacity = 0u;
+    result->output_validity = OIR_VALIDITY_NONE;
+    result->failure_code = 0u;
+
+    if (invocation->input_count != 2u || invocation->job_id == 0u)
+        return OCC_MODULE_STATUS_INVALID_INVOCATION;
+
+    for (i = 0u; i < invocation->input_count; ++i) {
+        OirArtifactView view;
+        const OccModuleArtifactInputV1* input = &invocation->inputs[i];
+#if SIZE_MAX < UINT64_MAX
+        if (input->length > (uint64_t)SIZE_MAX)
+            return OCC_MODULE_STATUS_INVALID_INVOCATION;
+#endif
+        if (oir_artifact_open(input->bytes, (size_t)input->length, &view) !=
+            OIR_STATUS_OK) {
+            return OCC_MODULE_STATUS_INVALID_INVOCATION;
+        }
+        if (view.header.artifact_kind == OIR_KIND_MODULE) {
+            if (module_input) return OCC_MODULE_STATUS_INVALID_INVOCATION;
+            module_input = input;
+            module_artifact = view;
+        } else if (view.header.artifact_kind == OIR_KIND_OPTIMIZER_CONFIG) {
+            if (config_input) return OCC_MODULE_STATUS_INVALID_INVOCATION;
+            config_input = input;
+        } else {
+            return OCC_MODULE_STATUS_INVALID_INVOCATION;
+        }
+    }
+    if (!module_input || !config_input ||
+        module_artifact.header.validity != OIR_VALIDITY_VALID ||
+        !occ_stage_is_verified_oir_producer(
+            module_artifact.header.producer_stage_id) ||
+        module_artifact.header.payload_schema_major != 1u ||
+        module_artifact.header.payload_schema_minor < 2u ||
+        module_artifact.header.payload_schema_minor > 7u ||
+        module_artifact.header.job_id != invocation->job_id) {
+        return OCC_MODULE_STATUS_INVALID_INVOCATION;
+    }
+
+    status = (uint32_t)oir_optimizer_config_artifact_open(
+        config_input->bytes, (size_t)config_input->length,
+        OCC_STAGE_OCC_HOST, invocation->job_id, &config_artifact);
+    if (status != (uint32_t)OIR_OPTIMIZER_CONFIG_OK)
+        return OCC_MODULE_STATUS_INVALID_INVOCATION;
+
+    /* Pass ID zero is the integration-only identity transform. Real passes
+       are added to the registry in separate, individually verified steps. */
+    if (config_artifact.config.pass_id != OIR_OPTIMIZER_PASS_ID_NOOP) {
+        return optimizer_fail(invocation, result,
+            OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
+            "optimizer pass ID is not implemented by this stage version");
+    }
+
+    if (invocation->output_capacity < module_input->length) {
+        result->required_output_capacity = module_input->length;
+        return OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER;
+    }
+    if (!invocation->output_buffer)
+        return OCC_MODULE_STATUS_INVALID_INVOCATION;
+
+#if SIZE_MAX < UINT64_MAX
+    if (module_artifact.section_count > SIZE_MAX / sizeof(*output_sections))
+        return optimizer_fail(invocation, result,
+            OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+            "optimizer section table exceeds host addressable memory");
+#endif
+    output_sections = (OirSectionInput*)calloc(
+        (size_t)module_artifact.section_count, sizeof(*output_sections));
+    if (!output_sections) {
+        return optimizer_fail(invocation, result,
+            OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+            "optimizer could not allocate its section table");
+    }
+
+    for (i = 0u; i < module_artifact.section_count; ++i) {
+        OirSectionView section_view;
+        if (oir_artifact_get_section(&module_artifact, i, &section_view) !=
+            OIR_STATUS_OK) {
+            free(output_sections);
+            return optimizer_fail(invocation, result,
+                OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                "optimizer could not read a verified OIR section");
+        }
+        output_sections[i].type = section_view.type;
+        output_sections[i].version = section_view.version;
+        output_sections[i].flags = section_view.flags;
+        output_sections[i].data = section_view.data;
+        output_sections[i].length = section_view.length;
+    }
+
+    output_header = module_artifact.header;
+    output_header.producer_stage_id = OCC_STAGE_OIR_OPTIMIZER;
+    output_header.validity = OIR_VALIDITY_VALID;
+    write_status = oir_artifact_write(
+        invocation->output_buffer, (size_t)invocation->output_capacity,
+        &output_header, output_sections, module_artifact.section_count,
+        &output_length);
+    free(output_sections);
+
+    if (write_status == OIR_STATUS_BUFFER_TOO_SMALL) {
+        result->required_output_capacity = module_input->length;
+        return OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER;
+    }
+    if (write_status != OIR_STATUS_OK) {
+        return optimizer_fail(invocation, result,
+            OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+            "optimizer could not serialize its output artifact");
+    }
+
+    result->bytes_written = (uint64_t)output_length;
+    result->required_output_capacity = 0u;
+    result->output_validity = OIR_VALIDITY_VALID;
+    result->failure_code = 0u;
+    return OCC_MODULE_STATUS_OK;
+}
+
+static const OccStageModuleV1 g_oir_optimizer_module = {
+    (uint32_t)sizeof(OccStageModuleV1),
+    0u,
+    {
+        (uint32_t)sizeof(OccStageDescriptorV1),
+        OCC_MODULE_ABI_MAJOR,
+        OCC_MODULE_ABI_MINOR,
+        0x00010007u,
+        OCC_STAGE_OIR_OPTIMIZER,
+        1u, 0u, 0u, 0u,
+        OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_MODULE) |
+            OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_OPTIMIZER_CONFIG),
+        OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_MODULE) |
+            OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_OPTIMIZER_CONFIG),
+        OIR_KIND_MODULE,
+        2u, 2u, 0u,
+        (uint64_t)OCC_MODULE_CAP_REENTRANT |
+            (uint64_t)OCC_MODULE_CAP_DETERMINISTIC |
+            (uint64_t)OCC_MODULE_CAP_STATELESS |
+            (uint64_t)OCC_MODULE_CAP_DIAGNOSTIC_REPORTING,
+        "occ-oir-optimizer"
+    },
+    optimizer_process
+};
+
+OCC_MODULE_EXPORT const OccStageModuleV1* OCC_MODULE_CALL
+occ_get_stage_module_v1(void) {
+    return &g_oir_optimizer_module;
+}
