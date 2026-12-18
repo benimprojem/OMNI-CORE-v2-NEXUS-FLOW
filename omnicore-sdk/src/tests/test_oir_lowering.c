@@ -736,7 +736,7 @@ static int test_lowering_stage_module(
         variant.subject_operand_ordinal = 1u;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
-                &module, &variant, 1u))
+                &module, &variant, 1u, 0u))
             goto cleanup;
 
         variant = original;
@@ -745,7 +745,7 @@ static int test_lowering_stage_module(
             original.checked_value_id == module.value_count ? 1u : module.value_count;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
-                &module, &variant, 1u))
+                &module, &variant, 1u, 0u))
             goto cleanup;
 
         variant = original;
@@ -754,7 +754,7 @@ static int test_lowering_stage_module(
             original.constraint_type_id == 1u ? 2u : 1u;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
-                &module, &variant, 1u))
+                &module, &variant, 1u, 0u))
             goto cleanup;
 
         variant = original;
@@ -762,7 +762,7 @@ static int test_lowering_stage_module(
         variant.subject_instruction_id = original.branch_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
-                &module, &variant, 1u))
+                &module, &variant, 1u, 0u))
             goto cleanup;
 
         variant = original;
@@ -770,7 +770,7 @@ static int test_lowering_stage_module(
         variant.check_instruction_id = original.branch_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
-                &module, &variant, 1u))
+                &module, &variant, 1u, 0u))
             goto cleanup;
 
         variant = original;
@@ -778,7 +778,7 @@ static int test_lowering_stage_module(
         variant.branch_instruction_id = original.check_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
-                &module, &variant, 1u))
+                &module, &variant, 1u, 0u))
             goto cleanup;
 
         variant = original;
@@ -786,7 +786,7 @@ static int test_lowering_stage_module(
         variant.trap_instruction_id = original.check_instruction_id;
         if (!test_rejects_runtime_module_variant(verifier_loaded,
                 output, output_length, semantic_bytes, semantic_length,
-                &module, &variant, 1u))
+                &module, &variant, 1u, 0u))
             goto cleanup;
 
         /* Missing obligation: CHECK/TRAP must not survive without provenance. */
