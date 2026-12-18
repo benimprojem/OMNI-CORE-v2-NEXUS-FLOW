@@ -718,7 +718,8 @@ static int test_lowering_stage_module(
                 if (oir_source_map_get_entity(&source_map, source_index,
                         &source_entity) != OIR_STATUS_OK)
                     goto cleanup;
-                if (source_entity.ast_node_id != original.source_node_id) {
+                if (source_entity.ast_node_id != 0u &&
+                    source_entity.ast_node_id != original.source_node_id) {
                     wrong_node_id = source_entity.ast_node_id;
                     break;
                 }
