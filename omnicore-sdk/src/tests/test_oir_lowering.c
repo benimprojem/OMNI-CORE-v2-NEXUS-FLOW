@@ -172,6 +172,36 @@ static int test_rejects_conversion_provenance_variant(
                     records[selected].conversion_kind = 2u;
             }
             break;
+        case 7: { /* Wrong CAST destination, but still a valid module type ID. */
+            uint32_t candidate;
+            int found_alternative = 0;
+            for (candidate = 1u; candidate <= module.type_count; ++candidate) {
+                if (candidate != records[selected].destination_module_type_id) {
+                    records[selected].destination_module_type_id = candidate;
+                    found_alternative = 1;
+                    break;
+                }
+            }
+            if (!found_alternative) goto cleanup;
+            break;
+        }
+        case 8: { /* Wrong CAST result, but still a valid SSA value ID. */
+            uint32_t candidate;
+            int found_alternative = 0;
+            for (candidate = 1u; candidate <= module.value_count; ++candidate) {
+                if (candidate != records[selected].result_value_id) {
+                    records[selected].result_value_id = candidate;
+                    found_alternative = 1;
+                    break;
+                }
+            }
+            if (!found_alternative) goto cleanup;
+            break;
+        }
+        case 9: /* Wrong AST origin using a different nonzero node ID. */
+            records[selected].node_id =
+                records[selected].node_id == 1u ? 2u : 1u;
+            break;
         default:
             goto cleanup;
     }
@@ -679,7 +709,7 @@ negative_cleanup:
     }
     if (expected_conversion_count != 0u) {
         int mutation;
-        for (mutation = 1; mutation <= 6; ++mutation) {
+        for (mutation = 1; mutation <= 9; ++mutation) {
             if (!test_rejects_conversion_provenance_variant(verifier_loaded,
                     output, output_length, semantic_bytes, semantic_length,
                     mutation)) {
