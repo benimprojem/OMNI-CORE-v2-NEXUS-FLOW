@@ -1572,6 +1572,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             if (module.block_count != 1u ||
                 module.runtime_check_obligation_count != 0u ||
                 !module_find_opcode(&module, OIR_OP_CAST, 0u, &cast_index) ||
+                !module_find_opcode(&module, OIR_OP_ADD, 0u, &add_index) ||
                 cast_count < 3u || branch_count != 0u)
                 goto cleanup;
         } else if (arithmetic == 11) {
@@ -1782,7 +1783,8 @@ int main(int argc, char** argv) {
         static const uint8_t scalar_constant_source[] =
             "f:main() !i32 { v:letter = cast(65, char); "
             "v:ascii = cast(cast(65, rune), char); "
-            "v:unicode = cast(cast(65, char), rune); ret 0; }";
+            "v:unicode = cast(cast(65, char), rune); "
+            "v:sum = cast(64 + 1, char); ret 0; }";
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, literal_source, sizeof(literal_source)-1u, 0));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, arithmetic_source, sizeof(arithmetic_source)-1u, 1));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, local_source, sizeof(local_source)-1u, 2));
