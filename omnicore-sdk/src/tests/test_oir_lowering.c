@@ -448,6 +448,16 @@ cleanup:
     return ok;
 }
 
+static int serialize_runtime_module_variant(
+    const OirModuleView*, const OirModuleRuntimeCheckObligation*,
+    uint32_t, uint8_t*, size_t, size_t*
+);
+static int test_rejects_runtime_module_variant(
+    const OccLoadedStageModule*, const uint8_t*, size_t,
+    const uint8_t*, size_t, const OirModuleView*,
+    const OirModuleRuntimeCheckObligation*, uint32_t
+);
+
 static int test_lowering_stage_module(
     const OccLoadedStageModule* loaded,
     const OccLoadedStageModule* verifier_loaded,
