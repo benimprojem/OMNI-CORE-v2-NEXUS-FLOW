@@ -1684,6 +1684,33 @@ static OirStatus provenance_semantic_type_by_id(
     }
     return OIR_STATUS_INVALID_SECTION;
 }
+static OirStatus provenance_conversion_map_find(
+    const OirConversionMapView* map, uint32_t node_id, uint32_t operand_ordinal,
+    OirConversionMapRecord* out_record
+) {
+    uint32_t lo = 0u, hi;
+    if (!map || !out_record) return OIR_STATUS_INVALID_ARGUMENT;
+    hi = map->record_count;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2u;
+        OirConversionMapRecord candidate;
+        OirStatus status = oir_conversion_map_get(map, mid, &candidate);
+        if (status != OIR_STATUS_OK) return status;
+        if (candidate.node_id < node_id ||
+            (candidate.node_id == node_id &&
+             candidate.operand_ordinal < operand_ordinal))
+            lo = mid + 1u;
+        else
+            hi = mid;
+    }
+    if (lo >= map->record_count ||
+        oir_conversion_map_get(map, lo, out_record) != OIR_STATUS_OK ||
+        out_record->node_id != node_id ||
+        out_record->operand_ordinal != operand_ordinal)
+        return OIR_STATUS_INVALID_SECTION;
+    return OIR_STATUS_OK;
+}
+
 static int provenance_module_type_matches_semantic(
     const OirModuleView* module, const OirSemanticAstArtifactView* semantic,
     uint32_t semantic_type_id, uint32_t module_type_id
@@ -1865,51 +1892,69 @@ static OirStatus verify_conversion_provenance(
     {
         uint32_t runtime_count = semantic->has_runtime_checks ?
             semantic->runtime_checks.record_count : 0u;
+        uint32_t* obligation_by_subject = NULL;
+        uint32_t obligation_index;
         if (module->runtime_check_obligation_count != runtime_count)
             goto done;
+        if (runtime_count != 0u) {
+            obligation_by_subject = (uint32_t*)calloc(
+                (size_t)module->instruction_count + 1u,
+                sizeof(*obligation_by_subject));
+            if (!obligation_by_subject) {
+                status = OIR_STATUS_OUT_OF_MEMORY;
+                goto done;
+            }
+        }
+        for (obligation_index = 0u;
+             obligation_index < module->runtime_check_obligation_count;
+             ++obligation_index) {
+            OirModuleRuntimeCheckObligation obligation;
+            if (oir_module_get_runtime_check_obligation(module, obligation_index,
+                    &obligation) != OIR_STATUS_OK ||
+                obligation.subject_instruction_id == 0u ||
+                obligation.subject_instruction_id > module->instruction_count ||
+                obligation_by_subject[obligation.subject_instruction_id] != 0u) {
+                free(obligation_by_subject);
+                goto done;
+            }
+            obligation_by_subject[obligation.subject_instruction_id] =
+                obligation_index + 1u;
+        }
         for (i = 0u; i < runtime_count; ++i) {
             OirSemanticRuntimeCheck semantic_check;
-            uint32_t j, conversion_matches = 0u, obligation_matches = 0u;
-            OirConversionMapRecord mapping = {0};
-            OirModuleRuntimeCheckObligation obligation = {0};
+            OirConversionMapRecord mapping;
+            OirModuleRuntimeCheckObligation obligation;
+            uint32_t obligation_slot;
             if (oir_semantic_runtime_checks_get(&semantic->runtime_checks, i,
                     &semantic_check) != OIR_STATUS_OK ||
-                semantic_check.kind != OIR_SEMANTIC_RUNTIME_CHECK_SCALAR_TARGET_RANGE)
-                goto done;
-            for (j = 0u; j < semantic_count; ++j) {
-                OirConversionMapRecord candidate;
-                if (oir_conversion_map_get(conversion_map, j, &candidate) != OIR_STATUS_OK)
-                    goto done;
-                if (candidate.node_id == semantic_check.node_id &&
-                    candidate.operand_ordinal == semantic_check.operand_ordinal) {
-                    mapping = candidate;
-                    ++conversion_matches;
-                }
-            }
-            if (conversion_matches != 1u ||
+                semantic_check.kind != OIR_SEMANTIC_RUNTIME_CHECK_SCALAR_TARGET_RANGE ||
+                provenance_conversion_map_find(conversion_map,
+                    semantic_check.node_id, semantic_check.operand_ordinal,
+                    &mapping) != OIR_STATUS_OK ||
                 mapping.source_semantic_type_id != semantic_check.source_type_id ||
                 mapping.destination_semantic_type_id != semantic_check.constraint_type_id ||
-                mapping.cast_instruction_id == 0u)
+                mapping.cast_instruction_id == 0u ||
+                mapping.cast_instruction_id > module->instruction_count) {
+                free(obligation_by_subject);
                 goto done;
-            for (j = 0u; j < module->runtime_check_obligation_count; ++j) {
-                OirModuleRuntimeCheckObligation candidate;
-                if (oir_module_get_runtime_check_obligation(module, j,
-                        &candidate) != OIR_STATUS_OK)
-                    goto done;
-                if (candidate.source_node_id == semantic_check.node_id &&
-                    candidate.check_kind_id ==
-                        OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE) {
-                    obligation = candidate;
-                    ++obligation_matches;
-                }
             }
-            if (obligation_matches != 1u ||
+            obligation_slot = obligation_by_subject[mapping.cast_instruction_id];
+            if (obligation_slot == 0u ||
+                oir_module_get_runtime_check_obligation(module,
+                    obligation_slot - 1u, &obligation) != OIR_STATUS_OK ||
+                obligation.source_node_id != semantic_check.node_id ||
+                obligation.check_kind_id != OIR_RUNTIME_CHECK_SCALAR_TARGET_RANGE ||
                 obligation.subject_instruction_id != mapping.cast_instruction_id ||
                 obligation.subject_operand_ordinal != 0u ||
                 obligation.checked_value_id != mapping.source_value_id ||
-                obligation.constraint_type_id != mapping.destination_module_type_id)
+                obligation.constraint_type_id != mapping.destination_module_type_id) {
+                free(obligation_by_subject);
                 goto done;
+            }
+            /* Consume the index so a second Semantic record cannot reuse it. */
+            obligation_by_subject[mapping.cast_instruction_id] = 0u;
         }
+        free(obligation_by_subject);
     }
 
     for (i=0u;i<module->instruction_count;i++) {
