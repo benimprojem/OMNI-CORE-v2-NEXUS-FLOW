@@ -2491,7 +2491,7 @@ OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
         if (aliases[i] != 0u && aliases[aliases[i]] != 0u)
             aliases[i] = 0u;
 
-    /* The chosen source must dominate every rewritten instruction and edge use. */
+    /* The chosen source must dominate every rewritten instruction operand use. */
     for (i = 0u; i < module.instruction_count; ++i) {
         OirModuleInstruction* user = &instructions[i];
         for (j = 0u; j < user->operand_count; ++j) {
