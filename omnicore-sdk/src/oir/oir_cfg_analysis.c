@@ -155,6 +155,139 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
     return OIR_STATUS_OK;
 }
 
+OirStatus oir_cfg_analysis_create_from_module(const OirModuleView* module,
+    OirCfgAnalysis** out_analysis) {
+    OirCfgAnalysisInput input;
+    uint32_t* block_function = NULL;
+    uint32_t* entry_block = NULL;
+    uint64_t* predecessors = NULL;
+    uint8_t* covered = NULL;
+    size_t words, rows, matrix_words;
+    uint32_t i, j;
+    OirStatus status = OIR_STATUS_INVALID_ARGUMENT;
+
+    if (out_analysis) *out_analysis = NULL;
+    if (!module || !out_analysis || module->block_count == 0u ||
+        module->function_count == 0u ||
+        module->block_count > OIR_CFG_ANALYSIS_MAX_BLOCKS ||
+        module->function_count > module->block_count ||
+        module->instruction_count == 0u)
+        return OIR_STATUS_INVALID_ARGUMENT;
+
+    words = ((size_t)module->block_count + 1u + 63u) / 64u;
+    rows = (size_t)module->block_count + 1u;
+    if (rows > SIZE_MAX / words) return OIR_STATUS_OVERFLOW;
+    matrix_words = rows * words;
+    if (matrix_words > SIZE_MAX / sizeof(uint64_t) ||
+        rows > SIZE_MAX / sizeof(uint32_t) ||
+        (size_t)module->instruction_count > SIZE_MAX / sizeof(uint8_t))
+        return OIR_STATUS_OVERFLOW;
+
+    block_function = (uint32_t*)calloc(rows, sizeof(uint32_t));
+    entry_block = (uint32_t*)calloc((size_t)module->function_count + 1u,
+        sizeof(uint32_t));
+    predecessors = (uint64_t*)calloc(matrix_words, sizeof(uint64_t));
+    covered = (uint8_t*)calloc((size_t)module->instruction_count,
+        sizeof(uint8_t));
+    if (!block_function || !entry_block || !predecessors || !covered) {
+        status = OIR_STATUS_OUT_OF_MEMORY;
+        goto done;
+    }
+
+    for (i = 0u; i < module->function_count; ++i) {
+        OirModuleFunction function;
+        if (oir_module_get_function(module, i, &function) != OIR_STATUS_OK ||
+            function.id != i + 1u || function.entry_block_id == 0u ||
+            function.entry_block_id > module->block_count) goto done;
+        entry_block[function.id] = function.entry_block_id;
+    }
+
+    for (i = 0u; i < module->block_count; ++i) {
+        OirModuleBlock block;
+        OirModuleInstruction last;
+        const OirOpcodeDescriptor* last_desc;
+        uint32_t k;
+        if (oir_module_get_block(module, i, &block) != OIR_STATUS_OK ||
+            block.id != i + 1u || block.function_id == 0u ||
+            block.function_id > module->function_count ||
+            block.instruction_count == 0u ||
+            block.first_instruction > module->instruction_count ||
+            block.instruction_count >
+                module->instruction_count - block.first_instruction)
+            goto done;
+        block_function[block.id] = block.function_id;
+        for (k = 0u; k < block.instruction_count; ++k) {
+            uint32_t index = block.first_instruction + k;
+            OirModuleInstruction instruction;
+            const OirOpcodeDescriptor* descriptor;
+            if (covered[index] ||
+                oir_module_get_instruction(module, index, &instruction) != OIR_STATUS_OK ||
+                instruction.id != index + 1u ||
+                instruction.block_id != block.id) goto done;
+            descriptor = oir_opcode_lookup(instruction.opcode_id);
+            if (!descriptor) goto done;
+            if ((descriptor->flags & OIR_OPCODE_FLAG_TERMINATOR) != 0u &&
+                k + 1u != block.instruction_count) goto done;
+            covered[index] = 1u;
+        }
+        if (oir_module_get_instruction(module,
+                block.first_instruction + block.instruction_count - 1u,
+                &last) != OIR_STATUS_OK) goto done;
+        last_desc = oir_opcode_lookup(last.opcode_id);
+        if (!last_desc ||
+            (last_desc->flags & OIR_OPCODE_FLAG_TERMINATOR) == 0u)
+            goto done;
+
+        if (last.opcode_id == OIR_OP_BRANCH ||
+            last.opcode_id == OIR_OP_COND_BRANCH) {
+            uint32_t successor_count =
+                last.opcode_id == OIR_OP_BRANCH ? 1u : 2u;
+            uint32_t successor;
+            if (last.result_value_id != 0u ||
+                last.operand_count != (last.opcode_id == OIR_OP_BRANCH ? 1u : 3u))
+                goto done;
+            for (successor = 0u; successor < successor_count; ++successor) {
+                OirModuleOperand operand;
+                uint32_t operand_index =
+                    last.opcode_id == OIR_OP_BRANCH ? 0u : successor + 1u;
+                uint32_t target;
+                if (oir_module_get_operand(module,
+                        last.first_operand + operand_index, &operand) != OIR_STATUS_OK ||
+                    operand.kind != OIR_OPERAND_BLOCK ||
+                    operand.reference_id == 0u ||
+                    operand.reference_id > module->block_count)
+                    goto done;
+                target = operand.reference_id;
+                if (block_function[target] != block.function_id) goto done;
+                predecessors[(size_t)target * words + (block.id >> 6)] |=
+                    UINT64_C(1) << (block.id & 63u);
+            }
+        } else if (last.opcode_id != OIR_OP_RETURN &&
+                   last.opcode_id != OIR_OP_UNREACHABLE) {
+            goto done;
+        }
+    }
+
+    for (j = 0u; j < module->instruction_count; ++j)
+        if (!covered[j]) goto done;
+
+    memset(&input, 0, sizeof(input));
+    input.block_count = module->block_count;
+    input.function_count = module->function_count;
+    input.predecessor_words = words;
+    input.block_function = block_function;
+    input.entry_block = entry_block;
+    input.predecessors = predecessors;
+    status = oir_cfg_analysis_create(&input, out_analysis);
+
+done:
+    free(block_function);
+    free(entry_block);
+    free(predecessors);
+    free(covered);
+    return status;
+}
+
 void oir_cfg_analysis_destroy(OirCfgAnalysis* analysis) {
     if (!analysis) return;
     free(analysis->reachable);
