@@ -70,25 +70,6 @@ static void test_successor_indexed_edges(void) {
         &payload_length) == OIR_STATUS_OK);
     assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
 
-    /* The fixed-point driver follows the constant branch and merges only
-       the selected successor's block argument. */
-    memset(&sccp_result, 0, sizeof(sccp_result));
-    assert(oir_optimizer_sccp_run(&view, &sccp_result) == OIR_STATUS_OK);
-    assert(sccp_result.value_count == 5u);
-    expect_state(&sccp_result.lattice_values[1], OIR_OPTIMIZER_SCCP_CONSTANT);
-    assert(sccp_result.lattice_values[1].type_id == 1u &&
-        sccp_result.lattice_values[1].bits == 1u);
-    assert(sccp_result.lattice_values[2].bits == 42u);
-    assert(sccp_result.lattice_values[3].bits == 99u);
-    assert(sccp_result.lattice_values[4].type_id == 2u &&
-        sccp_result.lattice_values[4].bits == 42u);
-    assert(sccp_result.lattice_values[5].type_id == 2u &&
-        sccp_result.lattice_values[5].bits == 34u);
-    assert(sccp_result.edge_count == 2u);
-    assert(sccp_result.edges[0].executable == 1u);
-    assert(sccp_result.edges[1].executable == 0u);
-    oir_optimizer_sccp_result_destroy(&sccp_result);
-
     assert(oir_optimizer_sccp_edges_create(&view, &edges, &edge_count) ==
         OIR_STATUS_OK);
     assert(edge_count == 2u);
@@ -206,6 +187,24 @@ static void test_executable_edge_block_parameter_merge(void) {
     assert(oir_module_write(payload, sizeof(payload), &input,
         &payload_length) == OIR_STATUS_OK);
     assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+    /* The fixed-point driver follows the constant branch and merges only
+       the selected successor's block argument. */
+    memset(&sccp_result, 0, sizeof(sccp_result));
+    assert(oir_optimizer_sccp_run(&view, &sccp_result) == OIR_STATUS_OK);
+    assert(sccp_result.value_count == 5u);
+    expect_state(&sccp_result.lattice_values[1], OIR_OPTIMIZER_SCCP_CONSTANT);
+    assert(sccp_result.lattice_values[1].type_id == 1u &&
+        sccp_result.lattice_values[1].bits == 1u);
+    assert(sccp_result.lattice_values[2].bits == 42u);
+    assert(sccp_result.lattice_values[3].bits == 99u);
+    assert(sccp_result.lattice_values[4].type_id == 2u &&
+        sccp_result.lattice_values[4].bits == 42u);
+    assert(sccp_result.lattice_values[5].type_id == 2u &&
+        sccp_result.lattice_values[5].bits == 34u);
+    assert(sccp_result.edge_count == 2u);
+    assert(sccp_result.edges[0].executable == 1u);
+    assert(sccp_result.edges[1].executable == 0u);
+    oir_optimizer_sccp_result_destroy(&sccp_result);
     assert(oir_optimizer_sccp_edges_create(&view, &edges, &edge_count) ==
         OIR_STATUS_OK);
     assert(edge_count == 2u);
