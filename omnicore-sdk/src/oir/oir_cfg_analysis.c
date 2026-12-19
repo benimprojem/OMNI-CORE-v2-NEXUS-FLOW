@@ -21,6 +21,7 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
     OirCfgAnalysis** out_analysis) {
     OirCfgAnalysis* result = NULL;
     uint64_t* temp = NULL;
+    uint32_t* queue = NULL;
     size_t matrix_rows, matrix_words;
     uint32_t f, b, j;
     int changed;
@@ -69,31 +70,32 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
     result->reachable = (uint8_t*)calloc(matrix_rows, sizeof(uint8_t));
     result->dominators = (uint64_t*)calloc(matrix_words, sizeof(uint64_t));
     temp = (uint64_t*)malloc(result->words * sizeof(uint64_t));
-    if (!result->reachable || !result->dominators || !temp) {
+    queue = (uint32_t*)malloc(matrix_rows * sizeof(uint32_t));
+    if (!result->reachable || !result->dominators || !temp || !queue) {
         free(temp);
+        free(queue);
         oir_cfg_analysis_destroy(result);
         return OIR_STATUS_OUT_OF_MEMORY;
     }
 
     for (f = 1u; f <= input->function_count; ++f) {
         uint32_t entry = input->entry_block[f];
+        uint32_t head = 0u, tail = 0u;
         result->reachable[entry] = 1u;
-        changed = 1;
-        while (changed) {
-            changed = 0;
+        queue[tail++] = entry;
+        /* Reverse-adjacency BFS: O(B^2) over the dense predecessor matrix,
+           rather than repeated whole-graph fixed-point scans. */
+        while (head < tail) {
+            uint32_t current = queue[head++];
             for (b = 1u; b <= input->block_count; ++b) {
                 const uint64_t* pred_row;
                 if (input->block_function[b] != f || result->reachable[b])
                     continue;
                 pred_row = input->predecessors +
                     (size_t)b * result->words;
-                for (j = 1u; j <= input->block_count; ++j) {
-                    if (input->block_function[j] == f &&
-                        result->reachable[j] && cfg_bit_get(pred_row, j)) {
-                        result->reachable[b] = 1u;
-                        changed = 1;
-                        break;
-                    }
+                if (cfg_bit_get(pred_row, current)) {
+                    result->reachable[b] = 1u;
+                    queue[tail++] = b;
                 }
             }
         }
@@ -151,6 +153,7 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
     }
 
     free(temp);
+    free(queue);
     *out_analysis = result;
     return OIR_STATUS_OK;
 }
