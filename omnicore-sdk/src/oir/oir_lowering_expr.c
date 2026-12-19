@@ -1260,10 +1260,16 @@ static OirStatus lower_if_tree(
 
     join_parameter_start = st->ws->block_parameter_count;
     if (needs_join) {
-        if (saved_local_count >
-                st->ws->block_parameter_capacity - st->ws->block_parameter_count ||
+        if (st->ws->block_parameter_count >
+                st->ws->block_parameter_capacity ||
+            st->ws->block_parameter_count >
+                st->ws->parameter_type_capacity ||
             saved_local_count >
-                st->ws->parameter_type_capacity - st->ws->parameter_type_capacity) {
+                st->ws->block_parameter_capacity -
+                    st->ws->block_parameter_count ||
+            saved_local_count >
+                st->ws->parameter_type_capacity -
+                    st->ws->block_parameter_count) {
             free(saved_locals);
             return OIR_STATUS_BUFFER_TOO_SMALL;
         }
