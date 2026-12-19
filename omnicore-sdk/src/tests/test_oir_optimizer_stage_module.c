@@ -470,8 +470,21 @@ int main(void) {
     result.struct_size = (uint32_t)sizeof(result);
     assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
 
+    /* Pass 5 is registered; a module without a forwarding identity is unchanged. */
+    config.pass_id = OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING;
+    assert(oir_optimizer_config_artifact_write(config_bytes,
+        sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
+        &config_length) == OIR_OPTIMIZER_CONFIG_OK);
+    inputs[0].length = config_length;
+    invocation.output_capacity = sizeof(output_bytes);
+    memset(&result, 0, sizeof(result));
+    result.struct_size = (uint32_t)sizeof(result);
+    assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
+    assert(result.output_validity == OIR_VALIDITY_VALID);
+    assert(result.failure_code == 0u);
+
     /* The stage rejects an unregistered future pass ID. */
-    config.pass_id = 5u; /* Reserved/unregistered pass ID. */
+    config.pass_id = 6u; /* Reserved/unregistered pass ID. */
     assert(oir_optimizer_config_artifact_write(config_bytes,
         sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
         &config_length) == OIR_OPTIMIZER_CONFIG_OK);
