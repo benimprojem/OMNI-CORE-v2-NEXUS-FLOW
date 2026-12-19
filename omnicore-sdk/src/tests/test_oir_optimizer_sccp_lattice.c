@@ -1172,6 +1172,95 @@ static void test_sccp_pass9_parallel_edge_argument_rebuild(void) {
 }
 
 
+
+static void test_pass9_preserves_runtime_check_branch(void) {
+    static const uint8_t name[] = { 'f' };
+    static const uint8_t runtime_payload[] = { 0x5au };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = { { 1u, 0u, 1u, 2u, 1u } };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 2u }, { 2u, 1u, 2u, 1u },
+        { 3u, 1u, 3u, 1u }
+    };
+    const OirModuleValue values[] = { { 1u, 1u, 1u, 0u } };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 1u, 3u },
+        { 3u, 2u, OIR_OP_RETURN, 0u, 0u, 4u, 1u },
+        { 4u, 3u, OIR_OP_RETURN, 0u, 0u, 5u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 3u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u }
+    };
+    const OirModuleFunctionSignature signature[] = {
+        { 2u, 1u, 0u, 0u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    const OirModuleRuntimeCheckObligation obligation = {
+        1u, 1u, OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED, 7u,
+        2u, 0u, 1u, 1u, 1u, 2u, 2u, 0u, 1u
+    };
+    OirModuleInput input;
+    OirModuleView view, rewritten_view;
+    OirOptimizerSccpResult result;
+    OirModuleInstruction branch;
+    uint8_t payload[1024], rewritten_payload[1024];
+    size_t payload_length = 0u, rewritten_length = 0u;
+    uint32_t rewritten_count = 0u;
+
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 4u;
+    input.types = types; input.type_count = 2u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 3u;
+    input.values = values; input.value_count = 1u;
+    input.instructions = instructions; input.instruction_count = 4u;
+    input.operands = operands; input.operand_count = 6u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = signature; input.function_signature_count = 1u;
+    input.runtime_check_obligations = &obligation;
+    input.runtime_check_obligation_count = 1u;
+    input.runtime_check_payload = runtime_payload;
+    input.runtime_check_payload_length = sizeof(runtime_payload);
+    input.check_registry_major = 1u;
+    input.fault_registry_major = 1u;
+
+    assert(oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) == OIR_STATUS_OK);
+    assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+    memset(&result, 0, sizeof(result));
+    assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+    expect_state(&result.lattice_values[1], OIR_OPTIMIZER_SCCP_CONSTANT);
+    assert(result.lattice_values[1].bits == 0u);
+
+    /* Runtime-check obligations protect the conditional terminator even
+       though its boolean condition is constant. */
+    assert(oir_optimizer_sccp_simplify_branches(&view, &result,
+        rewritten_payload, sizeof(rewritten_payload), &rewritten_length,
+        &rewritten_count) == OIR_STATUS_OK);
+    assert(rewritten_count == 0u);
+    assert(oir_module_open(rewritten_payload, rewritten_length,
+        &rewritten_view) == OIR_STATUS_OK);
+    assert(oir_module_get_instruction(&rewritten_view, 1u,
+        &branch) == OIR_STATUS_OK);
+    assert(branch.opcode_id == OIR_OP_COND_BRANCH &&
+        branch.id == 2u && branch.operand_count == 3u);
+    assert(rewritten_view.runtime_check_obligation_count == 1u);
+    assert(rewritten_view.runtime_check_payload_length ==
+        sizeof(runtime_payload));
+    assert(rewritten_view.runtime_check_payload[0] == runtime_payload[0]);
+    oir_optimizer_sccp_result_destroy(&result);
+}
+
+
 static void test_deterministic_worklists(void) {
     OirOptimizerSccpWorklist* worklist = NULL;
     uint32_t newly_queued = 0u, id = 0u;
