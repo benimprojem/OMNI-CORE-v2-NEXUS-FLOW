@@ -468,7 +468,19 @@ static OirOptimizerPassStatus optimizer_transform_unsigned_integer(
                     &result_value) != OIR_STATUS_OK ||
                 oir_module_get_type(&module, result_value.type_id - 1u,
                     &result_type) != OIR_STATUS_OK ||
-                !optimizer_unsigned_integer_type(&result_type, &maximum) ||
+                (!optimizer_unsigned_integer_type(&result_type, &maximum) &&
+                 !(algebraic_only &&
+                   instruction->opcode_id == OIR_OP_BIT_XOR &&
+                   left_operand.reference_id == right_operand.reference_id &&
+                   result_type.kind == OIR_MODULE_TYPE_INTEGER &&
+                   (result_type.flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u &&
+                   (result_type.flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+                       OIR_MODULE_TYPE_FLAG_RUNE)) == 0u &&
+                   (result_type.bit_width == 8u ||
+                    result_type.bit_width == 16u ||
+                    result_type.bit_width == 32u ||
+                    result_type.bit_width == 64u ||
+                    result_type.bit_width == 128u)) &&
                 oir_module_get_value(&module, left_operand.reference_id - 1u,
                     &left_value) != OIR_STATUS_OK ||
                 oir_module_get_value(&module, right_operand.reference_id - 1u,
@@ -497,7 +509,9 @@ static OirOptimizerPassStatus optimizer_transform_unsigned_integer(
                 left_operand.reference_id == right_operand.reference_id &&
                 (instruction->opcode_id == OIR_OP_SUB ||
                  instruction->opcode_id == OIR_OP_BIT_XOR)) {
-                /* x - x and x XOR x are exactly zero for unsigned x. */
+                /* Equal SSA bit patterns XOR to zero. x - x remains
+                 * restricted to unsigned integers until signed arithmetic
+                 * semantics are fully specified. */
                 folded_value = 0u;
                 can_fold = 1;
             } else if (left_known && right_known && !algebraic_only) {
