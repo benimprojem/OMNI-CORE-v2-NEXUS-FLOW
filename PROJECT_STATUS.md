@@ -884,3 +884,13 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - Block parameters, edge arguments, runtime-check obligations, memory accesses ve ID taşıyan external sidecar'lar için rewrite/kanıt sözleşmesi bulunmadığında CSE no-change davranmalıdır. Alias analysis, LOAD/STORE motion, DSE ve allocation optimizasyonları Semantic ownership/lifetime provenance olmadan kapalı kalır.
 - `--o2` profili, O2 pass seti ve her pass sonrası bağımsız Verifier zinciri tamamlanmadan açılmayacaktır. Codegen bu çalışmanın kapsamında değildir.
 
+
+
+## 19 Aralık 2026 — O2 Pass 6: same-block CSE implementation
+
+- Pass ID `6` (`LOCAL_COMMON_SUBEXPRESSION_ELIMINATION`) eklendi. İlk uygulama yalnızca aynı basic block içindeki unsigned 8/16/32/64-bit `BIT_AND`, `BIT_OR`, `BIT_XOR` ifadelerinde birebir opcode/type/operand identity eşleşmesini kullanır.
+- Daha sonraki aynı blok VALUE kullanımları en erken eşleşen SSA sonucuna yönlendirilir. Instruction/value/block ID'leri ve redundant instruction korunur; DCE ayrı sorumluluktur.
+- Block parameters, edge arguments, runtime-check obligations/payload, memory-access kayıtları ve external sidecar'lar olduğunda pass no-change davranır. Cross-block CSE için Verifier'ın dominator algoritması kopyalanmayacak; ortak doğrulanmış analiz API'si gereklidir.
+- Direct C API, stage DLL dispatch, input immutability ve idempotence testleri eklendi. Bağımsız Verifier kabul fixture'ı eklendi; exact-commit CI sonucu henüz bekleniyor.
+- `--o2` CLI profili kapalıdır; tek bir O2 pass'inin kaydedilmesi O2 profilini etkinleştirmez. O2'nin kalan pass'leri ve host doğrulama zinciri tamamlanmalıdır.
+- Aktif çalışma dalı `refactor/c-core-roadmap`. Bir araç çağrısında branch parametresi eksik kaldığı için `main` dalına geçici olarak yeni C dosyası eklenmiş; hemen sonraki commit'te aynı dosya silinerek main'in içerik ağacı eski haline döndürülmüştür. Main'de optimizer dosyası bulunmadığı doğrulanmıştır; bundan sonra tüm yazma işlemlerinde branch açıkça belirtilecektir.
