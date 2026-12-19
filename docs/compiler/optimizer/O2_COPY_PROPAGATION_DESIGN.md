@@ -25,15 +25,19 @@ The pass may then redirect later VALUE uses of the block-parameter value to the 
 
 ## 3. Required shared CFG analysis
 
-This candidate cannot be implemented safely by scanning local instruction order. It requires predecessor enumeration and a dominance proof. Before Pass 7 implementation:
+This candidate cannot be implemented safely by scanning local instruction order. It requires predecessor enumeration and a dominance proof.
 
-1. Factor the Verifier's existing CFG/dominator/reachability workspace into a reusable C analysis API.
-2. Make the independent Verifier consume that shared implementation; do not create a second optimizer-private dominator algorithm.
-3. Define ownership, allocation failure, bounds, deterministic ordering, invalidation and destruction rules for analysis results.
-4. Expose narrowly scoped queries for predecessor edges, block dominance and value-definition dominance at an instruction.
-5. Keep semantic validation in the independent Verifier. The analysis API must reject malformed ranges and unknown terminator/edge forms rather than guessing.
+The shared C11 API now exists:
 
-The optimizer may consume the analysis only for an artifact already accepted by the independent Verifier. The host must still run the independent Verifier after every changed pass output.
+- `omnicore-sdk/src/oir/oir_cfg_analysis.h`
+- `omnicore-sdk/src/oir/oir_cfg_analysis.c`
+- `docs/oir/OIR_CFG_ANALYSIS.md`
+
+The independent Verifier has been refactored to consume the shared reachability/dominator implementation after its own structural, opcode, CFG and terminator checks. The module-based builder extracts bounded block ownership, final terminators, branch targets and same-function edges for Optimizer consumers. It does not replace complete Verifier validation. The analysis object owns immutable facts, retains no caller pointers, and exposes reachability and block-dominance queries.
+
+Focused tests cover diamond dominance, unreachable blocks, cross-function edges, invalid dimensions/IDs and module-based forward branches. Exact-commit Windows/Ubuntu/macOS/ASan-UBSan/Valgrind CI remains pending.
+
+Before Pass 7 implementation, the shared API must pass that CI gate and the Optimizer must add explicit instruction-level same-block ordering checks on top of block dominance. The host must still run the independent Verifier after every changed pass output.
 
 ## 4. Initial exclusions
 
