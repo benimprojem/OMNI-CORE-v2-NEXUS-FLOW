@@ -258,13 +258,21 @@ OirStatus oir_cfg_analysis_create_from_module(const OirModuleView* module,
                     operand.reference_id > module->block_count)
                     goto done;
                 target = operand.reference_id;
-                if (block_function[target] != block.function_id) goto done;
                 predecessors[(size_t)target * words + (block.id >> 6)] |=
                     UINT64_C(1) << (block.id & 63u);
             }
         } else if (last.opcode_id != OIR_OP_RETURN &&
                    last.opcode_id != OIR_OP_UNREACHABLE) {
             goto done;
+        }
+    }
+
+    /* All block owners are now known, so forward edges can be checked. */
+    for (i = 1u; i <= module->block_count; ++i) {
+        for (j = 1u; j <= module->block_count; ++j) {
+            const uint64_t* row = predecessors + (size_t)i * words;
+            if (cfg_bit_get(row, j) &&
+                block_function[i] != block_function[j]) goto done;
         }
     }
 
