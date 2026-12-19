@@ -150,7 +150,7 @@ static void test_executable_edge_block_parameter_merge(void) {
     OirModuleView view, incomplete_view;
     OirOptimizerSccpEdge* edges = NULL;
     OirOptimizerSccpLatticeValue lattice[5];
-    OirOptimizerSccpLatticeValue merged, unchanged;
+    OirOptimizerSccpLatticeValue merged, unchanged, evaluated;
     uint32_t edge_count = 0u, newly_marked = 0u, i;
     uint8_t payload[1024];
     size_t payload_length = 0u;
@@ -184,6 +184,21 @@ static void test_executable_edge_block_parameter_merge(void) {
     assert(oir_optimizer_sccp_edges_create(&view, &edges, &edge_count) ==
         OIR_STATUS_OK);
     assert(edge_count == 2u);
+
+    /* Literal producers enter the lattice with exact OIR type identity. */
+    assert(oir_optimizer_sccp_evaluate_instruction(&view, 1u, lattice, 5u,
+        &evaluated) == OIR_STATUS_OK);
+    expect_state(&evaluated, OIR_OPTIMIZER_SCCP_CONSTANT);
+    assert(evaluated.type_id == 1u && evaluated.bits == 1u);
+    assert(oir_optimizer_sccp_evaluate_instruction(&view, 2u, lattice, 5u,
+        &evaluated) == OIR_STATUS_OK);
+    expect_state(&evaluated, OIR_OPTIMIZER_SCCP_CONSTANT);
+    assert(evaluated.type_id == 2u && evaluated.bits == 42u);
+    assert(oir_optimizer_sccp_lattice_constant(2u, 7u, &unchanged));
+    evaluated = unchanged;
+    assert(oir_optimizer_sccp_evaluate_instruction(&view, 4u, lattice, 5u,
+        &evaluated) == OIR_STATUS_INVALID_SECTION);
+    assert(memcmp(&evaluated, &unchanged, sizeof(evaluated)) == 0);
 
     for (i = 0u; i < 5u; ++i)
         oir_optimizer_sccp_lattice_undefined(&lattice[i]);
