@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-OPTIMIZER-O2-SCCP-001  
 **Version:** 1.0.00  
-**Status:** Design baseline; implementation not yet started.  
+**Status:** Design baseline with validated C11 lattice, CFG-edge, executable-edge, block-parameter merge and deterministic FIFO worklist infrastructure; SCCP fixed-point driver and transfer/rewrite are pending.  
 **Branch:** `refactor/c-core-roadmap`  
 **Pass ID:** 8
 
@@ -125,12 +125,13 @@ A changed output is serialized into a distinct buffer. The host must independent
 
 1. [Implemented] Add the typed lattice representation and exact typed-constant merge helpers in `oir_optimizer_sccp.h/.c`; no OIR wire schema change.
 2. [Implemented] Extract a validated edge table after shared CFG analysis, preserving source terminator + successor index identity. Parallel successor slots remain separate.
-3. Implement executable-edge and lattice worklists with checked bounds and deterministic queue order.
-4. Implement block-parameter merge from executable edge arguments.
-5. Add only the initial safe transfer allow-list; unsupported forms become OVERDEFINED.
-6. Add direct positive/negative tests, then stage-DLL dispatch and independent Verifier acceptance.
-7. Register stable Pass ID 8 at O2 only. Keep the host profile disabled.
-8. Update the inventory, task ledger and status only after exact-commit CI passes all five jobs.
+3. [Implemented infrastructure] Add bounded deterministic FIFO block/value worklists with duplicate suppression and safe requeue after dequeue.
+4. [Implemented helper] Merge one block parameter from complete, unique edge-argument coverage on executable incoming edges only; entry parameters are OVERDEFINED and no executable incoming edge leaves a non-entry parameter UNDEFINED.
+5. Implement the SCCP fixed-point driver that connects edge transitions, block scheduling, value updates and instruction transfer.
+6. Add only the initial safe transfer allow-list; unsupported forms become OVERDEFINED.
+7. Add direct positive/negative tests, then stage-DLL dispatch and independent Verifier acceptance.
+8. Register stable Pass ID 8 at O2 only. Keep the host profile disabled.
+9. Update the inventory, task ledger and status only after exact-commit CI passes all five jobs.
 
 
 ## 9.1. Current implementation increment
@@ -143,7 +144,7 @@ The first C11 increment is present in `omnicore-sdk/src/oir/oir_optimizer_sccp.h
 - `oir_optimizer_sccp_edge_mark_executable()` marks one exact edge once; repeated marking is idempotent.
 - `oir_optimizer_sccp_typed_lattice` tests lattice identities, equal/different typed constants, OVERDEFINED absorption, malformed records, parallel successor slots and edge-marking idempotence.
 
-This increment is infrastructure only. It does not yet implement the SCCP fixed-point worklists, block-parameter merge, transfer evaluation, constant rewriting, stage-DLL dispatch or Pass ID 8 registration. Pass 8 remains unavailable to the host, and `--o2` remains disabled.
+This increment remains infrastructure only. It now includes bounded deterministic FIFO block/value worklists (duplicate enqueue is suppressed; a popped item may be queued again), executable-edge-only block-parameter merge, entry-parameter OVERDEFINED handling and UNDEFINED behavior when no incoming edge is executable. The merge helper validates complete, unique argument-index coverage, exact OIR type identity and canonical lattice records. Direct tests cover FIFO order, deduplication, requeue, empty dequeue, invalid IDs, parallel successor slots, executable-edge selection, differing constants and malformed edge arguments. It does not yet implement the SCCP fixed-point driver, transfer evaluation, constant rewriting, stage-DLL dispatch or Pass ID 8 registration. Pass 8 remains unavailable to the host, and `--o2` remains disabled. Exact CI run `50506219030` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
 
 ## 10. Explicit non-goals
 
