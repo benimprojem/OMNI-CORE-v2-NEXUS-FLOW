@@ -110,26 +110,30 @@ static void test_executable_edge_block_parameter_merge(void) {
         { 1u, 0u, 1u, 3u, 1u }
     };
     const OirModuleBlock blocks[] = {
-        { 1u, 1u, 0u, 4u },
-        { 2u, 1u, 4u, 1u }
+        { 1u, 1u, 0u, 5u },
+        { 2u, 1u, 5u, 1u }
     };
     const OirModuleValue values[] = {
         { 1u, 1u, 1u, 0u },
         { 2u, 2u, 2u, 0u },
         { 3u, 2u, 3u, 0u },
-        { 4u, 2u, 0u, 0u }
+        { 4u, 2u, 0u, 0u },
+        { 5u, 2u, 4u, 0u }
     };
     const OirModuleInstruction instructions[] = {
         { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
         { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
         { 3u, 1u, OIR_OP_CONST_INT, 0u, 3u, 2u, 1u },
-        { 4u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 3u, 3u },
-        { 5u, 2u, OIR_OP_RETURN, 0u, 0u, 6u, 1u }
+        { 4u, 1u, OIR_OP_BIT_AND, 0u, 5u, 3u, 2u },
+        { 5u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 5u, 3u },
+        { 6u, 2u, OIR_OP_RETURN, 0u, 0u, 8u, 1u }
     };
     const OirModuleOperand operands[] = {
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 99u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 3u, 0u },
         { OIR_OPERAND_VALUE, 1u, 0u },
         { OIR_OPERAND_BLOCK, 2u, 0u },
         { OIR_OPERAND_BLOCK, 2u, 0u },
@@ -143,13 +147,13 @@ static void test_executable_edge_block_parameter_merge(void) {
         { 2u, 0u, 4u, 0u }
     };
     const OirModuleEdgeArgument arguments[] = {
-        { 4u, 0u, 0u, 2u },
-        { 4u, 1u, 0u, 3u }
+        { 5u, 0u, 0u, 2u },
+        { 5u, 1u, 0u, 3u }
     };
     OirModuleInput input;
     OirModuleView view, incomplete_view;
     OirOptimizerSccpEdge* edges = NULL;
-    OirOptimizerSccpLatticeValue lattice[5];
+    OirOptimizerSccpLatticeValue lattice[6];
     OirOptimizerSccpLatticeValue merged, unchanged, evaluated;
     uint32_t edge_count = 0u, newly_marked = 0u, i;
     uint8_t payload[1024];
@@ -164,11 +168,11 @@ static void test_executable_edge_block_parameter_merge(void) {
     input.blocks = blocks;
     input.block_count = 2u;
     input.values = values;
-    input.value_count = 4u;
+    input.value_count = 5u;
     input.instructions = instructions;
-    input.instruction_count = 5u;
+    input.instruction_count = 6u;
     input.operands = operands;
-    input.operand_count = 7u;
+    input.operand_count = 9u;
     input.strings = name;
     input.strings_length = sizeof(name);
     input.function_signatures = signature;
@@ -186,33 +190,37 @@ static void test_executable_edge_block_parameter_merge(void) {
     assert(edge_count == 2u);
 
     /* Literal producers enter the lattice with exact OIR type identity. */
-    assert(oir_optimizer_sccp_evaluate_instruction(&view, 1u, lattice, 5u,
+    assert(oir_optimizer_sccp_evaluate_instruction(&view, 1u, lattice, 6u,
         &evaluated) == OIR_STATUS_OK);
     expect_state(&evaluated, OIR_OPTIMIZER_SCCP_CONSTANT);
     assert(evaluated.type_id == 1u && evaluated.bits == 1u);
-    assert(oir_optimizer_sccp_evaluate_instruction(&view, 2u, lattice, 5u,
+    assert(oir_optimizer_sccp_evaluate_instruction(&view, 2u, lattice, 6u,
         &evaluated) == OIR_STATUS_OK);
     expect_state(&evaluated, OIR_OPTIMIZER_SCCP_CONSTANT);
     assert(evaluated.type_id == 2u && evaluated.bits == 42u);
     assert(oir_optimizer_sccp_lattice_constant(2u, 7u, &unchanged));
     evaluated = unchanged;
-    assert(oir_optimizer_sccp_evaluate_instruction(&view, 4u, lattice, 5u,
+    assert(oir_optimizer_sccp_evaluate_instruction(&view, 5u, lattice, 6u,
         &evaluated) == OIR_STATUS_INVALID_SECTION);
     assert(memcmp(&evaluated, &unchanged, sizeof(evaluated)) == 0);
 
-    for (i = 0u; i < 5u; ++i)
+    for (i = 0u; i < 6u; ++i)
         oir_optimizer_sccp_lattice_undefined(&lattice[i]);
     assert(oir_optimizer_sccp_lattice_constant(1u, 1u, &lattice[1]));
     assert(oir_optimizer_sccp_lattice_constant(2u, 42u, &lattice[2]));
     assert(oir_optimizer_sccp_lattice_constant(2u, 99u, &lattice[3]));
+    assert(oir_optimizer_sccp_evaluate_instruction(&view, 4u, lattice, 6u,
+        &evaluated) == OIR_STATUS_OK);
+    expect_state(&evaluated, OIR_OPTIMIZER_SCCP_CONSTANT);
+    assert(evaluated.type_id == 2u && evaluated.bits == 34u);
 
     /* No executable incoming edges leaves a non-entry parameter UNDEFINED. */
     assert(oir_optimizer_sccp_merge_block_parameter(&view, edges, edge_count,
-        2u, 0u, lattice, 5u, &merged) == OIR_STATUS_OK);
+        2u, 0u, lattice, 6u, &merged) == OIR_STATUS_OK);
     expect_state(&merged, OIR_OPTIMIZER_SCCP_UNDEFINED);
 
     assert(oir_optimizer_sccp_edge_mark_executable(edges, edge_count,
-        4u, 0u, &newly_marked) == OIR_STATUS_OK);
+        5u, 0u, &newly_marked) == OIR_STATUS_OK);
     assert(newly_marked == 1u);
     assert(oir_optimizer_sccp_merge_block_parameter(&view, edges, edge_count,
         2u, 0u, lattice, 5u, &merged) == OIR_STATUS_OK);
@@ -220,7 +228,7 @@ static void test_executable_edge_block_parameter_merge(void) {
     assert(merged.type_id == 2u && merged.bits == 42u);
 
     assert(oir_optimizer_sccp_edge_mark_executable(edges, edge_count,
-        4u, 1u, &newly_marked) == OIR_STATUS_OK);
+        5u, 1u, &newly_marked) == OIR_STATUS_OK);
     assert(newly_marked == 1u);
     assert(oir_optimizer_sccp_merge_block_parameter(&view, edges, edge_count,
         2u, 0u, lattice, 5u, &merged) == OIR_STATUS_OK);
