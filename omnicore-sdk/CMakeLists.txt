@@ -647,6 +647,7 @@ add_library(occ_oir_cfg_analysis STATIC
 target_include_directories(occ_oir_cfg_analysis PUBLIC "${C_SOURCE_DIR}/oir")
 target_link_libraries(occ_oir_cfg_analysis PUBLIC occ_oir_module)
 set_target_properties(occ_oir_cfg_analysis PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(occ_oir_optimizer_scalar PUBLIC occ_oir_cfg_analysis)
 
 # Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
 add_library(occ_oir_verify_stage SHARED
