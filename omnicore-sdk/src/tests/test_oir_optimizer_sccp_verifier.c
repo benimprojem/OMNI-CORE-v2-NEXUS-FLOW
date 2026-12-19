@@ -137,51 +137,66 @@ static int build_branch_source_artifact(uint8_t* output, size_t capacity,
     };
     const OirModuleFunction functions[] = { { 1u, 0u, 1u, 3u, 1u } };
     const OirModuleBlock blocks[] = {
-        { 1u, 1u, 0u, 2u }, { 2u, 1u, 2u, 2u },
-        { 3u, 1u, 4u, 2u }
+        { 1u, 1u, 0u, 4u },
+        { 2u, 1u, 4u, 1u },
+        { 3u, 1u, 5u, 1u }
     };
     const OirModuleValue values[] = {
-        { 1u, 1u, 1u, 0u }, { 2u, 2u, 3u, 0u },
-        { 3u, 2u, 5u, 0u }
+        { 1u, 1u, 1u, 0u },
+        { 2u, 2u, 2u, 0u },
+        { 3u, 2u, 3u, 0u },
+        { 4u, 2u, 0u, 0u },
+        { 5u, 2u, 0u, 0u }
     };
     const OirModuleInstruction instructions[] = {
         { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
-        { 2u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 1u, 3u },
-        { 3u, 2u, OIR_OP_CONST_INT, 0u, 2u, 4u, 1u },
-        { 4u, 2u, OIR_OP_RETURN, 0u, 0u, 5u, 1u },
-        { 5u, 3u, OIR_OP_CONST_INT, 0u, 3u, 6u, 1u },
-        { 6u, 3u, OIR_OP_RETURN, 0u, 0u, 7u, 1u }
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_CONST_INT, 0u, 3u, 2u, 1u },
+        { 4u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 3u, 3u },
+        { 5u, 2u, OIR_OP_RETURN, 0u, 0u, 6u, 1u },
+        { 6u, 3u, OIR_OP_BRANCH, 0u, 0u, 7u, 1u }
     };
     const OirModuleOperand operands[] = {
-        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 99u },
         { OIR_OPERAND_VALUE, 1u, 0u },
         { OIR_OPERAND_BLOCK, 2u, 0u },
         { OIR_OPERAND_BLOCK, 3u, 0u },
-        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
-        { OIR_OPERAND_VALUE, 2u, 0u },
-        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 99u },
-        { OIR_OPERAND_VALUE, 3u, 0u }
+        { OIR_OPERAND_VALUE, 4u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u }
     };
     const OirModuleFunctionSignature signature[] = {
         { 3u, 2u, 0u, 0u,
           OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
     };
+    const OirModuleBlockParameter block_parameters[] = {
+        { 2u, 0u, 4u, 0u },
+        { 3u, 0u, 5u, 0u }
+    };
+    const OirModuleEdgeArgument edge_arguments[] = {
+        { 4u, 0u, 0u, 2u },
+        { 4u, 1u, 0u, 3u },
+        { 6u, 0u, 0u, 5u }
+    };
     OirModuleInput input;
     OirArtifactHeader header;
     OirSectionInput sections[2];
-    uint8_t payload[768];
+    uint8_t payload[1024];
     size_t payload_length = 0u;
 
     memset(&input, 0, sizeof(input));
-    input.schema_minor = 3u;
+    input.schema_minor = 5u;
     input.types = types; input.type_count = 3u;
     input.functions = functions; input.function_count = 1u;
     input.blocks = blocks; input.block_count = 3u;
-    input.values = values; input.value_count = 3u;
+    input.values = values; input.value_count = 5u;
     input.instructions = instructions; input.instruction_count = 6u;
     input.operands = operands; input.operand_count = 8u;
     input.strings = name; input.strings_length = sizeof(name);
     input.function_signatures = signature; input.function_signature_count = 1u;
+    input.block_parameters = block_parameters; input.block_parameter_count = 2u;
+    input.edge_arguments = edge_arguments; input.edge_argument_count = 3u;
     if (oir_module_write(payload, sizeof(payload), &input,
             &payload_length) != OIR_STATUS_OK)
         return 0;
@@ -191,7 +206,7 @@ static int build_branch_source_artifact(uint8_t* output, size_t capacity,
     header.container_minor = OIR_CONTAINER_MINOR;
     header.artifact_kind = OIR_KIND_MODULE;
     header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
-    header.payload_schema_minor = 3u;
+    header.payload_schema_minor = 5u;
     header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
     header.validity = OIR_VALIDITY_VALID;
     header.job_id = job_id;
@@ -208,7 +223,6 @@ static int build_branch_source_artifact(uint8_t* output, size_t capacity,
     return oir_artifact_write(output, capacity, &header, sections, 2u,
         out_length) == OIR_STATUS_OK;
 }
-
 
 int main(int argc, char** argv) {
     const uint64_t job_id = 8808u;
@@ -380,6 +394,7 @@ int main(int argc, char** argv) {
         OirModuleView module;
         OirModuleInstruction branch;
         OirModuleOperand target;
+        OirModuleEdgeArgument selected_argument, backedge_argument;
         static const uint8_t expected_metadata[] = {
             'p', 'a', 's', 's', '9', '-', 's', 'i', 'd', 'e', 'c', 'a', 'r'
         };
@@ -396,14 +411,28 @@ int main(int argc, char** argv) {
             sizeof(expected_metadata)) == 0);
         assert(oir_module_open(payload_section.data,
             (size_t)payload_section.length, &module) == OIR_STATUS_OK);
-        assert(oir_module_get_instruction(&module, 1u, &branch) ==
+        assert(module.block_parameter_count == 2u);
+        assert(module.edge_argument_count == 2u);
+        assert(oir_module_get_instruction(&module, 3u, &branch) ==
             OIR_STATUS_OK);
         assert(branch.opcode_id == OIR_OP_BRANCH &&
-            branch.id == 2u && branch.operand_count == 1u);
+            branch.id == 4u && branch.operand_count == 1u);
         assert(oir_module_get_operand(&module, branch.first_operand,
             &target) == OIR_STATUS_OK);
         assert(target.kind == OIR_OPERAND_BLOCK &&
-            target.reference_id == 2u);
+            target.reference_id == 3u);
+        assert(oir_module_get_edge_argument(&module, 0u,
+            &selected_argument) == OIR_STATUS_OK);
+        assert(selected_argument.terminator_instruction_id == 4u &&
+            selected_argument.successor_index == 0u &&
+            selected_argument.argument_index == 0u &&
+            selected_argument.value_id == 3u);
+        assert(oir_module_get_edge_argument(&module, 1u,
+            &backedge_argument) == OIR_STATUS_OK);
+        assert(backedge_argument.terminator_instruction_id == 6u &&
+            backedge_argument.successor_index == 0u &&
+            backedge_argument.argument_index == 0u &&
+            backedge_argument.value_id == 5u);
     }
 
     free(verified_source);
