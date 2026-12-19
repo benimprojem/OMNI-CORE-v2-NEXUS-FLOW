@@ -1,0 +1,125 @@
+# O2 Pass 9 — Redundant Comparison and Conditional Branch Simplification
+
+**Document ID:** OC2-OIR-OPTIMIZER-O2-PASS9-001  
+**Version:** 1.0.00  
+**Status:** Normative design gate — implementation not started  
+**Scope:** C11 OIR optimizer pass; no Codegen dependency
+
+## 1. Purpose
+
+Pass 9 consumes the scalar facts established by Pass 8 SCCP and simplifies a conditional branch only when its condition is proven to be an exact boolean constant. Pass 8 already rewrites supported constant comparison results to typed `CONST_BOOL` producers; Pass 9 uses those results to replace `COND_BRANCH` with `BRANCH`.
+
+The first implementation deliberately does not invent new comparison semantics, perform speculative comparison identities, delete unreachable blocks, merge blocks, compact IDs or schedule instructions. Its job is to make the selected control-flow edge explicit while keeping the OIR graph structurally valid.
+
+## 2. Pipeline contract
+
+1. Input is an OIR_MODULE artifact produced by the independent Verifier.
+2. Pass 8 SCCP analysis runs on the input and supplies the typed lattice.
+3. Only a `CONSTANT` value whose OIR type is BOOLEAN, whose lattice type ID exactly matches the value type ID, and whose payload is 0 or 1 may select a branch.
+4. `OVERDEFINED` and `UNDEFINED` conditions are unchanged.
+5. A changed module is serialized to a distinct output buffer and must be accepted by the independent Verifier before another pass consumes it.
+6. Pass ID 9 is available only at optimization level O2 or higher. Host `--o2` remains disabled until the complete O2 pass set and host verification chain are closed.
+
+## 3. Branch transformation
+
+OIR conditional branch operand order is:
+
+- operand 0: condition VALUE
+- operand 1: true successor BLOCK (successor index 0)
+- operand 2: false successor BLOCK (successor index 1)
+
+When the condition is constant:
+
+- true (1): select successor index 0;
+- false (0): select successor index 1.
+
+The instruction is rewritten in place:
+
+- opcode: `OIR_OP_COND_BRANCH` → `OIR_OP_BRANCH`;
+- result value ID remains 0;
+- instruction ID, block ID and instruction position remain unchanged;
+- the operand range becomes exactly one BLOCK operand containing the selected target;
+- all unrelated instructions and operands retain their semantic identity.
+
+No instruction ID, value ID, block ID or function ID is renumbered.
+
+## 4. Edge-argument table reconstruction
+
+Schema 1.5+ edge arguments are keyed by terminator instruction ID and successor index. The branch rewrite must rebuild this table together with the operand table.
+
+For the rewritten terminator:
+
+- discard every edge-argument record belonging to the unselected successor slot;
+- retain every record belonging to the selected successor slot;
+- normalize the selected successor index to 0 because `OIR_OP_BRANCH` has one successor;
+- preserve argument indices and value IDs exactly;
+- retain the canonical sort order by terminator ID, successor index and argument index.
+
+For every other terminator, copy all edge-argument records unchanged.
+
+The selected edge's argument list must remain complete and type-correct for the target block parameters. The independent Verifier remains the final authority for this property. Missing, duplicate, reordered, out-of-range or type-incompatible records fail closed; they are never repaired by guessing.
+
+The unselected destination block and its instructions remain in the module. Pass 9 does not delete unreachable blocks or rewrite other predecessors.
+
+## 5. Runtime checks and sidecars
+
+A conditional branch is not rewritten when a runtime-check obligation references its instruction ID as the subject, check, branch or trap instruction. Such a branch remains unchanged.
+
+The pass preserves:
+
+- runtime-check obligations and payload;
+- source maps and conversion maps;
+- metadata and unknown optional artifact sections;
+- function/type tables, block parameters and all non-selected edge arguments;
+- address-space, pointer, memory-access and function-effect tables.
+
+Because instruction, value and block IDs remain stable, external ID-based sidecars are copied unchanged. Unknown required sections or malformed sidecars fail closed. The pass must never silently drop or stale a sidecar.
+
+## 6. Non-goals for version 1
+
+- No new `CMP_EQ`/ordering identity folds such as `x == x`; comparison constant production belongs to the existing Pass 8 allow-list.
+- No floating-point comparison identities or assumptions about NaN.
+- No signed-overflow, division, remainder, shift or other MAY_TRAP evaluation.
+- No block deletion, unreachable-code elimination, block merging, edge redirection, ID compaction or arbitrary SSA operand forwarding.
+- No memory/alias optimization.
+- No target-specific lowering or Codegen.
+
+## 7. Failure and no-change policy
+
+Return NO_CHANGE for a well-formed input when no reachable conditional branch has a proven boolean constant or when every candidate is protected by a runtime-check obligation.
+
+Fail closed on:
+
+- malformed branch operand count or kinds;
+- invalid condition value/type/lattice state;
+- a constant boolean payload outside 0/1;
+- missing selected edge identity;
+- malformed edge-argument ordering or incomplete selected arguments;
+- unsupported schema/section forms that cannot be preserved;
+- allocation, size arithmetic or serialization failure.
+
+The input artifact is immutable. Output is always built in a distinct buffer. Repeated execution on an already simplified artifact must be idempotent and deterministic.
+
+## 8. Required tests
+
+- Constant true and constant false select the expected target.
+- Successor index 1 is normalized to 0 after false-branch rewrite.
+- Only selected edge arguments survive; argument indices and value IDs remain unchanged.
+- Multi-parameter target blocks preserve complete argument ordering.
+- OVERDEFINED and UNDEFINED conditions do not rewrite.
+- Runtime-check-associated branches do not rewrite.
+- Other branches and unrelated edge-argument records remain unchanged.
+- Source/conversion maps, metadata and unknown optional sections survive the optimizer and verifier round trip.
+- Input bytes remain unchanged; repeated execution is deterministic and idempotent.
+- Independent Verifier accepts every changed artifact.
+- Exact-commit CI passes Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+
+## 9. Implementation sequence
+
+1. Add a C11 API that consumes an OIR_MODULE view and an SCCP result.
+2. Validate branch shape, exact boolean type identity and candidate runtime-check references.
+3. Rebuild instruction operand ranges and edge-argument records without renumbering IDs.
+4. Preserve every other OIR_MODULE table and artifact sidecar.
+5. Register Pass ID 9 in the Optimizer stage DLL with an O2 gate.
+6. Add a stage integration test that verifies the rewritten artifact using the independent Verifier DLL.
+7. Keep host `--o2` disabled until the complete O2 pass set and host Verifier chain pass exact-commit CI.
