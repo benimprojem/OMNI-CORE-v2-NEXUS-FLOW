@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-OPTIMIZER-O2-PASS9-001  
 **Version:** 1.0.00  
-**Status:** Normative design gate — implementation not started  
+**Status:** Normative design gate — C11 API and O2 stage dispatch implemented; direct tests and independent Verifier integration are in progress  
 **Scope:** C11 OIR optimizer pass; no Codegen dependency
 
 ## 1. Purpose
