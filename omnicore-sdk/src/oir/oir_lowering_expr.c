@@ -1286,7 +1286,7 @@ static OirStatus lower_if_tree(
                 return OIR_STATUS_INVALID_SECTION;
             }
             type_id = st->ws->values[source_value_id - 1u].type_id;
-            if (type_id == 0u || type_id > st->type_count) {
+            if (type_id == 0u || type_id > st->module_type_count) {
                 free(saved_locals);
                 return OIR_STATUS_INVALID_SECTION;
             }
