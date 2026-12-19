@@ -1430,6 +1430,12 @@ OirStatus oir_lower_semantic_ast_return(
     if (!a || !w || !output || !written || !w->types || !w->functions ||
         !w->blocks || !w->values || !w->instructions || !w->operands || !w->strings)
         return OIR_STATUS_INVALID_ARGUMENT;
+    w->block_parameter_count = 0u;
+    w->edge_argument_count = 0u;
+    if ((w->block_parameter_capacity != 0u &&
+            (!w->block_parameters || !w->parameter_type_ids)) ||
+        (w->edge_argument_capacity != 0u && !w->edge_arguments))
+        return OIR_STATUS_INVALID_ARGUMENT;
     if (w->type_capacity<2u || !w->function_capacity || !w->block_capacity ||
         !w->value_capacity || w->instruction_capacity<2u || w->operand_capacity<2u ||
         !w->string_capacity) return OIR_STATUS_BUFFER_TOO_SMALL;
@@ -1595,6 +1601,12 @@ OirStatus oir_lower_semantic_ast_return(
     function_signature.calling_convention=OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
     m.function_signatures=&function_signature;
     m.function_signature_count=1u;
+    m.parameter_type_ids=w->parameter_type_ids;
+    m.parameter_type_count=w->block_parameter_count;
+    m.block_parameters=w->block_parameters;
+    m.block_parameter_count=w->block_parameter_count;
+    m.edge_arguments=w->edge_arguments;
+    m.edge_argument_count=w->edge_argument_count;
     memset(&function_effect,0,sizeof(function_effect));
     function_effect.function_id=1u;
     {
