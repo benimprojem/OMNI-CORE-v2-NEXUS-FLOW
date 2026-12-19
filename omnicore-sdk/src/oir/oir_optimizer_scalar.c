@@ -2222,7 +2222,7 @@ OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
     OirCfgAnalysis* cfg_analysis = NULL;
     uint8_t* output = NULL;
     uint32_t i, j, expected_operand = 0u, rewritten = 0u;
-    size_t operand_base, edge_base;
+    size_t operand_base;
     OirOptimizerPassStatus status = OIR_OPTIMIZER_PASS_INVALID_MODULE;
 
     if (out_payload) *out_payload = NULL;
@@ -2510,18 +2510,6 @@ OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
                 invalid_alias[alias] = 1u;
         }
     }
-    for (i = 0u; i < module.edge_argument_count; ++i) {
-        OirModuleEdgeArgument* edge = &edge_arguments[i];
-        OirModuleInstruction* terminator =
-            &instructions[edge->terminator_instruction_id - 1u];
-        uint32_t alias = edge->value_id;
-        uint32_t source = alias <= module.value_count ? aliases[alias] : 0u;
-        if (source != 0u &&
-            !optimizer_value_dominates_use(cfg_analysis,
-                definition_block[source], definition_instruction[source],
-                terminator->block_id, terminator->id))
-            invalid_alias[alias] = 1u;
-    }
     for (i = 1u; i <= module.value_count; ++i)
         if (invalid_alias[i]) aliases[i] = 0u;
 
@@ -2537,10 +2525,6 @@ OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
                 ++rewritten;
         }
     }
-    for (i = 0u; i < module.edge_argument_count; ++i)
-        if (edge_arguments[i].value_id != 0u &&
-            edge_arguments[i].value_id <= module.value_count &&
-            aliases[edge_arguments[i].value_id] != 0u) ++rewritten;
     if (rewritten == 0u) {
         status = OIR_OPTIMIZER_PASS_NO_CHANGE;
         goto bp_cleanup;
@@ -2553,7 +2537,6 @@ OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
     }
     memcpy(output, module_payload, module_payload_length);
     operand_base = (size_t)(module.operands - module_payload);
-    edge_base = (size_t)(module.edge_arguments - module_payload);
     for (i = 0u; i < module.operand_count; ++i) {
         if (operands[i].kind == OIR_OPERAND_VALUE &&
             operands[i].reference_id != 0u &&
@@ -2563,16 +2546,6 @@ OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
                 (size_t)i * sizeof(OirModuleOperand) +
                 offsetof(OirModuleOperand, reference_id),
                 aliases[operands[i].reference_id]);
-        }
-    }
-    for (i = 0u; i < module.edge_argument_count; ++i) {
-        if (edge_arguments[i].value_id != 0u &&
-            edge_arguments[i].value_id <= module.value_count &&
-            aliases[edge_arguments[i].value_id] != 0u) {
-            optimizer_put_u32(output + edge_base +
-                (size_t)i * sizeof(OirModuleEdgeArgument) +
-                offsetof(OirModuleEdgeArgument, value_id),
-                aliases[edge_arguments[i].value_id]);
         }
     }
     *out_payload = output;
