@@ -674,7 +674,7 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 
 ## O2 — Pass 6 closed; Pass 7 initial copy propagation implemented
 
-- [x] Freeze the conservative same-block CSE contract; cross-block CSE remains blocked on a shared validated dominator-analysis API.
+- [x] Freeze the conservative same-block CSE contract; Pass 6 remains same-block only. Cross-block CSE requires a separate equivalence/use-dominance implementation and tests even though the shared CFG/dominator API is now available.
 - [x] Implement unsigned same-block `BIT_AND`, `BIT_OR`, and `BIT_XOR` CSE as pass ID 6; preserve IDs and redirect VALUE uses only.
 - [x] Add direct C API and Optimizer DLL dispatch tests, including immutability and idempotence.
 - [x] Add independent OIR Verifier acceptance fixture.
