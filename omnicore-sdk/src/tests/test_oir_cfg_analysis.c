@@ -1,9 +1,16 @@
 #include "oir_cfg_analysis.h"
 
-#include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+#define CHECK(expression) do { \
+    if (!(expression)) { \
+        fprintf(stderr, "CHECK failed: %s (%s:%d)\\n", \
+            #expression, __FILE__, __LINE__); \
+        return 1; \
+    } \
+} while (0)
 
 static void set_pred(uint64_t* matrix, size_t words,
     uint32_t target, uint32_t predecessor) {
@@ -33,30 +40,30 @@ int main(void) {
     input.entry_block = entries;
     input.predecessors = predecessors;
 
-    assert(oir_cfg_analysis_create(&input, &analysis) == OIR_STATUS_OK);
-    assert(analysis != NULL);
+    CHECK(oir_cfg_analysis_create(&input, &analysis) == OIR_STATUS_OK);
+    CHECK(analysis != NULL);
 
-    assert(oir_cfg_analysis_is_reachable(analysis, 1u, &answer) == OIR_STATUS_OK);
-    assert(answer == 1u);
-    assert(oir_cfg_analysis_is_reachable(analysis, 5u, &answer) == OIR_STATUS_OK);
-    assert(answer == 0u);
+    CHECK(oir_cfg_analysis_is_reachable(analysis, 1u, &answer) == OIR_STATUS_OK);
+    CHECK(answer == 1u);
+    CHECK(oir_cfg_analysis_is_reachable(analysis, 5u, &answer) == OIR_STATUS_OK);
+    CHECK(answer == 0u);
 
-    assert(oir_cfg_analysis_block_dominates(analysis, 1u, 4u,
+    CHECK(oir_cfg_analysis_block_dominates(analysis, 1u, 4u,
         &answer) == OIR_STATUS_OK);
-    assert(answer == 1u);
-    assert(oir_cfg_analysis_block_dominates(analysis, 2u, 4u,
+    CHECK(answer == 1u);
+    CHECK(oir_cfg_analysis_block_dominates(analysis, 2u, 4u,
         &answer) == OIR_STATUS_OK);
-    assert(answer == 0u);
-    assert(oir_cfg_analysis_block_dominates(analysis, 5u, 5u,
+    CHECK(answer == 0u);
+    CHECK(oir_cfg_analysis_block_dominates(analysis, 5u, 5u,
         &answer) == OIR_STATUS_OK);
-    assert(answer == 1u);
-    assert(oir_cfg_analysis_block_dominates(analysis, 5u, 4u,
+    CHECK(answer == 1u);
+    CHECK(oir_cfg_analysis_block_dominates(analysis, 5u, 4u,
         &answer) == OIR_STATUS_OK);
-    assert(answer == 0u);
+    CHECK(answer == 0u);
 
-    assert(oir_cfg_analysis_is_reachable(analysis, 0u, &answer) ==
+    CHECK(oir_cfg_analysis_is_reachable(analysis, 0u, &answer) ==
         OIR_STATUS_INVALID_ARGUMENT);
-    assert(oir_cfg_analysis_block_dominates(analysis, 6u, 1u, &answer) ==
+    CHECK(oir_cfg_analysis_block_dominates(analysis, 6u, 1u, &answer) ==
         OIR_STATUS_INVALID_ARGUMENT);
     oir_cfg_analysis_destroy(analysis);
     oir_cfg_analysis_destroy(NULL);
@@ -72,15 +79,15 @@ int main(void) {
     input.entry_block = entries;
     memset(predecessors, 0, sizeof(predecessors));
     set_pred(predecessors, words, 2u, 3u);
-    assert(oir_cfg_analysis_create(&input, &analysis) ==
+    CHECK(oir_cfg_analysis_create(&input, &analysis) ==
         OIR_STATUS_INVALID_ARGUMENT);
-    assert(analysis == NULL);
+    CHECK(analysis == NULL);
 
     /* Invalid dimensions fail before allocation or publication. */
     input.predecessor_words = 2u;
-    assert(oir_cfg_analysis_create(&input, &analysis) ==
+    CHECK(oir_cfg_analysis_create(&input, &analysis) ==
         OIR_STATUS_INVALID_ARGUMENT);
-    assert(analysis == NULL);
+    CHECK(analysis == NULL);
 
     /* The public module builder extracts a forward edge without relying
        on block table iteration order. */
@@ -121,15 +128,15 @@ int main(void) {
         module_input.operand_count = 1u;
         module_input.strings = strings;
         module_input.strings_length = 4u;
-        assert(oir_module_write(module_bytes, sizeof(module_bytes),
+        CHECK(oir_module_write(module_bytes, sizeof(module_bytes),
             &module_input, &module_length) == OIR_STATUS_OK);
-        assert(oir_module_open(module_bytes, module_length,
+        CHECK(oir_module_open(module_bytes, module_length,
             &module_view) == OIR_STATUS_OK);
-        assert(oir_cfg_analysis_create_from_module(&module_view,
+        CHECK(oir_cfg_analysis_create_from_module(&module_view,
             &analysis) == OIR_STATUS_OK);
-        assert(oir_cfg_analysis_is_reachable(analysis, 2u,
+        CHECK(oir_cfg_analysis_is_reachable(analysis, 2u,
             &answer) == OIR_STATUS_OK && answer == 1u);
-        assert(oir_cfg_analysis_block_dominates(analysis, 1u, 2u,
+        CHECK(oir_cfg_analysis_block_dominates(analysis, 1u, 2u,
             &answer) == OIR_STATUS_OK && answer == 1u);
         oir_cfg_analysis_destroy(analysis);
         analysis = NULL;
