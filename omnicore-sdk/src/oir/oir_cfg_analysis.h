@@ -26,6 +26,12 @@ typedef struct OirCfgAnalysis OirCfgAnalysis;
 OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
     OirCfgAnalysis** out_analysis);
 
+/* Builds the same facts directly from an OIR_MODULE view. This performs
+   bounded CFG/terminator extraction, not full OIR verification; callers must
+   first obtain independent Verifier acceptance for optimization use. */
+OirStatus oir_cfg_analysis_create_from_module(const OirModuleView* module,
+    OirCfgAnalysis** out_analysis);
+
 /* Releases all analysis-owned storage. NULL is accepted. */
 void oir_cfg_analysis_destroy(OirCfgAnalysis* analysis);
 
