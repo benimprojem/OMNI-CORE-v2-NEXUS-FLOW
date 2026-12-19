@@ -32,6 +32,7 @@ typedef enum OirOptimizerPassStatus {
  *
  * Pass 2: applies the registered local absorbing identities when exactly one
  * operand is a same-block constant. The other SSA definition is preserved.
+ * It also folds identical unsigned SSA operands for x - x and x XOR x to zero.
  *
  * Both passes fail closed for unsupported types, cross-block facts, runtime
  * obligations and operations whose semantics are not proven safe. A changed
