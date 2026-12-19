@@ -1332,6 +1332,9 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     OirModuleInstruction instructions[64];
     OirModuleOperand operands[128];
     OirModuleRuntimeCheckObligation runtime_check_obligations[8];
+    OirModuleBlockParameter block_parameters[64];
+    uint32_t parameter_type_ids[64];
+    OirModuleEdgeArgument edge_arguments[128];
     uint8_t module_strings[64], module_bytes[8192];
     size_t module_length = 0u;
     OirModuleView module;
@@ -1432,6 +1435,12 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     workspace.values = values; workspace.value_capacity = 32u;
     workspace.runtime_check_obligations = runtime_check_obligations;
     workspace.runtime_check_obligation_capacity = 8u;
+    workspace.block_parameters = block_parameters;
+    workspace.block_parameter_capacity = 64u;
+    workspace.parameter_type_ids = parameter_type_ids;
+    workspace.parameter_type_capacity = 64u;
+    workspace.edge_arguments = edge_arguments;
+    workspace.edge_argument_capacity = 128u;
     workspace.locals = locals; workspace.local_capacity = 8u;
     workspace.instructions = instructions; workspace.instruction_capacity = 64u;
     workspace.operands = operands; workspace.operand_capacity = 128u;
