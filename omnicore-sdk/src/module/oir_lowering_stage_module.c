@@ -241,9 +241,24 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     if (cfg_record_capacity > OIR_MODULE_TABLE_COUNT_MAX)
         cfg_record_capacity = OIR_MODULE_TABLE_COUNT_MAX;
     if (cfg_record_capacity == 0u) cfg_record_capacity = 1u;
-    values_capacity = node_count + runtime_check_count;
-    instruction_capacity = node_count + 1u + runtime_check_count * 3u;
-    operand_capacity = node_count * 2u + 1u + runtime_check_count * 9u;
+    if (node_count > SIZE_MAX - runtime_check_count ||
+        node_count + runtime_check_count > SIZE_MAX - cfg_record_capacity ||
+        node_count > (SIZE_MAX - 1u) / 4u ||
+        runtime_check_count >
+            (SIZE_MAX - node_count * 4u - 1u) / 9u ||
+        node_count > (SIZE_MAX - 1u) / 3u ||
+        runtime_check_count >
+            (SIZE_MAX - node_count * 3u - 1u) / 3u) {
+        module_status = OCC_MODULE_STATUS_FAILED;
+        (void)report_lowering_error(invocation, result, 8405u,
+            "SSA control-flow workspace size overflow.");
+        goto cleanup;
+    }
+    values_capacity = node_count + runtime_check_count + cfg_record_capacity;
+    if (values_capacity > OIR_MODULE_TABLE_COUNT_MAX)
+        values_capacity = OIR_MODULE_TABLE_COUNT_MAX;
+    instruction_capacity = node_count * 3u + 1u + runtime_check_count * 3u;
+    operand_capacity = node_count * 4u + 1u + runtime_check_count * 9u;
     if (block_capacity > OIR_MODULE_TABLE_COUNT_MAX ||
         values_capacity > OIR_MODULE_TABLE_COUNT_MAX ||
         instruction_capacity > OIR_MODULE_TABLE_COUNT_MAX ||
