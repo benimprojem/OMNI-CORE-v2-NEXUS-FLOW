@@ -1,7 +1,7 @@
 # OCC OIR Optimizer — Pass Inventory and Safety Contract
 
 **Document ID:** OC2-OIR-OPTIMIZER-001  
-**Status:** The separate Optimizer DLL is implemented. O1 currently has four distinct passes: same-block unsigned constant folding (pass 1), local absorbing-identity simplification (pass 2), conservative SSA dead pure value elimination (pass 3), and conservative local CFG cleanup (pass 4). The host executes them in inventory order and independently verifies after each. O2–O4 remain pending; pass 4 still requires CI validation.  
+**Status:** The separate Optimizer DLL is implemented. O1 currently has four distinct passes: same-block unsigned constant folding (pass 1), local absorbing-identity simplification (pass 2), conservative SSA dead pure value elimination (pass 3), and conservative local CFG cleanup (pass 4). The O1 execution order is 1 → 2 → 4 → 3 so CFG simplification exposes dead values before DCE. The host executes passes in dependency order (1 → 2 → 4 → 3) and independently verifies after each. O2–O4 remain pending; pass 4 still requires CI validation.  
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
@@ -110,7 +110,7 @@ After an invalidating pass, dependent analyses are recomputed before reuse. A pa
 ## 5. Ordering constraints
 
 - Input Verifier precedes all passes.
-- Constant evaluation precedes DCE and branch simplification.
+- Constant evaluation precedes branch simplification; branch simplification precedes DCE so newly unused conditions/constants can be removed in the same O1 run.
 - CFG simplification precedes recomputation of dominators, liveness and loop information.
 - Copy propagation precedes CSE when it can canonicalize operands; CSE precedes DCE.
 - SCCP must not make speculative evaluations of trapping operations.
