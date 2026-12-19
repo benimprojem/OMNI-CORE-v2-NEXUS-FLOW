@@ -14,7 +14,7 @@ static void set_pred(uint64_t* matrix, size_t words,
 int main(void) {
     const size_t words = 1u;
     uint32_t owners[6] = { 0u, 1u, 1u, 1u, 1u, 1u };
-    uint32_t entries[2] = { 0u, 1u };
+    uint32_t entries[3] = { 0u, 1u, 3u };
     uint64_t predecessors[6] = { 0u };
     OirCfgAnalysisInput input;
     OirCfgAnalysis* analysis = NULL;
