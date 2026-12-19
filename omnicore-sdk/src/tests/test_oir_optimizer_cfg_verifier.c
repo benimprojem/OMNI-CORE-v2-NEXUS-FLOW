@@ -57,7 +57,7 @@ static int build_optimized_cfg_artifact(uint8_t** out, size_t* out_length) {
     module_input.instructions = instructions; module_input.instruction_count = 3u;
     module_input.operands = operands; module_input.operand_count = 4u;
     module_input.strings = name; module_input.strings_length = sizeof(name);
-    module_input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    module_input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
     if (oir_module_write(payload, sizeof(payload), &module_input,
             &payload_length) != OIR_STATUS_OK) return 0;
 
