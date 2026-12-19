@@ -1,7 +1,7 @@
 # OCC OIR Optimizer — Pass Inventory and Safety Contract
 
 **Document ID:** OC2-OIR-OPTIMIZER-001  
-**Status:** The separate Optimizer DLL is implemented. O1 currently has five distinct passes: same-block unsigned constant folding (pass 1), local absorbing-identity simplification (pass 2), local unsigned SSA value forwarding (pass 3), conservative local CFG cleanup (pass 4), and conservative SSA dead pure value elimination (pass 5). The O1 execution order is 1 → 2 → 3 → 4 → 5; CFG cleanup still precedes DCE so branch simplification exposes dead values. The host independently verifies after every pass. O2–O4 remain pending as complete profiles; the initial same-block unsigned bitwise CSE subset is implemented and closed as pass ID 6 after independent-Verifier acceptance and CI run `50492878964` passed all five jobs (Windows, Ubuntu, macOS, ASan/UBSan and Valgrind). The O1 pass-1 unsigned constant-shift extension is implemented and validated by CI run `50468396861` across Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. The identical-SSA signed/unsigned integer comparison extension is implemented, unit-tested, and validated by CI run `50472607128` across Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. Local SSA value forwarding is implemented and registered as pass 3; it is independently verified in the host O1 sequence. O2 Pass 7's initial block-parameter copy-propagation subset is implemented, stage-registered and independently verified; CI run `50496777834` passed 5/5.  
+**Status:** O1 and O2 are implemented and enabled. O1 executes Pass 1–5; cumulative O2 executes Pass 1–9. The host verifies every changed artifact with the independent Verifier after each pass. O3 and O4 are designed at inventory level but are not implemented; their CLI profiles remain disabled pending loop/target analysis, stable-ID rewrite and semantic prerequisites. O2 profile integration passed exact CI run `50515013428` with 89 CTests and Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
@@ -23,7 +23,7 @@ Semantic AST -> OIR Lowering -> Independent Verifier
                                Codegen
 ```
 
-No optimization is requested by default; the Optimizer is skipped. Only `--o1` is currently supported; `--o2` through `--o4` are rejected until their pass sets and prerequisites are implemented. The optimizer stage is optional, but its verification boundary is not.
+No optimization is requested by default; the Optimizer is skipped. `--o1` and `--o2` are supported; `--o3` and `--o4` are rejected until their pass sets and prerequisites are implemented. The optimizer stage is optional, but its verification boundary is not.
 
 ## 2. Non-negotiable safety rules
 
@@ -227,4 +227,4 @@ The initial same-basic-block CSE subset is implemented and registered as Pass ID
 
 The shared bounded C11 CFG/reachability/dominator API is implemented and consumed by both Verifier and Optimizer. Its direct tests and Verifier integration passed CI run `50495927386` (5/5). Pass 7's initial block-parameter alias subset is implemented and independently verified; CI run `50496777834` passed all five jobs. Pass 7 rewrites instruction VALUE operands only and deliberately preserves edge-argument records and all IDs.
 
-O2 remains disabled until Passes 8 and 9, the complete O2 pass chain and host-controlled post-pass Verifier integration are implemented and tested. Registering an individual O2 pass does not enable `--o2`. Cross-block CSE remains a separate future implementation; the existence of shared CFG analysis does not itself enable it. Memory/alias transformations remain prohibited until Semantic ownership/lifetime provenance is complete.
+O2 is enabled: Passes 6–9, cumulative host Pass 1–9 ordering and independent Verifier acceptance after every changed pass passed exact CI run `50515013428`. Cross-block CSE remains a separate future implementation; the existence of shared CFG analysis does not itself enable it. Memory/alias transformations remain prohibited until Semantic ownership/lifetime provenance is complete. O3 and O4 remain disabled.
