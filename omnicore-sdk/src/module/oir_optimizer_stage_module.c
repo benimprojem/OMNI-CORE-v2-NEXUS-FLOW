@@ -128,7 +128,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION ||
         config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP) {
+            OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING) {
         OirSectionView payload_section = {0};
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
@@ -199,6 +201,12 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         } else if (config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP) {
             pass_status = oir_optimizer_cleanup_local_cfg(
+                payload_section.data, (size_t)payload_section.length,
+                &optimized_payload, &optimized_payload_length,
+                &folded_instruction_count);
+        } else if (config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING) {
+            pass_status = oir_optimizer_forward_local_ssa_values(
                 payload_section.data, (size_t)payload_section.length,
                 &optimized_payload, &optimized_payload_length,
                 &folded_instruction_count);
