@@ -160,13 +160,14 @@ static void test_executable_edge_block_parameter_merge(void) {
     OirOptimizerSccpEdge* edges = NULL;
     OirOptimizerSccpLatticeValue lattice[6];
     OirOptimizerSccpLatticeValue merged, unchanged, evaluated;
-    OirOptimizerSccpResult sccp_result;
+    OirOptimizerSccpResult sccp_result, repeated_result;
     OirModuleView rewritten_view;
     OirModuleInstruction rewritten_instruction;
     OirModuleOperand rewritten_operand;
     uint32_t edge_count = 0u, newly_marked = 0u, i, rewritten_count = 0u;
-    uint8_t payload[1024], rewritten_payload[1024];
-    size_t payload_length = 0u, rewritten_length = 0u;
+    uint8_t payload[1024], rewritten_payload[1024], repeated_payload[1024];
+    size_t payload_length = 0u, rewritten_length = 0u, repeated_length = 0u;
+    uint32_t repeated_rewrites = 0u;
 
     memset(&input, 0, sizeof(input));
     input.schema_minor = 5u;
@@ -234,6 +235,18 @@ static void test_executable_edge_block_parameter_merge(void) {
         rewritten_instruction.first_operand, &rewritten_operand) == OIR_STATUS_OK);
     assert(rewritten_operand.kind == OIR_OPERAND_INTEGER_IMMEDIATE &&
         rewritten_operand.immediate == 34u);
+
+    /* Rewriting an already rewritten module is byte-stable and idempotent. */
+    memset(&repeated_result, 0, sizeof(repeated_result));
+    assert(oir_optimizer_sccp_run(&rewritten_view, &repeated_result) ==
+        OIR_STATUS_OK);
+    assert(oir_optimizer_sccp_rewrite(&rewritten_view, &repeated_result,
+        repeated_payload, sizeof(repeated_payload), &repeated_length,
+        &repeated_rewrites) == OIR_STATUS_OK);
+    assert(repeated_rewrites == 0u);
+    assert(repeated_length == rewritten_length);
+    assert(memcmp(repeated_payload, rewritten_payload, rewritten_length) == 0);
+    oir_optimizer_sccp_result_destroy(&repeated_result);
     oir_optimizer_sccp_result_destroy(&sccp_result);
     assert(oir_optimizer_sccp_edges_create(&view, &edges, &edge_count) ==
         OIR_STATUS_OK);
