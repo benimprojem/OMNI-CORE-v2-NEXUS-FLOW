@@ -928,10 +928,11 @@ Pass 8 SCCP için C11 altyapısı genişletildi:
 - Idempotent executable-edge marking.
 - Bounded deterministic FIFO block/value worklists: duplicate enqueue bastırılır; dequeue edilen kayıt daha sonra yeniden kuyruğa alınabilir; boş dequeue ID 0 döndürür.
 - Executable-edge-only block-parameter merge helper: complete/unique argument-index coverage ve exact OIR type ID kontrol edilir. Entry parameter OVERDEFINED, executable incoming edge yoksa non-entry parameter UNDEFINED kalır. Eksik veya hatalı executable edge argument fail-closed reddedilir.
-- `oir_optimizer_sccp_typed_lattice` CTest artık lattice, parallel successor, executable-edge merge, malformed edge arguments, FIFO order, deduplication, requeue ve empty-queue davranışını kapsar.
+- `oir_optimizer_sccp_typed_lattice` CTest artık lattice, parallel successor, executable-edge merge, malformed edge arguments, FIFO order, deduplication, requeue, empty-queue ve literal producer evaluation davranışını kapsar.
+- İlk scalar transfer evaluator eklendi: canonical CONST_BOOL/unsigned CONST_INT üreticileri, unsigned BIT_AND/BIT_OR/BIT_XOR/BIT_NOT ve unsigned integer comparisons. UNDEFINED operand defer edilir; OVERDEFINED sonuç üretir. Bilinen unsupported/MAY_TRAP opcode'lar OVERDEFINED olur; unknown opcode, malformed shape/range, invalid lattice ve type mismatch fail-closed kalır.
 
-CI run `50506219030`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı.
+CI run `50506219030` worklist/merge altyapısını; CI run `50506779610` transfer evaluator artışını doğruladı. Her iki exact-commit koşusu Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılıdır.
 
-**Sıradaki Pass 8 işleri:** worklist'leri birbirine bağlayan deterministic SCCP fixed-point driver, desteklenen scalar transfer evaluator ve constant-result rewrite. Ardından stage-DLL dispatch, Pass ID 8 registration ve independent Verifier acceptance gelir. Bu altyapı Pass 8'in tamamlandığı anlamına gelmez; `--o2` kapalı kalır. Pass 9 kapanmadan O2 etkinleştirilmez. Codegen'e geçilmez. Memory/alias optimizasyonları Semantic ownership/lifetime provenance tamamlanana kadar kapalıdır.
+**Sıradaki Pass 8 işleri:** deterministic SCCP fixed-point driver ile executable edge, block ve value worklist'lerini birbirine bağlamak; binary transfer testlerini tamamlamak; ardından constant-result rewrite, stage-DLL dispatch, Pass ID 8 registration ve independent Verifier acceptance eklemek. Bu altyapı Pass 8'in tamamlandığı anlamına gelmez; `--o2` kapalı kalır. Pass 9 kapanmadan O2 etkinleştirilmez. Codegen'e geçilmez. Memory/alias optimizasyonları Semantic ownership/lifetime provenance tamamlanana kadar kapalıdır.
 
 Güncel ayrıntı: [O2 SCCP Design](docs/compiler/optimizer/O2_SCCP_DESIGN.md), [Optimizer Pass Inventory](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md), [TASKS](TASKS.md).
