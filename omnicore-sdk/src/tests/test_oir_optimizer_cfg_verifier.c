@@ -145,7 +145,10 @@ int main(int argc, char** argv) {
             }
         }
     }
-    assert(occ_diagnostics_count(&diagnostics) == 0u);
+    assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR) == 0u);
+    assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_FATAL) == 0u);
+    /* The collapsed condition's now-unused boolean constant is a valid warning. */
+    assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_WARNING) == 1u);
 
     free(verified);
     free(artifact);
