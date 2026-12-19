@@ -88,6 +88,20 @@ OirStatus oir_optimizer_sccp_merge_block_parameter(
 );
 
 
+
+/*
+ * Evaluates one result-producing instruction using the initial conservative
+ * SCCP allow-list. Unsupported known operations produce OVERDEFINED; malformed
+ * or unknown OIR records fail closed and leave out_value unchanged.
+ */
+OirStatus oir_optimizer_sccp_evaluate_instruction(
+    const OirModuleView* module,
+    uint32_t instruction_id,
+    const OirOptimizerSccpLatticeValue* lattice_values,
+    uint32_t lattice_value_count,
+    OirOptimizerSccpLatticeValue* out_value
+);
+
 /*
  * Deterministic invocation-local FIFO worklists. IDs are one-based. An item
  * may be queued at most once at a time, and may be queued again after pop.
