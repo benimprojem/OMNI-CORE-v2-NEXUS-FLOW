@@ -23,6 +23,10 @@ Codegen -> Target artifact
 
 Each stage has a separate responsibility and explicit C interface. The implementation order is AST → Semantic → OIR → independent Verifier → Optimizer → Codegen. `--o1` and cumulative `--o2` are supported; `--o3` and `--o4` remain unavailable. O2 executes Pass 1–9 in numeric order and the host independently verifies every pass output before continuing. Optimizer is optional at compile time.
 
+## Compiler backend design
+
+The current Codegen subset and its next implementation gates are documented in [Codegen Backend Architecture](docs/compiler/codegen/CODEGEN_BACKEND_ARCHITECTURE.md) version 1.0.00.
+
 ## Repository documentation
 
 The root `docs/` directory is the canonical location for compiler engineering documents and technical specifications. Start with the [documentation index](docs/README.md).
@@ -53,7 +57,7 @@ The compiler implementation is C-only. Its single source root is [`omnicore-sdk/
 | `omnicore-sdk/src/semantic/` | Semantic analysis and result model |
 | `omnicore-sdk/src/oir/` | OIR representation, codecs and lowering |
 | `omnicore-sdk/src/module/` | DLL ABI, loader, resolver and stage adapters |
-| `omnicore-sdk/src/codegen/` | Codegen stage scaffold and interfaces; target backend implementation is pending |
+| `omnicore-sdk/src/module/codegen_stage_module.c` | Initial x86-64/64-bit little-endian BareMetal raw NASM backend: one function, scalar i32/i64/f32/f64/bool operations, comparisons and multi-block CFG; calls, multiple functions, memory, ABI variants, register allocation and object/link output remain pending |
 | `omnicore-sdk/src/target/` | Target profiles and target parsing |
 | `omnicore-sdk/src/core/` | Compilation context, diagnostics and failure persistence |
 | `omnicore-sdk/src/tests/` | C tests and NEXUS Flow fixtures |
