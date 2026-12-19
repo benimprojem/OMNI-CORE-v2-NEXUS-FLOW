@@ -1714,6 +1714,38 @@ if(BUILD_TESTING)
         COMMAND test_oir_optimizer_stage_module
     )
 
+    # SCCP is exercised through its independent stage DLL, then the emitted
+    # artifact is passed through the separate OIR Verifier DLL.
+    add_executable(test_oir_optimizer_sccp_verifier
+        "${C_SOURCE_DIR}/tests/test_oir_optimizer_sccp_verifier.c"
+    )
+    target_link_libraries(test_oir_optimizer_sccp_verifier PRIVATE
+        occ_module_loader
+        occ_oir_optimizer_config
+        occ_oir_module
+        occ_oir
+        occ_diagnostics
+        ${CMAKE_DL_LIBS}
+    )
+    target_include_directories(test_oir_optimizer_sccp_verifier PRIVATE
+        "${C_SOURCE_DIR}/module"
+        "${C_SOURCE_DIR}/oir"
+        "${C_SOURCE_DIR}/core"
+    )
+    add_dependencies(test_oir_optimizer_sccp_verifier
+        occ_oir_optimizer_stage occ_oir_verify_stage
+    )
+    if(MSVC)
+        target_compile_options(test_oir_optimizer_sccp_verifier PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_optimizer_sccp_verifier PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME sccp_output_accepted_by_independent_verifier
+        COMMAND test_oir_optimizer_sccp_verifier
+            "$<TARGET_FILE:occ_oir_optimizer_stage>"
+            "$<TARGET_FILE:occ_oir_verify_stage>"
+    )
+
     add_executable(test_codegen_stage_module "${C_SOURCE_DIR}/tests/test_codegen_stage_module.c")
     target_link_libraries(test_codegen_stage_module PRIVATE
         occ_module_loader
