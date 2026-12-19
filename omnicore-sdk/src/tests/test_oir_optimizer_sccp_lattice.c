@@ -597,7 +597,7 @@ static void test_rewrite_preserves_memory_effect_tables(void) {
     };
     const OirModuleAddressSpace address_spaces[] = {
         { OIR_MODULE_ADDRESS_SPACE_PRIVATE, 0u,
-          OIR_MODULE_ADDRESS_CAP_READ, 0u }
+          OIR_MODULE_ADDRESS_CAP_READ | OIR_MODULE_ADDRESS_CAP_WRITE, 0u }
     };
     const OirModulePointerDescriptor pointers[] = {
         { 3u, 1u, OIR_MODULE_ADDRESS_SPACE_PRIVATE, 0u }
@@ -606,7 +606,8 @@ static void test_rewrite_preserves_memory_effect_tables(void) {
         { 4u, 1u, 4u, 0u, OIR_MODULE_ATOMIC_ORDER_NONE, 0u }
     };
     const OirModuleFunctionEffect effects[] = {
-        { 1u, OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY, 0u }
+        { 1u, OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY |
+          OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP, 0u }
     };
     OirModuleInput input;
     OirModuleView view, rewritten_view;
@@ -668,7 +669,8 @@ static void test_rewrite_preserves_memory_effect_tables(void) {
     assert(oir_module_get_function_effect(&rewritten_view, 0u,
         &decoded_effect) == OIR_STATUS_OK);
     assert(decoded_effect.function_id == 1u &&
-        decoded_effect.effect_flags == OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY);
+        decoded_effect.effect_flags == (OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY |
+            OIR_MODULE_FUNCTION_EFFECT_MAY_TRAP));
     oir_optimizer_sccp_result_destroy(&result);
 }
 
