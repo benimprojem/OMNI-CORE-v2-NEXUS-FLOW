@@ -769,3 +769,344 @@ unsupported:
     *out_value = result;
     return OIR_STATUS_OK;
 }
+
+
+static int sccp_lattice_equal(
+    const OirOptimizerSccpLatticeValue* left,
+    const OirOptimizerSccpLatticeValue* right
+) {
+    return left->state == right->state &&
+        left->type_id == right->type_id && left->bits == right->bits &&
+        memcmp(left->reserved, right->reserved,
+            sizeof(left->reserved)) == 0;
+}
+
+static OirStatus sccp_update_value(
+    OirOptimizerSccpLatticeValue* lattice_values,
+    uint32_t value_id,
+    const OirOptimizerSccpLatticeValue* candidate,
+    OirOptimizerSccpWorklist* worklist
+) {
+    OirOptimizerSccpLatticeValue merged;
+    uint32_t queued = 0u;
+    if (!lattice_values || value_id == 0u || !candidate || !worklist)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    if (!oir_optimizer_sccp_lattice_merge(&lattice_values[value_id],
+            candidate, &merged))
+        return OIR_STATUS_INVALID_SECTION;
+    if (sccp_lattice_equal(&merged, &lattice_values[value_id]))
+        return OIR_STATUS_OK;
+    lattice_values[value_id] = merged;
+    return oir_optimizer_sccp_worklist_enqueue_value(worklist, value_id, &queued);
+}
+
+static OirStatus sccp_schedule_value_users(
+    const OirModuleView* module, const OirOptimizerSccpEdge* edges,
+    uint32_t edge_count, const uint8_t* executable_blocks, uint32_t value_id,
+    OirOptimizerSccpWorklist* worklist
+) {
+    uint32_t i, queued;
+    for (i = 0u; i < module->instruction_count; ++i) {
+        OirModuleInstruction instruction;
+        uint32_t j;
+        if (oir_module_get_instruction(module, i, &instruction) != OIR_STATUS_OK ||
+            instruction.block_id == 0u || instruction.block_id > module->block_count)
+            return OIR_STATUS_INVALID_SECTION;
+        if (!executable_blocks[instruction.block_id]) continue;
+        if (instruction.first_operand > module->operand_count ||
+            instruction.operand_count > module->operand_count - instruction.first_operand)
+            return OIR_STATUS_INVALID_SECTION;
+        for (j = 0u; j < instruction.operand_count; ++j) {
+            OirModuleOperand operand;
+            if (oir_module_get_operand(module, instruction.first_operand + j,
+                    &operand) != OIR_STATUS_OK)
+                return OIR_STATUS_INVALID_SECTION;
+            if (operand.kind == OIR_OPERAND_VALUE && operand.reference_id == value_id) {
+                OirStatus status = oir_optimizer_sccp_worklist_enqueue_block(
+                    worklist, instruction.block_id, &queued);
+                if (status != OIR_STATUS_OK) return status;
+                break;
+            }
+        }
+    }
+    for (i = 0u; i < module->edge_argument_count; ++i) {
+        OirModuleEdgeArgument argument;
+        uint32_t j;
+        if (oir_module_get_edge_argument(module, i, &argument) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+        if (argument.value_id != value_id) continue;
+        for (j = 0u; j < edge_count; ++j) {
+            if (edges[j].terminator_instruction_id == argument.terminator_instruction_id &&
+                edges[j].successor_index == argument.successor_index) {
+                if (edges[j].executable) {
+                    OirStatus status = oir_optimizer_sccp_worklist_enqueue_block(
+                        worklist, edges[j].target_block_id, &queued);
+                    if (status != OIR_STATUS_OK) return status;
+                }
+                break;
+            }
+        }
+        if (j == edge_count) return OIR_STATUS_INVALID_SECTION;
+    }
+    return OIR_STATUS_OK;
+}
+
+static OirStatus sccp_drain_value_worklist(
+    const OirModuleView* module, const OirOptimizerSccpEdge* edges,
+    uint32_t edge_count, const uint8_t* executable_blocks,
+    OirOptimizerSccpWorklist* worklist
+) {
+    uint32_t value_id = 0u;
+    OirStatus status;
+    for (;;) {
+        status = oir_optimizer_sccp_worklist_dequeue_value(worklist, &value_id);
+        if (status != OIR_STATUS_OK || value_id == 0u) return status;
+        status = sccp_schedule_value_users(module, edges, edge_count,
+            executable_blocks, value_id, worklist);
+        if (status != OIR_STATUS_OK) return status;
+    }
+}
+
+static OirStatus sccp_mark_edge_and_schedule(
+    OirOptimizerSccpEdge* edges, uint32_t edge_count,
+    uint32_t terminator_id, uint32_t successor_index,
+    uint8_t* executable_blocks, OirOptimizerSccpWorklist* worklist
+) {
+    uint32_t newly_marked = 0u, i, queued = 0u;
+    OirStatus status = oir_optimizer_sccp_edge_mark_executable(
+        edges, edge_count, terminator_id, successor_index, &newly_marked);
+    if (status != OIR_STATUS_OK || !newly_marked) return status;
+    for (i = 0u; i < edge_count; ++i) {
+        if (edges[i].terminator_instruction_id == terminator_id &&
+            edges[i].successor_index == successor_index) {
+            executable_blocks[edges[i].target_block_id] = 1u;
+            return oir_optimizer_sccp_worklist_enqueue_block(
+                worklist, edges[i].target_block_id, &queued);
+        }
+    }
+    return OIR_STATUS_INVALID_SECTION;
+}
+
+static OirStatus sccp_process_executable_block(
+    const OirModuleView* module, uint32_t block_id,
+    OirOptimizerSccpEdge* edges, uint32_t edge_count,
+    uint8_t* executable_blocks,
+    OirOptimizerSccpLatticeValue* lattice_values,
+    OirOptimizerSccpWorklist* worklist
+) {
+    OirModuleBlock block;
+    uint32_t i;
+    OirStatus status;
+    if (block_id == 0u || block_id > module->block_count ||
+        oir_module_get_block(module, block_id - 1u, &block) != OIR_STATUS_OK ||
+        block.id != block_id || block.instruction_count == 0u ||
+        block.first_instruction > module->instruction_count ||
+        block.instruction_count > module->instruction_count - block.first_instruction)
+        return OIR_STATUS_INVALID_SECTION;
+
+    for (i = 0u; i < module->block_parameter_count; ++i) {
+        OirModuleBlockParameter parameter;
+        OirOptimizerSccpLatticeValue candidate;
+        if (oir_module_get_block_parameter(module, i, &parameter) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+        if (parameter.block_id != block_id) continue;
+        status = oir_optimizer_sccp_merge_block_parameter(module, edges, edge_count,
+            block_id, parameter.parameter_index, lattice_values,
+            module->value_count + 1u, &candidate);
+        if (status != OIR_STATUS_OK) return status;
+        status = sccp_update_value(lattice_values, parameter.value_id,
+            &candidate, worklist);
+        if (status != OIR_STATUS_OK) return status;
+    }
+
+    for (i = 0u; i < block.instruction_count; ++i) {
+        OirModuleInstruction instruction;
+        uint32_t instruction_index = block.first_instruction + i;
+        if (oir_module_get_instruction(module, instruction_index, &instruction) != OIR_STATUS_OK ||
+            instruction.id != instruction_index + 1u || instruction.block_id != block_id)
+            return OIR_STATUS_INVALID_SECTION;
+
+        if (instruction.result_value_id != 0u) {
+            OirOptimizerSccpLatticeValue candidate;
+            status = oir_optimizer_sccp_evaluate_instruction(module, instruction.id,
+                lattice_values, module->value_count + 1u, &candidate);
+            if (status != OIR_STATUS_OK) return status;
+            status = sccp_update_value(lattice_values, instruction.result_value_id,
+                &candidate, worklist);
+            if (status != OIR_STATUS_OK) return status;
+        }
+
+        if (i + 1u == block.instruction_count) {
+            if (instruction.opcode_id == OIR_OP_BRANCH) {
+                status = sccp_mark_edge_and_schedule(edges, edge_count,
+                    instruction.id, 0u, executable_blocks, worklist);
+                if (status != OIR_STATUS_OK) return status;
+            } else if (instruction.opcode_id == OIR_OP_COND_BRANCH) {
+                OirModuleOperand condition_operand;
+                OirModuleValue condition_value;
+                OirModuleType condition_type;
+                OirOptimizerSccpLatticeValue condition;
+                uint32_t successor;
+                if (instruction.operand_count != 3u ||
+                    oir_module_get_operand(module, instruction.first_operand,
+                        &condition_operand) != OIR_STATUS_OK ||
+                    condition_operand.kind != OIR_OPERAND_VALUE ||
+                    condition_operand.reference_id == 0u ||
+                    condition_operand.reference_id > module->value_count ||
+                    oir_module_get_value(module, condition_operand.reference_id - 1u,
+                        &condition_value) != OIR_STATUS_OK ||
+                    condition_value.type_id == 0u ||
+                    condition_value.type_id > module->type_count ||
+                    oir_module_get_type(module, condition_value.type_id - 1u,
+                        &condition_type) != OIR_STATUS_OK ||
+                    !sccp_bool_type(&condition_type))
+                    return OIR_STATUS_INVALID_SECTION;
+                condition = lattice_values[condition_operand.reference_id];
+                if (!sccp_lattice_is_valid(&condition)) return OIR_STATUS_INVALID_SECTION;
+                if (condition.state == (uint8_t)OIR_OPTIMIZER_SCCP_UNDEFINED)
+                    continue;
+                if (condition.state == (uint8_t)OIR_OPTIMIZER_SCCP_CONSTANT) {
+                    if (condition.type_id != condition_value.type_id || condition.bits > 1u)
+                        return OIR_STATUS_INVALID_SECTION;
+                    successor = condition.bits == 0u ? 1u : 0u;
+                    status = sccp_mark_edge_and_schedule(edges, edge_count,
+                        instruction.id, successor, executable_blocks, worklist);
+                    if (status != OIR_STATUS_OK) return status;
+                } else {
+                    for (successor = 0u; successor < 2u; ++successor) {
+                        status = sccp_mark_edge_and_schedule(edges, edge_count,
+                            instruction.id, successor, executable_blocks, worklist);
+                        if (status != OIR_STATUS_OK) return status;
+                    }
+                }
+            }
+        }
+    }
+    return OIR_STATUS_OK;
+}
+
+void oir_optimizer_sccp_result_destroy(OirOptimizerSccpResult* result) {
+    if (!result) return;
+    free(result->lattice_values);
+    oir_optimizer_sccp_edges_destroy(result->edges);
+    memset(result, 0, sizeof(*result));
+}
+
+OirStatus oir_optimizer_sccp_run(
+    const OirModuleView* module, OirOptimizerSccpResult* out_result
+) {
+    OirOptimizerSccpResult result;
+    OirOptimizerSccpWorklist* worklist = NULL;
+    uint8_t* executable_blocks = NULL;
+    uint32_t i, block_id, queued;
+    OirStatus status;
+
+    if (!out_result) return OIR_STATUS_INVALID_ARGUMENT;
+    memset(out_result, 0, sizeof(*out_result));
+    memset(&result, 0, sizeof(result));
+    if (!module || module->block_count == 0u || module->function_count == 0u ||
+        module->value_count == UINT32_MAX || module->block_count == UINT32_MAX)
+        return OIR_STATUS_INVALID_ARGUMENT;
+
+    result.value_count = module->value_count;
+    status = oir_optimizer_sccp_edges_create(module, &result.edges, &result.edge_count);
+    if (status != OIR_STATUS_OK) goto sccp_run_cleanup;
+    if ((size_t)module->value_count + 1u > SIZE_MAX / sizeof(*result.lattice_values)) {
+        status = OIR_STATUS_OVERFLOW;
+        goto sccp_run_cleanup;
+    }
+    result.lattice_values = (OirOptimizerSccpLatticeValue*)calloc(
+        (size_t)module->value_count + 1u, sizeof(*result.lattice_values));
+    executable_blocks = (uint8_t*)calloc(
+        (size_t)module->block_count + 1u, sizeof(*executable_blocks));
+    if (!result.lattice_values || !executable_blocks) {
+        status = OIR_STATUS_OUT_OF_MEMORY;
+        goto sccp_run_cleanup;
+    }
+    for (i = 0u; i <= module->value_count; ++i)
+        oir_optimizer_sccp_lattice_undefined(&result.lattice_values[i]);
+
+    status = oir_optimizer_sccp_worklist_create(module->block_count,
+        module->value_count, &worklist);
+    if (status != OIR_STATUS_OK) goto sccp_run_cleanup;
+
+    /* Each function can be an externally visible entry point. */
+    for (i = 0u; i < module->function_count; ++i) {
+        OirModuleFunction function;
+        if (oir_module_get_function(module, i, &function) != OIR_STATUS_OK ||
+            function.entry_block_id == 0u || function.entry_block_id > module->block_count) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto sccp_run_cleanup;
+        }
+        executable_blocks[function.entry_block_id] = 1u;
+        status = oir_optimizer_sccp_worklist_enqueue_block(worklist,
+            function.entry_block_id, &queued);
+        if (status != OIR_STATUS_OK) goto sccp_run_cleanup;
+    }
+
+    for (;;) {
+        do {
+            status = oir_optimizer_sccp_worklist_dequeue_block(worklist, &block_id);
+            if (status != OIR_STATUS_OK) goto sccp_run_cleanup;
+            if (block_id == 0u) break;
+            status = sccp_process_executable_block(module, block_id, result.edges,
+                result.edge_count, executable_blocks, result.lattice_values, worklist);
+            if (status != OIR_STATUS_OK) goto sccp_run_cleanup;
+            status = sccp_drain_value_worklist(module, result.edges,
+                result.edge_count, executable_blocks, worklist);
+            if (status != OIR_STATUS_OK) goto sccp_run_cleanup;
+        } while (block_id != 0u);
+
+        /* At fixed point, unresolved reachable branch conditions become top. */
+        {
+            uint32_t promoted = 0u;
+            for (i = 0u; i < module->block_count; ++i) {
+                OirModuleBlock block;
+                OirModuleInstruction terminator;
+                OirModuleOperand condition_operand;
+                OirOptimizerSccpLatticeValue condition, top;
+                if (!executable_blocks[i + 1u]) continue;
+                if (oir_module_get_block(module, i, &block) != OIR_STATUS_OK ||
+                    block.instruction_count == 0u ||
+                    block.first_instruction > module->instruction_count ||
+                    block.instruction_count > module->instruction_count - block.first_instruction ||
+                    oir_module_get_instruction(module,
+                        block.first_instruction + block.instruction_count - 1u,
+                        &terminator) != OIR_STATUS_OK) {
+                    status = OIR_STATUS_INVALID_SECTION;
+                    goto sccp_run_cleanup;
+                }
+                if (terminator.opcode_id != OIR_OP_COND_BRANCH) continue;
+                if (oir_module_get_operand(module, terminator.first_operand,
+                        &condition_operand) != OIR_STATUS_OK ||
+                    condition_operand.kind != OIR_OPERAND_VALUE ||
+                    condition_operand.reference_id == 0u ||
+                    condition_operand.reference_id > module->value_count) {
+                    status = OIR_STATUS_INVALID_SECTION;
+                    goto sccp_run_cleanup;
+                }
+                condition = result.lattice_values[condition_operand.reference_id];
+                if (condition.state != (uint8_t)OIR_OPTIMIZER_SCCP_UNDEFINED) continue;
+                oir_optimizer_sccp_lattice_overdefined(&top);
+                status = sccp_update_value(result.lattice_values,
+                    condition_operand.reference_id, &top, worklist);
+                if (status != OIR_STATUS_OK) goto sccp_run_cleanup;
+                status = oir_optimizer_sccp_worklist_enqueue_block(worklist,
+                    block.id, &queued);
+                if (status != OIR_STATUS_OK) goto sccp_run_cleanup;
+                ++promoted;
+            }
+            if (promoted == 0u) break;
+        }
+    }
+
+    *out_result = result;
+    memset(&result, 0, sizeof(result));
+    status = OIR_STATUS_OK;
+
+sccp_run_cleanup:
+    oir_optimizer_sccp_worklist_destroy(worklist);
+    free(executable_blocks);
+    oir_optimizer_sccp_result_destroy(&result);
+    return status;
+}
