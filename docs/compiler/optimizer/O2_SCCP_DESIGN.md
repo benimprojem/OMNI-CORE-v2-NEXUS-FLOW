@@ -123,14 +123,27 @@ A changed output is serialized into a distinct buffer. The host must independent
 
 ## 9. Implementation sequence
 
-1. Add a private lattice representation and exact typed-constant helpers; do not alter OIR wire schema.
-2. Build a validated edge table from the shared CFG facts while preserving source terminator + successor index identity.
+1. [Implemented] Add the typed lattice representation and exact typed-constant merge helpers in `oir_optimizer_sccp.h/.c`; no OIR wire schema change.
+2. [Implemented] Extract a validated edge table after shared CFG analysis, preserving source terminator + successor index identity. Parallel successor slots remain separate.
 3. Implement executable-edge and lattice worklists with checked bounds and deterministic queue order.
 4. Implement block-parameter merge from executable edge arguments.
 5. Add only the initial safe transfer allow-list; unsupported forms become OVERDEFINED.
 6. Add direct positive/negative tests, then stage-DLL dispatch and independent Verifier acceptance.
 7. Register stable Pass ID 8 at O2 only. Keep the host profile disabled.
 8. Update the inventory, task ledger and status only after exact-commit CI passes all five jobs.
+
+
+## 9.1. Current implementation increment
+
+The first C11 increment is present in `omnicore-sdk/src/oir/oir_optimizer_sccp.h/.c`:
+
+- `OirOptimizerSccpLatticeValue` represents canonical UNDEFINED, exact typed CONSTANT and OVERDEFINED states. Non-constant states require zero type/payload and zero reserved bytes.
+- `oir_optimizer_sccp_lattice_merge()` implements the least upper bound; invalid states are rejected without modifying the output.
+- `oir_optimizer_sccp_edges_create()` first validates CFG facts through the shared `oir_cfg_analysis_create_from_module()`, then extracts branch edges keyed by terminator instruction ID and successor index.
+- `oir_optimizer_sccp_edge_mark_executable()` marks one exact edge once; repeated marking is idempotent.
+- `oir_optimizer_sccp_typed_lattice` tests lattice identities, equal/different typed constants, OVERDEFINED absorption, malformed records, parallel successor slots and edge-marking idempotence.
+
+This increment is infrastructure only. It does not yet implement the SCCP fixed-point worklists, block-parameter merge, transfer evaluation, constant rewriting, stage-DLL dispatch or Pass ID 8 registration. Pass 8 remains unavailable to the host, and `--o2` remains disabled.
 
 ## 10. Explicit non-goals
 
