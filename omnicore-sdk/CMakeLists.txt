@@ -1653,6 +1653,7 @@ if(BUILD_TESTING)
     target_link_libraries(test_oir_optimizer_stage_module PRIVATE
         occ_oir_optimizer_stage
         occ_module_abi
+        occ_oir_optimizer_scalar
         occ_oir_optimizer_config
         occ_oir_module
         occ_oir
