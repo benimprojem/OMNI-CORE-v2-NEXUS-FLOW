@@ -1741,7 +1741,7 @@ OirOptimizerPassStatus oir_optimizer_forward_local_ssa_values(
                     eligible = 1;
                 } else if (optimizer_forward_constant(&module, instructions,
                     operands, operand_owners, right.reference_id,
-                    instruction->block_id, instruction->id, 0u)) {
+                    instruction->block_id, instruction->id, result_value.type_id, 0u)) {
                     source_id = left.reference_id;
                     eligible = 1;
                 }
@@ -1753,7 +1753,7 @@ OirOptimizerPassStatus oir_optimizer_forward_local_ssa_values(
                     eligible = 1;
                 } else if (optimizer_forward_constant(&module, instructions,
                     operands, operand_owners, right.reference_id,
-                    instruction->block_id, instruction->id, 1u)) {
+                    instruction->block_id, instruction->id, result_value.type_id, 1u)) {
                     source_id = left.reference_id;
                     eligible = 1;
                 }
