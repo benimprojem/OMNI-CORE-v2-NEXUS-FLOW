@@ -244,8 +244,23 @@ OirStatus oir_cfg_analysis_create_from_module(const OirModuleView* module,
                 last.opcode_id == OIR_OP_BRANCH ? 1u : 2u;
             uint32_t successor;
             if (last.result_value_id != 0u ||
-                last.operand_count != (last.opcode_id == OIR_OP_BRANCH ? 1u : 3u))
+                last.operand_count != (last.opcode_id == OIR_OP_BRANCH ? 1u : 3u) ||
+                last.first_operand > module->operand_count ||
+                last.operand_count > module->operand_count - last.first_operand)
                 goto done;
+            if (last.opcode_id == OIR_OP_COND_BRANCH) {
+                OirModuleOperand condition;
+                OirModuleValue condition_value;
+                if (oir_module_get_operand(module, last.first_operand,
+                        &condition) != OIR_STATUS_OK ||
+                    condition.kind != OIR_OPERAND_VALUE ||
+                    condition.reference_id == 0u ||
+                    condition.reference_id > module->value_count ||
+                    oir_module_get_value(module, condition.reference_id - 1u,
+                        &condition_value) != OIR_STATUS_OK ||
+                    condition_value.id != condition.reference_id)
+                    goto done;
+            }
             for (successor = 0u; successor < successor_count; ++successor) {
                 OirModuleOperand operand;
                 uint32_t operand_index =
