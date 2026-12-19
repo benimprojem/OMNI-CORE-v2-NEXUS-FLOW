@@ -132,4 +132,4 @@ Do not implement the optimizer DLL or change common ABI until:
 
 **Completed coding increment:** pass 4 local CFG cleanup now collapses identical-destination branches and selects a destination for a preceding same-block `const.bool` condition (0/1). Direct OIR rewrite and independent-Verifier tests pass; CI run `50464706068` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
 
-**Current coding increment:** pass 1 now folds same-block unsigned constant `bit.shl` and `bit.shr` operations under the documented shift-count contract. Direct tests cover left/right shifts, a count equal to the operand width, and a negative signed count remaining unchanged. Cross-platform CI and sanitizer validation are pending.
+**Completed coding increment:** pass 1 folds same-block unsigned constant `bit.shl` and `bit.shr` operations under the documented shift-count contract. Direct tests cover left/right shifts, a count equal to the operand width, and a negative signed count remaining unchanged. CI run `50468396861` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
