@@ -15,13 +15,13 @@ Lexer -> Parser -> AST -> Semantic
    v
 OIR -> Independent Verifier
    |
-   +-> (optional --o1..--o4) OIR Optimizer -> Independent Verifier
+   +-> (optional --o1) OIR Optimizer -> Independent Verifier
    |
    v
 Codegen -> Target artifact
 ```
 
-Each stage has a separate responsibility and explicit C interface. The implementation order is AST → Semantic → OIR → independent Verifier → Optimizer → Codegen. Optimizer is optional at compile time; when enabled, each changed pass output must be independently verified.
+Each stage has a separate responsibility and explicit C interface. The implementation order is AST → Semantic → OIR → independent Verifier → Optimizer → Codegen. Only `--o1` is currently supported; `--o2`–`--o4` are rejected until implemented. Optimizer is optional at compile time; when enabled, each changed pass output must be independently verified.
 
 ## Repository documentation
 
