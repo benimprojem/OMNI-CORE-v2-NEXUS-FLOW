@@ -14,6 +14,7 @@ extern "C" {
 #define OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING 3u
 #define OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP 4u
 #define OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION 5u
+#define OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION 6u
 
 typedef enum OirOptimizerPassStatus {
     OIR_OPTIMIZER_PASS_CHANGED = 0,
@@ -93,6 +94,15 @@ OirOptimizerPassStatus oir_optimizer_simplify_unsigned_integer_identities(
     uint8_t** out_payload,
     size_t* out_payload_length,
     uint32_t* out_simplified_instruction_count
+);
+
+/* Pass 6: conservative same-block unsigned bitwise CSE; preserves all IDs. */
+OirOptimizerPassStatus oir_optimizer_eliminate_local_common_subexpressions(
+    const uint8_t* module_payload,
+    size_t module_payload_length,
+    uint8_t** out_payload,
+    size_t* out_payload_length,
+    uint32_t* out_rewritten_use_count
 );
 
 #ifdef __cplusplus
