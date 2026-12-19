@@ -2,6 +2,7 @@
 #define OCC_OIR_OPTIMIZER_SCCP_H
 
 #include <stdint.h>
+#include "oir_module.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -46,6 +47,36 @@ int oir_optimizer_sccp_lattice_merge(
     const OirOptimizerSccpLatticeValue* left,
     const OirOptimizerSccpLatticeValue* right,
     OirOptimizerSccpLatticeValue* out_value
+);
+
+typedef struct OirOptimizerSccpEdge {
+    uint32_t terminator_instruction_id;
+    uint32_t successor_index;
+    uint32_t target_block_id;
+    uint8_t executable;
+    uint8_t reserved[3];
+} OirOptimizerSccpEdge;
+
+/*
+ * Extracts CFG edges after validating the module with the shared CFG
+ * analysis API. Edge identity is (terminator instruction ID, successor slot),
+ * not (predecessor block, destination block); parallel edges stay distinct.
+ * The returned array is caller-owned and must be released with destroy().
+ */
+OirStatus oir_optimizer_sccp_edges_create(
+    const OirModuleView* module,
+    OirOptimizerSccpEdge** out_edges,
+    uint32_t* out_edge_count
+);
+void oir_optimizer_sccp_edges_destroy(OirOptimizerSccpEdge* edges);
+
+/* Marks one exact edge executable. out_newly_marked is 1 only on transition. */
+OirStatus oir_optimizer_sccp_edge_mark_executable(
+    OirOptimizerSccpEdge* edges,
+    uint32_t edge_count,
+    uint32_t terminator_instruction_id,
+    uint32_t successor_index,
+    uint32_t* out_newly_marked
 );
 
 #ifdef __cplusplus
