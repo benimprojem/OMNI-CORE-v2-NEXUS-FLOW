@@ -171,6 +171,20 @@ OirStatus oir_optimizer_sccp_rewrite(
     uint32_t* out_rewritten_count
 );
 
+/* Pass 9: rewrites SCCP-proven boolean conditional branches to BRANCH.
+ * Selected successor edge arguments are retained and renumbered to slot zero;
+ * unselected edge arguments are removed. Runtime-check-linked branches are
+ * not rewritten. All stable instruction/value/block IDs are preserved.
+ */
+OirStatus oir_optimizer_sccp_simplify_branches(
+    const OirModuleView* module,
+    const OirOptimizerSccpResult* analysis,
+    uint8_t* output,
+    size_t output_capacity,
+    size_t* out_written,
+    uint32_t* out_simplified_count
+);
+
 void oir_optimizer_sccp_result_destroy(OirOptimizerSccpResult* result);
 
 /* Marks one exact edge executable. out_newly_marked is 1 only on transition. */
