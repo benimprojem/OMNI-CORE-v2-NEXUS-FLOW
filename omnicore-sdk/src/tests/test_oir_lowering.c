@@ -1495,7 +1495,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     failed_at = "OIR module type/return contract";
     if ((arithmetic == 10 || arithmetic == 11 || arithmetic == 12
             ? module.type_count < 4u
-            : module.type_count != ((arithmetic == 5 || arithmetic == 6 || arithmetic == 13) ? 4u : 3u)) ||
+            : module.type_count != ((arithmetic == 5 || arithmetic == 6 || arithmetic == 13 || arithmetic == 14) ? 4u : 3u)) ||
         module.function_count != 1u) {
         fprintf(stderr, "fixture=%d header types=%u functions=%u blocks=%u ins=%u values=%u\\n",
             arithmetic,module.type_count,module.function_count,module.block_count,
@@ -1593,6 +1593,32 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                 module.runtime_check_obligation_count != 0u ||
                 !module_find_opcode(&module, OIR_OP_CAST, 0u, &cast_index) ||
                 cast_count < 2u || branch_count != 0u)
+                goto cleanup;
+        } else if (arithmetic == 14) {
+            OirModuleBlockParameter parameter;
+            OirModuleEdgeArgument edge0, edge1;
+            OirModuleInstruction ret_instruction;
+            OirModuleOperand ret_operand;
+            if (module.block_count != 4u ||
+                module.block_parameter_count != 1u ||
+                module.parameter_type_count != 1u ||
+                module.edge_argument_count != 2u ||
+                branch_count != 1u || return_count != 1u ||
+                oir_module_get_block_parameter(&module, 0u, &parameter) != OIR_STATUS_OK ||
+                parameter.block_id != 4u || parameter.parameter_index != 0u ||
+                parameter.value_id == 0u ||
+                oir_module_get_edge_argument(&module, 0u, &edge0) != OIR_STATUS_OK ||
+                oir_module_get_edge_argument(&module, 1u, &edge1) != OIR_STATUS_OK ||
+                edge0.terminator_instruction_id >= edge1.terminator_instruction_id ||
+                edge0.successor_index != 0u || edge1.successor_index != 0u ||
+                edge0.argument_index != 0u || edge1.argument_index != 0u ||
+                edge0.value_id == edge1.value_id ||
+                oir_module_get_instruction(&module, return_index,
+                    &ret_instruction) != OIR_STATUS_OK ||
+                oir_module_get_operand(&module, ret_instruction.first_operand,
+                    &ret_operand) != OIR_STATUS_OK ||
+                ret_operand.kind != OIR_OPERAND_VALUE ||
+                ret_operand.reference_id != parameter.value_id)
                 goto cleanup;
         } else if (arithmetic == 13) {
             uint32_t add_count = 0u;
@@ -1799,6 +1825,9 @@ int main(int argc, char** argv) {
             "f:main() !i32 { v:x!i32 = 42; "
             "if (x < 50) { v:y!i32 = x + 1; y = y + 1; ret y; } "
             "els { v:z!i32 = 0; z = z + 2; ret z; } }";
+        static const uint8_t if_join_source[] =
+            "f:main() !i32 { v:x!i32 = 1; "
+            "if (x < 10) { x = x + 1; } els { x = x + 2; } ret x; }";
         static const uint8_t bitwise_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a & b; }";
         static const uint8_t bit_shift_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a <<< b; }";
         static const uint8_t bit_shift_right_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a >>> b; }";
@@ -1824,6 +1853,8 @@ int main(int argc, char** argv) {
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, if_elsif_else_source, sizeof(if_elsif_else_source)-1u, 6));
     assert(test_real_frontend_to_module(&stage_module, &verifier_module,
         multi_statement_if_source, sizeof(multi_statement_if_source)-1u, 13));
+    assert(test_real_frontend_to_module(&stage_module, &verifier_module,
+        if_join_source, sizeof(if_join_source)-1u, 14));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bitwise_source, sizeof(bitwise_source)-1u, 7));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_source, sizeof(bit_shift_source)-1u, 8));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_right_source, sizeof(bit_shift_right_source)-1u, 9));
