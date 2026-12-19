@@ -108,7 +108,7 @@ int main(void) {
         uint8_t module_bytes[512];
         size_t module_length = 0u;
         memset(&module_input, 0, sizeof(module_input));
-        module_input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
+        module_input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
         module_input.types = types;
         module_input.type_count = 1u;
         module_input.functions = functions;
