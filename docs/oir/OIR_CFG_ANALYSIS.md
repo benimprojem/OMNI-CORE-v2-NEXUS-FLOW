@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-CFG-ANALYSIS-001  
 **Version:** 1.0.00  
-**Status:** Implemented; exact-commit cross-platform CI pending.  
+**Status:** Implemented and validated. CI run `50495927386` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).  
 **Scope:** Shared C11 reachability and block-dominance analysis for OIR consumers.
 
 ## 1. Responsibility boundary
