@@ -335,6 +335,16 @@ static void test_sccp_diamond_and_loop_fixed_points(void) {
         { OIR_OPERAND_BLOCK, 4u, 0u },
         { OIR_OPERAND_VALUE, 4u, 0u }
     };
+    const OirModuleOperand diamond_equal_operands[] = {
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 3u, 0u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_VALUE, 4u, 0u }
+    };
     const OirModuleFunctionSignature diamond_signature[] = {
         { 3u, 2u, 0u, 1u,
           OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
@@ -391,8 +401,8 @@ static void test_sccp_diamond_and_loop_fixed_points(void) {
     };
     OirModuleInput input;
     OirModuleView view;
-    OirOptimizerSccpResult result;
-    uint8_t payload[2048];
+    OirOptimizerSccpResult result, repeated_result;
+    uint8_t payload[2048], original_payload[2048];
     size_t payload_length = 0u;
 
     /* A two-arm diamond merges distinct constants to OVERDEFINED. */
@@ -415,9 +425,17 @@ static void test_sccp_diamond_and_loop_fixed_points(void) {
     input.edge_argument_count = 2u;
     assert(oir_module_write(payload, sizeof(payload), &input,
         &payload_length) == OIR_STATUS_OK);
+    memcpy(original_payload, payload, payload_length);
     assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
     memset(&result, 0, sizeof(result));
+    memset(&repeated_result, 0, sizeof(repeated_result));
     assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+    assert(oir_optimizer_sccp_run(&view, &repeated_result) == OIR_STATUS_OK);
+    assert(memcmp(result.lattice_values, repeated_result.lattice_values,
+        ((size_t)result.value_count + 1u) * sizeof(*result.lattice_values)) == 0);
+    assert(result.edge_count == repeated_result.edge_count);
+    assert(memcmp(result.edges, repeated_result.edges,
+        (size_t)result.edge_count * sizeof(*result.edges)) == 0);
     expect_state(&result.lattice_values[1], OIR_OPTIMIZER_SCCP_OVERDEFINED);
     assert(result.lattice_values[2].state == OIR_OPTIMIZER_SCCP_CONSTANT);
     assert(result.lattice_values[3].state == OIR_OPTIMIZER_SCCP_CONSTANT);
@@ -425,6 +443,21 @@ static void test_sccp_diamond_and_loop_fixed_points(void) {
     assert(result.edge_count == 4u);
     for (uint32_t i = 0u; i < result.edge_count; ++i)
         assert(result.edges[i].executable == 1u);
+    assert(memcmp(payload, original_payload, payload_length) == 0);
+    oir_optimizer_sccp_result_destroy(&repeated_result);
+    oir_optimizer_sccp_result_destroy(&result);
+
+    /* Equal constants from both diamond arms remain CONSTANT. */
+    input.operands = diamond_equal_operands;
+    payload_length = 0u;
+    assert(oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) == OIR_STATUS_OK);
+    assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+    memset(&result, 0, sizeof(result));
+    assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+    expect_state(&result.lattice_values[4], OIR_OPTIMIZER_SCCP_CONSTANT);
+    assert(result.lattice_values[4].type_id == 2u &&
+        result.lattice_values[4].bits == 42u);
     oir_optimizer_sccp_result_destroy(&result);
 
     /* A backedge changes a loop-header parameter and reopens the other arm. */
