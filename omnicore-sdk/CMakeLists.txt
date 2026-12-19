@@ -1336,6 +1336,18 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME oir_module_payload_roundtrip_and_validation COMMAND test_oir_module)
 
+    add_executable(test_oir_cfg_analysis
+        "${C_SOURCE_DIR}/tests/test_oir_cfg_analysis.c"
+    )
+    target_link_libraries(test_oir_cfg_analysis PRIVATE occ_oir_cfg_analysis)
+    if(MSVC)
+        target_compile_options(test_oir_cfg_analysis PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_cfg_analysis PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_cfg_shared_reachability_and_dominator_analysis
+        COMMAND test_oir_cfg_analysis)
+
     add_executable(test_oir_optimizer_scalar
         "${C_SOURCE_DIR}/tests/test_oir_optimizer_scalar.c"
     )
