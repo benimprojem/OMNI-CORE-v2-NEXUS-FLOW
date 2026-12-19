@@ -640,6 +640,14 @@ set_target_properties(occ_oir_lowering_stage PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
 
+# Reusable immutable CFG reachability/dominator analysis shared by Verifier and Optimizer.
+add_library(occ_oir_cfg_analysis STATIC
+    "${C_SOURCE_DIR}/oir/oir_cfg_analysis.c"
+)
+target_include_directories(occ_oir_cfg_analysis PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_cfg_analysis PUBLIC occ_oir_module)
+set_target_properties(occ_oir_cfg_analysis PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
 add_library(occ_oir_verify_stage SHARED
     "${C_SOURCE_DIR}/module/oir_verify_stage_module.c"
@@ -654,6 +662,7 @@ target_link_libraries(occ_oir_verify_stage PRIVATE
     occ_module_abi
     occ_oir
     occ_oir_module
+    occ_oir_cfg_analysis
     occ_oir_type_map
     occ_oir_semantic_ast_artifact
     occ_oir_runtime_check_registry
