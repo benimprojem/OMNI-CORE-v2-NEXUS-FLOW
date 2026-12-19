@@ -10,6 +10,7 @@
 
 #include <assert.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -132,6 +133,18 @@ int main(int argc, char** argv) {
         &diagnostics, 256u, 1024u * 1024u, &verified, &verified_length) ==
         OCC_MODULE_LOADER_OK);
     assert(verified != NULL && verified_length != 0u);
+    if (occ_diagnostics_count(&diagnostics) != 0u) {
+        size_t i;
+        for (i = 0u; i < occ_diagnostics_count(&diagnostics); ++i) {
+            OccDiagnosticView view;
+            if (occ_diagnostics_get(&diagnostics, i, &view)) {
+                fprintf(stderr, "Verifier diagnostic: severity=%u code=%u stage=%u message=%s\\n",
+                    (unsigned)view.record->severity, (unsigned)view.record->code,
+                    (unsigned)view.record->stage_id,
+                    view.message ? view.message : "(no message)");
+            }
+        }
+    }
     assert(occ_diagnostics_count(&diagnostics) == 0u);
 
     free(verified);
