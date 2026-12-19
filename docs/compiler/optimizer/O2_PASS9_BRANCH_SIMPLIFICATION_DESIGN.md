@@ -120,10 +120,11 @@ The C11 rewrite API and O2-gated stage dispatch are present. Direct tests cover 
 
 ## 10. Implementation sequence
 
-1. Add a C11 API that consumes an OIR_MODULE view and an SCCP result.
-2. Validate branch shape, exact boolean type identity and candidate runtime-check references.
-3. Rebuild instruction operand ranges and edge-argument records without renumbering IDs.
-4. Preserve every other OIR_MODULE table and artifact sidecar.
-5. Register Pass ID 9 in the Optimizer stage DLL with an O2 gate.
-6. Add a stage integration test that verifies the rewritten artifact using the independent Verifier DLL.
-7. Keep host `--o2` disabled until the complete O2 pass set and host Verifier chain pass exact-commit CI.
+1. [x] C11 API consumes an OIR_MODULE view and SCCP result.
+2. [x] Validate branch shape, exact boolean type identity, block terminator position, selected CFG edge identity and runtime-check references.
+3. [x] Rebuild instruction operand ranges and edge-argument records without renumbering IDs; normalize selected successor slot 1 to slot 0.
+4. [x] Preserve all other OIR_MODULE tables and artifact sidecars.
+5. [x] Register Pass ID 9 in the Optimizer stage DLL with an O2 gate.
+6. [x] Integration test runs the rewritten artifact through the independent Verifier DLL.
+7. [x] Tests cover true/false, selected/unselected edge arguments, OVERDEFINED/UNDEFINED no-change, runtime-check guard preservation and rewrite idempotence. Exact CI run `50515013428` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5; 89 CTests, including `sccp_output_accepted_by_independent_verifier`).
+8. [ ] Keep host `--o2` disabled until the host profile runner and Verifier-after-each-pass chain are complete.
