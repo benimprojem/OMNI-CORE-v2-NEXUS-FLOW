@@ -882,7 +882,7 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - O2'nin ilk algoritması dominator-scoped common subexpression elimination (CSE) olarak belirlendi. İlk uygulama, daha geniş algoritmanın güvenli alt kümesi olarak aynı basic block içinde earlier-defined exact-expression eşleşmeleriyle sınırlandırılabilir. Yalnızca PURE + non-trapping, tür/effect semantiği tam modellenmiş scalar opcodes kabul edilir; operand sırası ve SSA identity birebir korunur.
 - Verifier dominator/reachability hesabı şu anda `oir_verify_stage_module.c` içinde stage-local statik workspace ve yordamlar olarak bulunuyor. Optimizer'ın bu hesabı kopyalaması veya Verifier DLL içine optimizasyon koyması uygun değildir. Cross-block CSE'den önce doğrulanmış CFG/dominator analizini ortak C API olarak ayırma veya optimizer'a güvenli, bağımsız bir analiz sözleşmesi sağlama işi gereklidir.
 - Block parameters, edge arguments, runtime-check obligations, memory accesses ve ID taşıyan external sidecar'lar için rewrite/kanıt sözleşmesi bulunmadığında CSE no-change davranmalıdır. Alias analysis, LOAD/STORE motion, DSE ve allocation optimizasyonları Semantic ownership/lifetime provenance olmadan kapalı kalır.
-- `--o2` profili, O2 pass seti ve her pass sonrası bağımsız Verifier zinciri tamamlanmadan açılmayacaktır. Codegen bu çalışmanın kapsamında değildir.
+- `--o2` profili, O2 Pass 1–9 ve host'un her pass sonrası bağımsız Verifier zinciri exact CI run `50515013428` ile 5/5 doğrulandıktan sonra etkinleştirildi. `--o3`/`--o4` kapalıdır.
 
 
 
@@ -913,7 +913,7 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - Yalnızca instruction VALUE operandları kaynak SSA değerine yönlendirilir. Block parameter, edge-argument kayıtları, instruction/value/block ID'leri ve tanımlar korunur. Edge-argument use forwarding, entry parameter'ları ve alias zincirleri ilk artışta kapsam dışıdır.
 - Runtime-check obligations/payload, memory-access kayıtları veya external SOURCE_MAP/CONVERSION_MAP/METADATA/unknown sidecar taşıyan artifact'lerde dönüşüm yapılmaz.
 - Direct testler aynı incoming değer pozitifini, farklı incoming değer negatifini, input byte immutability ve idempotence'i kapsar. Optimizer DLL dispatch ve bağımsız Verifier kabul fixture'ı eklendi.
-- CI run `50496777834`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Pass 7'nin bu dar kapsamı tamamlandı; O2 profilinin açılması için kalan O2 pass seti ve host-controlled per-pass Verifier zinciri gereklidir.
+- CI run `50496777834`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Pass 7'nin bu dar kapsamı tamamlandı; kalan Pass 8/9 ve host zinciri daha sonra tamamlandı; exact O2 host CI `50515013428` 5/5 başarılı.
 - Aktif dal `refactor/c-core-roadmap`; `main` değiştirilmedi.
 
 
