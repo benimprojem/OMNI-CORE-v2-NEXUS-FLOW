@@ -1,7 +1,7 @@
 # OCC OIR Optimizer — Pass Inventory and Safety Contract
 
 **Document ID:** OC2-OIR-OPTIMIZER-001  
-**Status:** The separate Optimizer DLL is implemented. O1 currently has four distinct passes: same-block unsigned constant folding (pass 1), local absorbing-identity simplification (pass 2), conservative SSA dead pure value elimination (pass 3), and conservative local CFG cleanup (pass 4). The O1 execution order is 1 → 2 → 4 → 3 so CFG simplification exposes dead values before DCE. The host executes passes in dependency order (1 → 2 → 4 → 3) and independently verifies after each. O2–O4 remain pending; pass 4 is validated by cross-platform CI, ASan/UBSan and Valgrind. The O1 pass-1 unsigned constant-shift extension is implemented and validated by CI run `50468396861` across Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. The identical-SSA signed/unsigned integer comparison extension is implemented, unit-tested, and validated by CI run `50472607128` across Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.  
+**Status:** The separate Optimizer DLL is implemented. O1 currently has four distinct passes: same-block unsigned constant folding (pass 1), local absorbing-identity simplification (pass 2), conservative SSA dead pure value elimination (pass 3), and conservative local CFG cleanup (pass 4). The O1 execution order is 1 → 2 → 4 → 3 so CFG simplification exposes dead values before DCE. The host executes passes in dependency order (1 → 2 → 4 → 3) and independently verifies after each. O2–O4 remain pending; pass 4 is validated by cross-platform CI, ASan/UBSan and Valgrind. The O1 pass-1 unsigned constant-shift extension is implemented and validated by CI run `50468396861` across Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. The identical-SSA signed/unsigned integer comparison extension is implemented, unit-tested, and validated by CI run `50472607128` across Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. The next candidate, local SSA value forwarding, is design-only and is not enabled in O1.  
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
@@ -204,3 +204,14 @@ The Optimizer is not complete until all of the following are true:
 - Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI pass on the exact commit.
 - Target-dependent passes have target capability fixtures; unsupported targets fail closed.
 - Documentation and project status describe only implemented/tested passes.
+
+
+### O1 candidate — local SSA value forwarding (not implemented)
+
+This candidate is deliberately separate from Pass 2 because it redirects uses from one SSA result to another rather than replacing an operation with a constant. It must not be advertised as an active O1 pass until its rewrite and verifier tests exist.
+
+Initial eligibility should be limited to same-block, earlier-defined operands with identical canonical type IDs, supported unsigned integer types, and operations whose registered opcode descriptor is PURE and non-trapping. Candidate identities are `x & x -> x`, `x | x -> x`, `x XOR 0 -> x`, `x + 0 -> x`, `x * 1 -> x`, `x << 0 -> x`, and `x >> 0 -> x`. Do not include signed arithmetic, cross-block facts, commutative operand reordering, or conversions in the first implementation.
+
+The pass must rewrite every instruction VALUE operand that references the eliminated result to the chosen source value, while preserving instruction IDs, value IDs, type IDs, block layout and operand ownership. It must not delete the now-unused defining instruction or compact any ID table; the existing DCE pass remains responsible for deletion/remapping afterward. This keeps the forwarding rewrite independently auditable and lets the post-pass Verifier check the complete OIR before DCE.
+
+The pass must decline the transformation if it encounters malformed or non-canonical operand ranges, a non-dominating/cross-block source, type mismatch, a protected runtime-check instruction, an operand role not explicitly known to accept a value, or any optional sidecar whose value-reference semantics are unknown. Runtime obligations and memory-access references must remain valid. Add negative tests for each refusal case, positive tests for each identity, a chained-forwarding case, idempotence, byte-for-byte input immutability, and independent Verifier acceptance. Only after those tests and cross-platform CI pass may a new stable pass ID and host sequence position be allocated.
