@@ -35,9 +35,7 @@ The shared C11 API now exists:
 
 The independent Verifier has been refactored to consume the shared reachability/dominator implementation after its own structural, opcode, CFG and terminator checks. The module-based builder extracts bounded block ownership, final terminators, branch targets and same-function edges for Optimizer consumers. It does not replace complete Verifier validation. The analysis object owns immutable facts, retains no caller pointers, and exposes reachability and block-dominance queries.
 
-Focused tests cover diamond dominance, unreachable blocks, cross-function edges, invalid dimensions/IDs and module-based forward branches. Exact-commit Windows/Ubuntu/macOS/ASan-UBSan/Valgrind CI remains pending.
-
-Before Pass 7 implementation, the shared API must pass that CI gate and the Optimizer must add explicit instruction-level same-block ordering checks on top of block dominance. The host must still run the independent Verifier after every changed pass output.
+Focused tests cover diamond dominance, unreachable blocks, cross-function edges, invalid dimensions/IDs and module-based forward branches. CI run `50495927386` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). The shared analysis prerequisite is now closed; Pass 7 implementation may proceed with explicit instruction-level ordering checks on top of block dominance. The host must still run the independent Verifier after every changed pass output.
 
 ## 4. Initial exclusions
 
