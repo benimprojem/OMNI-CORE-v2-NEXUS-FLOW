@@ -866,3 +866,12 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - ZONE için 64-byte alignment hâlâ aday politika. Semantic allocation provenance ve target allocator/ABI garantisi olmadan OIR alignment metadata'sı değiştirilmedi; hizalama L2/L3 cache yerleşimi garantisi değildir.
 
 **Sonraki adım:** Son O1 scalar genişletmesinin CI sonucunu kapat; ardından O1 pass listesindeki sıradaki dönüşümü ve host pass sıralamasını küçük, ayrı testli adımlarla tamamla. Codegen'e geçme.
+
+## 19 Aralık 2026 — O1 Optimizer pass seti ve sıralama
+
+- O1 pass kimlikleri ve host yürütme sırası sayısal olarak hizalandı: **1** unsigned constant folding → **2** local algebraic simplification → **3** local SSA value forwarding → **4** conservative local CFG cleanup → **5** dead pure value elimination.
+- Pass 3, same-block ve canonical-type kısıtlarıyla yalnızca VALUE operand referanslarını yönlendirir; instruction/value/block ID'lerini korur. Pass 4 aynı hedefli conditional branch'leri ve aynı bloktaki sabit `const.bool` koşulunu sadeleştirir; block parameters, edge arguments veya runtime-check obligations varsa değişiklik yapmaz. Pass 5 yalnızca kanıtlanmış PURE/non-trapping alt kümesini kaldırır ve tüm desteklenen OIR schema 1.7 ID referanslarını yeniden eşler; dış sidecar varsa güvenli biçimde no-change döner.
+- Host sürücüsü pass ID'lerini 1→2→3→4→5 sırasında çağırır ve her çıktıdan sonra bağımsız Verifier çalıştırır. `--o2`–`--o4` reddedilir. Codegen kapsamı bu adımdan bağımsız tutulmuştur.
+- Doğrudan scalar, Optimizer DLL, CFG + bağımsız Verifier ve CLI pipeline testleri mevcut. Kod commit'i `1f6f1b84845c1f5a9a03f2e3caa32b2db820c443` için CI run `50490032972`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Sonraki belge güncellemelerinin CI koşusu `50491597793` ayrıca izleniyor.
+- Optimizer envanter tablosu numeric pass sırasına göre düzeltildi; README Codegen dizinini backend tamamlanmış gibi göstermeyecek şekilde güncellendi. Aktif dal `refactor/c-core-roadmap`; `main` değiştirilmedi.
+
