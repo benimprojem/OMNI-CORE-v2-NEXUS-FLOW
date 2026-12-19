@@ -929,6 +929,6 @@ Pass 8 SCCP için yeni C11 altyapı increment'i eklendi:
 - Idempotent executable-edge marking.
 - `oir_optimizer_sccp_typed_lattice` CTest: lattice merge, malformed state, parallel successor slots ve marking idempotence.
 
-CI run `50503801660` için son kontrol: Ubuntu, macOS, Windows ve ASan/UBSan başarılı; Valgrind CTest işi sürüyordu. Bu nedenle beşli CI kapanışı henüz kaydedilmemiştir.
+CI run `50503801660`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı. Bu nedenle beşli CI kapanışı henüz kaydedilmemiştir.
 
 **Henüz uygulanmayan Pass 8 işleri:** deterministic value/edge worklists, executable-edge-only block-parameter merge, supported scalar transfer evaluator, constant-result rewrite, stage-DLL dispatch ve Pass ID 8 registration. Bu increment Pass 8'in tamamlandığı anlamına gelmez. `--o2` kapalı kalır; Codegen aşamasına geçilmez. Güncel ayrıntı: [O2 SCCP Design](docs/compiler/optimizer/O2_SCCP_DESIGN.md), [Optimizer Pass Inventory](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md), [TASKS](TASKS.md).
