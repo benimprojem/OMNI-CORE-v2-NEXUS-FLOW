@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-OPTIMIZER-O2-PASS9-001  
 **Version:** 1.0.00  
-**Status:** Normative design gate — C11 API and O2 stage dispatch implemented; direct tests and independent Verifier integration are in progress  
+**Status:** Normative design gate — C11 API, O2 stage dispatch, direct tests and independent Verifier integration implemented; exact CI run `50513945504` passed 5/5. Runtime-check-linked branch skip test and final hardening remain before closure  
 **Scope:** C11 OIR optimizer pass; no Codegen dependency
 
 ## 1. Purpose
@@ -114,7 +114,11 @@ The input artifact is immutable. Output is always built in a distinct buffer. Re
 - Independent Verifier accepts every changed artifact.
 - Exact-commit CI passes Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
 
-## 9. Implementation sequence
+## 9. Current implementation record
+
+The C11 rewrite API and O2-gated stage dispatch are present. Direct tests cover true/false branch selection, same-destination parallel edges, selected edge-argument retention and successor-index normalization, malformed SCCP edge facts, OVERDEFINED/UNDEFINED no-change behavior, and byte-stable idempotence. The stage integration fixture passes a false-constant branch with distinct block parameters and edge arguments through the Optimizer DLL and independent Verifier DLL; it checks metadata preservation and the unrelated backedge argument. Exact CI run `50513945504` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Remaining before closure: explicit runtime-check-obligation branch-skip coverage and final malformed/no-change review.
+
+## 10. Implementation sequence
 
 1. Add a C11 API that consumes an OIR_MODULE view and an SCCP result.
 2. Validate branch shape, exact boolean type identity and candidate runtime-check references.
