@@ -1035,8 +1035,138 @@ static OirStatus lower_statement_list(
     return OIR_STATUS_OK;
 }
 
+
+static OirStatus ast_if_terminates(
+    const OirSemanticAstArtifactView* artifact, uint32_t if_node_id,
+    int* out_terminated, uint32_t depth
+);
+
+static OirStatus ast_branch_terminates(
+    const OirSemanticAstArtifactView* artifact, uint32_t branch_node_id,
+    int* out_terminated, uint32_t depth
+) {
+    OirAstNodeRecord branch;
+    OirStatus status;
+    uint32_t first_statement_id = 0u;
+    if (!artifact || !out_terminated || depth > OIR_AST_NODE_DEPTH_MAX)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    *out_terminated = 0;
+    status = node(&artifact->ast, branch_node_id, &branch);
+    if (status != OIR_STATUS_OK) return status;
+    if (branch.node_kind_id == N_RETURN) {
+        *out_terminated = 1;
+        return OIR_STATUS_OK;
+    }
+    if (branch.node_kind_id == N_IF)
+        return ast_if_terminates(artifact, branch_node_id,
+            out_terminated, depth + 1u);
+    if (branch.node_kind_id != N_BLOCK) return OIR_STATUS_OK;
+    if ((status = ref(&artifact->ast, branch_node_id, 1u,
+            &first_statement_id)) != OIR_STATUS_OK)
+        return status;
+    while (first_statement_id != 0u) {
+        OirAstNodeRecord statement;
+        int statement_terminates = 0;
+        if ((status = node(&artifact->ast, first_statement_id,
+                &statement)) != OIR_STATUS_OK)
+            return status;
+        if (statement.node_kind_id == N_RETURN) {
+            *out_terminated = 1;
+            return OIR_STATUS_OK;
+        }
+        if (statement.node_kind_id == N_IF) {
+            if ((status = ast_if_terminates(artifact, first_statement_id,
+                    &statement_terminates, depth + 1u)) != OIR_STATUS_OK)
+                return status;
+            if (statement_terminates) {
+                *out_terminated = 1;
+                return OIR_STATUS_OK;
+            }
+        }
+        first_statement_id = statement.next_node_id;
+    }
+    return OIR_STATUS_OK;
+}
+
+static OirStatus ast_if_terminates(
+    const OirSemanticAstArtifactView* artifact, uint32_t if_node_id,
+    int* out_terminated, uint32_t depth
+) {
+    OirAstNodeRecord if_node;
+    uint32_t then_branch_id = 0u, else_branch_id = 0u;
+    int then_terminates = 0, else_terminates = 0;
+    OirStatus status;
+    if (!artifact || !out_terminated || depth > OIR_AST_NODE_DEPTH_MAX)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    *out_terminated = 0;
+    if ((status = node(&artifact->ast, if_node_id, &if_node)) != OIR_STATUS_OK ||
+        if_node.node_kind_id != N_IF ||
+        (status = ref(&artifact->ast, if_node_id, 2u,
+            &then_branch_id)) != OIR_STATUS_OK || !then_branch_id ||
+        (status = ref(&artifact->ast, if_node_id, 3u,
+            &else_branch_id)) != OIR_STATUS_OK)
+        return OIR_STATUS_INVALID_SECTION;
+    if (else_branch_id == 0u) return OIR_STATUS_OK;
+    if ((status = ast_branch_terminates(artifact, then_branch_id,
+            &then_terminates, depth + 1u)) != OIR_STATUS_OK ||
+        (status = ast_branch_terminates(artifact, else_branch_id,
+            &else_terminates, depth + 1u)) != OIR_STATUS_OK)
+        return status;
+    *out_terminated = then_terminates && else_terminates;
+    return OIR_STATUS_OK;
+}
+
+static OirStatus lower_branch_to_join(
+    ExprState* st, uint32_t origin_node_id, uint32_t join_block_id,
+    uint32_t join_parameter_start, uint32_t join_parameter_count,
+    uint32_t source_local_count
+) {
+    uint32_t iid = 0u, first = 0u, i;
+    OirStatus status;
+    if (!st || join_block_id == 0u ||
+        source_local_count > st->local_count ||
+        join_parameter_count != source_local_count ||
+        join_parameter_start > st->ws->block_parameter_count ||
+        join_parameter_count >
+            st->ws->block_parameter_count - join_parameter_start ||
+        join_parameter_start > st->ws->parameter_type_capacity ||
+        join_parameter_count >
+            st->ws->parameter_type_capacity - join_parameter_start ||
+        st->ws->edge_argument_count > st->ws->edge_argument_capacity ||
+        join_parameter_count >
+            st->ws->edge_argument_capacity - st->ws->edge_argument_count)
+        return OIR_STATUS_BUFFER_TOO_SMALL;
+    if ((status = alloc_inst(st, 1u, origin_node_id, &iid, &first)) != OIR_STATUS_OK)
+        return status;
+    memset(&st->ws->instructions[iid - 1u], 0, sizeof(st->ws->instructions[0]));
+    st->ws->instructions[iid - 1u].id = iid;
+    st->ws->instructions[iid - 1u].block_id = st->current_block_id;
+    st->ws->instructions[iid - 1u].opcode_id = OIR_OP_BRANCH;
+    st->ws->instructions[iid - 1u].first_operand = first;
+    st->ws->instructions[iid - 1u].operand_count = 1u;
+    st->ws->operands[first].kind = OIR_OPERAND_BLOCK;
+    st->ws->operands[first].reference_id = join_block_id;
+    st->ws->operands[first].immediate = 0u;
+    for (i = 0u; i < join_parameter_count; ++i) {
+        uint32_t value_id = st->ws->locals[i].value_id;
+        uint32_t type_id = st->ws->parameter_type_ids[
+            join_parameter_start + i];
+        if (value_id == 0u || value_id > st->values ||
+            st->ws->values[value_id - 1u].type_id != type_id)
+            return OIR_STATUS_INVALID_SECTION;
+        st->ws->edge_arguments[st->ws->edge_argument_count].terminator_instruction_id = iid;
+        st->ws->edge_arguments[st->ws->edge_argument_count].successor_index = 0u;
+        st->ws->edge_arguments[st->ws->edge_argument_count].argument_index = i;
+        st->ws->edge_arguments[st->ws->edge_argument_count].value_id = value_id;
+        ++st->ws->edge_argument_count;
+    }
+    return finish_block(st, st->current_block_id);
+}
+
 static OirStatus lower_branch(
     ExprState* st, uint32_t branch_node_id, uint32_t block_id,
+    uint32_t join_block_id, uint32_t join_parameter_start,
+    uint32_t join_parameter_count, uint32_t source_local_count,
     int* out_terminated, uint32_t depth
 ) {
     OirAstNodeRecord branch;
@@ -1056,8 +1186,12 @@ static OirStatus lower_branch(
     } else if (branch.node_kind_id != N_IF && branch.node_kind_id != N_RETURN) {
         return OIR_STATUS_INVALID_SECTION;
     }
-    return lower_statement_list(st, first_statement_id, out_terminated,
+    status = lower_statement_list(st, first_statement_id, out_terminated,
         depth + 1u);
+    if (status != OIR_STATUS_OK || *out_terminated) return status;
+    if (join_block_id == 0u) return OIR_STATUS_INVALID_SECTION;
+    return lower_branch_to_join(st, branch_node_id, join_block_id,
+        join_parameter_start, join_parameter_count, source_local_count);
 }
 
 static OirStatus lower_if_tree(
@@ -1066,9 +1200,11 @@ static OirStatus lower_if_tree(
     OirAstNodeRecord if_node;
     OirLoweringLocal* saved_locals = NULL;
     uint32_t saved_local_count, condition_id = 0u, then_branch_id = 0u;
-    uint32_t else_branch_id = 0u, then_block_id, else_block_id;
+    uint32_t else_branch_id = 0u, then_block_id, else_block_id, join_block_id = 0u;
     uint32_t condition_value = 0u, iid = 0u, first = 0u;
-    int then_terminated = 0, else_terminated = 0;
+    uint32_t join_parameter_start, i;
+    int then_terminates_before = 0, else_terminates_before = 0;
+    int then_terminated = 0, else_terminated = 0, needs_join;
     OirStatus status;
     if (!st || !out_terminated || depth > OIR_AST_NODE_DEPTH_MAX)
         return OIR_STATUS_INVALID_ARGUMENT;
@@ -1079,9 +1215,20 @@ static OirStatus lower_if_tree(
         !condition_id ||
         (status = ref(&st->artifact->ast, if_node_id, 2u, &then_branch_id)) != OIR_STATUS_OK ||
         !then_branch_id ||
-        (status = ref(&st->artifact->ast, if_node_id, 3u, &else_branch_id)) != OIR_STATUS_OK ||
-        !else_branch_id)
+        (status = ref(&st->artifact->ast, if_node_id, 3u, &else_branch_id)) != OIR_STATUS_OK)
         return OIR_STATUS_INVALID_SECTION;
+    if ((status = ast_branch_terminates(st->artifact, then_branch_id,
+            &then_terminates_before, depth + 1u)) != OIR_STATUS_OK)
+        return status;
+    if (else_branch_id != 0u) {
+        if ((status = ast_branch_terminates(st->artifact, else_branch_id,
+                &else_terminates_before, depth + 1u)) != OIR_STATUS_OK)
+            return status;
+    } else {
+        else_terminates_before = 0;
+    }
+    needs_join = !then_terminates_before || !else_terminates_before;
+
     saved_local_count = st->local_count;
     if (saved_local_count != 0u) {
         size_t snapshot_bytes = (size_t)saved_local_count *
@@ -1091,16 +1238,17 @@ static OirStatus lower_if_tree(
             return OIR_STATUS_OVERFLOW;
         saved_locals = (OirLoweringLocal*)malloc(snapshot_bytes);
         if (!saved_locals) return OIR_STATUS_OUT_OF_MEMORY;
-        memcpy(saved_locals, st->ws->locals,
-            (size_t)saved_local_count * sizeof(*saved_locals));
+        memcpy(saved_locals, st->ws->locals, snapshot_bytes);
     }
-    if (st->ws->block_capacity < 2u ||
-        st->block_count > st->ws->block_capacity - 2u) {
+    if (st->ws->block_capacity < (needs_join ? 3u : 2u) ||
+        st->block_count > st->ws->block_capacity -
+            (needs_join ? 3u : 2u)) {
         free(saved_locals);
         return OIR_STATUS_BUFFER_TOO_SMALL;
     }
     then_block_id = ++st->block_count;
     else_block_id = ++st->block_count;
+    if (needs_join) join_block_id = ++st->block_count;
 
     status = lower_expr(st, condition_id, &condition_value, 0u);
     if (status != OIR_STATUS_OK || condition_value == 0u ||
@@ -1109,6 +1257,48 @@ static OirStatus lower_if_tree(
         free(saved_locals);
         return OIR_STATUS_INVALID_SECTION;
     }
+
+    join_parameter_start = st->ws->block_parameter_count;
+    if (needs_join) {
+        if (saved_local_count >
+                st->ws->block_parameter_capacity - st->ws->block_parameter_count ||
+            saved_local_count >
+                st->ws->parameter_type_capacity - st->ws->parameter_type_capacity) {
+            free(saved_locals);
+            return OIR_STATUS_BUFFER_TOO_SMALL;
+        }
+        if (saved_local_count > st->ws->value_capacity - st->values) {
+            free(saved_locals);
+            return OIR_STATUS_BUFFER_TOO_SMALL;
+        }
+        for (i = 0u; i < saved_local_count; ++i) {
+            uint32_t source_value_id = saved_locals[i].value_id;
+            uint32_t type_id;
+            uint32_t parameter_value_id = ++st->values;
+            if (source_value_id == 0u || source_value_id > parameter_value_id - 1u) {
+                free(saved_locals);
+                return OIR_STATUS_INVALID_SECTION;
+            }
+            type_id = st->ws->values[source_value_id - 1u].type_id;
+            if (type_id == 0u || type_id > st->type_count) {
+                free(saved_locals);
+                return OIR_STATUS_INVALID_SECTION;
+            }
+            memset(&st->ws->values[parameter_value_id - 1u], 0,
+                sizeof(st->ws->values[0]));
+            st->ws->values[parameter_value_id - 1u].id = parameter_value_id;
+            st->ws->values[parameter_value_id - 1u].type_id = type_id;
+            st->ws->block_parameters[st->ws->block_parameter_count].block_id =
+                join_block_id;
+            st->ws->block_parameters[st->ws->block_parameter_count].parameter_index = i;
+            st->ws->block_parameters[st->ws->block_parameter_count].value_id =
+                parameter_value_id;
+            st->ws->block_parameters[st->ws->block_parameter_count].flags = 0u;
+            st->ws->parameter_type_ids[st->ws->block_parameter_count] = type_id;
+            ++st->ws->block_parameter_count;
+        }
+    }
+
     status = alloc_inst(st, 3u, if_node_id, &iid, &first);
     if (status != OIR_STATUS_OK) {
         free(saved_locals);
@@ -1131,9 +1321,10 @@ static OirStatus lower_if_tree(
         return status;
     }
 
-    status = lower_branch(st, then_branch_id, then_block_id,
+    status = lower_branch(st, then_branch_id, then_block_id, join_block_id,
+        join_parameter_start, saved_local_count, saved_local_count,
         &then_terminated, depth + 1u);
-    if (status != OIR_STATUS_OK || !then_terminated) {
+    if (status != OIR_STATUS_OK || then_terminated != then_terminates_before) {
         free(saved_locals);
         return status != OIR_STATUS_OK ? status : OIR_STATUS_INVALID_SECTION;
     }
@@ -1142,16 +1333,37 @@ static OirStatus lower_if_tree(
             (size_t)saved_local_count * sizeof(*saved_locals));
     st->local_count = saved_local_count;
 
-    status = lower_branch(st, else_branch_id, else_block_id,
-        &else_terminated, depth + 1u);
+    if (else_branch_id != 0u) {
+        status = lower_branch(st, else_branch_id, else_block_id, join_block_id,
+            join_parameter_start, saved_local_count, saved_local_count,
+            &else_terminated, depth + 1u);
+    } else {
+        status = begin_block(st, else_block_id);
+        if (status == OIR_STATUS_OK) {
+            else_terminated = 0;
+            status = lower_branch_to_join(st, if_node_id, join_block_id,
+                join_parameter_start, saved_local_count, saved_local_count);
+        }
+    }
     if (saved_local_count != 0u)
         memcpy(st->ws->locals, saved_locals,
             (size_t)saved_local_count * sizeof(*saved_locals));
     st->local_count = saved_local_count;
     free(saved_locals);
-    if (status != OIR_STATUS_OK) return status;
-    if (!else_terminated) return OIR_STATUS_INVALID_SECTION;
-    *out_terminated = 1;
+    if (status != OIR_STATUS_OK || else_terminated != else_terminates_before)
+        return status != OIR_STATUS_OK ? status : OIR_STATUS_INVALID_SECTION;
+
+    if (needs_join) {
+        if ((status = begin_block(st, join_block_id)) != OIR_STATUS_OK)
+            return status;
+        for (i = 0u; i < saved_local_count; ++i)
+            st->ws->locals[i].value_id =
+                st->ws->block_parameters[join_parameter_start + i].value_id;
+        st->local_count = saved_local_count;
+        *out_terminated = 0;
+    } else {
+        *out_terminated = 1;
+    }
     return OIR_STATUS_OK;
 }
 
