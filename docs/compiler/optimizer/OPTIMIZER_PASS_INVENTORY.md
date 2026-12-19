@@ -23,7 +23,7 @@ Semantic AST -> OIR Lowering -> Independent Verifier
                                Codegen
 ```
 
-No optimization is requested by default; the Optimizer is skipped. `--o1` through `--o4` select cumulative pass profiles. The optimizer stage is optional, but its verification boundary is not.
+No optimization is requested by default; the Optimizer is skipped. Only `--o1` is currently supported; `--o2` through `--o4` are rejected until their pass sets and prerequisites are implemented. The optimizer stage is optional, but its verification boundary is not.
 
 ## 2. Non-negotiable safety rules
 
