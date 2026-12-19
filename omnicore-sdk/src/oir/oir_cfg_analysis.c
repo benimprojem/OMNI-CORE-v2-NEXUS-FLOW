@@ -140,6 +140,7 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
                 }
                 if (!have_predecessor) {
                     free(temp);
+                    free(queue);
                     oir_cfg_analysis_destroy(result);
                     return OIR_STATUS_INVALID_ARGUMENT;
                 }
