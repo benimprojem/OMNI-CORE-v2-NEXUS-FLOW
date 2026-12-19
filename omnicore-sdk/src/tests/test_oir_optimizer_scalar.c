@@ -537,8 +537,9 @@ static void test_local_cfg_cleanup_same_destination(void) {
     }
     free(output);
 
-    /* Different destinations must remain conditional. */
+    /* A non-canonical boolean immediate is not a known branch condition. */
     memcpy(different_operands, operands, sizeof(operands));
+    different_operands[0].immediate = 2u;
     different_operands[3].reference_id = 1u;
     input.operands = different_operands;
     assert(oir_module_write(payload, sizeof(payload), &input,
