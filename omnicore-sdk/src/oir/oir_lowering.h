@@ -56,6 +56,16 @@ typedef struct OirLoweringWorkspace {
     OirModuleRuntimeCheckObligation* runtime_check_obligations;
     uint32_t runtime_check_obligation_capacity;
     uint32_t runtime_check_obligation_count;
+    /* OIR SSA join storage. Parameter type IDs share the block-parameter
+       table order; edge arguments are emitted in terminator/slot/index order. */
+    OirModuleBlockParameter* block_parameters;
+    uint32_t block_parameter_capacity;
+    uint32_t block_parameter_count;
+    uint32_t* parameter_type_ids;
+    uint32_t parameter_type_capacity;
+    OirModuleEdgeArgument* edge_arguments;
+    uint32_t edge_argument_capacity;
+    uint32_t edge_argument_count;
 } OirLoweringWorkspace;
 
 /*
