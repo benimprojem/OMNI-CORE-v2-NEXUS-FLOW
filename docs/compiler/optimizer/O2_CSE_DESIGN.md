@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-OPTIMIZER-O2-CSE-001  
 **Version:** 1.0.00  
-**Status:** Design frozen for the first conservative implementation; pass ID 6 is reserved but not registered or enabled.
+**Status:** Pass 6 is implemented and directly/stage tested; independent Verifier acceptance and CI validation are pending. O2 profile remains disabled.
 
 ## 1. Purpose
 
@@ -12,7 +12,7 @@ Cross-block CSE is a later extension and is prohibited until the Verifier's CFG/
 
 ## 2. Stable identity and placement
 
-- Proposed stable pass ID: `6`.
+- Stable pass ID: `6` (`LOCAL_COMMON_SUBEXPRESSION_ELIMINATION`).
 - Name: `LOCAL_COMMON_SUBEXPRESSION_ELIMINATION`.
 - Profile: O2 only; O2 remains unavailable until its complete pass set and host-controlled Verifier chain are implemented.
 - The pass runs after all O1 passes (1 → 2 → 3 → 4 → 5).
@@ -57,7 +57,7 @@ For a redundant instruction R and retained instruction K:
 - Instruction IDs, value IDs, block IDs, definitions, and instruction ordering remain unchanged in this initial pass.
 - The redundant instruction R remains in the payload; deleting it is DCE's responsibility.
 - Every use of R's result must be proven to occur later in the same block. If any use occurs in another block, in a block parameter, an edge argument, a runtime-check obligation, a memory-access record, or an opaque sidecar, the pass returns NO_CHANGE for the whole module.
-- A candidate is never partially rewritten. Build a complete plan first, then apply all rewrites.
+- The implementation first validates the complete payload and all uses of each candidate, then builds a separate output copy; input bytes are never modified.
 - The pass must be deterministic and idempotent.
 
 This preserves the existing O1 forwarding invariant: the pass changes only VALUE operand references and does not renumber identities.
@@ -67,7 +67,7 @@ This preserves the existing O1 forwarding invariant: the pass changes only VALUE
 Return NO_CHANGE without modifying input when the module contains any of the following until a dedicated remapping/proof contract exists:
 
 - block parameters or edge arguments;
-- runtime-check obligations;
+- runtime-check obligations and opaque runtime-check payloads;
 - memory-access references;
 - external SOURCE_MAP, CONVERSION_MAP, METADATA, or unknown optional sidecar sections;
 - unsupported schema or non-canonical instruction/operand ranges;
@@ -111,4 +111,4 @@ Boundary:
 
 ## 9. Completion gate
 
-Pass 6 is not complete until the implementation, direct C tests, stage-DLL dispatch tests, independent Verifier acceptance tests, documentation, and Windows/Ubuntu/macOS/ASan-UBSan/Valgrind CI all pass on the exact commit. O2 must remain rejected until every O2 pass is implemented and independently verified in the host pipeline.
+Pass 6 remains provisional until independent Verifier acceptance tests and Windows/Ubuntu/macOS/ASan-UBSan/Valgrind CI pass on the exact commit. Direct C and stage-DLL positive tests are present. O2 must remain rejected until every O2 pass is implemented and independently verified in the host pipeline. O2 must remain rejected until every O2 pass is implemented and independently verified in the host pipeline.
