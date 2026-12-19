@@ -17,56 +17,85 @@
 static int build_source_artifact(uint8_t* output, size_t capacity,
     uint64_t job_id, size_t* out_length) {
     static const uint8_t name[] = { 'f' };
-    static const uint8_t metadata[] = { 's', 'c', 'c', 'p', '-', 's', 'i', 'd', 'e', 'c', 'a', 'r' };
+    static const uint8_t metadata[] = {
+        's', 'c', 'c', 'p', '-', 's', 'i', 'd', 'e', 'c', 'a', 'r'
+    };
     const OirModuleType types[] = {
-        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
-        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+        { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 2u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
     };
     const OirModuleFunction functions[] = {
-        { 1u, 0u, 1u, 2u, 1u }
+        { 1u, 0u, 1u, 3u, 1u }
     };
     const OirModuleBlock blocks[] = {
-        { 1u, 1u, 0u, 4u }
+        { 1u, 1u, 0u, 5u },
+        { 2u, 1u, 5u, 1u },
+        { 3u, 1u, 6u, 1u }
     };
     const OirModuleValue values[] = {
         { 1u, 1u, 1u, 0u },
-        { 2u, 1u, 2u, 0u },
-        { 3u, 1u, 3u, 0u }
+        { 2u, 2u, 2u, 0u },
+        { 3u, 2u, 3u, 0u },
+        { 4u, 2u, 4u, 0u },
+        { 5u, 2u, 0u, 0u },
+        { 6u, 2u, 0u, 0u }
     };
     const OirModuleInstruction instructions[] = {
-        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
         { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
-        { 3u, 1u, OIR_OP_BIT_AND, 0u, 3u, 2u, 2u },
-        { 4u, 1u, OIR_OP_RETURN, 0u, 0u, 4u, 1u }
+        { 3u, 1u, OIR_OP_CONST_INT, 0u, 3u, 2u, 1u },
+        { 4u, 1u, OIR_OP_BIT_AND, 0u, 4u, 3u, 2u },
+        { 5u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 5u, 3u },
+        { 6u, 2u, OIR_OP_RETURN, 0u, 0u, 8u, 1u },
+        { 7u, 3u, OIR_OP_BRANCH, 0u, 0u, 9u, 1u }
     };
     const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 7u },
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 3u },
-        { OIR_OPERAND_VALUE, 1u, 0u },
         { OIR_OPERAND_VALUE, 2u, 0u },
-        { OIR_OPERAND_VALUE, 3u, 0u }
+        { OIR_OPERAND_VALUE, 3u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 3u, 0u },
+        { OIR_OPERAND_VALUE, 5u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u }
     };
     const OirModuleFunctionSignature signature[] = {
-        { 2u, 1u, 0u, 0u,
+        { 3u, 2u, 0u, 0u,
           OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    const OirModuleBlockParameter block_parameters[] = {
+        { 2u, 0u, 5u, 0u },
+        { 3u, 0u, 6u, 0u }
+    };
+    const OirModuleEdgeArgument edge_arguments[] = {
+        { 5u, 0u, 0u, 2u },
+        { 5u, 1u, 0u, 4u },
+        { 7u, 0u, 0u, 6u }
     };
     OirModuleInput input;
     OirArtifactHeader header;
     OirSectionInput sections[2];
-    uint8_t payload[512];
+    uint8_t payload[1024];
     size_t payload_length = 0u;
 
     memset(&input, 0, sizeof(input));
-    input.schema_minor = 3u;
-    input.types = types; input.type_count = 2u;
+    input.schema_minor = 5u;
+    input.types = types; input.type_count = 3u;
     input.functions = functions; input.function_count = 1u;
-    input.blocks = blocks; input.block_count = 1u;
-    input.values = values; input.value_count = 3u;
-    input.instructions = instructions; input.instruction_count = 4u;
-    input.operands = operands; input.operand_count = 5u;
+    input.blocks = blocks; input.block_count = 3u;
+    input.values = values; input.value_count = 6u;
+    input.instructions = instructions; input.instruction_count = 7u;
+    input.operands = operands; input.operand_count = 10u;
     input.strings = name; input.strings_length = sizeof(name);
     input.function_signatures = signature;
     input.function_signature_count = 1u;
+    input.block_parameters = block_parameters;
+    input.block_parameter_count = 2u;
+    input.edge_arguments = edge_arguments;
+    input.edge_argument_count = 3u;
     if (oir_module_write(payload, sizeof(payload), &input,
             &payload_length) != OIR_STATUS_OK)
         return 0;
@@ -76,7 +105,7 @@ static int build_source_artifact(uint8_t* output, size_t capacity,
     header.container_minor = OIR_CONTAINER_MINOR;
     header.artifact_kind = OIR_KIND_MODULE;
     header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
-    header.payload_schema_minor = 3u;
+    header.payload_schema_minor = 5u;
     header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
     header.validity = OIR_VALIDITY_VALID;
     header.job_id = job_id;
