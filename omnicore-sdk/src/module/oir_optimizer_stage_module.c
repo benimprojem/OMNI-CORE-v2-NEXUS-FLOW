@@ -157,7 +157,12 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
            exist, retain a strict payload-only gate rather than copying opaque
            sidecars whose references could become stale. */
         if (config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION) {
+                OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION ||
+            config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING) {
+            /* Both passes may affect references represented outside the
+               payload. Until section-specific remappers exist, do not rewrite
+               an artifact carrying any external sidecar section. */
             pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             for (i = 0u; i < module_artifact.section_count; ++i) {
                 OirSectionView section_view;
@@ -205,7 +210,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 &optimized_payload, &optimized_payload_length,
                 &folded_instruction_count);
         } else if (config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING) {
+                OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING &&
+            pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             pass_status = oir_optimizer_forward_local_ssa_values(
                 payload_section.data, (size_t)payload_section.length,
                 &optimized_payload, &optimized_payload_length,
