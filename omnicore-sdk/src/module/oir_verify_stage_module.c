@@ -944,7 +944,7 @@ static int runtime_check_failure(OirVerifyFailure* failure,
    protected path. Existing predecessor/dominator data is reused unchanged. */
 static int validate_runtime_check_obligations(const OirModuleView* m,
     const uint32_t* block_function, const uint64_t* pred,
-    const OirCfgAnalysis* cfg_analysis,
+    const OirCfgAnalysis* cfg_analysis, size_t words,
     const uint32_t* use_count, OirVerifyFailure* failure) {
     uint8_t* guard_owner = NULL;
     uint32_t i;
@@ -1500,7 +1500,7 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
         !validate_ssa_uses(m, block_function, definition_instruction, definition_block, cfg_analysis, use_count, failure))
         goto done;
 
-    if (!validate_runtime_check_obligations(m, block_function, pred, cfg_analysis,
+    if (!validate_runtime_check_obligations(m, block_function, pred, cfg_analysis, words,
             use_count, failure))
         goto done;
 
