@@ -408,6 +408,97 @@ static int write_cse_module_artifact(
         out_length) == OIR_STATUS_OK;
 }
 
+static int write_block_parameter_module_artifact(
+    uint8_t* output, size_t capacity, uint64_t job_id, size_t* out_length
+) {
+    static const uint8_t name[] = { 'm', 'a', 'i', 'n' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 4u, 3u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 3u },
+        { 2u, 1u, 3u, 1u },
+        { 3u, 1u, 4u, 1u },
+        { 4u, 1u, 5u, 1u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u },
+        { 2u, 2u, 2u, 0u },
+        { 3u, 1u, 0u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_BOOL, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 2u, 3u },
+        { 4u, 2u, OIR_OP_BRANCH, 0u, 0u, 5u, 1u },
+        { 5u, 3u, OIR_OP_BRANCH, 0u, 0u, 6u, 1u },
+        { 6u, 4u, OIR_OP_RETURN, 0u, 0u, 7u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 3u, 0u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_VALUE, 3u, 0u }
+    };
+    const OirModuleBlockParameter parameters[] = {
+        { 4u, 0u, 3u, 0u }
+    };
+    const OirModuleEdgeArgument edges[] = {
+        { 4u, 0u, 0u, 1u },
+        { 5u, 0u, 0u, 1u }
+    };
+    const OirModuleFunctionSignature signature[] = {
+        { 3u, 1u, 0u, 0u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    OirModuleInput input;
+    OirArtifactHeader header;
+    OirSectionInput section;
+    uint8_t payload[1024];
+    size_t payload_length = 0u;
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 5u;
+    input.types = types; input.type_count = 3u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 4u;
+    input.values = values; input.value_count = 3u;
+    input.instructions = instructions; input.instruction_count = 6u;
+    input.operands = operands; input.operand_count = 8u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = signature; input.function_signature_count = 1u;
+    input.block_parameters = parameters; input.block_parameter_count = 1u;
+    input.edge_arguments = edges; input.edge_argument_count = 2u;
+    if (oir_module_write(payload, sizeof(payload), &input,
+            &payload_length) != OIR_STATUS_OK) return 0;
+
+    memset(&header, 0, sizeof(header));
+    header.container_major = OIR_CONTAINER_MAJOR;
+    header.container_minor = OIR_CONTAINER_MINOR;
+    header.artifact_kind = OIR_KIND_MODULE;
+    header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
+    header.payload_schema_minor = 5u;
+    header.producer_stage_id = OCC_STAGE_OIR_VERIFY;
+    header.validity = OIR_VALIDITY_VALID;
+    header.job_id = job_id;
+    memset(&section, 0, sizeof(section));
+    section.type = OIR_SECTION_PAYLOAD;
+    section.version = 1u;
+    section.flags = OIR_SECTION_FLAG_REQUIRED;
+    section.data = payload;
+    section.length = payload_length;
+    return oir_artifact_write(output, capacity, &header, &section, 1u,
+        out_length) == OIR_STATUS_OK;
+}
+
 int main(void) {
     const OccStageModuleV1* module = occ_get_stage_module_v1();
     uint8_t module_bytes[1024];
@@ -719,9 +810,47 @@ int main(void) {
         assert(returned.reference_id == 3u);
     }
 
+    /* Pass 7 forwards a block parameter with identical incoming values. */
+    assert(write_block_parameter_module_artifact(module_bytes,
+        sizeof(module_bytes), 55u, &module_length));
+    inputs[1].bytes = module_bytes;
+    inputs[1].length = module_length;
+    config.optimization_level = 2u;
+    config.pass_id = OIR_OPTIMIZER_PASS_BLOCK_PARAMETER_COPY_PROPAGATION;
+    assert(oir_optimizer_config_artifact_write(config_bytes,
+        sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
+        &config_length) == OIR_OPTIMIZER_CONFIG_OK);
+    inputs[0].length = config_length;
+    invocation.output_capacity = sizeof(output_bytes);
+    memset(&result, 0, sizeof(result));
+    result.struct_size = (uint32_t)sizeof(result);
+    assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
+    assert(result.output_validity == OIR_VALIDITY_VALID);
+    assert(oir_artifact_open(output_bytes, (size_t)result.bytes_written,
+        &output_view) == OIR_STATUS_OK);
+    assert(oir_artifact_get_section(&output_view, 0u, &output_payload) ==
+        OIR_STATUS_OK);
+    {
+        OirModuleView optimized;
+        OirModuleInstruction ret;
+        OirModuleOperand returned;
+        OirModuleEdgeArgument edge;
+        assert(oir_module_open(output_payload.data,
+            (size_t)output_payload.length, &optimized) == OIR_STATUS_OK);
+        assert(oir_module_get_instruction(&optimized, 5u, &ret) == OIR_STATUS_OK);
+        assert(oir_module_get_operand(&optimized, ret.first_operand,
+            &returned) == OIR_STATUS_OK);
+        assert(returned.kind == OIR_OPERAND_VALUE &&
+            returned.reference_id == 1u);
+        assert(oir_module_get_edge_argument(&optimized, 0u, &edge) ==
+            OIR_STATUS_OK && edge.value_id == 1u);
+        assert(oir_module_get_edge_argument(&optimized, 1u, &edge) ==
+            OIR_STATUS_OK && edge.value_id == 1u);
+    }
+
     /* The stage rejects an unregistered future pass ID. */
     config.optimization_level = 1u;
-    config.pass_id = 7u; /* Unregistered pass ID. */
+    config.pass_id = 8u; /* Unregistered pass ID. */
     assert(oir_optimizer_config_artifact_write(config_bytes,
         sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
         &config_length) == OIR_OPTIMIZER_CONFIG_OK);
