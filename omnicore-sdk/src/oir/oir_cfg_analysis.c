@@ -21,7 +21,7 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
     OirCfgAnalysis** out_analysis) {
     OirCfgAnalysis* result = NULL;
     uint64_t* temp = NULL;
-    size_t matrix_rows, matrix_words, bytes;
+    size_t matrix_rows, matrix_words;
     uint32_t f, b, j;
     int changed;
 
@@ -31,6 +31,7 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
         input->block_count == 0u ||
         input->block_count > OIR_CFG_ANALYSIS_MAX_BLOCKS ||
         input->function_count == 0u ||
+        input->function_count > input->block_count ||
         input->predecessor_words !=
             ((size_t)input->block_count + 1u + 63u) / 64u)
         return OIR_STATUS_INVALID_ARGUMENT;
@@ -42,8 +43,6 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
     if (matrix_words > SIZE_MAX / sizeof(uint64_t) ||
         matrix_rows > SIZE_MAX / sizeof(uint8_t))
         return OIR_STATUS_INVALID_ARGUMENT;
-    bytes = matrix_words * sizeof(uint64_t);
-
     for (f = 1u; f <= input->function_count; ++f) {
         if (input->entry_block[f] == 0u ||
             input->entry_block[f] > input->block_count ||
@@ -152,7 +151,6 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
     }
 
     free(temp);
-    (void)bytes;
     *out_analysis = result;
     return OIR_STATUS_OK;
 }
