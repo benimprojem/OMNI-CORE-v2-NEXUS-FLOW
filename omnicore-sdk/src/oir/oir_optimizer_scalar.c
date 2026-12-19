@@ -2307,7 +2307,10 @@ OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
             oir_module_get_value(&module, parameters[i].value_id - 1u,
                 &value) != OIR_STATUS_OK ||
             value.id != parameters[i].value_id ||
-            value.defining_instruction_id != 0u) goto bp_cleanup;
+            value.defining_instruction_id != 0u ||
+            definition_block[parameters[i].value_id] != 0u)
+            goto bp_cleanup;
+        definition_block[parameters[i].value_id] = parameters[i].block_id;
         if ((i == 0u && parameters[i].parameter_index != 0u) ||
             (i != 0u &&
              (parameters[i - 1u].block_id > parameters[i].block_id ||
@@ -2438,12 +2441,8 @@ OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
             if (definition->result_value_id != value.id) goto bp_cleanup;
             definition_block[value.id] = definition->block_id;
             definition_instruction[value.id] = definition->id;
-        } else {
-            uint32_t p;
-            for (p = 0u; p < module.block_parameter_count; ++p)
-                if (parameters[p].value_id == value.id) break;
-            if (p == module.block_parameter_count) goto bp_cleanup;
-            definition_block[value.id] = parameters[p].block_id;
+        } else if (definition_block[value.id] == 0u) {
+            goto bp_cleanup;
         }
     }
 
