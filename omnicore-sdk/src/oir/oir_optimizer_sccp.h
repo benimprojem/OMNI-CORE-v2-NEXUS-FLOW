@@ -155,6 +155,22 @@ OirStatus oir_optimizer_sccp_run(
     const OirModuleView* module,
     OirOptimizerSccpResult* out_result
 );
+
+/*
+ * Rebuilds an OIR_MODULE payload with only proven eligible scalar result
+ * instructions replaced by typed constant producers. IDs, blocks, edge
+ * arguments, runtime-check records and all other tables remain unchanged.
+ * output must not overlap the input view's backing storage.
+ */
+OirStatus oir_optimizer_sccp_rewrite(
+    const OirModuleView* module,
+    const OirOptimizerSccpResult* analysis,
+    uint8_t* output,
+    size_t output_capacity,
+    size_t* out_written,
+    uint32_t* out_rewritten_count
+);
+
 void oir_optimizer_sccp_result_destroy(OirOptimizerSccpResult* result);
 
 /* Marks one exact edge executable. out_newly_marked is 1 only on transition. */
