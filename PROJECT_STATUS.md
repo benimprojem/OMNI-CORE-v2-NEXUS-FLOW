@@ -902,5 +902,5 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - Added `oir_cfg_analysis_create_from_module` for bounded block ownership, instruction coverage, final terminators, branch target and same-function edge extraction. This is not a substitute for full independent Verifier acceptance.
 - Refactored the independent Verifier to consume the shared analysis object for SSA-use and runtime-check dominance queries. The duplicate dominator implementation and redundant temporary dominator matrix were removed; Verifier semantic validation and diagnostic ownership remain unchanged.
 - Added focused tests for diamond dominance, entry reachability, unreachable blocks, cross-function edges, invalid dimensions/IDs and module-based forward-branch extraction.
-- Normative API contract: [OIR_CFG_ANALYSIS.md](docs/oir/OIR_CFG_ANALYSIS.md). Pass 7 remains design-only until exact-commit Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI passes. O2 remains disabled.
+- Normative API contract: [OIR_CFG_ANALYSIS.md](docs/oir/OIR_CFG_ANALYSIS.md). Exact-commit CI run `50495927386` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). The Pass 7 implementation gate is now open; O2 remains disabled.
 - Active branch: `refactor/c-core-roadmap`; `main` remains untouched.
