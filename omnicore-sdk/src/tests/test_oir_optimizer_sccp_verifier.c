@@ -17,6 +17,7 @@
 static int build_source_artifact(uint8_t* output, size_t capacity,
     uint64_t job_id, size_t* out_length) {
     static const uint8_t name[] = { 'f' };
+    static const uint8_t metadata[] = { 's', 'c', 'c', 'p', '-', 's', 'i', 'd', 'e', 'c', 'a', 'r' };
     const OirModuleType types[] = {
         { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
         { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
@@ -51,7 +52,7 @@ static int build_source_artifact(uint8_t* output, size_t capacity,
     };
     OirModuleInput input;
     OirArtifactHeader header;
-    OirSectionInput section;
+    OirSectionInput sections[2];
     uint8_t payload[512];
     size_t payload_length = 0u;
 
@@ -79,13 +80,17 @@ static int build_source_artifact(uint8_t* output, size_t capacity,
     header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
     header.validity = OIR_VALIDITY_VALID;
     header.job_id = job_id;
-    memset(&section, 0, sizeof(section));
-    section.type = OIR_SECTION_PAYLOAD;
-    section.version = 1u;
-    section.flags = OIR_SECTION_FLAG_REQUIRED;
-    section.data = payload;
-    section.length = payload_length;
-    return oir_artifact_write(output, capacity, &header, &section, 1u,
+    memset(sections, 0, sizeof(sections));
+    sections[0].type = OIR_SECTION_PAYLOAD;
+    sections[0].version = 1u;
+    sections[0].flags = OIR_SECTION_FLAG_REQUIRED;
+    sections[0].data = payload;
+    sections[0].length = payload_length;
+    sections[1].type = OIR_SECTION_METADATA;
+    sections[1].version = 1u;
+    sections[1].data = metadata;
+    sections[1].length = sizeof(metadata);
+    return oir_artifact_write(output, capacity, &header, sections, 2u,
         out_length) == OIR_STATUS_OK;
 }
 
@@ -151,6 +156,22 @@ int main(int argc, char** argv) {
         &diagnostics, 256u, 1024u * 1024u, &optimized_artifact,
         &optimized_length) == OCC_MODULE_LOADER_OK);
     assert(optimized_artifact && optimized_length != 0u);
+    {
+        static const uint8_t expected_metadata[] = {
+            's', 'c', 'c', 'p', '-', 's', 'i', 'd', 'e', 'c', 'a', 'r'
+        };
+        OirArtifactView optimized_view;
+        OirSectionView preserved_metadata;
+        assert(oir_artifact_open(optimized_artifact, optimized_length,
+            &optimized_view) == OIR_STATUS_OK);
+        assert(optimized_view.section_count == 2u);
+        assert(oir_artifact_get_section(&optimized_view, 1u,
+            &preserved_metadata) == OIR_STATUS_OK);
+        assert(preserved_metadata.type == OIR_SECTION_METADATA);
+        assert(preserved_metadata.length == sizeof(expected_metadata));
+        assert(memcmp(preserved_metadata.data, expected_metadata,
+            sizeof(expected_metadata)) == 0);
+    }
 
     /* The optimizer's rewritten artifact is independently verified again. */
     memset(&verified_input, 0, sizeof(verified_input));
@@ -171,6 +192,19 @@ int main(int argc, char** argv) {
         assert(oir_artifact_open(verified_output, verified_output_length,
             &artifact) == OIR_STATUS_OK);
         assert(artifact.header.producer_stage_id == OCC_STAGE_OIR_VERIFY);
+        {
+            static const uint8_t expected_metadata[] = {
+                's', 'c', 'c', 'p', '-', 's', 'i', 'd', 'e', 'c', 'a', 'r'
+            };
+            OirSectionView preserved_metadata;
+            assert(artifact.section_count == 2u);
+            assert(oir_artifact_get_section(&artifact, 1u,
+                &preserved_metadata) == OIR_STATUS_OK);
+            assert(preserved_metadata.type == OIR_SECTION_METADATA);
+            assert(preserved_metadata.length == sizeof(expected_metadata));
+            assert(memcmp(preserved_metadata.data, expected_metadata,
+                sizeof(expected_metadata)) == 0);
+        }
         assert(oir_artifact_get_section(&artifact, 0u,
             &payload_section) == OIR_STATUS_OK);
         assert(oir_module_open(payload_section.data,
