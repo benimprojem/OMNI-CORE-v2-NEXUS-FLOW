@@ -113,8 +113,10 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         OCC_STAGE_OCC_HOST, invocation->job_id, &config_artifact);
     if (status != (uint32_t)OIR_OPTIMIZER_CONFIG_OK)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
-    if (config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION &&
+    if ((config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION ||
+         config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_BLOCK_PARAMETER_COPY_PROPAGATION) &&
         config_artifact.config.optimization_level < 2u) {
         return optimizer_fail(invocation, result,
             OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
@@ -139,7 +141,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING ||
         config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION) {
+            OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_BLOCK_PARAMETER_COPY_PROPAGATION) {
         OirSectionView payload_section = {0};
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
@@ -170,7 +174,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING ||
             config_artifact.config.pass_id ==
-                OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION) {
+                OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION ||
+            config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_BLOCK_PARAMETER_COPY_PROPAGATION) {
             /* These passes may affect references represented outside the
                payload. Until section-specific remappers exist, do not rewrite
                an artifact carrying any external sidecar section. */
@@ -181,7 +187,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                     &section_view) != OIR_STATUS_OK)
                     return optimizer_fail(invocation, result,
                         OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
-                        "optimizer could not inspect DCE sidecar sections");
+                        "optimizer could not inspect ID-reference sidecar sections");
                 if (section_view.type != OIR_SECTION_PAYLOAD) {
                     pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
                     break;
@@ -231,6 +237,13 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             pass_status = oir_optimizer_eliminate_local_common_subexpressions(
+                payload_section.data, (size_t)payload_section.length,
+                &optimized_payload, &optimized_payload_length,
+                &folded_instruction_count);
+        } else if (config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_BLOCK_PARAMETER_COPY_PROPAGATION &&
+            pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+            pass_status = oir_optimizer_forward_block_parameter_aliases(
                 payload_section.data, (size_t)payload_section.length,
                 &optimized_payload, &optimized_payload_length,
                 &folded_instruction_count);
