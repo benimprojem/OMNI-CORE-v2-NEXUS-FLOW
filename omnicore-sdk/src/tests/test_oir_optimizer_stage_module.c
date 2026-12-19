@@ -893,7 +893,7 @@ int main(void) {
         assert(first_constant.immediate == 3u && second_constant.immediate == 3u);
     }
 
-    /* Pass ID 9 is still unregistered; Pass 8 is not a blanket O2 enablement. */
+    /* Pass ID 9 is O2-gated and must be rejected at O1. */
     config.optimization_level = 1u;
     config.pass_id = 9u;
     assert(oir_optimizer_config_artifact_write(config_bytes,
