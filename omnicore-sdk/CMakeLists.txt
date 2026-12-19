@@ -1731,6 +1731,7 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_oir_optimizer_sccp_verifier PRIVATE
         occ_module_loader
+        occ_oir_optimizer_scalar
         occ_oir_optimizer_config
         occ_oir_module
         occ_oir
