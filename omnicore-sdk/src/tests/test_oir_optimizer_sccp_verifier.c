@@ -123,6 +123,93 @@ static int build_source_artifact(uint8_t* output, size_t capacity,
         out_length) == OIR_STATUS_OK;
 }
 
+
+static int build_branch_source_artifact(uint8_t* output, size_t capacity,
+    uint64_t job_id, size_t* out_length) {
+    static const uint8_t name[] = { 'f' };
+    static const uint8_t metadata[] = {
+        'p', 'a', 's', 's', '9', '-', 's', 'i', 'd', 'e', 'c', 'a', 'r'
+    };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 2u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = { { 1u, 0u, 1u, 3u, 1u } };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 2u }, { 2u, 1u, 2u, 2u },
+        { 3u, 1u, 4u, 2u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u }, { 2u, 2u, 3u, 0u },
+        { 3u, 2u, 5u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 1u, 3u },
+        { 3u, 2u, OIR_OP_CONST_INT, 0u, 2u, 4u, 1u },
+        { 4u, 2u, OIR_OP_RETURN, 0u, 0u, 5u, 1u },
+        { 5u, 3u, OIR_OP_CONST_INT, 0u, 3u, 6u, 1u },
+        { 6u, 3u, OIR_OP_RETURN, 0u, 0u, 7u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 3u, 0u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 99u },
+        { OIR_OPERAND_VALUE, 3u, 0u }
+    };
+    const OirModuleFunctionSignature signature[] = {
+        { 3u, 2u, 0u, 0u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    OirModuleInput input;
+    OirArtifactHeader header;
+    OirSectionInput sections[2];
+    uint8_t payload[768];
+    size_t payload_length = 0u;
+
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 3u;
+    input.types = types; input.type_count = 3u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 3u;
+    input.values = values; input.value_count = 3u;
+    input.instructions = instructions; input.instruction_count = 6u;
+    input.operands = operands; input.operand_count = 8u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = signature; input.function_signature_count = 1u;
+    if (oir_module_write(payload, sizeof(payload), &input,
+            &payload_length) != OIR_STATUS_OK)
+        return 0;
+
+    memset(&header, 0, sizeof(header));
+    header.container_major = OIR_CONTAINER_MAJOR;
+    header.container_minor = OIR_CONTAINER_MINOR;
+    header.artifact_kind = OIR_KIND_MODULE;
+    header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
+    header.payload_schema_minor = 3u;
+    header.producer_stage_id = OCC_STAGE_OIR_LOWERING;
+    header.validity = OIR_VALIDITY_VALID;
+    header.job_id = job_id;
+    memset(sections, 0, sizeof(sections));
+    sections[0].type = OIR_SECTION_PAYLOAD;
+    sections[0].version = 1u;
+    sections[0].flags = OIR_SECTION_FLAG_REQUIRED;
+    sections[0].data = payload;
+    sections[0].length = payload_length;
+    sections[1].type = OIR_SECTION_METADATA;
+    sections[1].version = 1u;
+    sections[1].data = metadata;
+    sections[1].length = sizeof(metadata);
+    return oir_artifact_write(output, capacity, &header, sections, 2u,
+        out_length) == OIR_STATUS_OK;
+}
+
+
 int main(int argc, char** argv) {
     const uint64_t job_id = 8808u;
     OccLoadedStageModule optimizer, verifier;
@@ -246,6 +333,77 @@ int main(int argc, char** argv) {
             &immediate) == OIR_STATUS_OK);
         assert(immediate.kind == OIR_OPERAND_INTEGER_IMMEDIATE &&
             immediate.immediate == 3u);
+    }
+
+
+    /* Pass 9 consumes SCCP's exact boolean fact, rewrites the branch and
+       retains the chosen target through the independent Verifier. */
+    free(verified_source); verified_source = NULL;
+    free(optimized_artifact); optimized_artifact = NULL;
+    free(verified_output); verified_output = NULL;
+    assert(build_branch_source_artifact(source_artifact,
+        sizeof(source_artifact), job_id, &source_length));
+    memset(&source_input, 0, sizeof(source_input));
+    source_input.bytes = source_artifact;
+    source_input.length = source_length;
+    assert(occ_module_loader_invoke(&verifier, &source_input, 1u, job_id,
+        &diagnostics, 256u, 1024u * 1024u, &verified_source,
+        &verified_source_length) == OCC_MODULE_LOADER_OK);
+
+    config.optimization_level = 2u;
+    config.pass_id = OIR_OPTIMIZER_PASS_REDUNDANT_BRANCH_SIMPLIFICATION;
+    assert(oir_optimizer_config_artifact_write(config_artifact,
+        sizeof(config_artifact), OCC_STAGE_OCC_HOST, job_id, &config,
+        &config_length) == OIR_OPTIMIZER_CONFIG_OK);
+    memset(&verified_input, 0, sizeof(verified_input));
+    verified_input.bytes = verified_source;
+    verified_input.length = verified_source_length;
+    memset(&config_input, 0, sizeof(config_input));
+    config_input.bytes = config_artifact;
+    config_input.length = config_length;
+    optimizer_inputs[0] = verified_input;
+    optimizer_inputs[1] = config_input;
+    assert(occ_module_loader_invoke(&optimizer, optimizer_inputs, 2u, job_id,
+        &diagnostics, 256u, 1024u * 1024u, &optimized_artifact,
+        &optimized_length) == OCC_MODULE_LOADER_OK);
+    assert(optimized_artifact && optimized_length != 0u);
+    memset(&verified_input, 0, sizeof(verified_input));
+    verified_input.bytes = optimized_artifact;
+    verified_input.length = optimized_length;
+    assert(occ_module_loader_invoke(&verifier, &verified_input, 1u, job_id,
+        &diagnostics, 256u, 1024u * 1024u, &verified_output,
+        &verified_output_length) == OCC_MODULE_LOADER_OK);
+    assert(verified_output && verified_output_length != 0u);
+    {
+        OirArtifactView artifact;
+        OirSectionView payload_section, metadata_section;
+        OirModuleView module;
+        OirModuleInstruction branch;
+        OirModuleOperand target;
+        static const uint8_t expected_metadata[] = {
+            'p', 'a', 's', 's', '9', '-', 's', 'i', 'd', 'e', 'c', 'a', 'r'
+        };
+        assert(oir_artifact_open(verified_output, verified_output_length,
+            &artifact) == OIR_STATUS_OK);
+        assert(artifact.header.producer_stage_id == OCC_STAGE_OIR_VERIFY);
+        assert(oir_artifact_get_section(&artifact, 0u, &payload_section) ==
+            OIR_STATUS_OK);
+        assert(oir_artifact_get_section(&artifact, 1u, &metadata_section) ==
+            OIR_STATUS_OK);
+        assert(metadata_section.type == OIR_SECTION_METADATA &&
+            metadata_section.length == sizeof(expected_metadata));
+        assert(memcmp(metadata_section.data, expected_metadata,
+            sizeof(expected_metadata)) == 0);
+        assert(oir_module_open(payload_section.data,
+            (size_t)payload_section.length, &module) == OIR_STATUS_OK);
+        assert(oir_module_get_instruction(&module, 1u, &branch) ==
+            OIR_STATUS_OK);
+        assert(branch.opcode_id == OIR_OP_BRANCH &&
+            branch.id == 2u && branch.operand_count == 1u);
+        assert(oir_module_get_operand(&module, branch.first_operand,
+            &target) == OIR_STATUS_OK);
+        assert(target.kind == OIR_OPERAND_BLOCK &&
+            target.reference_id == 2u);
     }
 
     free(verified_source);
