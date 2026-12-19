@@ -8,6 +8,7 @@
 #include "oir_module.h"
 #include "oir_optimizer_config.h"
 #include "oir_optimizer_scalar.h"
+#include "oir_optimizer_sccp.h"
 
 #include <assert.h>
 #include <stdint.h>
