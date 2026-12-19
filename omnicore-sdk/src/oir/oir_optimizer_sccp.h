@@ -22,7 +22,7 @@ typedef struct OirOptimizerSccpLatticeValue {
     uint32_t type_id;
     uint64_t bits;
     uint8_t state;
-    uint8_t reserved[7];
+    uint8_t reserved[11];
 } OirOptimizerSccpLatticeValue;
 
 void oir_optimizer_sccp_lattice_undefined(
