@@ -13,18 +13,20 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int build_optimized_cfg_artifact(uint8_t** out, size_t* out_length) {
+static int build_optimized_cfg_artifact(uint64_t condition_value, int same_target,
+    uint8_t** out, size_t* out_length) {
     static const uint8_t name[] = { 'm' };
     const OirModuleType types[] = {
         { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
         { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
     };
     const OirModuleFunction functions[] = {
-        { 1u, 0u, 1u, 2u, 1u }
+        { 1u, 0u, 1u, 3u, 1u }
     };
     const OirModuleBlock blocks[] = {
         { 1u, 1u, 0u, 2u },
-        { 2u, 1u, 2u, 1u }
+        { 2u, 1u, 2u, 1u },
+        { 3u, 1u, 3u, 1u }
     };
     const OirModuleValue values[] = {
         { 1u, 1u, 1u, 0u }
@@ -32,13 +34,14 @@ static int build_optimized_cfg_artifact(uint8_t** out, size_t* out_length) {
     const OirModuleInstruction instructions[] = {
         { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
         { 2u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 1u, 3u },
-        { 3u, 2u, OIR_OP_RETURN, 0u, 0u, 4u, 0u }
+        { 3u, 2u, OIR_OP_RETURN, 0u, 0u, 4u, 0u },
+        { 4u, 3u, OIR_OP_RETURN, 0u, 0u, 4u, 0u }
     };
     const OirModuleOperand operands[] = {
-        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, condition_value },
         { OIR_OPERAND_VALUE, 1u, 0u },
         { OIR_OPERAND_BLOCK, 2u, 0u },
-        { OIR_OPERAND_BLOCK, 2u, 0u }
+        { OIR_OPERAND_BLOCK, same_target ? 2u : 3u, 0u }
     };
     OirModuleInput module_input;
     OirModuleFunctionSignature signature;
@@ -53,9 +56,9 @@ static int build_optimized_cfg_artifact(uint8_t** out, size_t* out_length) {
     memset(&module_input, 0, sizeof(module_input));
     module_input.types = types; module_input.type_count = 2u;
     module_input.functions = functions; module_input.function_count = 1u;
-    module_input.blocks = blocks; module_input.block_count = 2u;
+    module_input.blocks = blocks; module_input.block_count = 3u;
     module_input.values = values; module_input.value_count = 1u;
-    module_input.instructions = instructions; module_input.instruction_count = 3u;
+    module_input.instructions = instructions; module_input.instruction_count = 4u;
     module_input.operands = operands; module_input.operand_count = 4u;
     module_input.strings = name; module_input.strings_length = sizeof(name);
     memset(&signature, 0, sizeof(signature));
@@ -75,6 +78,26 @@ static int build_optimized_cfg_artifact(uint8_t** out, size_t* out_length) {
         !optimized || collapsed != 1u) {
         free(optimized);
         return 0;
+    }
+    {
+        OirModuleView optimized_view;
+        OirModuleInstruction branch;
+        OirModuleOperand selected;
+        uint32_t expected_target = same_target ? 2u :
+            (condition_value != 0u ? 2u : 3u);
+        if (oir_module_open(optimized, optimized_length, &optimized_view) !=
+                OIR_STATUS_OK ||
+            oir_module_get_instruction(&optimized_view, 1u, &branch) !=
+                OIR_STATUS_OK ||
+            branch.opcode_id != OIR_OP_BRANCH ||
+            branch.operand_count != 1u ||
+            oir_module_get_operand(&optimized_view, branch.first_operand,
+                &selected) != OIR_STATUS_OK ||
+            selected.kind != OIR_OPERAND_BLOCK ||
+            selected.reference_id != expected_target) {
+            free(optimized);
+            return 0;
+        }
     }
 
     capacity = OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE + optimized_length;
@@ -123,22 +146,32 @@ int main(int argc, char** argv) {
     assert(occ_module_loader_open(&verifier, argv[1], error, sizeof(error)) ==
         OCC_MODULE_LOADER_OK);
     assert(verifier.module->descriptor.stage_id == OCC_STAGE_OIR_VERIFY);
-    assert(build_optimized_cfg_artifact(&artifact, &artifact_length));
-
-    memset(&stage_input, 0, sizeof(stage_input));
-    stage_input.bytes = artifact;
-    stage_input.length = artifact_length;
-    assert(occ_module_loader_invoke(&verifier, &stage_input, 1u, 4404u,
-        &diagnostics, 256u, 1024u * 1024u, &verified, &verified_length) ==
-        OCC_MODULE_LOADER_OK);
-    assert(verified != NULL && verified_length != 0u);
-    assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR) == 0u);
-    assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_FATAL) == 0u);
-    /* The collapsed condition's now-unused boolean constant is a valid warning. */
-    assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_WARNING) == 1u);
-
-    free(verified);
-    free(artifact);
+    {
+        const uint64_t conditions[] = { 1u, 0u, 1u };
+        const int same_targets[] = { 0, 0, 1 };
+        size_t case_index;
+        for (case_index = 0u; case_index < 3u; ++case_index) {
+            assert(build_optimized_cfg_artifact(conditions[case_index],
+                same_targets[case_index], &artifact, &artifact_length));
+            memset(&stage_input, 0, sizeof(stage_input));
+            stage_input.bytes = artifact;
+            stage_input.length = artifact_length;
+            assert(occ_module_loader_invoke(&verifier, &stage_input, 1u, 4404u,
+                &diagnostics, 256u, 1024u * 1024u, &verified, &verified_length) ==
+                OCC_MODULE_LOADER_OK);
+            assert(verified != NULL && verified_length != 0u);
+            assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR) == 0u);
+            assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_FATAL) == 0u);
+            /* Each rewritten branch leaves its condition constant unused. */
+            assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_WARNING) == 1u);
+            free(verified);
+            free(artifact);
+            verified = NULL;
+            artifact = NULL;
+            occ_diagnostics_destroy(&diagnostics);
+            occ_diagnostics_init(&diagnostics);
+        }
+    }
     occ_module_loader_close(&verifier);
     occ_diagnostics_destroy(&diagnostics);
     return 0;
