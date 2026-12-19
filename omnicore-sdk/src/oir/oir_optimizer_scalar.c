@@ -1219,39 +1219,88 @@ OirOptimizerPassStatus oir_optimizer_cleanup_local_cfg(
             OirModuleOperand condition = operands[instruction->first_operand];
             OirModuleOperand true_target = operands[instruction->first_operand + 1u];
             OirModuleOperand false_target = operands[instruction->first_operand + 2u];
+            OirModuleOperand selected_target;
             uint32_t block_index;
             int block_found = 0;
+            int condition_known = 0;
             if (condition.kind == OIR_OPERAND_VALUE &&
                 condition.reference_id != 0u &&
                 condition.reference_id <= module.value_count &&
                 true_target.kind == OIR_OPERAND_BLOCK &&
                 false_target.kind == OIR_OPERAND_BLOCK &&
                 true_target.reference_id != 0u &&
-                true_target.reference_id == false_target.reference_id) {
-                for (block_index = 0u; block_index < module.block_count; ++block_index) {
-                    if (blocks[block_index].id == instruction->block_id) {
-                        uint32_t target_index;
-                        uint32_t block_end = blocks[block_index].first_instruction +
-                            blocks[block_index].instruction_count;
-                        if (blocks[block_index].instruction_count == 0u ||
-                            i + 1u != block_end) break;
-                        for (target_index = 0u; target_index < module.block_count; ++target_index) {
-                            if (blocks[target_index].id == true_target.reference_id &&
-                                blocks[target_index].function_id == blocks[block_index].function_id) {
-                                block_found = 1;
+                false_target.reference_id != 0u) {
+                selected_target = true_target;
+                if (true_target.reference_id == false_target.reference_id) {
+                    block_found = 1;
+                } else {
+                    OirModuleValue condition_value;
+                    OirModuleType condition_type;
+                    if (oir_module_get_value(&module, condition.reference_id - 1u,
+                            &condition_value) == OIR_STATUS_OK &&
+                        condition_value.type_id != 0u &&
+                        oir_module_get_type(&module, condition_value.type_id - 1u,
+                            &condition_type) == OIR_STATUS_OK &&
+                        condition_type.kind == OIR_MODULE_TYPE_BOOLEAN &&
+                        condition_type.bit_width == 1u && condition_type.flags == 0u) {
+                        uint32_t definition_index;
+                        for (definition_index = 0u; definition_index < i;
+                                ++definition_index) {
+                            OirModuleInstruction* definition =
+                                &instructions[definition_index];
+                            if (definition->result_value_id == condition.reference_id &&
+                                definition->block_id == instruction->block_id &&
+                                definition->opcode_id == OIR_OP_CONST_BOOL &&
+                                definition->operand_count == 1u) {
+                                OirModuleOperand immediate =
+                                    operands[definition->first_operand];
+                                if (immediate.kind == OIR_OPERAND_INTEGER_IMMEDIATE &&
+                                    immediate.immediate <= 1u) {
+                                    selected_target = immediate.immediate != 0u
+                                        ? true_target : false_target;
+                                    condition_known = 1;
+                                }
                                 break;
                             }
                         }
-                        break;
                     }
+                    block_found = condition_known;
+                }
+                if (block_found) {
+                    for (block_index = 0u; block_index < module.block_count;
+                            ++block_index) {
+                        if (blocks[block_index].id == instruction->block_id) {
+                            uint32_t target_index;
+                            uint32_t block_end = blocks[block_index].first_instruction +
+                                blocks[block_index].instruction_count;
+                            if (blocks[block_index].instruction_count == 0u ||
+                                i + 1u != block_end) {
+                                block_found = 0;
+                                break;
+                            }
+                            for (target_index = 0u; target_index < module.block_count;
+                                    ++target_index) {
+                                if (blocks[target_index].id ==
+                                        selected_target.reference_id &&
+                                    blocks[target_index].function_id ==
+                                        blocks[block_index].function_id) {
+                                    break;
+                                }
+                            }
+                            if (target_index == module.block_count)
+                                block_found = 0;
+                            break;
+                        }
+                    }
+                    if (block_index == module.block_count) block_found = 0;
                 }
             }
             if (block_found) {
                 instruction->opcode_id = OIR_OP_BRANCH;
                 instruction->operand_count = 1u;
+                /* The selected target is copied during operand-table rebuild. */
+                operands[instruction->first_operand + 1u] = selected_target;
                 collapsed_branches[i] = 1u;
-                /* Mark the original condition operand as no longer used. The
-                   operand table is rebuilt below, so the target is copied only. */
                 collapsed++;
             }
         }
