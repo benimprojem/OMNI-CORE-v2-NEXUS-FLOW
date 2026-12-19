@@ -667,8 +667,16 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 
 ## Optimizer design gate
 
-- [ ] Before implementation, create a levelled optimization-algorithm inventory for `--o1` through `--o4`.
-- [ ] Record pass prerequisites, analysis dependencies/invalidations, required ordering, semantic-preservation conditions, determinism, risk and regression tests.
-- [ ] Reconcile existing optimizer draft documents against the accepted OIR model; do not treat unverified claims as implemented behavior.
-- [ ] Define the pass ABI and profile-to-pass ordering only after the inventory is evaluated.
-- [ ] Require independent OIR Verifier acceptance after every optimizer pass output.
+- [x] Create the levelled `--o1` through `--o4` algorithm inventory with prerequisites, ordering, semantic constraints, risks and tests.
+- [x] Reconcile optimizer draft documents against the accepted OIR model and separate implemented behavior from future candidates.
+- [x] Keep the common stage ABI and profile-to-pass ordering explicit; O1 is registered as pass IDs 1→2→3→4→5.
+- [x] Require independent OIR Verifier acceptance after every changed pass output in the host pipeline.
+
+## O2 — Pass 6 local CSE (in progress)
+
+- [x] Freeze the conservative same-block CSE contract; cross-block CSE remains blocked on a shared validated dominator-analysis API.
+- [x] Implement unsigned same-block `BIT_AND`, `BIT_OR`, and `BIT_XOR` CSE as pass ID 6; preserve IDs and redirect VALUE uses only.
+- [x] Add direct C API and Optimizer DLL dispatch tests, including immutability and idempotence.
+- [x] Add independent OIR Verifier acceptance fixture.
+- [ ] Close Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI on the exact code commit.
+- [ ] Complete remaining O2 passes and host's per-pass Verifier chain before enabling `--o2`.
