@@ -715,3 +715,17 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Add `oir_optimizer_sccp_typed_lattice` to CTest.
 - [ ] Complete exact-commit CI run `50503801660`; all five jobs passed (`50503801660`).
 - [ ] Next: implement executable-edge/value worklists and block-parameter merge from executable incoming edges only. Pass 8 is not registered in the stage DLL yet; `--o2` remains disabled.
+
+
+## 2026-12-19 — O2 Pass 9 branch simplification design gate
+
+- [x] Freeze Pass 9 scope: consume Pass 8 SCCP facts and rewrite only proven constant boolean COND_BRANCH instructions to BRANCH.
+- [x] Specify successor-slot normalization and exact edge-argument reconstruction, including false successor index 1 becoming branch successor index 0.
+- [x] Preserve instruction/value/block IDs, runtime-check obligations, source/conversion maps and external sidecars.
+- [x] Define no-change and fail-closed behavior for OVERDEFINED/UNDEFINED conditions, malformed edge arguments and runtime-check-associated branches.
+- [ ] Implement the C11 branch rewrite API.
+- [ ] Register Pass ID 9 in the O2-gated Optimizer DLL.
+- [ ] Verify stage output through the independent Verifier DLL and close exact-commit CI on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- [ ] Keep host --o2 disabled until the full O2 pass set and host verifier chain are complete.
+
+Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_PASS9_BRANCH_SIMPLIFICATION_DESIGN.md), version 1.0.00.
