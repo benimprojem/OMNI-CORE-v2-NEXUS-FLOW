@@ -1,6 +1,7 @@
 #include "oir_optimizer_scalar.h"
 
 #include "oir_module.h"
+#include "oir_cfg_analysis.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -2147,5 +2148,433 @@ cse_cleanup:
     free(operands);
     free(operand_owners);
     free(replacements);
+    return status;
+}
+
+
+static int optimizer_get_block_parameter_at(const OirModuleView* module,
+    uint32_t block_id, uint32_t parameter_index,
+    OirModuleBlockParameter* out_parameter) {
+    uint32_t lo = 0u, hi;
+    if (!module || !out_parameter || module->schema_minor < 5u) return 0;
+    hi = module->block_parameter_count;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2u;
+        OirModuleBlockParameter parameter;
+        if (oir_module_get_block_parameter(module, mid, &parameter) !=
+            OIR_STATUS_OK) return 0;
+        if (parameter.block_id < block_id ||
+            (parameter.block_id == block_id &&
+             parameter.parameter_index < parameter_index)) lo = mid + 1u;
+        else hi = mid;
+    }
+    if (lo >= module->block_parameter_count ||
+        oir_module_get_block_parameter(module, lo, out_parameter) !=
+            OIR_STATUS_OK) return 0;
+    return out_parameter->block_id == block_id &&
+        out_parameter->parameter_index == parameter_index;
+}
+
+static int optimizer_cfg_block_dominates(const OirCfgAnalysis* analysis,
+    uint32_t dominator, uint32_t block) {
+    uint32_t result = 0u;
+    return oir_cfg_analysis_block_dominates(analysis, dominator, block,
+        &result) == OIR_STATUS_OK && result != 0u;
+}
+
+static int optimizer_value_dominates_use(
+    const OirCfgAnalysis* analysis,
+    uint32_t definition_block,
+    uint32_t definition_instruction,
+    uint32_t use_block,
+    uint32_t use_instruction
+) {
+    if (definition_block == 0u || use_block == 0u) return 0;
+    if (definition_block == use_block)
+        return definition_instruction == 0u ||
+            definition_instruction < use_instruction;
+    return optimizer_cfg_block_dominates(analysis, definition_block,
+        use_block);
+}
+
+/* Pass 7: conservative block-parameter copy propagation. */
+OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
+    const uint8_t* module_payload,
+    size_t module_payload_length,
+    uint8_t** out_payload,
+    size_t* out_payload_length,
+    uint32_t* out_forwarded_use_count
+) {
+    OirModuleView module;
+    OirModuleInstruction* instructions = NULL;
+    OirModuleOperand* operands = NULL;
+    OirModuleBlockParameter* parameters = NULL;
+    OirModuleEdgeArgument* edge_arguments = NULL;
+    uint32_t* entry_blocks = NULL;
+    uint32_t* incoming_edge_count = NULL;
+    uint32_t* parameter_incoming_count = NULL;
+    uint32_t* candidate_values = NULL;
+    uint32_t* definition_block = NULL;
+    uint32_t* definition_instruction = NULL;
+    uint32_t* aliases = NULL;
+    uint8_t* candidate_mismatch = NULL;
+    uint8_t* invalid_alias = NULL;
+    OirCfgAnalysis* cfg_analysis = NULL;
+    uint8_t* output = NULL;
+    uint32_t i, j, expected_operand = 0u, rewritten = 0u;
+    size_t operand_base, edge_base;
+    OirOptimizerPassStatus status = OIR_OPTIMIZER_PASS_INVALID_MODULE;
+
+    if (out_payload) *out_payload = NULL;
+    if (out_payload_length) *out_payload_length = module_payload_length;
+    if (out_forwarded_use_count) *out_forwarded_use_count = 0u;
+    if (!module_payload || !out_payload || !out_payload_length ||
+        !out_forwarded_use_count)
+        return OIR_OPTIMIZER_PASS_INVALID_ARGUMENT;
+    if (oir_module_open(module_payload, module_payload_length, &module) !=
+        OIR_STATUS_OK) return OIR_OPTIMIZER_PASS_INVALID_MODULE;
+    if (module.schema_minor < 5u || module.block_parameter_count == 0u ||
+        module.edge_argument_count == 0u || module.instruction_count == 0u ||
+        module.value_count == 0u) return OIR_OPTIMIZER_PASS_NO_CHANGE;
+
+    /* These records contain independent value/instruction references whose
+       proof/remap contracts are not part of this pass. */
+    if (module.runtime_check_obligation_count != 0u ||
+        module.runtime_check_payload_length != 0u ||
+        module.memory_access_count != 0u) return OIR_OPTIMIZER_PASS_NO_CHANGE;
+
+#define BP_ALLOC(name, count, type) do { \
+    if ((count) != 0u) { \
+        name = (type*)calloc((size_t)(count), sizeof(type)); \
+        if (!(name)) { status = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY; goto bp_cleanup; } \
+    } \
+} while (0)
+    BP_ALLOC(instructions, module.instruction_count, OirModuleInstruction);
+    BP_ALLOC(operands, module.operand_count, OirModuleOperand);
+    BP_ALLOC(parameters, module.block_parameter_count, OirModuleBlockParameter);
+    BP_ALLOC(edge_arguments, module.edge_argument_count, OirModuleEdgeArgument);
+    BP_ALLOC(entry_blocks, module.function_count + 1u, uint32_t);
+    BP_ALLOC(incoming_edge_count, module.block_count + 1u, uint32_t);
+    BP_ALLOC(parameter_incoming_count, module.value_count + 1u, uint32_t);
+    BP_ALLOC(candidate_values, module.value_count + 1u, uint32_t);
+    BP_ALLOC(definition_block, module.value_count + 1u, uint32_t);
+    BP_ALLOC(definition_instruction, module.value_count + 1u, uint32_t);
+    BP_ALLOC(aliases, module.value_count + 1u, uint32_t);
+    BP_ALLOC(candidate_mismatch, module.value_count + 1u, uint8_t);
+    BP_ALLOC(invalid_alias, module.value_count + 1u, uint8_t);
+#undef BP_ALLOC
+
+    /* Canonical instruction/operand ranges are required before patching refs. */
+    for (i = 0u; i < module.instruction_count; ++i) {
+        uint32_t kinds[255];
+        const OirOpcodeDescriptor* descriptor;
+        if (oir_module_get_instruction(&module, i, &instructions[i]) !=
+                OIR_STATUS_OK ||
+            instructions[i].id != i + 1u ||
+            instructions[i].reserved != 0u ||
+            instructions[i].first_operand != expected_operand ||
+            instructions[i].first_operand > module.operand_count ||
+            instructions[i].operand_count >
+                module.operand_count - instructions[i].first_operand ||
+            instructions[i].operand_count > 255u) goto bp_cleanup;
+        descriptor = oir_opcode_lookup(instructions[i].opcode_id);
+        if (!descriptor || descriptor->reserved != 0u) {
+            status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+            goto bp_cleanup;
+        }
+        for (j = 0u; j < instructions[i].operand_count; ++j) {
+            uint32_t index = instructions[i].first_operand + j;
+            if (oir_module_get_operand(&module, index, &operands[index]) !=
+                OIR_STATUS_OK) goto bp_cleanup;
+            kinds[j] = operands[index].kind;
+        }
+        if (!oir_opcode_validate_shape(instructions[i].opcode_id, kinds,
+                instructions[i].operand_count,
+                instructions[i].result_value_id != 0u)) goto bp_cleanup;
+        expected_operand += instructions[i].operand_count;
+    }
+    if (expected_operand != module.operand_count) goto bp_cleanup;
+
+    for (i = 0u; i < module.block_parameter_count; ++i) {
+        OirModuleValue value;
+        if (oir_module_get_block_parameter(&module, i, &parameters[i]) !=
+                OIR_STATUS_OK ||
+            parameters[i].block_id == 0u ||
+            parameters[i].block_id > module.block_count ||
+            parameters[i].value_id == 0u ||
+            parameters[i].value_id > module.value_count ||
+            parameters[i].flags != 0u ||
+            oir_module_get_value(&module, parameters[i].value_id - 1u,
+                &value) != OIR_STATUS_OK ||
+            value.id != parameters[i].value_id ||
+            value.defining_instruction_id != 0u) goto bp_cleanup;
+        if (i != 0u &&
+            (parameters[i - 1u].block_id > parameters[i].block_id ||
+             (parameters[i - 1u].block_id == parameters[i].block_id &&
+              parameters[i - 1u].parameter_index >=
+                  parameters[i].parameter_index))) goto bp_cleanup;
+    }
+    for (i = 0u; i < module.function_count; ++i) {
+        OirModuleFunction function;
+        if (oir_module_get_function(&module, i, &function) != OIR_STATUS_OK ||
+            function.id != i + 1u || function.entry_block_id == 0u ||
+            function.entry_block_id > module.block_count) goto bp_cleanup;
+        entry_blocks[function.id] = function.entry_block_id;
+    }
+
+    /* Build the count of incoming CFG edges (not unique predecessor blocks). */
+    for (i = 0u; i < module.block_count; ++i) {
+        OirModuleBlock block;
+        OirModuleInstruction* terminator;
+        uint32_t successor_count, successor;
+        if (oir_module_get_block(&module, i, &block) != OIR_STATUS_OK ||
+            block.id != i + 1u || block.function_id == 0u ||
+            block.function_id > module.function_count ||
+            block.instruction_count == 0u ||
+            block.first_instruction > module.instruction_count ||
+            block.instruction_count >
+                module.instruction_count - block.first_instruction)
+            goto bp_cleanup;
+        terminator = &instructions[block.first_instruction +
+            block.instruction_count - 1u];
+        if (terminator->block_id != block.id) goto bp_cleanup;
+        if (terminator->opcode_id == OIR_OP_BRANCH) successor_count = 1u;
+        else if (terminator->opcode_id == OIR_OP_COND_BRANCH)
+            successor_count = 2u;
+        else successor_count = 0u;
+        for (successor = 0u; successor < successor_count; ++successor) {
+            uint32_t operand_index =
+                terminator->opcode_id == OIR_OP_BRANCH ? 0u : successor + 1u;
+            OirModuleOperand target_operand =
+                operands[terminator->first_operand + operand_index];
+            uint32_t target;
+            if (target_operand.kind != OIR_OPERAND_BLOCK ||
+                target_operand.reference_id == 0u ||
+                target_operand.reference_id > module.block_count)
+                goto bp_cleanup;
+            target = target_operand.reference_id;
+            if (incoming_edge_count[target] == UINT32_MAX) goto bp_cleanup;
+            incoming_edge_count[target]++;
+        }
+    }
+
+    /* Record exact incoming value agreement for every block parameter. */
+    for (i = 0u; i < module.edge_argument_count; ++i) {
+        OirModuleEdgeArgument* edge = &edge_arguments[i];
+        OirModuleInstruction* terminator;
+        OirModuleOperand target_operand;
+        OirModuleBlockParameter parameter;
+        OirModuleValue incoming, parameter_value;
+        uint32_t operand_index, target;
+        if (oir_module_get_edge_argument(&module, i, edge) != OIR_STATUS_OK ||
+            edge->terminator_instruction_id == 0u ||
+            edge->terminator_instruction_id > module.instruction_count)
+            goto bp_cleanup;
+        terminator = &instructions[edge->terminator_instruction_id - 1u];
+        if (terminator->opcode_id == OIR_OP_BRANCH) {
+            if (edge->successor_index != 0u) goto bp_cleanup;
+            operand_index = 0u;
+        } else if (terminator->opcode_id == OIR_OP_COND_BRANCH) {
+            if (edge->successor_index > 1u) goto bp_cleanup;
+            operand_index = edge->successor_index + 1u;
+        } else goto bp_cleanup;
+        target_operand = operands[terminator->first_operand + operand_index];
+        if (target_operand.kind != OIR_OPERAND_BLOCK ||
+            target_operand.reference_id == 0u ||
+            target_operand.reference_id > module.block_count)
+            goto bp_cleanup;
+        target = target_operand.reference_id;
+        if (!optimizer_get_block_parameter_at(&module, target,
+                edge->argument_index, &parameter) ||
+            edge->value_id == 0u || edge->value_id > module.value_count ||
+            oir_module_get_value(&module, edge->value_id - 1u,
+                &incoming) != OIR_STATUS_OK ||
+            oir_module_get_value(&module, parameter.value_id - 1u,
+                &parameter_value) != OIR_STATUS_OK ||
+            incoming.type_id != parameter_value.type_id)
+            goto bp_cleanup;
+        if (parameter_incoming_count[parameter.value_id] == UINT32_MAX)
+            goto bp_cleanup;
+        parameter_incoming_count[parameter.value_id]++;
+        if (candidate_values[parameter.value_id] == 0u)
+            candidate_values[parameter.value_id] = edge->value_id;
+        else if (candidate_values[parameter.value_id] != edge->value_id)
+            candidate_mismatch[parameter.value_id] = 1u;
+    }
+
+    /* Resolve every SSA value's defining block, including block parameters. */
+    for (i = 0u; i < module.value_count; ++i) {
+        OirModuleValue value;
+        if (oir_module_get_value(&module, i, &value) != OIR_STATUS_OK ||
+            value.id != i + 1u || value.type_id == 0u ||
+            value.type_id > module.type_count) goto bp_cleanup;
+        if (value.defining_instruction_id != 0u) {
+            OirModuleInstruction* definition;
+            if (value.defining_instruction_id > module.instruction_count)
+                goto bp_cleanup;
+            definition = &instructions[value.defining_instruction_id - 1u];
+            if (definition->result_value_id != value.id) goto bp_cleanup;
+            definition_block[value.id] = definition->block_id;
+            definition_instruction[value.id] = definition->id;
+        } else {
+            uint32_t p;
+            for (p = 0u; p < module.block_parameter_count; ++p)
+                if (parameters[p].value_id == value.id) break;
+            if (p == module.block_parameter_count) goto bp_cleanup;
+            definition_block[value.id] = parameters[p].block_id;
+        }
+    }
+
+    {
+        OirStatus analysis_status = oir_cfg_analysis_create_from_module(
+            &module, &cfg_analysis);
+        if (analysis_status == OIR_STATUS_OUT_OF_MEMORY) {
+            status = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY;
+            goto bp_cleanup;
+        }
+        if (analysis_status != OIR_STATUS_OK) {
+            status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+            goto bp_cleanup;
+        }
+    }
+
+    for (i = 0u; i < module.block_parameter_count; ++i) {
+        OirModuleBlockParameter* parameter = &parameters[i];
+        OirModuleValue parameter_value, source_value;
+        uint32_t source_id = candidate_values[parameter->value_id];
+        OirModuleBlock target_block;
+        if (oir_module_get_value(&module, parameter->value_id - 1u,
+                &parameter_value) != OIR_STATUS_OK ||
+            oir_module_get_block(&module, parameter->block_id - 1u,
+                &target_block) != OIR_STATUS_OK) goto bp_cleanup;
+        if (entry_blocks[target_block.function_id] == parameter->block_id ||
+            incoming_edge_count[parameter->block_id] == 0u ||
+            parameter_incoming_count[parameter->value_id] !=
+                incoming_edge_count[parameter->block_id] ||
+            candidate_mismatch[parameter->value_id] ||
+            source_id == 0u || source_id == parameter->value_id ||
+            source_id > module.value_count ||
+            oir_module_get_value(&module, source_id - 1u,
+                &source_value) != OIR_STATUS_OK ||
+            source_value.type_id != parameter_value.type_id ||
+            definition_block[source_id] == parameter->block_id ||
+            !optimizer_cfg_block_dominates(cfg_analysis,
+                definition_block[source_id], parameter->block_id))
+            continue;
+        aliases[parameter->value_id] = source_id;
+    }
+
+    /* Do not build alias chains in this first increment. This keeps the pass
+       deterministic and idempotent without needing alias-cycle recovery. */
+    for (i = 1u; i <= module.value_count; ++i)
+        if (aliases[i] != 0u && aliases[aliases[i]] != 0u)
+            aliases[i] = 0u;
+
+    /* The chosen source must dominate every rewritten instruction and edge use. */
+    for (i = 0u; i < module.instruction_count; ++i) {
+        OirModuleInstruction* user = &instructions[i];
+        for (j = 0u; j < user->operand_count; ++j) {
+            OirModuleOperand* operand =
+                &operands[user->first_operand + j];
+            uint32_t alias, source;
+            if (operand->kind != OIR_OPERAND_VALUE ||
+                operand->reference_id == 0u ||
+                operand->reference_id > module.value_count) continue;
+            alias = operand->reference_id;
+            source = aliases[alias];
+            if (source != 0u &&
+                !optimizer_value_dominates_use(cfg_analysis,
+                    definition_block[source], definition_instruction[source],
+                    user->block_id, user->id))
+                invalid_alias[alias] = 1u;
+        }
+    }
+    for (i = 0u; i < module.edge_argument_count; ++i) {
+        OirModuleEdgeArgument* edge = &edge_arguments[i];
+        OirModuleInstruction* terminator =
+            &instructions[edge->terminator_instruction_id - 1u];
+        uint32_t alias = edge->value_id;
+        uint32_t source = alias <= module.value_count ? aliases[alias] : 0u;
+        if (source != 0u &&
+            !optimizer_value_dominates_use(cfg_analysis,
+                definition_block[source], definition_instruction[source],
+                terminator->block_id, terminator->id))
+            invalid_alias[alias] = 1u;
+    }
+    for (i = 1u; i <= module.value_count; ++i)
+        if (invalid_alias[i]) aliases[i] = 0u;
+
+    for (i = 0u; i < module.instruction_count; ++i) {
+        OirModuleInstruction* user = &instructions[i];
+        for (j = 0u; j < user->operand_count; ++j) {
+            OirModuleOperand* operand =
+                &operands[user->first_operand + j];
+            if (operand->kind == OIR_OPERAND_VALUE &&
+                operand->reference_id != 0u &&
+                operand->reference_id <= module.value_count &&
+                aliases[operand->reference_id] != 0u)
+                ++rewritten;
+        }
+    }
+    for (i = 0u; i < module.edge_argument_count; ++i)
+        if (edge_arguments[i].value_id != 0u &&
+            edge_arguments[i].value_id <= module.value_count &&
+            aliases[edge_arguments[i].value_id] != 0u) ++rewritten;
+    if (rewritten == 0u) {
+        status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+        goto bp_cleanup;
+    }
+
+    output = (uint8_t*)malloc(module_payload_length);
+    if (!output) {
+        status = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY;
+        goto bp_cleanup;
+    }
+    memcpy(output, module_payload, module_payload_length);
+    operand_base = (size_t)(module.operands - module_payload);
+    edge_base = (size_t)(module.edge_arguments - module_payload);
+    for (i = 0u; i < module.operand_count; ++i) {
+        if (operands[i].kind == OIR_OPERAND_VALUE &&
+            operands[i].reference_id != 0u &&
+            operands[i].reference_id <= module.value_count &&
+            aliases[operands[i].reference_id] != 0u) {
+            optimizer_put_u32(output + operand_base +
+                (size_t)i * sizeof(OirModuleOperand) +
+                offsetof(OirModuleOperand, reference_id),
+                aliases[operands[i].reference_id]);
+        }
+    }
+    for (i = 0u; i < module.edge_argument_count; ++i) {
+        if (edge_arguments[i].value_id != 0u &&
+            edge_arguments[i].value_id <= module.value_count &&
+            aliases[edge_arguments[i].value_id] != 0u) {
+            optimizer_put_u32(output + edge_base +
+                (size_t)i * sizeof(OirModuleEdgeArgument) +
+                offsetof(OirModuleEdgeArgument, value_id),
+                aliases[edge_arguments[i].value_id]);
+        }
+    }
+    *out_payload = output;
+    *out_payload_length = module_payload_length;
+    *out_forwarded_use_count = rewritten;
+    output = NULL;
+    status = OIR_OPTIMIZER_PASS_CHANGED;
+
+bp_cleanup:
+    free(output);
+    free(instructions);
+    free(operands);
+    free(parameters);
+    free(edge_arguments);
+    free(entry_blocks);
+    free(incoming_edge_count);
+    free(parameter_incoming_count);
+    free(candidate_values);
+    free(definition_block);
+    free(definition_instruction);
+    free(aliases);
+    free(candidate_mismatch);
+    free(invalid_alias);
+    oir_cfg_analysis_destroy(cfg_analysis);
     return status;
 }
