@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-OPTIMIZER-O2-SCCP-001  
 **Version:** 1.0.00  
-**Status:** Design baseline with validated C11 lattice, CFG-edge, executable-edge, block-parameter merge and deterministic FIFO worklist infrastructure; SCCP fixed-point driver and transfer/rewrite are pending.  
+**Status:** Design baseline with validated C11 lattice, CFG-edge, executable-edge, block-parameter merge, deterministic FIFO worklist and initial scalar transfer-evaluator infrastructure; SCCP fixed-point driver and constant rewrite are pending.  
 **Branch:** `refactor/c-core-roadmap`  
 **Pass ID:** 8
 
@@ -128,7 +128,7 @@ A changed output is serialized into a distinct buffer. The host must independent
 3. [Implemented infrastructure] Add bounded deterministic FIFO block/value worklists with duplicate suppression and safe requeue after dequeue.
 4. [Implemented helper] Merge one block parameter from complete, unique edge-argument coverage on executable incoming edges only; entry parameters are OVERDEFINED and no executable incoming edge leaves a non-entry parameter UNDEFINED.
 5. Implement the SCCP fixed-point driver that connects edge transitions, block scheduling, value updates and instruction transfer.
-6. Add only the initial safe transfer allow-list; unsupported forms become OVERDEFINED.
+6. [Implemented evaluator subset] Add only the initial safe transfer allow-list; unsupported known forms become OVERDEFINED and unknown/malformed records fail closed.
 7. Add direct positive/negative tests, then stage-DLL dispatch and independent Verifier acceptance.
 8. Register stable Pass ID 8 at O2 only. Keep the host profile disabled.
 9. Update the inventory, task ledger and status only after exact-commit CI passes all five jobs.
@@ -144,7 +144,7 @@ The first C11 increment is present in `omnicore-sdk/src/oir/oir_optimizer_sccp.h
 - `oir_optimizer_sccp_edge_mark_executable()` marks one exact edge once; repeated marking is idempotent.
 - `oir_optimizer_sccp_typed_lattice` tests lattice identities, equal/different typed constants, OVERDEFINED absorption, malformed records, parallel successor slots and edge-marking idempotence.
 
-This increment remains infrastructure only. It now includes bounded deterministic FIFO block/value worklists (duplicate enqueue is suppressed; a popped item may be queued again), executable-edge-only block-parameter merge, entry-parameter OVERDEFINED handling and UNDEFINED behavior when no incoming edge is executable. The merge helper validates complete, unique argument-index coverage, exact OIR type identity and canonical lattice records. Direct tests cover FIFO order, deduplication, requeue, empty dequeue, invalid IDs, parallel successor slots, executable-edge selection, differing constants and malformed edge arguments. It does not yet implement the SCCP fixed-point driver, transfer evaluation, constant rewriting, stage-DLL dispatch or Pass ID 8 registration. Pass 8 remains unavailable to the host, and `--o2` remains disabled. Exact CI run `50506219030` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
+This increment remains infrastructure only. It includes bounded deterministic FIFO block/value worklists (duplicate enqueue is suppressed; a popped item may be queued again), executable-edge-only block-parameter merge, entry-parameter OVERDEFINED handling and UNDEFINED behavior when no incoming edge is executable. The merge helper validates complete, unique argument-index coverage, exact OIR type identity and canonical lattice records. The initial scalar evaluator handles canonical CONST_BOOL and supported unsigned CONST_INT producers, unsigned BIT_AND/BIT_OR/BIT_XOR/BIT_NOT, and unsigned integer comparisons. UNDEFINED operands defer evaluation; OVERDEFINED operands propagate OVERDEFINED. Known unsupported or MAY_TRAP operations become OVERDEFINED; unknown opcodes, malformed operand ranges/shapes, invalid lattice records and type inconsistencies fail closed without changing the output. Direct tests cover lattice/edge behavior, FIFO order, deduplication, requeue, empty dequeue, invalid IDs, executable-edge selection, differing constants, malformed edge arguments and literal producer evaluation. It does not yet implement the SCCP fixed-point driver, constant rewriting, stage-DLL dispatch or Pass ID 8 registration. Pass 8 remains unavailable to the host, and `--o2` remains disabled. Exact CI run `50506779610` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
 
 ## 10. Explicit non-goals
 
