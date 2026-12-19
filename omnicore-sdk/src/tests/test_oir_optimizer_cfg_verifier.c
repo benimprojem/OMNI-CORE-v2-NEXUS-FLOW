@@ -41,6 +41,7 @@ static int build_optimized_cfg_artifact(uint8_t** out, size_t* out_length) {
         { OIR_OPERAND_BLOCK, 2u, 0u }
     };
     OirModuleInput module_input;
+    OirModuleFunctionSignature signature;
     OirArtifactHeader header;
     OirSectionInput section;
     uint8_t payload[512];
@@ -57,7 +58,15 @@ static int build_optimized_cfg_artifact(uint8_t** out, size_t* out_length) {
     module_input.instructions = instructions; module_input.instruction_count = 3u;
     module_input.operands = operands; module_input.operand_count = 4u;
     module_input.strings = name; module_input.strings_length = sizeof(name);
-    module_input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    memset(&signature, 0, sizeof(signature));
+    signature.function_type_id = 2u;
+    signature.return_type_id = 0u;
+    signature.first_parameter_type = 0u;
+    signature.parameter_count = 0u;
+    signature.calling_convention = OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
+    module_input.schema_minor = 3u;
+    module_input.function_signatures = &signature;
+    module_input.function_signature_count = 1u;
     if (oir_module_write(payload, sizeof(payload), &module_input,
             &payload_length) != OIR_STATUS_OK) return 0;
 
@@ -79,7 +88,7 @@ static int build_optimized_cfg_artifact(uint8_t** out, size_t* out_length) {
     header.container_minor = OIR_CONTAINER_MINOR;
     header.artifact_kind = OIR_KIND_MODULE;
     header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
-    header.payload_schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    header.payload_schema_minor = 3u;
     header.producer_stage_id = OCC_STAGE_OIR_OPTIMIZER;
     header.validity = OIR_VALIDITY_VALID;
     header.job_id = 4404u;
