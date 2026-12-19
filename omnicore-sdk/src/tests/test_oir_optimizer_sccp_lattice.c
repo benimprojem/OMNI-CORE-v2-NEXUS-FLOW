@@ -224,6 +224,68 @@ static void test_executable_edge_block_parameter_merge(void) {
     oir_optimizer_sccp_edges_destroy(edges);
 }
 
+
+static void test_deterministic_worklists(void) {
+    OirOptimizerSccpWorklist* worklist = NULL;
+    uint32_t newly_queued = 0u, id = 0u;
+
+    assert(oir_optimizer_sccp_worklist_create(3u, 4u, &worklist) ==
+        OIR_STATUS_OK);
+    assert(worklist != NULL);
+
+    /* FIFO order and duplicate suppression are deterministic. */
+    assert(oir_optimizer_sccp_worklist_enqueue_block(worklist, 2u,
+        &newly_queued) == OIR_STATUS_OK);
+    assert(newly_queued == 1u);
+    assert(oir_optimizer_sccp_worklist_enqueue_block(worklist, 1u,
+        &newly_queued) == OIR_STATUS_OK);
+    assert(newly_queued == 1u);
+    assert(oir_optimizer_sccp_worklist_enqueue_block(worklist, 2u,
+        &newly_queued) == OIR_STATUS_OK);
+    assert(newly_queued == 0u);
+    assert(oir_optimizer_sccp_worklist_dequeue_block(worklist, &id) ==
+        OIR_STATUS_OK);
+    assert(id == 2u);
+    assert(oir_optimizer_sccp_worklist_enqueue_block(worklist, 2u,
+        &newly_queued) == OIR_STATUS_OK);
+    assert(newly_queued == 1u);
+    assert(oir_optimizer_sccp_worklist_dequeue_block(worklist, &id) ==
+        OIR_STATUS_OK);
+    assert(id == 1u);
+    assert(oir_optimizer_sccp_worklist_dequeue_block(worklist, &id) ==
+        OIR_STATUS_OK);
+    assert(id == 2u);
+    assert(oir_optimizer_sccp_worklist_dequeue_block(worklist, &id) ==
+        OIR_STATUS_OK);
+    assert(id == 0u);
+
+    /* Value worklist is independent and follows the same FIFO rules. */
+    assert(oir_optimizer_sccp_worklist_enqueue_value(worklist, 4u,
+        &newly_queued) == OIR_STATUS_OK);
+    assert(newly_queued == 1u);
+    assert(oir_optimizer_sccp_worklist_enqueue_value(worklist, 3u,
+        &newly_queued) == OIR_STATUS_OK);
+    assert(newly_queued == 1u);
+    assert(oir_optimizer_sccp_worklist_dequeue_value(worklist, &id) ==
+        OIR_STATUS_OK);
+    assert(id == 4u);
+    assert(oir_optimizer_sccp_worklist_dequeue_value(worklist, &id) ==
+        OIR_STATUS_OK);
+    assert(id == 3u);
+    assert(oir_optimizer_sccp_worklist_dequeue_value(worklist, &id) ==
+        OIR_STATUS_OK);
+    assert(id == 0u);
+
+    assert(oir_optimizer_sccp_worklist_enqueue_block(worklist, 0u,
+        &newly_queued) == OIR_STATUS_INVALID_ARGUMENT);
+    assert(oir_optimizer_sccp_worklist_enqueue_block(worklist, 4u,
+        &newly_queued) == OIR_STATUS_INVALID_ARGUMENT);
+    assert(oir_optimizer_sccp_worklist_enqueue_value(worklist, 5u,
+        &newly_queued) == OIR_STATUS_INVALID_ARGUMENT);
+
+    oir_optimizer_sccp_worklist_destroy(worklist);
+}
+
 int main(void) {
     OirOptimizerSccpLatticeValue undefined_value;
     OirOptimizerSccpLatticeValue overdefined_value;
@@ -236,6 +298,7 @@ int main(void) {
 
     test_successor_indexed_edges();
     test_executable_edge_block_parameter_merge();
+    test_deterministic_worklists();
 
     oir_optimizer_sccp_lattice_undefined(&undefined_value);
     oir_optimizer_sccp_lattice_overdefined(&overdefined_value);
