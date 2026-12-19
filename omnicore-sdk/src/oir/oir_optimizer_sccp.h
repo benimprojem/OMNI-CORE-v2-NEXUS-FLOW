@@ -136,6 +136,27 @@ OirStatus oir_optimizer_sccp_worklist_dequeue_value(
 );
 
 
+
+typedef struct OirOptimizerSccpResult {
+    /* lattice_values[0] is reserved; OIR value IDs are one-based. */
+    OirOptimizerSccpLatticeValue* lattice_values;
+    uint32_t value_count;
+    OirOptimizerSccpEdge* edges;
+    uint32_t edge_count;
+} OirOptimizerSccpResult;
+
+/*
+ * Runs conservative sparse conditional constant propagation on an OIR_MODULE
+ * view already accepted by the independent Verifier. The result owns its
+ * arrays and must be released with result_destroy(). The input is never
+ * modified. Every function entry is treated as externally callable.
+ */
+OirStatus oir_optimizer_sccp_run(
+    const OirModuleView* module,
+    OirOptimizerSccpResult* out_result
+);
+void oir_optimizer_sccp_result_destroy(OirOptimizerSccpResult* result);
+
 /* Marks one exact edge executable. out_newly_marked is 1 only on transition. */
 OirStatus oir_optimizer_sccp_edge_mark_executable(
     OirOptimizerSccpEdge* edges,
