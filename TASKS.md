@@ -679,5 +679,7 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Add direct C API and Optimizer DLL dispatch tests, including immutability and idempotence.
 - [x] Add independent OIR Verifier acceptance fixture.
 - [x] Close Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI on the exact code commit; run `50492878964`, 5/5 successful.
-- [ ] Implement O2 Pass 7 copy propagation; preserve conversion provenance and require reusable dominance proof for cross-block rewrites.
+- [x] Define Pass 7 copy-propagation gate in [O2_COPY_PROPAGATION_DESIGN.md](docs/compiler/optimizer/O2_COPY_PROPAGATION_DESIGN.md): only trivial block-parameter aliases with identical incoming SSA values; identity CAST is not treated as COPY.
+- [ ] Factor the Verifier's CFG/dominator/reachability workspace into a shared C analysis API and make the Verifier consume it; define ownership, bounds, invalidation and failure contracts.
+- [ ] Implement O2 Pass 7 copy propagation after the shared analysis API is validated; preserve conversion provenance and require dominance proof for every rewritten use.
 - [ ] Complete remaining O2 passes and host's per-pass Verifier chain before enabling `--o2`.
