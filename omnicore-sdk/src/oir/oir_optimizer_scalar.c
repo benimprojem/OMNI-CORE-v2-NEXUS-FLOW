@@ -1591,6 +1591,7 @@ OirOptimizerPassStatus oir_optimizer_forward_local_ssa_values(
     if (module.block_parameter_count != 0u ||
         module.edge_argument_count != 0u ||
         module.runtime_check_obligation_count != 0u ||
+        module.runtime_check_payload_length != 0u ||
         module.memory_access_count != 0u) return OIR_OPTIMIZER_PASS_NO_CHANGE;
 
     instructions = (OirModuleInstruction*)calloc(module.instruction_count,
