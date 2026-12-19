@@ -2308,11 +2308,14 @@ OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
                 &value) != OIR_STATUS_OK ||
             value.id != parameters[i].value_id ||
             value.defining_instruction_id != 0u) goto bp_cleanup;
-        if (i != 0u &&
-            (parameters[i - 1u].block_id > parameters[i].block_id ||
-             (parameters[i - 1u].block_id == parameters[i].block_id &&
-              parameters[i - 1u].parameter_index >=
-                  parameters[i].parameter_index))) goto bp_cleanup;
+        if ((i == 0u && parameters[i].parameter_index != 0u) ||
+            (i != 0u &&
+             (parameters[i - 1u].block_id > parameters[i].block_id ||
+              (parameters[i - 1u].block_id == parameters[i].block_id &&
+               parameters[i].parameter_index !=
+                   parameters[i - 1u].parameter_index + 1u) ||
+              (parameters[i - 1u].block_id < parameters[i].block_id &&
+               parameters[i].parameter_index != 0u)))) goto bp_cleanup;
     }
     for (i = 0u; i < module.function_count; ++i) {
         OirModuleFunction function;
@@ -2370,6 +2373,25 @@ OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
             edge->terminator_instruction_id == 0u ||
             edge->terminator_instruction_id > module.instruction_count)
             goto bp_cleanup;
+        if (i != 0u) {
+            OirModuleEdgeArgument* previous = &edge_arguments[i - 1u];
+            if (previous->terminator_instruction_id >
+                    edge->terminator_instruction_id ||
+                (previous->terminator_instruction_id ==
+                    edge->terminator_instruction_id &&
+                 previous->successor_index > edge->successor_index) ||
+                (previous->terminator_instruction_id ==
+                    edge->terminator_instruction_id &&
+                 previous->successor_index == edge->successor_index &&
+                 edge->argument_index != previous->argument_index + 1u) ||
+                (previous->terminator_instruction_id !=
+                    edge->terminator_instruction_id &&
+                 edge->argument_index != 0u) ||
+                (previous->terminator_instruction_id ==
+                    edge->terminator_instruction_id &&
+                 previous->successor_index != edge->successor_index &&
+                 edge->argument_index != 0u)) goto bp_cleanup;
+        } else if (edge->argument_index != 0u) goto bp_cleanup;
         terminator = &instructions[edge->terminator_instruction_id - 1u];
         if (terminator->opcode_id == OIR_OP_BRANCH) {
             if (edge->successor_index != 0u) goto bp_cleanup;
