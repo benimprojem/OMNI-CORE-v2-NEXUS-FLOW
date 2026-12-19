@@ -88,6 +88,40 @@ OirStatus oir_optimizer_sccp_merge_block_parameter(
 );
 
 
+/*
+ * Deterministic invocation-local FIFO worklists. IDs are one-based. An item
+ * may be queued at most once at a time, and may be queued again after pop.
+ * Dequeue writes zero when the queue is empty.
+ */
+typedef struct OirOptimizerSccpWorklist OirOptimizerSccpWorklist;
+OirStatus oir_optimizer_sccp_worklist_create(
+    uint32_t block_count,
+    uint32_t value_count,
+    OirOptimizerSccpWorklist** out_worklist
+);
+void oir_optimizer_sccp_worklist_destroy(
+    OirOptimizerSccpWorklist* worklist
+);
+OirStatus oir_optimizer_sccp_worklist_enqueue_block(
+    OirOptimizerSccpWorklist* worklist,
+    uint32_t block_id,
+    uint32_t* out_newly_queued
+);
+OirStatus oir_optimizer_sccp_worklist_dequeue_block(
+    OirOptimizerSccpWorklist* worklist,
+    uint32_t* out_block_id
+);
+OirStatus oir_optimizer_sccp_worklist_enqueue_value(
+    OirOptimizerSccpWorklist* worklist,
+    uint32_t value_id,
+    uint32_t* out_newly_queued
+);
+OirStatus oir_optimizer_sccp_worklist_dequeue_value(
+    OirOptimizerSccpWorklist* worklist,
+    uint32_t* out_value_id
+);
+
+
 /* Marks one exact edge executable. out_newly_marked is 1 only on transition. */
 OirStatus oir_optimizer_sccp_edge_mark_executable(
     OirOptimizerSccpEdge* edges,
