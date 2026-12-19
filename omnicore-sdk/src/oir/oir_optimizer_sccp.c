@@ -1357,35 +1357,62 @@ static OirStatus sccp_rewrite_internal(
         }
 
         if (simplify_branches &&
-            instruction.opcode_id == OIR_OP_COND_BRANCH &&
-            instruction.result_value_id == 0u &&
-            instruction.operand_count == 3u) {
-            OirModuleOperand condition;
+            instruction.opcode_id == OIR_OP_COND_BRANCH) {
+            OirModuleOperand branch_operands[3];
             OirModuleValue condition_value;
             OirModuleType condition_type;
-            uint32_t k, has_runtime_obligation = 0u;
-            if (oir_module_get_operand(module, instruction.first_operand,
-                    &condition) != OIR_STATUS_OK ||
-                condition.kind != OIR_OPERAND_VALUE ||
-                condition.reference_id == 0u ||
-                condition.reference_id > module->value_count ||
-                oir_module_get_value(module, condition.reference_id - 1u,
+            OirModuleBlock owner_block;
+            uint32_t branch_kinds[3], k, has_runtime_obligation = 0u;
+            if (instruction.result_value_id != 0u ||
+                instruction.operand_count != 3u ||
+                instruction.block_id == 0u ||
+                instruction.block_id > module->block_count ||
+                instruction.id != i + 1u ||
+                oir_module_get_block(module, instruction.block_id - 1u,
+                    &owner_block) != OIR_STATUS_OK ||
+                owner_block.first_instruction + owner_block.instruction_count !=
+                    i + 1u) {
+                status = OIR_STATUS_INVALID_SECTION;
+                goto rewrite_cleanup;
+            }
+            for (k = 0u; k < 3u; ++k) {
+                if (oir_module_get_operand(module, instruction.first_operand + k,
+                        &branch_operands[k]) != OIR_STATUS_OK) {
+                    status = OIR_STATUS_INVALID_SECTION;
+                    goto rewrite_cleanup;
+                }
+                branch_kinds[k] = branch_operands[k].kind;
+            }
+            if (!oir_opcode_validate_shape(instruction.opcode_id,
+                    branch_kinds, 3u, 0) ||
+                branch_operands[0].reference_id == 0u ||
+                branch_operands[0].reference_id > module->value_count ||
+                branch_operands[1].reference_id == 0u ||
+                branch_operands[1].reference_id > module->block_count ||
+                branch_operands[2].reference_id == 0u ||
+                branch_operands[2].reference_id > module->block_count ||
+                oir_module_get_value(module,
+                    branch_operands[0].reference_id - 1u,
                     &condition_value) != OIR_STATUS_OK ||
                 condition_value.type_id == 0u ||
                 condition_value.type_id > module->type_count ||
                 oir_module_get_type(module, condition_value.type_id - 1u,
-                    &condition_type) != OIR_STATUS_OK) {
+                    &condition_type) != OIR_STATUS_OK ||
+                !sccp_bool_type(&condition_type)) {
                 status = OIR_STATUS_INVALID_SECTION;
                 goto rewrite_cleanup;
             }
-            lattice = analysis->lattice_values[condition.reference_id];
+            lattice = analysis->lattice_values[branch_operands[0].reference_id];
             if (!sccp_lattice_is_valid(&lattice)) {
                 status = OIR_STATUS_INVALID_SECTION;
                 goto rewrite_cleanup;
             }
-            if (lattice.state == (uint8_t)OIR_OPTIMIZER_SCCP_CONSTANT &&
-                lattice.type_id == condition_value.type_id &&
-                sccp_bool_type(&condition_type) && lattice.bits <= 1u) {
+            if (lattice.state == (uint8_t)OIR_OPTIMIZER_SCCP_CONSTANT) {
+                if (lattice.type_id != condition_value.type_id ||
+                    lattice.bits > 1u) {
+                    status = OIR_STATUS_INVALID_SECTION;
+                    goto rewrite_cleanup;
+                }
                 for (k = 0u; k < module->runtime_check_obligation_count; ++k) {
                     if (obligations[k].subject_instruction_id == instruction.id ||
                         obligations[k].check_instruction_id == instruction.id ||
@@ -1398,6 +1425,10 @@ static OirStatus sccp_rewrite_internal(
                 if (!has_runtime_obligation) {
                     uint32_t edge_index, found_selected = 0u, found_other = 0u;
                     selected_successor = lattice.bits == 1u ? 0u : 1u;
+                    if (analysis->edge_count != 0u && !analysis->edges) {
+                        status = OIR_STATUS_INVALID_SECTION;
+                        goto rewrite_cleanup;
+                    }
                     for (edge_index = 0u; edge_index < analysis->edge_count;
                          ++edge_index) {
                         const OirOptimizerSccpEdge* edge =
@@ -1405,9 +1436,15 @@ static OirStatus sccp_rewrite_internal(
                         if (edge->terminator_instruction_id != instruction.id)
                             continue;
                         if (edge->successor_index == selected_successor &&
-                            edge->executable == 1u) found_selected++;
+                            edge->executable == 1u &&
+                            edge->target_block_id ==
+                                branch_operands[selected_successor + 1u].reference_id)
+                            found_selected++;
                         else if (edge->successor_index == (selected_successor ^ 1u) &&
-                            edge->executable == 0u) found_other++;
+                            edge->executable == 0u &&
+                            edge->target_block_id ==
+                                branch_operands[(selected_successor ^ 1u) + 1u].reference_id)
+                            found_other++;
                         else {
                             status = OIR_STATUS_INVALID_SECTION;
                             goto rewrite_cleanup;
@@ -1417,15 +1454,7 @@ static OirStatus sccp_rewrite_internal(
                         status = OIR_STATUS_INVALID_SECTION;
                         goto rewrite_cleanup;
                     }
-                    if (oir_module_get_operand(module,
-                            instruction.first_operand + 1u + selected_successor,
-                            &selected_target) != OIR_STATUS_OK ||
-                        selected_target.kind != OIR_OPERAND_BLOCK ||
-                        selected_target.reference_id == 0u ||
-                        selected_target.reference_id > module->block_count) {
-                        status = OIR_STATUS_INVALID_SECTION;
-                        goto rewrite_cleanup;
-                    }
+                    selected_target = branch_operands[selected_successor + 1u];
                     branch_successors[instruction.id] =
                         (uint8_t)selected_successor;
                 }
@@ -1479,6 +1508,10 @@ static OirStatus sccp_rewrite_internal(
                 module->instruction_count ?
                 branch_successors[edge_argument.terminator_instruction_id] : 0xffu;
             if (selected != 0xffu) {
+                if (edge_argument.successor_index > 1u) {
+                    status = OIR_STATUS_INVALID_SECTION;
+                    goto rewrite_cleanup;
+                }
                 if (edge_argument.successor_index != (uint32_t)selected)
                     continue;
                 edge_argument.successor_index = 0u;
