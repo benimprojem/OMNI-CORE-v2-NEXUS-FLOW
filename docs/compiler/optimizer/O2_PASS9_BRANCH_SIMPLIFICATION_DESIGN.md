@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-OPTIMIZER-O2-PASS9-001  
 **Version:** 1.0.00  
-**Status:** Normative design gate — C11 API, O2 stage dispatch, direct tests and independent Verifier integration implemented; exact CI run `50513945504` passed 5/5. Runtime-check-linked branch skip test and final hardening remain before closure  
+**Status:** COMPLETE for the documented conservative boolean-branch subset. C11 API, O2 stage dispatch, direct tests, runtime-check branch preservation and independent Verifier integration passed exact CI run `50514375049` (5/5). Host `--o2` remains disabled pending host-controlled per-pass Verifier orchestration.  
 **Scope:** C11 OIR optimizer pass; no Codegen dependency
 
 ## 1. Purpose
@@ -116,7 +116,7 @@ The input artifact is immutable. Output is always built in a distinct buffer. Re
 
 ## 9. Current implementation record
 
-The C11 rewrite API and O2-gated stage dispatch are present. Direct tests cover true/false branch selection, same-destination parallel edges, selected edge-argument retention and successor-index normalization, malformed SCCP edge facts, OVERDEFINED/UNDEFINED no-change behavior, and byte-stable idempotence. The stage integration fixture passes a false-constant branch with distinct block parameters and edge arguments through the Optimizer DLL and independent Verifier DLL; it checks metadata preservation and the unrelated backedge argument. Exact CI run `50513945504` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Remaining before closure: explicit runtime-check-obligation branch-skip coverage and final malformed/no-change review.
+The C11 rewrite API and O2-gated stage dispatch are present. Direct tests cover true/false branch selection, same-destination parallel edges, selected edge-argument retention and successor-index normalization, malformed SCCP edge facts, OVERDEFINED/UNDEFINED no-change behavior, and byte-stable idempotence. The stage integration fixture passes a false-constant branch with distinct block parameters and edge arguments through the Optimizer DLL and independent Verifier DLL; it checks metadata preservation and the unrelated backedge argument. Exact CI run `50513945504` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Runtime-check-linked branch skip, malformed edge facts, OVERDEFINED/UNDEFINED no-change, selected-edge argument reconstruction, metadata preservation and idempotence are all covered. Exact CI run `50514375049` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Pass 9 is closed for this conservative subset.
 
 ## 10. Implementation sequence
 
