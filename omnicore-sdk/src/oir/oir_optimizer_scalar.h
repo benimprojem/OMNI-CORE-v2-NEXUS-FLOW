@@ -25,7 +25,10 @@ typedef enum OirOptimizerPassStatus {
 /*
  * Pass 1: folds eligible same-block unsigned integer binary operations when
  * both operands are earlier constants, plus unary BIT_NOT and unsigned
- * comparisons. Arithmetic results must be exactly representable.
+ * comparisons. Same-block unsigned constant BIT_SHL/BIT_SHR are also folded;
+ * the count may use a different unsigned width and counts >= the left width
+ * produce zero. Signed/dynamic counts and unsupported widths are unchanged.
+ * Arithmetic results must be exactly representable.
  *
  * Pass 2: applies the registered local absorbing identities when exactly one
  * operand is a same-block constant. The other SSA definition is preserved.
@@ -63,9 +66,9 @@ OirOptimizerPassStatus oir_optimizer_eliminate_dead_pure_values(
     uint32_t* out_removed_instruction_count
 );
 
-/* Pass 4 collapses identical-destination conditional branches only when
- * block parameters, edge arguments and runtime-check obligations are absent.
- * Instruction, value and block IDs remain stable. */
+/* Pass 4 collapses identical-destination conditional branches and resolves
+ * same-block canonical const.bool (0/1) conditions, only when block parameters,
+ * edge arguments and runtime-check obligations are absent. IDs remain stable. */
 
 /* Applies only local, same-block unsigned absorbing identities. */
 OirOptimizerPassStatus oir_optimizer_simplify_unsigned_integer_identities(
