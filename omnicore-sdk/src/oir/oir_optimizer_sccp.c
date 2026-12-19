@@ -1398,6 +1398,10 @@ static OirStatus sccp_rewrite_internal(
                 instruction.id != i + 1u ||
                 oir_module_get_block(module, instruction.block_id - 1u,
                     &owner_block) != OIR_STATUS_OK ||
+                owner_block.instruction_count == 0u ||
+                owner_block.first_instruction > module->instruction_count ||
+                owner_block.instruction_count >
+                    module->instruction_count - owner_block.first_instruction ||
                 owner_block.first_instruction + owner_block.instruction_count !=
                     i + 1u) {
                 status = OIR_STATUS_INVALID_SECTION;
