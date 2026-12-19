@@ -1486,7 +1486,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
     failed_at = "OIR module type/return contract";
     if ((arithmetic == 10 || arithmetic == 11 || arithmetic == 12
             ? module.type_count < 4u
-            : module.type_count != ((arithmetic == 5 || arithmetic == 6) ? 4u : 3u)) ||
+            : module.type_count != ((arithmetic == 5 || arithmetic == 6 || arithmetic == 13) ? 4u : 3u)) ||
         module.function_count != 1u) {
         fprintf(stderr, "fixture=%d header types=%u functions=%u blocks=%u ins=%u values=%u\\n",
             arithmetic,module.type_count,module.function_count,module.block_count,
