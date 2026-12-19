@@ -1253,6 +1253,36 @@ OirStatus oir_optimizer_sccp_rewrite(
               instruction.opcode_id <= OIR_OP_CMP_GE))) {
             lattice = analysis->lattice_values[instruction.result_value_id];
             if (lattice.state == (uint8_t)OIR_OPTIMIZER_SCCP_CONSTANT) {
+                const OirOpcodeDescriptor* source_descriptor =
+                    oir_opcode_lookup(instruction.opcode_id);
+                uint32_t source_kinds[2];
+                if (!source_descriptor ||
+                    (source_descriptor->flags & OIR_OPCODE_FLAG_PURE) == 0u ||
+                    (source_descriptor->flags & (OIR_OPCODE_FLAG_MAY_TRAP |
+                        OIR_OPCODE_FLAG_READS_MEMORY |
+                        OIR_OPCODE_FLAG_WRITES_MEMORY |
+                        OIR_OPCODE_FLAG_TERMINATOR)) != 0u ||
+                    instruction.operand_count < source_descriptor->min_operand_count ||
+                    instruction.operand_count > source_descriptor->max_operand_count ||
+                    instruction.operand_count > 2u) {
+                    status = OIR_STATUS_INVALID_SECTION;
+                    goto rewrite_cleanup;
+                }
+                for (j = 0u; j < instruction.operand_count; ++j) {
+                    OirModuleOperand source_operand;
+                    if (oir_module_get_operand(module,
+                            instruction.first_operand + j,
+                            &source_operand) != OIR_STATUS_OK) {
+                        status = OIR_STATUS_INVALID_SECTION;
+                        goto rewrite_cleanup;
+                    }
+                    source_kinds[j] = source_operand.kind;
+                }
+                if (!oir_opcode_validate_shape(instruction.opcode_id,
+                        source_kinds, instruction.operand_count, 1)) {
+                    status = OIR_STATUS_INVALID_SECTION;
+                    goto rewrite_cleanup;
+                }
                 if (oir_module_get_value(module, instruction.result_value_id - 1u,
                         &result_value) != OIR_STATUS_OK ||
                     result_value.defining_instruction_id != instruction.id ||
@@ -1316,10 +1346,10 @@ OirStatus oir_optimizer_sccp_rewrite(
             ++rewritten;
         } else {
             for (j = 0u; j < instruction.operand_count; ++j) {
-                if (oir_module_get_operand(module,
+                if (operand_cursor >= module->operand_count ||
+                    oir_module_get_operand(module,
                         instruction.first_operand + j,
-                        &operands[operand_cursor]) != OIR_STATUS_OK ||
-                    operand_cursor >= module->operand_count) {
+                        &operands[operand_cursor]) != OIR_STATUS_OK) {
                     status = OIR_STATUS_INVALID_SECTION;
                     goto rewrite_cleanup;
                 }
