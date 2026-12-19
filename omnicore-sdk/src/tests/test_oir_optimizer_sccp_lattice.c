@@ -268,6 +268,167 @@ static void test_executable_edge_block_parameter_merge(void) {
 }
 
 
+
+static void test_sccp_diamond_and_loop_fixed_points(void) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType diamond_types[] = {
+        { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 2u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction diamond_functions[] = {
+        { 1u, 0u, 1u, 3u, 1u }
+    };
+    const OirModuleBlock diamond_blocks[] = {
+        { 1u, 1u, 0u, 1u }, { 2u, 1u, 1u, 2u },
+        { 3u, 1u, 3u, 2u }, { 4u, 1u, 5u, 1u }
+    };
+    const OirModuleValue diamond_values[] = {
+        { 1u, 1u, 0u, 0u }, { 2u, 2u, 2u, 0u },
+        { 3u, 2u, 4u, 0u }, { 4u, 2u, 0u, 0u }
+    };
+    const OirModuleInstruction diamond_instructions[] = {
+        { 1u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 0u, 3u },
+        { 2u, 2u, OIR_OP_CONST_INT, 0u, 2u, 3u, 1u },
+        { 3u, 2u, OIR_OP_BRANCH, 0u, 0u, 4u, 1u },
+        { 4u, 3u, OIR_OP_CONST_INT, 0u, 3u, 5u, 1u },
+        { 5u, 3u, OIR_OP_BRANCH, 0u, 0u, 6u, 1u },
+        { 6u, 4u, OIR_OP_RETURN, 0u, 0u, 7u, 1u }
+    };
+    const OirModuleOperand diamond_operands[] = {
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 3u, 0u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 99u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_VALUE, 4u, 0u }
+    };
+    const OirModuleFunctionSignature diamond_signature[] = {
+        { 3u, 2u, 0u, 1u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    const uint32_t diamond_parameter_types[] = { 1u };
+    const OirModuleBlockParameter diamond_parameters[] = {
+        { 1u, 0u, 1u, 0u }, { 4u, 0u, 4u, 0u }
+    };
+    const OirModuleEdgeArgument diamond_arguments[] = {
+        { 3u, 0u, 0u, 2u }, { 5u, 0u, 0u, 3u }
+    };
+    const OirModuleType loop_types[] = {
+        { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction loop_functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock loop_blocks[] = {
+        { 1u, 1u, 0u, 2u }, { 2u, 1u, 2u, 1u },
+        { 3u, 1u, 3u, 2u }, { 4u, 1u, 5u, 1u }
+    };
+    const OirModuleValue loop_values[] = {
+        { 1u, 1u, 1u, 0u }, { 2u, 1u, 0u, 0u },
+        { 3u, 1u, 4u, 0u }
+    };
+    const OirModuleInstruction loop_instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_BRANCH, 0u, 0u, 1u, 1u },
+        { 3u, 2u, OIR_OP_COND_BRANCH, 0u, 0u, 2u, 3u },
+        { 4u, 3u, OIR_OP_CONST_BOOL, 0u, 3u, 5u, 1u },
+        { 5u, 3u, OIR_OP_BRANCH, 0u, 0u, 6u, 1u },
+        { 6u, 4u, OIR_OP_RETURN, 0u, 0u, 7u, 1u }
+    };
+    const OirModuleOperand loop_operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 3u, 0u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u }
+    };
+    const OirModuleFunctionSignature loop_signature[] = {
+        { 2u, 1u, 0u, 0u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    const OirModuleBlockParameter loop_parameters[] = {
+        { 2u, 0u, 2u, 0u }
+    };
+    const OirModuleEdgeArgument loop_arguments[] = {
+        { 2u, 0u, 0u, 1u }, { 5u, 0u, 0u, 3u }
+    };
+    OirModuleInput input;
+    OirModuleView view;
+    OirOptimizerSccpResult result;
+    uint8_t payload[2048];
+    size_t payload_length = 0u;
+
+    /* A two-arm diamond merges distinct constants to OVERDEFINED. */
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 5u;
+    input.types = diamond_types; input.type_count = 3u;
+    input.functions = diamond_functions; input.function_count = 1u;
+    input.blocks = diamond_blocks; input.block_count = 4u;
+    input.values = diamond_values; input.value_count = 4u;
+    input.instructions = diamond_instructions; input.instruction_count = 6u;
+    input.operands = diamond_operands; input.operand_count = 8u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = diamond_signature;
+    input.function_signature_count = 1u;
+    input.parameter_type_ids = diamond_parameter_types;
+    input.parameter_type_count = 1u;
+    input.block_parameters = diamond_parameters;
+    input.block_parameter_count = 2u;
+    input.edge_arguments = diamond_arguments;
+    input.edge_argument_count = 2u;
+    assert(oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) == OIR_STATUS_OK);
+    assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+    memset(&result, 0, sizeof(result));
+    assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+    expect_state(&result.lattice_values[1], OIR_OPTIMIZER_SCCP_OVERDEFINED);
+    assert(result.lattice_values[2].state == OIR_OPTIMIZER_SCCP_CONSTANT);
+    assert(result.lattice_values[3].state == OIR_OPTIMIZER_SCCP_CONSTANT);
+    expect_state(&result.lattice_values[4], OIR_OPTIMIZER_SCCP_OVERDEFINED);
+    assert(result.edge_count == 4u);
+    for (uint32_t i = 0u; i < result.edge_count; ++i)
+        assert(result.edges[i].executable == 1u);
+    oir_optimizer_sccp_result_destroy(&result);
+
+    /* A backedge changes a loop-header parameter and reopens the other arm. */
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 5u;
+    input.types = loop_types; input.type_count = 2u;
+    input.functions = loop_functions; input.function_count = 1u;
+    input.blocks = loop_blocks; input.block_count = 4u;
+    input.values = loop_values; input.value_count = 3u;
+    input.instructions = loop_instructions; input.instruction_count = 6u;
+    input.operands = loop_operands; input.operand_count = 8u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = loop_signature;
+    input.function_signature_count = 1u;
+    input.block_parameters = loop_parameters;
+    input.block_parameter_count = 1u;
+    input.edge_arguments = loop_arguments;
+    input.edge_argument_count = 2u;
+    payload_length = 0u;
+    assert(oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) == OIR_STATUS_OK);
+    assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+    memset(&result, 0, sizeof(result));
+    assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+    expect_state(&result.lattice_values[1], OIR_OPTIMIZER_SCCP_CONSTANT);
+    expect_state(&result.lattice_values[2], OIR_OPTIMIZER_SCCP_OVERDEFINED);
+    expect_state(&result.lattice_values[3], OIR_OPTIMIZER_SCCP_CONSTANT);
+    assert(result.edge_count == 4u);
+    for (uint32_t i = 0u; i < result.edge_count; ++i)
+        assert(result.edges[i].executable == 1u);
+    oir_optimizer_sccp_result_destroy(&result);
+}
+
+
 static void test_deterministic_worklists(void) {
     OirOptimizerSccpWorklist* worklist = NULL;
     uint32_t newly_queued = 0u, id = 0u;
@@ -341,6 +502,7 @@ int main(void) {
 
     test_successor_indexed_edges();
     test_executable_edge_block_parameter_merge();
+    test_sccp_diamond_and_loop_fixed_points();
     test_deterministic_worklists();
 
     oir_optimizer_sccp_lattice_undefined(&undefined_value);
