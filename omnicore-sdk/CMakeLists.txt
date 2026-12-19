@@ -689,6 +689,7 @@ target_link_libraries(occ_oir_optimizer_stage PRIVATE
     occ_module_abi
     occ_oir_optimizer_config
     occ_oir_optimizer_scalar
+    occ_oir_cfg_analysis
     occ_oir
 )
 set_target_properties(occ_oir_optimizer_stage PROPERTIES
