@@ -466,7 +466,14 @@ static OirOptimizerPassStatus optimizer_transform_unsigned_integer(
                 continue;
             }
 
-            if (left_known && right_known && !algebraic_only) {
+            if (algebraic_only &&
+                left_operand.reference_id == right_operand.reference_id &&
+                (instruction->opcode_id == OIR_OP_SUB ||
+                 instruction->opcode_id == OIR_OP_BIT_XOR)) {
+                /* x - x and x XOR x are exactly zero for unsigned x. */
+                folded_value = 0u;
+                can_fold = 1;
+            } else if (left_known && right_known && !algebraic_only) {
                 switch (instruction->opcode_id) {
                 case OIR_OP_ADD:
                     if (left_constant->value <= maximum - right_constant->value) {
