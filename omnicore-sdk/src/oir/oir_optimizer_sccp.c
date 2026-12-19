@@ -257,7 +257,6 @@ OirStatus oir_optimizer_sccp_merge_block_parameter(
     OirOptimizerSccpLatticeValue* out_value
 ) {
     uint32_t parameter_count = 0u, i, found_edges = 0u;
-    uint32_t* parameter_values = NULL;
     uint32_t* parameter_types = NULL;
     uint8_t* argument_seen = NULL;
     OirOptimizerSccpLatticeValue merged;
@@ -278,13 +277,11 @@ OirStatus oir_optimizer_sccp_merge_block_parameter(
     if (parameter_count == 0u || parameter_index >= parameter_count)
         return OIR_STATUS_INVALID_ARGUMENT;
 
-    parameter_values = (uint32_t*)calloc(parameter_count,
-        sizeof(*parameter_values));
     parameter_types = (uint32_t*)calloc(parameter_count,
         sizeof(*parameter_types));
     argument_seen = (uint8_t*)calloc(parameter_count,
         sizeof(*argument_seen));
-    if (!parameter_values || !parameter_types || !argument_seen) {
+    if (!parameter_types || !argument_seen) {
         status = OIR_STATUS_OUT_OF_MEMORY;
         goto parameter_merge_cleanup;
     }
@@ -306,7 +303,6 @@ OirStatus oir_optimizer_sccp_merge_block_parameter(
                 value.defining_instruction_id != 0u ||
                 value.type_id == 0u || value.type_id > module->type_count)
                 goto parameter_merge_cleanup;
-            parameter_values[expected_index] = parameter.value_id;
             parameter_types[expected_index] = value.type_id;
             ++expected_index;
         }
@@ -397,7 +393,6 @@ OirStatus oir_optimizer_sccp_merge_block_parameter(
     status = OIR_STATUS_OK;
 
 parameter_merge_cleanup:
-    free(parameter_values);
     free(parameter_types);
     free(argument_seen);
     return status;
