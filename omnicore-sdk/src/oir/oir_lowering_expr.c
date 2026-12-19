@@ -4,6 +4,7 @@
 #include "oir_runtime_check_registry.h"
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 #define N_PROGRAM 1u
 #define N_BLOCK 2u
@@ -1553,10 +1554,15 @@ OirStatus oir_lower_semantic_ast_return(
        environments are isolated until explicit SSA join support is added. */
     {
         int function_terminated = 0;
-        if ((s = lower_statement_list(&st, statement_id,
-                &function_terminated, 0u)) != OIR_STATUS_OK ||
-            !function_terminated)
+        s = lower_statement_list(&st, statement_id,
+            &function_terminated, 0u);
+        if (s != OIR_STATUS_OK || !function_terminated) {
+            fprintf(stderr, "OIR lower statement list status=%u terminated=%d blocks=%u values=%u ins=%u operands=%u params=%u edges=%u\\n",
+                (unsigned)s, function_terminated, st.block_count, st.values,
+                st.instructions, st.operands, w->block_parameter_count,
+                w->edge_argument_count);
             return s != OIR_STATUS_OK ? s : OIR_STATUS_INVALID_SECTION;
+        }
     }
 
     {
@@ -1633,5 +1639,11 @@ OirStatus oir_lower_semantic_ast_return(
         m.fault_registry_major=OIR_RUNTIME_FAULT_REGISTRY_MAJOR;
         m.fault_registry_minor=OIR_RUNTIME_FAULT_REGISTRY_MINOR;
     }
-    return oir_module_write(output,capacity,&m,written);
+    s = oir_module_write(output,capacity,&m,written);
+    if (s != OIR_STATUS_OK)
+        fprintf(stderr, "OIR lower module write status=%u blocks=%u values=%u ins=%u operands=%u params=%u edges=%u param_types=%u\\n",
+            (unsigned)s, m.block_count, m.value_count, m.instruction_count,
+            m.operand_count, m.block_parameter_count, m.edge_argument_count,
+            m.parameter_type_count);
+    return s;
 }
