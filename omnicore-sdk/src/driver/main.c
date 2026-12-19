@@ -351,8 +351,8 @@ static int occ_run_optimizer_pipeline(
     const uint32_t pass_ids[] = {
         OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER,
         OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER,
-        OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION,
-        OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP
+        OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP,
+        OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION
     };
     size_t pass_index;
 
@@ -415,8 +415,9 @@ static int occ_run_optimizer_pipeline(
     current_verified_module = verified_module;
     current_verified_module_length = verified_module_length;
 
-    /* O1 is a host-owned ordered sequence. Each pass consumes only the
-       previous pass's independently verified output. */
+    /* O1 is a host-owned ordered sequence. CFG cleanup precedes DCE so values
+       made dead by branch simplification are removed in the same O1 run.
+       Each pass consumes only the previous pass's independently verified output. */
     for (pass_index = 0u;
          pass_index < sizeof(pass_ids) / sizeof(pass_ids[0]);
          ++pass_index) {
