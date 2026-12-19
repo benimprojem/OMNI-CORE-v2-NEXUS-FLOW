@@ -426,7 +426,7 @@ This is a planned end-state requirement, not part of the current Semantic DLL mi
 
 **Completed Codegen work:** signed/unsigned integer comparisons, IEEE f32/f64 comparisons with NaN/unordered handling, boolean EQ/NE and multi-block CFG emission are implemented and covered by direct DLL tests.
 
-**Next Codegen gate:** [Codegen Backend Architecture](docs/compiler/codegen/CODEGEN_BACKEND_ARCHITECTURE.md) version 1.0.00 defines the current x86-64 BareMetal subset and the target/backend split. Before widening backend semantics, close the upstream source OIR lowerer's structured loop CFG and SSA merge/phi work. Then implement a versioned backend capability descriptor, target/backend matching, internal MIR, function parameters/calls/multi-function modules, block-parameter lowering, deterministic register allocation and spill/reload, ABI-specific backends, assembler/object/link integration and legacy parity. Keep the AST bridge until parity is demonstrated.
+**Next Codegen gate:** [Codegen Backend Architecture](docs/compiler/codegen/CODEGEN_BACKEND_ARCHITECTURE.md) version 1.0.00 defines the current x86-64 BareMetal subset and the target/backend split. Before widening backend semantics, close the upstream source OIR lowerer's structured loop CFG and SSA merge/phi work as specified in [OIR Structured Control-Flow Lowering](docs/compiler/oir/STRUCTURED_CONTROL_FLOW_LOWERING.md). Then implement a versioned backend capability descriptor, target/backend matching, internal MIR, function parameters/calls/multi-function modules, block-parameter lowering, deterministic register allocation and spill/reload, ABI-specific backends, assembler/object/link integration and legacy parity. Keep the AST bridge until parity is demonstrated.
 
 
 ## Independent OIR Verifier stage — 2 Kasım 2026
@@ -448,7 +448,7 @@ This is a planned end-state requirement, not part of the current Semantic DLL mi
 - [x] **CI run 41382501057:** Windows, Ubuntu and macOS build/test passed; Ubuntu CTest **59/59**; ASan/UBSan and Valgrind passed.
 **Current verifier resource bounds:** 8,192 blocks/module; 1,000,000 function, instruction and value records; OIR string table remains capped at 16 MiB. These are implementation/resource limits, not NEXSUS Flow language limits.
 
-**Next compiler task:** extend source-level OIR lowering to structured loop CFG and multi-statement branches, with explicit SSA merge/phi rules before allowing values to flow out of branches. Keep Codegen's calls/multi-function work and legacy parity as separate milestones.
+**Next compiler gate:** implement [OIR Structured Control-Flow Lowering](docs/compiler/oir/STRUCTURED_CONTROL_FLOW_LOWERING.md) v1.0.00. The current lowerer supports only straight-line scalar statements and terminating if/elsif/else return trees. Implement multi-statement blocks and if/els joins first, then while/for/infinite loop CFG with block parameters, edge arguments, break and continue. Foreach remains gated until array/map/range/string iteration has a complete OIR/runtime-check contract. Keep Codegen backend expansion behind this OIR gate.
 
 
 ## Multi-block CFG Codegen — 2 Kasım 2026
