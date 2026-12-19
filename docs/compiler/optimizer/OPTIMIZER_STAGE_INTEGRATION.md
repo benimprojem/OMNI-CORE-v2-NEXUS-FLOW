@@ -120,13 +120,13 @@ Negative tests:
 
 The driver test must prove that no optimizer DLL is loaded for the default unoptimized build and that a failed post-pass Verifier prevents Codegen.
 
-## 9. Implementation gate
+## 9. Future extension gate
 
-Do not implement the optimizer DLL or change common ABI until:
-1. the pass inventory is reconciled with current OIR opcode/type/effect contracts;
-2. the one-pass host loop and producer allow-list are approved in code review;
-3. a bounded profile/pass configuration encoding is selected;
-4. the direct Verifier and driver test matrix above is ready.
+The initial Optimizer DLL, common stage ABI integration, producer allow-list, bounded pass configuration and one-pass host/Verifier loop are implemented. Do not enable O2–O4, add transformations that require new analyses, or change the common ABI until:
+1. the new pass inventory is reconciled with the current OIR opcode/type/effect contracts;
+2. required analysis ownership and invalidation rules are specified;
+3. sidecar/provenance remapping is implemented for every affected section;
+4. direct positive/negative tests and the host's independent post-pass Verifier gate are ready.
 
 **Completed coding increments:** append stage ID 9 and module ID `0x00010007`; add the shared OIR producer allow-list; update the Verifier to accept Optimizer-produced OIR while rejecting Verifier/arbitrary producer IDs; add artifact kind 12 and the versioned config codec; build a separate no-op Optimizer DLL using the common ABI. Direct positive/negative tests cover producer identity, request envelope, pass rejection, output capacity and section preservation.
 
