@@ -14,7 +14,6 @@
 #include <string.h>
 
 #define OIR_VERIFY_MAX_BLOCKS 8192u
-#define OIR_VERIFY_MAX_DOM_WORDS ((OIR_VERIFY_MAX_BLOCKS + 64u) / 64u)
 #define OIR_VERIFY_MAX_RECORDS 1000000u
 #define OIR_VERIFY_MAX_UNUSED_WARNINGS 32u
 #define OIR_VERIFY_MAX_SSA_DEFINITION_ERRORS 32u
@@ -813,14 +812,12 @@ static int validate_terminators(const OirModuleView* m, OirVerifyFailure* failur
    this stage remains responsible for semantic validation and diagnostics. */
 static int validate_dominance(const OirModuleView* m,
     const uint32_t* block_function, const uint64_t* pred, uint64_t* dom,
-    uint8_t* reachable, uint32_t* queue, size_t words,
-    OirVerifyFailure* failure) {
+    size_t words, OirVerifyFailure* failure) {
     OirCfgAnalysisInput input;
     OirCfgAnalysis* analysis = NULL;
     uint32_t* entries = NULL;
     uint32_t f, b, d;
     OirStatus status;
-    (void)queue;
 
     entries = (uint32_t*)calloc((size_t)m->function_count + 1u,
         sizeof(uint32_t));
@@ -861,20 +858,7 @@ static int validate_dominance(const OirModuleView* m,
     }
 
     memset(dom, 0, ((size_t)m->block_count + 1u) * words * sizeof(uint64_t));
-    memset(reachable, 0, (size_t)m->block_count + 1u);
     for (b = 1u; b <= m->block_count; ++b) {
-        uint32_t is_reachable = 0u;
-        if (oir_cfg_analysis_is_reachable(analysis, b,
-                &is_reachable) != OIR_STATUS_OK) {
-            oir_cfg_analysis_destroy(analysis);
-            if (failure) {
-                memset(failure, 0, sizeof(*failure));
-                failure->code = OIR_VERIFY_DIAG_DOMINANCE;
-                failure->block_id = b;
-            }
-            return 0;
-        }
-        reachable[b] = (uint8_t)is_reachable;
         for (d = 1u; d <= m->block_count; ++d) {
             uint32_t dominates = 0u;
             if (oir_cfg_analysis_block_dominates(analysis, d, b,
@@ -1470,8 +1454,7 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
     uint32_t *block_function = NULL;
     uint32_t *definition_instruction = NULL, *definition_block = NULL;
     uint32_t *use_count = NULL;
-    uint8_t *covered = NULL, *reachable = NULL;
-    uint32_t *queue = NULL;
+    uint8_t *covered = NULL;
     uint64_t *pred = NULL, *dom = NULL;
     size_t words, matrix_words;
     int ok = 0;
@@ -1503,12 +1486,10 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
     definition_block = (uint32_t*)calloc((size_t)m->value_count + 1u, sizeof(uint32_t));
     use_count = (uint32_t*)calloc((size_t)m->value_count + 1u, sizeof(uint32_t));
     covered = (uint8_t*)calloc((size_t)m->instruction_count + 1u, 1u);
-    reachable = (uint8_t*)calloc((size_t)m->block_count + 1u, 1u);
-    queue = (uint32_t*)calloc((size_t)m->block_count + 1u, sizeof(uint32_t));
     pred = (uint64_t*)calloc(matrix_words, sizeof(uint64_t));
     dom = (uint64_t*)calloc(matrix_words, sizeof(uint64_t));
     if (!block_function || !definition_instruction ||
-        !definition_block || !use_count || !covered || !reachable || !queue || !pred || !dom) {
+        !definition_block || !use_count || !covered || !pred || !dom) {
         if (failure) failure->code = OIR_VERIFY_DIAG_INTERNAL_WORKSPACE;
         goto done;
     }
@@ -1524,7 +1505,7 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
 
     if (!validate_terminators(m, failure)) goto done;
 
-    if (!validate_dominance(m, block_function, pred, dom, reachable, queue, words, failure) ||
+    if (!validate_dominance(m, block_function, pred, dom, words, failure) ||
         !validate_ssa_uses(m, block_function, definition_instruction, definition_block, dom, words, use_count, failure))
         goto done;
 
@@ -1541,7 +1522,7 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
 done:
     free(block_function);
     free(definition_instruction); free(definition_block); free(use_count);
-    free(covered); free(reachable); free(queue); free(pred); free(dom);
+    free(covered); free(pred); free(dom);
     return ok;
 }
 
