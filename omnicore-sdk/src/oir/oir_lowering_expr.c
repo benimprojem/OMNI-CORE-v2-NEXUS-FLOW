@@ -3,6 +3,7 @@
 #include "oir_module_opcode.h"
 #include "oir_runtime_check_registry.h"
 #include <string.h>
+#include <stdlib.h>
 
 #define N_PROGRAM 1u
 #define N_BLOCK 2u
@@ -932,37 +933,58 @@ static OirStatus lower_expr(ExprState* st, uint32_t id, uint32_t* out, uint32_t 
     return OIR_STATUS_INVALID_SECTION;
 }
 
-static OirStatus lower_return_current_block(ExprState* st, uint32_t branch_node_id) {
-    OirAstNodeRecord branch, ret;
-    uint32_t ret_id = branch_node_id, expr_id = 0u, value_id = 0u;
-    uint32_t ret_iid = 0u, ret_first = 0u;
+
+static OirStatus lower_variable_declaration(ExprState* st, uint32_t node_id) {
+    OirAstNodeRecord declaration;
+    OirSemanticAnnotation annotation;
+    uint32_t initializer_id = 0u, value_id = 0u, module_type_id = 0u;
+    OirStatus status;
+    if (!st || !st->ws->locals ||
+        st->local_count >= st->ws->local_capacity ||
+        (status = node(&st->artifact->ast, node_id, &declaration)) != OIR_STATUS_OK ||
+        declaration.node_kind_id != N_VAR_DECL ||
+        (status = ref(&st->artifact->ast, node_id, 7u, &initializer_id)) != OIR_STATUS_OK ||
+        !initializer_id ||
+        (status = annotation_get(st->artifact, node_id, &annotation)) != OIR_STATUS_OK ||
+        !annotation.resolved_symbol_id || !annotation.resolved_type_id ||
+        (status = check_type(st, node_id)) != OIR_STATUS_OK ||
+        (status = symbol_matches_declaration(st->artifact,
+            annotation.resolved_symbol_id, node_id,
+            annotation.resolved_type_id)) != OIR_STATUS_OK ||
+        (status = module_type_for_semantic_id(st,
+            annotation.resolved_type_id, &module_type_id)) != OIR_STATUS_OK ||
+        (status = lower_expr(st, initializer_id, &value_id, 0u)) != OIR_STATUS_OK ||
+        (status = apply_semantic_conversion(st, node_id, 0u, &value_id)) != OIR_STATUS_OK)
+        return OIR_STATUS_INVALID_SECTION;
+    if (!value_id || value_id > st->values ||
+        st->ws->values[value_id - 1u].type_id != module_type_id)
+        return OIR_STATUS_INVALID_SECTION;
+    st->ws->locals[st->local_count].symbol_id = annotation.resolved_symbol_id;
+    st->ws->locals[st->local_count].value_id = value_id;
+    ++st->local_count;
+    return OIR_STATUS_OK;
+}
+
+static OirStatus lower_return_current_block(
+    ExprState* st, uint32_t return_node_id
+) {
+    OirAstNodeRecord ret;
+    uint32_t expr_id = 0u, value_id = 0u, ret_iid = 0u, ret_first = 0u;
     uint16_t ret_tok = 0u;
     OirStatus status;
-    if ((status = node(&st->artifact->ast, branch_node_id, &branch)) != OIR_STATUS_OK)
-        return status;
-    if (branch.node_kind_id == N_BLOCK) {
-        if (branch.next_node_id ||
-            (status = ref(&st->artifact->ast, branch_node_id, 1u, &ret_id)) != OIR_STATUS_OK ||
-            !ret_id ||
-            (status = node(&st->artifact->ast, ret_id, &ret)) != OIR_STATUS_OK ||
-            ret.node_kind_id != N_RETURN || ret.next_node_id)
-            return OIR_STATUS_INVALID_SECTION;
-    } else if (branch.node_kind_id != N_RETURN || branch.next_node_id) {
-        return OIR_STATUS_INVALID_SECTION;
-    } else {
-        ret = branch;
-    }
-    if ((status = token(&st->artifact->ast, ret_id, 1u, &ret_tok)) != OIR_STATUS_OK ||
+    if ((status = node(&st->artifact->ast, return_node_id, &ret)) != OIR_STATUS_OK ||
+        ret.node_kind_id != N_RETURN ||
+        (status = token(&st->artifact->ast, return_node_id, 1u, &ret_tok)) != OIR_STATUS_OK ||
         ret_tok != T_RET ||
-        (status = ref(&st->artifact->ast, ret_id, 2u, &expr_id)) != OIR_STATUS_OK ||
+        (status = ref(&st->artifact->ast, return_node_id, 2u, &expr_id)) != OIR_STATUS_OK ||
         !expr_id ||
         (status = lower_expr(st, expr_id, &value_id, 0u)) != OIR_STATUS_OK ||
-        (status = apply_semantic_conversion(st,ret_id,0u,&value_id)) != OIR_STATUS_OK)
+        (status = apply_semantic_conversion(st, return_node_id, 0u, &value_id)) != OIR_STATUS_OK)
         return OIR_STATUS_INVALID_SECTION;
     if (value_id == 0u || value_id > st->values ||
         st->ws->values[value_id - 1u].type_id != st->function_return_type_id)
         return OIR_STATUS_INVALID_SECTION;
-    if ((status = alloc_inst(st, 1u, ret_id, &ret_iid, &ret_first)) != OIR_STATUS_OK)
+    if ((status = alloc_inst(st, 1u, return_node_id, &ret_iid, &ret_first)) != OIR_STATUS_OK)
         return status;
     memset(&st->ws->instructions[ret_iid - 1u], 0, sizeof(st->ws->instructions[0]));
     st->ws->instructions[ret_iid - 1u].id = ret_iid;
@@ -976,16 +998,83 @@ static OirStatus lower_return_current_block(ExprState* st, uint32_t branch_node_
     return finish_block(st, st->current_block_id);
 }
 
-static OirStatus lower_branch(ExprState* st, uint32_t branch_node_id, uint32_t block_id);
+static OirStatus lower_if_tree(
+    ExprState* st, uint32_t if_node_id, int* out_terminated, uint32_t depth
+);
 
-static OirStatus lower_if_tree(ExprState* st, uint32_t if_node_id) {
-    OirAstNodeRecord if_node;
-    uint32_t condition_id = 0u, then_branch_id = 0u, else_branch_id = 0u;
-    uint32_t then_block_id, else_block_id, condition_value = 0u;
-    uint32_t iid = 0u, first = 0u;
+static OirStatus lower_statement_list(
+    ExprState* st, uint32_t first_statement_id,
+    int* out_terminated, uint32_t depth
+) {
+    uint32_t current_id = first_statement_id;
+    int terminated = 0;
+    if (!st || !out_terminated || depth > OIR_AST_NODE_DEPTH_MAX)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    *out_terminated = 0;
+    while (current_id != 0u) {
+        OirAstNodeRecord statement;
+        OirStatus status = node(&st->artifact->ast, current_id, &statement);
+        if (status != OIR_STATUS_OK) return status;
+        if (terminated) return OIR_STATUS_INVALID_SECTION;
+        if (statement.node_kind_id == N_VAR_DECL) {
+            status = lower_variable_declaration(st, current_id);
+        } else if (statement.node_kind_id == N_ASSIGNMENT) {
+            status = lower_assignment_statement(st, current_id);
+        } else if (statement.node_kind_id == N_RETURN) {
+            status = lower_return_current_block(st, current_id);
+            if (status == OIR_STATUS_OK) terminated = 1;
+        } else if (statement.node_kind_id == N_IF) {
+            status = lower_if_tree(st, current_id, &terminated, depth + 1u);
+        } else {
+            return OIR_STATUS_INVALID_SECTION;
+        }
+        if (status != OIR_STATUS_OK) return status;
+        current_id = statement.next_node_id;
+    }
+    *out_terminated = terminated;
+    return OIR_STATUS_OK;
+}
+
+static OirStatus lower_branch(
+    ExprState* st, uint32_t branch_node_id, uint32_t block_id,
+    int* out_terminated, uint32_t depth
+) {
+    OirAstNodeRecord branch;
     OirStatus status;
+    uint32_t first_statement_id = branch_node_id;
+    if (!out_terminated || depth > OIR_AST_NODE_DEPTH_MAX)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    *out_terminated = 0;
+    if ((status = begin_block(st, block_id)) != OIR_STATUS_OK ||
+        (status = node(&st->artifact->ast, branch_node_id, &branch)) != OIR_STATUS_OK)
+        return status;
+    if (branch.node_kind_id == N_BLOCK) {
+        if (branch.next_node_id ||
+            (status = ref(&st->artifact->ast, branch_node_id, 1u,
+                &first_statement_id)) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+    } else if (branch.node_kind_id != N_IF && branch.node_kind_id != N_RETURN) {
+        return OIR_STATUS_INVALID_SECTION;
+    }
+    return lower_statement_list(st, first_statement_id, out_terminated,
+        depth + 1u);
+}
+
+static OirStatus lower_if_tree(
+    ExprState* st, uint32_t if_node_id, int* out_terminated, uint32_t depth
+) {
+    OirAstNodeRecord if_node;
+    OirLoweringLocal* saved_locals = NULL;
+    uint32_t saved_local_count, condition_id = 0u, then_branch_id = 0u;
+    uint32_t else_branch_id = 0u, then_block_id, else_block_id;
+    uint32_t condition_value = 0u, iid = 0u, first = 0u;
+    int then_terminated = 0, else_terminated = 0;
+    OirStatus status;
+    if (!st || !out_terminated || depth > OIR_AST_NODE_DEPTH_MAX)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    *out_terminated = 0;
     if ((status = node(&st->artifact->ast, if_node_id, &if_node)) != OIR_STATUS_OK ||
-        if_node.node_kind_id != N_IF || if_node.next_node_id ||
+        if_node.node_kind_id != N_IF ||
         (status = ref(&st->artifact->ast, if_node_id, 1u, &condition_id)) != OIR_STATUS_OK ||
         !condition_id ||
         (status = ref(&st->artifact->ast, if_node_id, 2u, &then_branch_id)) != OIR_STATUS_OK ||
@@ -993,21 +1082,36 @@ static OirStatus lower_if_tree(ExprState* st, uint32_t if_node_id) {
         (status = ref(&st->artifact->ast, if_node_id, 3u, &else_branch_id)) != OIR_STATUS_OK ||
         !else_branch_id)
         return OIR_STATUS_INVALID_SECTION;
+    saved_local_count = st->local_count;
+    if (saved_local_count != 0u) {
+        if ((size_t)saved_local_count > SIZE_MAX / sizeof(*saved_locals))
+            return OIR_STATUS_OVERFLOW;
+        saved_locals = (OirLoweringLocal*)malloc(
+            (size_t)saved_local_count * sizeof(*saved_locals));
+        if (!saved_locals) return OIR_STATUS_OUT_OF_MEMORY;
+        memcpy(saved_locals, st->ws->locals,
+            (size_t)saved_local_count * sizeof(*saved_locals));
+    }
     if (st->ws->block_capacity < 2u ||
-        st->block_count > st->ws->block_capacity - 2u)
+        st->block_count > st->ws->block_capacity - 2u) {
+        free(saved_locals);
         return OIR_STATUS_BUFFER_TOO_SMALL;
+    }
     then_block_id = ++st->block_count;
     else_block_id = ++st->block_count;
 
-    if ((status = lower_expr(st, condition_id, &condition_value, 0u)) != OIR_STATUS_OK)
-        return status;
-    if (condition_value == 0u || condition_value > st->values ||
-        st->bool_type_id == 0u ||
-        st->ws->values[condition_value - 1u].type_id != st->bool_type_id)
+    status = lower_expr(st, condition_id, &condition_value, 0u);
+    if (status != OIR_STATUS_OK || condition_value == 0u ||
+        condition_value > st->values || st->bool_type_id == 0u ||
+        st->ws->values[condition_value - 1u].type_id != st->bool_type_id) {
+        free(saved_locals);
         return OIR_STATUS_INVALID_SECTION;
-
-    if ((status = alloc_inst(st, 3u, if_node_id, &iid, &first)) != OIR_STATUS_OK)
+    }
+    status = alloc_inst(st, 3u, if_node_id, &iid, &first);
+    if (status != OIR_STATUS_OK) {
+        free(saved_locals);
         return status;
+    }
     memset(&st->ws->instructions[iid - 1u], 0, sizeof(st->ws->instructions[0]));
     st->ws->instructions[iid - 1u].id = iid;
     st->ws->instructions[iid - 1u].block_id = st->current_block_id;
@@ -1020,23 +1124,33 @@ static OirStatus lower_if_tree(ExprState* st, uint32_t if_node_id) {
     st->ws->operands[first + 1u].reference_id = then_block_id;
     st->ws->operands[first + 2u].kind = OIR_OPERAND_BLOCK;
     st->ws->operands[first + 2u].reference_id = else_block_id;
-    if ((status = finish_block(st, st->current_block_id)) != OIR_STATUS_OK)
+    if ((status = finish_block(st, st->current_block_id)) != OIR_STATUS_OK) {
+        free(saved_locals);
         return status;
+    }
 
-    if ((status = lower_branch(st, then_branch_id, then_block_id)) != OIR_STATUS_OK)
-        return status;
-    return lower_branch(st, else_branch_id, else_block_id);
-}
+    status = lower_branch(st, then_branch_id, then_block_id,
+        &then_terminated, depth + 1u);
+    if (status != OIR_STATUS_OK || !then_terminated) {
+        free(saved_locals);
+        return status != OIR_STATUS_OK ? status : OIR_STATUS_INVALID_SECTION;
+    }
+    if (saved_local_count != 0u)
+        memcpy(st->ws->locals, saved_locals,
+            (size_t)saved_local_count * sizeof(*saved_locals));
+    st->local_count = saved_local_count;
 
-static OirStatus lower_branch(ExprState* st, uint32_t branch_node_id, uint32_t block_id) {
-    OirAstNodeRecord branch;
-    OirStatus status;
-    if ((status = begin_block(st, block_id)) != OIR_STATUS_OK ||
-        (status = node(&st->artifact->ast, branch_node_id, &branch)) != OIR_STATUS_OK)
-        return status;
-    if (branch.node_kind_id == N_IF)
-        return lower_if_tree(st, branch_node_id);
-    return lower_return_current_block(st, branch_node_id);
+    status = lower_branch(st, else_branch_id, else_block_id,
+        &else_terminated, depth + 1u);
+    if (saved_local_count != 0u)
+        memcpy(st->ws->locals, saved_locals,
+            (size_t)saved_local_count * sizeof(*saved_locals));
+    st->local_count = saved_local_count;
+    free(saved_locals);
+    if (status != OIR_STATUS_OK) return status;
+    if (!else_terminated) return OIR_STATUS_INVALID_SECTION;
+    *out_terminated = 1;
+    return OIR_STATUS_OK;
 }
 
 static int semantic_type_is_referenced(
@@ -1078,7 +1192,7 @@ static int semantic_type_is_referenced(
 OirStatus oir_lower_semantic_ast_return(
     const OirSemanticAstArtifactView* a, OirLoweringWorkspace* w,
     uint8_t* output, size_t capacity, size_t* written) {
-    OirAstNodeRecord root, fn, body, statement;
+    OirAstNodeRecord root, fn, body;
     OirAstTlvField f;
     OirSemanticAnnotation fa;
     OirSemanticType ft;
@@ -1210,53 +1324,14 @@ OirStatus oir_lower_semantic_ast_return(
     }
     if ((s=begin_block(&st,1u))!=OIR_STATUS_OK) return s;
 
-    /* Straight-line scalar locals are promoted to SSA values; reassignment creates a new version. */
-    while (statement.node_kind_id == N_VAR_DECL ||
-           statement.node_kind_id == N_ASSIGNMENT) {
-        if (statement.node_kind_id == N_ASSIGNMENT) {
-            if (lower_assignment_statement(&st,statement.node_id)!=OIR_STATUS_OK)
-                return OIR_STATUS_INVALID_SECTION;
-            if (!statement.next_node_id) return OIR_STATUS_INVALID_SECTION;
-            statement_id=statement.next_node_id;
-            if ((s=node(&a->ast,statement_id,&statement))!=OIR_STATUS_OK)
-                return OIR_STATUS_INVALID_SECTION;
-            continue;
-        }
-        OirSemanticAnnotation declaration_annotation;
-        uint32_t initializer_id=0u, local_value_id=0u, declared_module_type_id=0u;
-        if (!w->locals || st.local_count >= w->local_capacity ||
-            (s=ref(&a->ast,statement.node_id,7u,&initializer_id))!=OIR_STATUS_OK ||
-            !initializer_id ||
-            (s=annotation_get(a,statement.node_id,&declaration_annotation))!=OIR_STATUS_OK ||
-            !declaration_annotation.resolved_symbol_id ||
-            !declaration_annotation.resolved_type_id ||
-            (s=check_type(&st,statement.node_id))!=OIR_STATUS_OK ||
-            (s=symbol_matches_declaration(a,declaration_annotation.resolved_symbol_id,
-                statement.node_id,declaration_annotation.resolved_type_id))!=OIR_STATUS_OK)
-            return OIR_STATUS_INVALID_SECTION;
-        if (module_type_for_semantic_id(&st,declaration_annotation.resolved_type_id,
-                &declared_module_type_id)!=OIR_STATUS_OK ||
-            (s=lower_expr(&st,initializer_id,&local_value_id,0u))!=OIR_STATUS_OK ||
-            (s=apply_semantic_conversion(&st,statement.node_id,0u,&local_value_id))!=OIR_STATUS_OK)
-            return OIR_STATUS_INVALID_SECTION;
-        if (!local_value_id || local_value_id>st.values ||
-            w->values[local_value_id-1u].type_id!=declared_module_type_id)
-            return OIR_STATUS_INVALID_SECTION;
-        w->locals[st.local_count].symbol_id=declaration_annotation.resolved_symbol_id;
-        w->locals[st.local_count].value_id=local_value_id;
-        ++st.local_count;
-        if (!statement.next_node_id) return OIR_STATUS_INVALID_SECTION;
-        statement_id=statement.next_node_id;
-        if ((s=node(&a->ast,statement_id,&statement))!=OIR_STATUS_OK)
-            return OIR_STATUS_INVALID_SECTION;
-    }
-    if (statement.next_node_id) return OIR_STATUS_INVALID_SECTION;
-    if (statement.node_kind_id==N_IF) {
-        if ((s=lower_if_tree(&st,statement.node_id))!=OIR_STATUS_OK) return s;
-    } else if (statement.node_kind_id==N_RETURN) {
-        if ((s=lower_return_current_block(&st,statement.node_id))!=OIR_STATUS_OK) return s;
-    } else {
-        return OIR_STATUS_INVALID_SECTION;
+    /* Multi-statement scalar blocks are lowered in source order. Branch
+       environments are isolated until explicit SSA join support is added. */
+    {
+        int function_terminated = 0;
+        if ((s = lower_statement_list(&st, statement_id,
+                &function_terminated, 0u)) != OIR_STATUS_OK ||
+            !function_terminated)
+            return s != OIR_STATUS_OK ? s : OIR_STATUS_INVALID_SECTION;
     }
 
     {
