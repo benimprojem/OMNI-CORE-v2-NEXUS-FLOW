@@ -982,11 +982,12 @@ static void test_sccp_pass9_constant_branch_rewrite(void) {
     };
     OirModuleInput input;
     OirModuleView view, rewritten_view;
-    OirOptimizerSccpResult result;
+    OirOptimizerSccpResult result, second_result;
     OirModuleInstruction branch;
     OirModuleOperand target;
-    uint8_t payload[1024], rewritten_payload[1024];
-    size_t payload_length = 0u, rewritten_length = 0u;
+    uint8_t payload[1024], rewritten_payload[1024], second_payload[1024];
+    size_t payload_length = 0u, rewritten_length = 0u, second_length = 0u;
+    uint32_t second_rewritten_count = 0u;
     uint32_t rewritten_count = 0u, selected;
 
     memset(&input, 0, sizeof(input));
@@ -1025,6 +1026,19 @@ static void test_sccp_pass9_constant_branch_rewrite(void) {
             &target) == OIR_STATUS_OK);
         assert(target.kind == OIR_OPERAND_BLOCK &&
             target.reference_id == (selected == 0u ? 2u : 3u));
+
+        /* Reapplying Pass 9 is byte-stable and reports no additional rewrite. */
+        memset(&second_result, 0, sizeof(second_result));
+        assert(oir_optimizer_sccp_run(&rewritten_view, &second_result) ==
+            OIR_STATUS_OK);
+        assert(oir_optimizer_sccp_simplify_branches(&rewritten_view,
+            &second_result, second_payload, sizeof(second_payload),
+            &second_length, &second_rewritten_count) == OIR_STATUS_OK);
+        assert(second_rewritten_count == 0u);
+        assert(second_length == rewritten_length);
+        assert(memcmp(second_payload, rewritten_payload,
+            rewritten_length) == 0);
+        oir_optimizer_sccp_result_destroy(&second_result);
         oir_optimizer_sccp_result_destroy(&result);
     }
 }
