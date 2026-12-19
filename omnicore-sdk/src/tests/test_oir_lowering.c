@@ -1454,11 +1454,10 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                 arithmetic,(unsigned)lower_status,artifact.types.record_count,
                 artifact.annotations.record_count);
             if (arithmetic == 14)
-                fprintf(stderr, "workspace blocks=%u values=%u instructions=%u operands=%u params=%u edgeargs=%u locals=%u\\n",
-                    workspace.block_count, workspace.value_count,
-                    workspace.instruction_count, workspace.operand_count,
+                fprintf(stderr, "workspace params=%u edgeargs=%u conversions=%u runtime=%u\\n",
                     workspace.block_parameter_count, workspace.edge_argument_count,
-                    workspace.local_count);
+                    workspace.conversion_map_count,
+                    workspace.runtime_check_obligation_count);
             for(ti=0u;ti<artifact.types.record_count;ti++) {
                 OirSemanticType stype; const uint8_t* tname=NULL;
                 if(oir_semantic_types_get(&artifact.types,ti,&stype,&tname)==OIR_STATUS_OK)
