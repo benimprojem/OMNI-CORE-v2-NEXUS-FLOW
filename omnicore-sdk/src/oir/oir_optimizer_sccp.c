@@ -1110,3 +1110,269 @@ sccp_run_cleanup:
     oir_optimizer_sccp_result_destroy(&result);
     return status;
 }
+
+
+OirStatus oir_optimizer_sccp_rewrite(
+    const OirModuleView* module,
+    const OirOptimizerSccpResult* analysis,
+    uint8_t* output,
+    size_t output_capacity,
+    size_t* out_written,
+    uint32_t* out_rewritten_count
+) {
+    OirModuleInput input;
+    OirModuleType* types = NULL;
+    OirModuleFunction* functions = NULL;
+    OirModuleBlock* blocks = NULL;
+    OirModuleValue* values = NULL;
+    OirModuleInstruction* instructions = NULL;
+    OirModuleOperand* operands = NULL;
+    OirModuleFunctionSignature* signatures = NULL;
+    uint32_t* parameter_types = NULL;
+    OirModuleRuntimeCheckObligation* obligations = NULL;
+    OirModuleBlockParameter* block_parameters = NULL;
+    OirModuleEdgeArgument* edge_arguments = NULL;
+    OirModuleAddressSpace* address_spaces = NULL;
+    OirModulePointerDescriptor* pointer_descriptors = NULL;
+    OirModuleMemoryAccess* memory_accesses = NULL;
+    OirModuleFunctionEffect* function_effects = NULL;
+    uint32_t i, operand_cursor = 0u, rewritten = 0u;
+    size_t written = 0u;
+    OirStatus status = OIR_STATUS_INVALID_ARGUMENT;
+
+    if (out_written) *out_written = 0u;
+    if (out_rewritten_count) *out_rewritten_count = 0u;
+    if (!module || !analysis || !analysis->lattice_values ||
+        analysis->value_count != module->value_count || !output ||
+        !out_written || !out_rewritten_count)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    memset(&input, 0, sizeof(input));
+
+    for (i = 0u; i <= module->value_count; ++i) {
+        const OirOptimizerSccpLatticeValue* lattice =
+            &analysis->lattice_values[i];
+        if (!sccp_lattice_is_valid(lattice) ||
+            (lattice->state == (uint8_t)OIR_OPTIMIZER_SCCP_CONSTANT &&
+             lattice->type_id > module->type_count))
+            return OIR_STATUS_INVALID_SECTION;
+    }
+
+#define SCCP_ALLOC_TABLE(target, count, type) do { \
+    if ((count) != 0u) { \
+        target = (type*)calloc((size_t)(count), sizeof(type)); \
+        if (!(target)) { status = OIR_STATUS_OUT_OF_MEMORY; goto rewrite_cleanup; } \
+    } \
+} while (0)
+
+    SCCP_ALLOC_TABLE(types, module->type_count, OirModuleType);
+    SCCP_ALLOC_TABLE(functions, module->function_count, OirModuleFunction);
+    SCCP_ALLOC_TABLE(blocks, module->block_count, OirModuleBlock);
+    SCCP_ALLOC_TABLE(values, module->value_count, OirModuleValue);
+    SCCP_ALLOC_TABLE(instructions, module->instruction_count, OirModuleInstruction);
+    SCCP_ALLOC_TABLE(operands, module->operand_count, OirModuleOperand);
+    SCCP_ALLOC_TABLE(signatures, module->function_signature_count,
+        OirModuleFunctionSignature);
+    SCCP_ALLOC_TABLE(parameter_types, module->parameter_type_count, uint32_t);
+    SCCP_ALLOC_TABLE(obligations, module->runtime_check_obligation_count,
+        OirModuleRuntimeCheckObligation);
+    SCCP_ALLOC_TABLE(block_parameters, module->block_parameter_count,
+        OirModuleBlockParameter);
+    SCCP_ALLOC_TABLE(edge_arguments, module->edge_argument_count,
+        OirModuleEdgeArgument);
+    SCCP_ALLOC_TABLE(address_spaces, module->address_space_count,
+        OirModuleAddressSpace);
+    SCCP_ALLOC_TABLE(pointer_descriptors, module->pointer_descriptor_count,
+        OirModulePointerDescriptor);
+    SCCP_ALLOC_TABLE(memory_accesses, module->memory_access_count,
+        OirModuleMemoryAccess);
+    SCCP_ALLOC_TABLE(function_effects, module->function_effect_count,
+        OirModuleFunctionEffect);
+
+    for (i = 0u; i < module->type_count; ++i)
+        if (oir_module_get_type(module, i, &types[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->function_count; ++i)
+        if (oir_module_get_function(module, i, &functions[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->block_count; ++i)
+        if (oir_module_get_block(module, i, &blocks[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->value_count; ++i)
+        if (oir_module_get_value(module, i, &values[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->function_signature_count; ++i)
+        if (oir_module_get_function_signature(module, i, &signatures[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->parameter_type_count; ++i)
+        if (oir_module_get_parameter_type_id(module, i, &parameter_types[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->runtime_check_obligation_count; ++i)
+        if (oir_module_get_runtime_check_obligation(module, i, &obligations[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->block_parameter_count; ++i)
+        if (oir_module_get_block_parameter(module, i, &block_parameters[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->edge_argument_count; ++i)
+        if (oir_module_get_edge_argument(module, i, &edge_arguments[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->address_space_count; ++i)
+        if (oir_module_get_address_space(module, i, &address_spaces[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->pointer_descriptor_count; ++i)
+        if (oir_module_get_pointer_descriptor(module, i, &pointer_descriptors[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->memory_access_count; ++i)
+        if (oir_module_get_memory_access(module, i, &memory_accesses[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+    for (i = 0u; i < module->function_effect_count; ++i)
+        if (oir_module_get_function_effect(module, i, &function_effects[i]) != OIR_STATUS_OK)
+            { status = OIR_STATUS_INVALID_SECTION; goto rewrite_cleanup; }
+
+    for (i = 0u; i < module->instruction_count; ++i) {
+        OirModuleInstruction instruction;
+        uint32_t j, new_opcode = 0u;
+        int has_runtime_obligation = 0, has_memory_metadata = 0;
+        OirOptimizerSccpLatticeValue lattice;
+        OirModuleValue result_value;
+        OirModuleType result_type;
+        uint64_t maximum = 0u;
+        if (oir_module_get_instruction(module, i, &instruction) != OIR_STATUS_OK ||
+            instruction.first_operand > module->operand_count ||
+            instruction.operand_count > module->operand_count - instruction.first_operand) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto rewrite_cleanup;
+        }
+
+        if (instruction.result_value_id != 0u &&
+            instruction.result_value_id <= module->value_count &&
+            (instruction.opcode_id == OIR_OP_BIT_AND ||
+             instruction.opcode_id == OIR_OP_BIT_OR ||
+             instruction.opcode_id == OIR_OP_BIT_XOR ||
+             instruction.opcode_id == OIR_OP_BIT_NOT ||
+             (instruction.opcode_id >= OIR_OP_CMP_EQ &&
+              instruction.opcode_id <= OIR_OP_CMP_GE))) {
+            lattice = analysis->lattice_values[instruction.result_value_id];
+            if (lattice.state == (uint8_t)OIR_OPTIMIZER_SCCP_CONSTANT) {
+                if (oir_module_get_value(module, instruction.result_value_id - 1u,
+                        &result_value) != OIR_STATUS_OK ||
+                    result_value.defining_instruction_id != instruction.id ||
+                    result_value.type_id != lattice.type_id ||
+                    oir_module_get_type(module, result_value.type_id - 1u,
+                        &result_type) != OIR_STATUS_OK) {
+                    status = OIR_STATUS_INVALID_SECTION;
+                    goto rewrite_cleanup;
+                }
+                if (instruction.opcode_id >= OIR_OP_CMP_EQ &&
+                    instruction.opcode_id <= OIR_OP_CMP_GE) {
+                    if (sccp_bool_type(&result_type) && lattice.bits <= 1u)
+                        new_opcode = OIR_OP_CONST_BOOL;
+                } else if (sccp_unsigned_type(&result_type, &maximum) &&
+                    lattice.bits <= maximum) {
+                    new_opcode = OIR_OP_CONST_INT;
+                }
+
+                if (new_opcode != 0u) {
+                    for (j = 0u; j < module->runtime_check_obligation_count; ++j) {
+                        OirModuleRuntimeCheckObligation* obligation = &obligations[j];
+                        if (obligation->subject_instruction_id == instruction.id ||
+                            obligation->check_instruction_id == instruction.id ||
+                            obligation->branch_instruction_id == instruction.id ||
+                            obligation->trap_instruction_id == instruction.id) {
+                            has_runtime_obligation = 1;
+                            break;
+                        }
+                    }
+                    for (j = 0u; j < module->memory_access_count; ++j)
+                        if (memory_accesses[j].instruction_id == instruction.id) {
+                            has_memory_metadata = 1;
+                            break;
+                        }
+                    if (has_runtime_obligation || has_memory_metadata)
+                        new_opcode = 0u;
+                }
+            }
+        }
+
+        instructions[i] = instruction;
+        instructions[i].first_operand = operand_cursor;
+        if (new_opcode != 0u) {
+            OirModuleOperand constant_operand;
+            const OirOpcodeDescriptor* descriptor =
+                oir_opcode_lookup((uint16_t)new_opcode);
+            if (!descriptor || (descriptor->flags & OIR_OPCODE_FLAG_PURE) == 0u ||
+                (descriptor->flags & (OIR_OPCODE_FLAG_MAY_TRAP |
+                    OIR_OPCODE_FLAG_READS_MEMORY | OIR_OPCODE_FLAG_WRITES_MEMORY |
+                    OIR_OPCODE_FLAG_TERMINATOR)) != 0u ||
+                operand_cursor >= module->operand_count) {
+                status = OIR_STATUS_INVALID_SECTION;
+                goto rewrite_cleanup;
+            }
+            memset(&constant_operand, 0, sizeof(constant_operand));
+            constant_operand.kind = OIR_OPERAND_INTEGER_IMMEDIATE;
+            constant_operand.immediate = lattice.bits;
+            operands[operand_cursor++] = constant_operand;
+            instructions[i].opcode_id = (uint16_t)new_opcode;
+            instructions[i].operand_count = 1u;
+            ++rewritten;
+        } else {
+            for (j = 0u; j < instruction.operand_count; ++j) {
+                if (oir_module_get_operand(module,
+                        instruction.first_operand + j,
+                        &operands[operand_cursor]) != OIR_STATUS_OK ||
+                    operand_cursor >= module->operand_count) {
+                    status = OIR_STATUS_INVALID_SECTION;
+                    goto rewrite_cleanup;
+                }
+                ++operand_cursor;
+            }
+        }
+    }
+
+    input.types = types; input.type_count = module->type_count;
+    input.functions = functions; input.function_count = module->function_count;
+    input.blocks = blocks; input.block_count = module->block_count;
+    input.values = values; input.value_count = module->value_count;
+    input.instructions = instructions; input.instruction_count = module->instruction_count;
+    input.operands = operands; input.operand_count = operand_cursor;
+    input.strings = module->strings; input.strings_length = module->strings_length;
+    input.schema_minor = module->schema_minor;
+    input.function_signatures = signatures;
+    input.function_signature_count = module->function_signature_count;
+    input.parameter_type_ids = parameter_types;
+    input.parameter_type_count = module->parameter_type_count;
+    input.runtime_check_obligations = obligations;
+    input.runtime_check_obligation_count = module->runtime_check_obligation_count;
+    input.runtime_check_payload = module->runtime_check_payload;
+    input.runtime_check_payload_length = module->runtime_check_payload_length;
+    input.check_registry_major = module->check_registry_major;
+    input.check_registry_minor = module->check_registry_minor;
+    input.fault_registry_major = module->fault_registry_major;
+    input.fault_registry_minor = module->fault_registry_minor;
+    input.block_parameters = block_parameters;
+    input.block_parameter_count = module->block_parameter_count;
+    input.edge_arguments = edge_arguments;
+    input.edge_argument_count = module->edge_argument_count;
+    input.address_spaces = address_spaces;
+    input.address_space_count = module->address_space_count;
+    input.pointer_descriptors = pointer_descriptors;
+    input.pointer_descriptor_count = module->pointer_descriptor_count;
+    input.memory_accesses = memory_accesses;
+    input.memory_access_count = module->memory_access_count;
+    input.function_effects = function_effects;
+    input.function_effect_count = module->function_effect_count;
+
+    status = oir_module_write(output, output_capacity, &input, &written);
+    if (status == OIR_STATUS_OK) {
+        *out_written = written;
+        *out_rewritten_count = rewritten;
+    }
+
+rewrite_cleanup:
+    free(types); free(functions); free(blocks); free(values);
+    free(instructions); free(operands); free(signatures); free(parameter_types);
+    free(obligations); free(block_parameters); free(edge_arguments);
+    free(address_spaces); free(pointer_descriptors); free(memory_accesses);
+    free(function_effects);
+#undef SCCP_ALLOC_TABLE
+    return status;
+}
