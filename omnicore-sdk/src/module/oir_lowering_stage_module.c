@@ -129,6 +129,7 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     OirAstGraphStackEntry *graph_stack = NULL;
     size_t node_count, values_capacity, instruction_capacity;
     size_t block_capacity, operand_capacity, string_capacity, runtime_check_count = 0u;
+    size_t cfg_record_capacity = 0u;
     size_t module_capacity = OIR_MODULE_HEADER_SIZE;
     size_t artifact_required, module_written = 0u, artifact_written = 0u;
     OirStatus status;
@@ -230,6 +231,16 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
         goto cleanup;
     }
     block_capacity = node_count + runtime_check_count * 2u;
+    if (node_count != 0u && node_count > SIZE_MAX / node_count) {
+        module_status = OCC_MODULE_STATUS_FAILED;
+        (void)report_lowering_error(invocation, result, 8405u,
+            "SSA join workspace size overflow.");
+        goto cleanup;
+    }
+    cfg_record_capacity = node_count * node_count;
+    if (cfg_record_capacity > OIR_MODULE_TABLE_COUNT_MAX)
+        cfg_record_capacity = OIR_MODULE_TABLE_COUNT_MAX;
+    if (cfg_record_capacity == 0u) cfg_record_capacity = 1u;
     values_capacity = node_count + runtime_check_count;
     instruction_capacity = node_count + 1u + runtime_check_count * 3u;
     operand_capacity = node_count * 2u + 1u + runtime_check_count * 9u;
@@ -260,6 +271,9 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     workspace.conversion_map_capacity = semantic_artifact.has_conversions ?
         semantic_artifact.conversions.record_count : 0u;
     workspace.runtime_check_obligation_capacity = (uint32_t)runtime_check_count;
+    workspace.block_parameter_capacity = (uint32_t)cfg_record_capacity;
+    workspace.parameter_type_capacity = (uint32_t)cfg_record_capacity;
+    workspace.edge_argument_capacity = (uint32_t)cfg_record_capacity;
     workspace.function_capacity = 1u;
     workspace.block_capacity = (uint32_t)block_capacity;
     workspace.value_capacity = (uint32_t)values_capacity;
@@ -287,13 +301,21 @@ static uint32_t OCC_MODULE_CALL oir_lowering_process(
     workspace.operands = (OirModuleOperand*)calloc(workspace.operand_capacity, sizeof(*workspace.operands));
     workspace.strings = (uint8_t*)malloc(string_capacity);
     workspace.locals = (OirLoweringLocal*)calloc(workspace.local_capacity, sizeof(*workspace.locals));
+    workspace.block_parameters = (OirModuleBlockParameter*)calloc(
+        workspace.block_parameter_capacity, sizeof(*workspace.block_parameters));
+    workspace.parameter_type_ids = (uint32_t*)calloc(
+        workspace.parameter_type_capacity, sizeof(*workspace.parameter_type_ids));
+    workspace.edge_arguments = (OirModuleEdgeArgument*)calloc(
+        workspace.edge_argument_capacity, sizeof(*workspace.edge_arguments));
     if (!workspace.types || !workspace.semantic_type_to_module_type_ids ||
         (workspace.conversion_map_capacity && !workspace.conversion_map_records) ||
         (workspace.runtime_check_obligation_capacity &&
             !workspace.runtime_check_obligations) ||
         !workspace.functions || !workspace.blocks ||
         !workspace.values || !workspace.instructions || !workspace.instruction_ast_node_ids || !workspace.operands ||
-        !workspace.strings || !workspace.locals) goto allocation_failure;
+        !workspace.strings || !workspace.locals || !workspace.block_parameters ||
+        !workspace.parameter_type_ids || !workspace.edge_arguments)
+        goto allocation_failure;
 
     if (!add_array_bytes(&module_capacity, workspace.type_capacity, 12u) ||
         !add_array_bytes(&module_capacity, 1u, 24u) ||
@@ -540,6 +562,9 @@ cleanup:
     free(workspace.operands);
     free(workspace.strings);
     free(workspace.locals);
+    free(workspace.block_parameters);
+    free(workspace.parameter_type_ids);
+    free(workspace.edge_arguments);
     free(module_bytes);
     free(source_records);
     free(span_records);
