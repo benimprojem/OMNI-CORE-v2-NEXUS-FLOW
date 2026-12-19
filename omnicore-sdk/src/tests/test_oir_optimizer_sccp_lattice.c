@@ -675,6 +675,69 @@ static void test_rewrite_preserves_memory_effect_tables(void) {
 }
 
 
+
+static void test_sccp_rejects_signed_and_may_trap_folding(void) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, OIR_MODULE_TYPE_FLAG_SIGNED },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 4u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
+        { 3u, 1u, 3u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_BIT_SHL, 0u, 3u, 2u, 2u },
+        { 4u, 1u, OIR_OP_RETURN, 0u, 0u, 4u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 7u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 3u, 0u }
+    };
+    const OirModuleFunctionSignature signature[] = {
+        { 2u, 1u, 0u, 0u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    OirModuleInput input;
+    OirModuleView view;
+    OirOptimizerSccpResult result;
+    uint8_t payload[1024];
+    size_t payload_length = 0u;
+
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 3u;
+    input.types = types; input.type_count = 2u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 3u;
+    input.instructions = instructions; input.instruction_count = 4u;
+    input.operands = operands; input.operand_count = 5u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = signature; input.function_signature_count = 1u;
+    assert(oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) == OIR_STATUS_OK);
+    assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+    memset(&result, 0, sizeof(result));
+    assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+    expect_state(&result.lattice_values[1], OIR_OPTIMIZER_SCCP_OVERDEFINED);
+    expect_state(&result.lattice_values[2], OIR_OPTIMIZER_SCCP_OVERDEFINED);
+    /* Shift is explicitly MAY_TRAP and is never evaluated by this allow-list. */
+    expect_state(&result.lattice_values[3], OIR_OPTIMIZER_SCCP_OVERDEFINED);
+    oir_optimizer_sccp_result_destroy(&result);
+}
+
+
 static void test_deterministic_worklists(void) {
     OirOptimizerSccpWorklist* worklist = NULL;
     uint32_t newly_queued = 0u, id = 0u;
@@ -751,6 +814,7 @@ int main(void) {
     test_sccp_diamond_and_loop_fixed_points();
     test_rewrite_preserves_runtime_check_obligations();
     test_rewrite_preserves_memory_effect_tables();
+    test_sccp_rejects_signed_and_may_trap_folding();
     test_deterministic_worklists();
 
     oir_optimizer_sccp_lattice_undefined(&undefined_value);
