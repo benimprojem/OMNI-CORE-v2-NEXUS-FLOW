@@ -1585,6 +1585,17 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                 !module_find_opcode(&module, OIR_OP_CAST, 0u, &cast_index) ||
                 cast_count < 2u || branch_count != 0u)
                 goto cleanup;
+        } else if (arithmetic == 13) {
+            uint32_t add_count = 0u;
+            if (module.block_count != 3u || module.block_parameter_count != 0u ||
+                branch_count != 1u || return_count != 2u)
+                goto cleanup;
+            for (i = 0u; i < module.instruction_count; ++i) {
+                if (oir_module_get_instruction(&module, i, &instruction) != OIR_STATUS_OK)
+                    goto cleanup;
+                if (instruction.opcode_id == OIR_OP_ADD) ++add_count;
+            }
+            if (add_count < 3u) goto cleanup;
         } else if (arithmetic == 10) {
             uint32_t check_index=0u, guard_branch_index=0u, trap_index=0u;
             if (module.runtime_check_obligation_count != 1u ||
@@ -1775,6 +1786,10 @@ int main(int argc, char** argv) {
         static const uint8_t if_elsif_else_source[] =
             "f:main() !i32 { v:x!i32 = 42; "
             "if (x < 0) { ret 0; } elsif (x > 50) { ret 1; } els { ret x; } }";
+        static const uint8_t multi_statement_if_source[] =
+            "f:main() !i32 { v:x!i32 = 42; "
+            "if (x < 50) { v:y!i32 = x + 1; y = y + 1; ret y; } "
+            "els { v:z!i32 = 0; z = z + 2; ret z; } }";
         static const uint8_t bitwise_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a & b; }";
         static const uint8_t bit_shift_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a <<< b; }";
         static const uint8_t bit_shift_right_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a >>> b; }";
@@ -1798,6 +1813,8 @@ int main(int argc, char** argv) {
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, multi_assignment_source, sizeof(multi_assignment_source)-1u, 4));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, if_else_source, sizeof(if_else_source)-1u, 5));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, if_elsif_else_source, sizeof(if_elsif_else_source)-1u, 6));
+    assert(test_real_frontend_to_module(&stage_module, &verifier_module,
+        multi_statement_if_source, sizeof(multi_statement_if_source)-1u, 13));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bitwise_source, sizeof(bitwise_source)-1u, 7));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_source, sizeof(bit_shift_source)-1u, 8));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_right_source, sizeof(bit_shift_right_source)-1u, 9));
