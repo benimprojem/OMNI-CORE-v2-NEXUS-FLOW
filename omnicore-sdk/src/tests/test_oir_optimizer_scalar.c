@@ -951,7 +951,6 @@ static int build_block_parameter_alias_fixture(uint8_t* output,
         { OIR_OPERAND_BLOCK, 4u, 0u },
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 99u },
         { OIR_OPERAND_BLOCK, 4u, 0u },
-        { OIR_OPERAND_BLOCK, 4u, 0u },
         { OIR_OPERAND_VALUE, 3u, 0u }
     };
     const OirModuleBlockParameter parameters[] = {
@@ -981,7 +980,7 @@ static int build_block_parameter_alias_fixture(uint8_t* output,
     input.instructions = mismatch ? instructions_mismatch : instructions_positive;
     input.instruction_count = mismatch ? 7u : 6u;
     input.operands = mismatch ? operands_mismatch : operands_positive;
-    input.operand_count = mismatch ? 10u : 8u;
+    input.operand_count = mismatch ? 9u : 8u;
     input.strings = name; input.strings_length = sizeof(name);
     input.function_signatures = signature;
     input.function_signature_count = 1u;
