@@ -687,3 +687,18 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Add direct positive/mismatch, input-immutability and idempotence tests, Optimizer DLL dispatch coverage and independent Verifier acceptance.
 - [x] Close Pass 7 exact-commit CI; run `50496777834` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
 - [ ] Complete remaining O2 passes and host's per-pass Verifier chain before enabling `--o2`.
+
+
+## 2026-12-19 — O2 Pass 8 SCCP design gate
+
+- [x] Freeze the initial SCCP lattice contract: UNDEFINED / exact typed CONSTANT / OVERDEFINED; constants merge only with exact type identity and equal payload.
+- [x] Define executable CFG edges by source terminator plus successor index, including same-destination distinct successor slots.
+- [x] Define conditional branch behavior, unresolved-condition fail-safe promotion, and deterministic fixed-point processing.
+- [x] Define block-parameter merge using only complete edge arguments from executable incoming edges; preserve loop/backedge monotonicity.
+- [x] Define initial scalar allow-list boundaries and reject signed/float/CHAR/RUNE/pointer/unknown or MAY_TRAP semantics unless explicitly proven.
+- [x] Require no-change for runtime-check obligations/payload, memory access records and unsupported sidecars; preserve independent Verifier as the acceptance gate.
+- [x] Add normative design gate: [O2 SCCP Design](docs/compiler/optimizer/O2_SCCP_DESIGN.md), version 1.0.00.
+- [x] Update [Optimizer Pass Inventory](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md) to reflect Pass 7 closure and Pass 8 design status.
+- [ ] Implement Pass 8 lattice and executable-edge worklists in C11; add direct positive/negative, loop, block-parameter and fail-closed tests.
+- [ ] Register Pass 8 in the Optimizer stage DLL at O2 only; keep host `--o2` disabled and verify every changed output independently.
+- [ ] Close exact-commit Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI before marking Pass 8 implemented.
