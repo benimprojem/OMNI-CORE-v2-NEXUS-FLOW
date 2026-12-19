@@ -424,7 +424,9 @@ This is a planned end-state requirement, not part of the current Semantic DLL mi
 - [x] **CI run 41367164418:** Windows, Ubuntu and macOS build/test passed; Ubuntu CTest **58/58**; Ubuntu ASan/UBSan and Valgrind passed.
 - [x] **CI run 41367815321:** f32/f64 Codegen tests passed; Windows, Ubuntu and macOS build/test passed; Ubuntu CTest **58/58**; Ubuntu ASan/UBSan and Valgrind passed.
 
-**Next Codegen work:** add comparison lowering (integer signed/unsigned and IEEE float comparisons), then calls and multi-function modules; define a target descriptor artifact/selection contract; compare output behavior against legacy Codegen; only then remove the AST bridge. Multi-block branch emission is now covered by direct DLL tests.
+**Completed Codegen work:** signed/unsigned integer comparisons, IEEE f32/f64 comparisons with NaN/unordered handling, boolean EQ/NE and multi-block CFG emission are implemented and covered by direct DLL tests.
+
+**Next Codegen gate:** [Codegen Backend Architecture](docs/compiler/codegen/CODEGEN_BACKEND_ARCHITECTURE.md) version 1.0.00 defines the current x86-64 BareMetal subset and the target/backend split. Before widening backend semantics, close the upstream source OIR lowerer's structured loop CFG and SSA merge/phi work. Then implement a versioned backend capability descriptor, target/backend matching, internal MIR, function parameters/calls/multi-function modules, block-parameter lowering, deterministic register allocation and spill/reload, ABI-specific backends, assembler/object/link integration and legacy parity. Keep the AST bridge until parity is demonstrated.
 
 
 ## Independent OIR Verifier stage — 2 Kasım 2026
@@ -459,7 +461,7 @@ This is a planned end-state requirement, not part of the current Semantic DLL mi
 - [x] Add a three-block conditional CFG fixture and assert both branch labels and the conditional jump sequence.
 - [x] **CI run 41376095890:** Windows, Ubuntu and macOS build/test passed; Ubuntu CTest **59/59**; ASan/UBSan and Valgrind passed.
 
-**Next Codegen increment:** add calls and multi-function module support, define the target descriptor/backend-selection contract, then extend the lowerer to emit comparisons and multi-block CFG from source-level control flow. Preserve legacy Codegen until parity is demonstrated.
+**Next Codegen increment:** after source OIR loop/SSA-merge coverage closes, add target/backend capability matching, calls and multi-function module support, block-parameter lowering and ABI-aware MIR. Integer/float comparisons and multi-block branch emission are already implemented. Preserve legacy Codegen until parity is demonstrated.
 
 
 ## Comparison Codegen — 2 Kasım 2026
