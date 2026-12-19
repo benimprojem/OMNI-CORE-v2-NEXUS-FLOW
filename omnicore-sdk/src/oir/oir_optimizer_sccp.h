@@ -70,6 +70,24 @@ OirStatus oir_optimizer_sccp_edges_create(
 );
 void oir_optimizer_sccp_edges_destroy(OirOptimizerSccpEdge* edges);
 
+/*
+ * Merges one non-entry block parameter from executable incoming edges only.
+ * lattice_values is indexed by one-based OIR value ID and must contain
+ * module->value_count + 1 entries. Every executable incoming edge must carry
+ * a complete, type-correct argument list for the destination block.
+ */
+OirStatus oir_optimizer_sccp_merge_block_parameter(
+    const OirModuleView* module,
+    const OirOptimizerSccpEdge* edges,
+    uint32_t edge_count,
+    uint32_t block_id,
+    uint32_t parameter_index,
+    const OirOptimizerSccpLatticeValue* lattice_values,
+    uint32_t lattice_value_count,
+    OirOptimizerSccpLatticeValue* out_value
+);
+
+
 /* Marks one exact edge executable. out_newly_marked is 1 only on transition. */
 OirStatus oir_optimizer_sccp_edge_mark_executable(
     OirOptimizerSccpEdge* edges,
