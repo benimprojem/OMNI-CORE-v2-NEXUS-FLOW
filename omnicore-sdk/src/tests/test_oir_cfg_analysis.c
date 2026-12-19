@@ -6,7 +6,7 @@
 
 #define CHECK(expression) do { \
     if (!(expression)) { \
-        fprintf(stderr, "CHECK failed: %s (%s:%d)\\n", \
+        fprintf(stderr, "CHECK failed: %s (%s:%d)\n", \
             #expression, __FILE__, __LINE__); \
         return 1; \
     } \
