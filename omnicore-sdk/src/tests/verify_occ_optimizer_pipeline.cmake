@@ -63,6 +63,14 @@ if(pass_one_verified LESS 0 OR pass_two_verified LESS 0 OR
         "O1 did not execute and independently verify all four registered passes:\n${occ_stdout}\n${occ_stderr}")
 endif()
 
+string(FIND "${occ_stdout}" "pass=4 verified" cfg_verified_position)
+string(FIND "${occ_stdout}" "pass=3 verified" dce_verified_position)
+if(cfg_verified_position LESS 0 OR dce_verified_position LESS 0 OR
+   NOT cfg_verified_position LESS dce_verified_position)
+    message(FATAL_ERROR
+        "O1 must independently verify CFG cleanup before DCE so newly dead values can be removed:\n${occ_stdout}\n${occ_stderr}")
+endif()
+
 string(FIND "${occ_stdout}" "Verifier cikisinda duruldu; Codegen calistirilmadi." stop_message)
 if(stop_message LESS 0)
     message(FATAL_ERROR "OCC did not honor --stop-after-verify.")
