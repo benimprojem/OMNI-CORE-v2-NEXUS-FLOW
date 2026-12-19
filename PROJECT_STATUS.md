@@ -875,3 +875,12 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - Doğrudan scalar, Optimizer DLL, CFG + bağımsız Verifier ve CLI pipeline testleri mevcut. Kod commit'i `1f6f1b84845c1f5a9a03f2e3caa32b2db820c443` için CI run `50490032972`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Sonraki belge güncellemelerinin CI koşusu `50491597793` ayrıca izleniyor.
 - Optimizer envanter tablosu numeric pass sırasına göre düzeltildi; README Codegen dizinini backend tamamlanmış gibi göstermeyecek şekilde güncellendi. Aktif dal `refactor/c-core-roadmap`; `main` değiştirilmedi.
 
+## 19 Aralık 2026 — O1 CI kapanışı ve O2 başlangıç kapısı
+
+- Son durum kaydı commit'i `dea353b62e3226cc8058d3afa0cf00b23765eb30` için CI run `50491662578` tamamlandı: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. O1 pass seti ve güncel kayıtlar CI ile doğrulandı; O1 kapısı kapatıldı.
+- `TASKS.md` O1 maddesi tamamlandı olarak işaretlendi. O1'in gerçek numeric pass sırası 1→2→3→4→5'tir; `--o2`–`--o4` henüz reddedilir.
+- O2'nin ilk algoritması dominator-scoped common subexpression elimination (CSE) olarak belirlendi. İlk uygulama, daha geniş algoritmanın güvenli alt kümesi olarak aynı basic block içinde earlier-defined exact-expression eşleşmeleriyle sınırlandırılabilir. Yalnızca PURE + non-trapping, tür/effect semantiği tam modellenmiş scalar opcodes kabul edilir; operand sırası ve SSA identity birebir korunur.
+- Verifier dominator/reachability hesabı şu anda `oir_verify_stage_module.c` içinde stage-local statik workspace ve yordamlar olarak bulunuyor. Optimizer'ın bu hesabı kopyalaması veya Verifier DLL içine optimizasyon koyması uygun değildir. Cross-block CSE'den önce doğrulanmış CFG/dominator analizini ortak C API olarak ayırma veya optimizer'a güvenli, bağımsız bir analiz sözleşmesi sağlama işi gereklidir.
+- Block parameters, edge arguments, runtime-check obligations, memory accesses ve ID taşıyan external sidecar'lar için rewrite/kanıt sözleşmesi bulunmadığında CSE no-change davranmalıdır. Alias analysis, LOAD/STORE motion, DSE ve allocation optimizasyonları Semantic ownership/lifetime provenance olmadan kapalı kalır.
+- `--o2` profili, O2 pass seti ve her pass sonrası bağımsız Verifier zinciri tamamlanmadan açılmayacaktır. Codegen bu çalışmanın kapsamında değildir.
+
