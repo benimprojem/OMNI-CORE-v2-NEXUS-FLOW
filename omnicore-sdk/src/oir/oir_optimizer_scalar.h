@@ -108,7 +108,8 @@ OirOptimizerPassStatus oir_optimizer_eliminate_local_common_subexpressions(
 
 /* Pass 7: forwards a non-entry block parameter only when every incoming CFG
  * edge supplies the same SSA value and that value dominates every rewritten
- * instruction/edge use. IDs and edge records are preserved. */
+ * instruction use. Only instruction VALUE operands are redirected; block
+ * parameter and edge-argument records remain unchanged. IDs are preserved. */
 OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
     const uint8_t* module_payload,
     size_t module_payload_length,
