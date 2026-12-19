@@ -1084,6 +1084,16 @@ if(BUILD_TESTING)
             "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/occ_optimizer_pipeline_test"
             -P "${C_SOURCE_DIR}/tests/verify_occ_optimizer_pipeline.cmake"
     )
+
+    # O2 is cumulative: the host must run passes 1-9 in numeric order and
+    # independently verify every intermediate OIR artifact before stopping.
+    add_test(NAME occ_cli_o2_optimizer_reverifies_every_pass
+        COMMAND ${CMAKE_COMMAND}
+            "-DOCC_EXE=$<TARGET_FILE:occ>"
+            "-DSOURCE_FILE=${C_SOURCE_DIR}/tests/test_oir_optimizer_cli.nxf"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/occ_optimizer_o2_pipeline_test"
+            -P "${C_SOURCE_DIR}/tests/verify_occ_optimizer_o2_pipeline.cmake"
+    )
     # Exercise the host's mandatory verifier gate with a deliberately rejecting
     # verifier DLL in an isolated runtime package. Codegen outputs must stay absent.
     add_library(occ_test_rejecting_verifier SHARED
