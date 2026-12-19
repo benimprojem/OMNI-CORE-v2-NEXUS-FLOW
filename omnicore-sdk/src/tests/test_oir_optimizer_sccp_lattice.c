@@ -98,6 +98,134 @@ static void test_successor_indexed_edges(void) {
     oir_optimizer_sccp_edges_destroy(edges);
 }
 
+
+static void test_executable_edge_block_parameter_merge(void) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 2u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 3u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 4u },
+        { 2u, 1u, 4u, 1u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u },
+        { 2u, 2u, 2u, 0u },
+        { 3u, 2u, 3u, 0u },
+        { 4u, 2u, 0u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_CONST_INT, 0u, 3u, 2u, 1u },
+        { 4u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 3u, 3u },
+        { 5u, 2u, OIR_OP_RETURN, 0u, 0u, 6u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 99u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_VALUE, 4u, 0u }
+    };
+    const OirModuleFunctionSignature signature[] = {
+        { 3u, 2u, 0u, 0u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    const OirModuleBlockParameter parameters[] = {
+        { 2u, 0u, 4u, 0u }
+    };
+    const OirModuleEdgeArgument arguments[] = {
+        { 4u, 0u, 0u, 2u },
+        { 4u, 1u, 0u, 3u }
+    };
+    OirModuleInput input;
+    OirModuleView view, incomplete_view;
+    OirOptimizerSccpEdge* edges = NULL;
+    OirOptimizerSccpLatticeValue lattice[5];
+    OirOptimizerSccpLatticeValue merged, unchanged;
+    uint32_t edge_count = 0u, newly_marked = 0u, i;
+    uint8_t payload[1024];
+    size_t payload_length = 0u;
+
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 5u;
+    input.types = types;
+    input.type_count = 3u;
+    input.functions = functions;
+    input.function_count = 1u;
+    input.blocks = blocks;
+    input.block_count = 2u;
+    input.values = values;
+    input.value_count = 4u;
+    input.instructions = instructions;
+    input.instruction_count = 5u;
+    input.operands = operands;
+    input.operand_count = 7u;
+    input.strings = name;
+    input.strings_length = sizeof(name);
+    input.function_signatures = signature;
+    input.function_signature_count = 1u;
+    input.block_parameters = parameters;
+    input.block_parameter_count = 1u;
+    input.edge_arguments = arguments;
+    input.edge_argument_count = 2u;
+
+    assert(oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) == OIR_STATUS_OK);
+    assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+    assert(oir_optimizer_sccp_edges_create(&view, &edges, &edge_count) ==
+        OIR_STATUS_OK);
+    assert(edge_count == 2u);
+
+    for (i = 0u; i < 5u; ++i)
+        oir_optimizer_sccp_lattice_undefined(&lattice[i]);
+    assert(oir_optimizer_sccp_lattice_constant(1u, 1u, &lattice[1]));
+    assert(oir_optimizer_sccp_lattice_constant(2u, 42u, &lattice[2]));
+    assert(oir_optimizer_sccp_lattice_constant(2u, 99u, &lattice[3]));
+
+    assert(oir_optimizer_sccp_edge_mark_executable(edges, edge_count,
+        4u, 0u, &newly_marked) == OIR_STATUS_OK);
+    assert(newly_marked == 1u);
+    assert(oir_optimizer_sccp_merge_block_parameter(&view, edges, edge_count,
+        2u, 0u, lattice, 5u, &merged) == OIR_STATUS_OK);
+    expect_state(&merged, OIR_OPTIMIZER_SCCP_CONSTANT);
+    assert(merged.type_id == 2u && merged.bits == 42u);
+
+    assert(oir_optimizer_sccp_edge_mark_executable(edges, edge_count,
+        4u, 1u, &newly_marked) == OIR_STATUS_OK);
+    assert(newly_marked == 1u);
+    assert(oir_optimizer_sccp_merge_block_parameter(&view, edges, edge_count,
+        2u, 0u, lattice, 5u, &merged) == OIR_STATUS_OK);
+    expect_state(&merged, OIR_OPTIMIZER_SCCP_OVERDEFINED);
+
+    /* A missing argument on an executable incoming edge is rejected. */
+    incomplete_view = view;
+    incomplete_view.edge_argument_count = 1u;
+    assert(oir_optimizer_sccp_lattice_constant(2u, 7u, &unchanged));
+    merged = unchanged;
+    assert(oir_optimizer_sccp_merge_block_parameter(&incomplete_view, edges,
+        edge_count, 2u, 0u, lattice, 5u, &merged) ==
+        OIR_STATUS_INVALID_SECTION);
+    assert(memcmp(&merged, &unchanged, sizeof(merged)) == 0);
+
+    /* No executable incoming edges leaves a non-entry parameter UNDEFINED. */
+    edges[0].executable = 0u;
+    edges[1].executable = 0u;
+    assert(oir_optimizer_sccp_merge_block_parameter(&view, edges, edge_count,
+        2u, 0u, lattice, 5u, &merged) == OIR_STATUS_OK);
+    expect_state(&merged, OIR_OPTIMIZER_SCCP_UNDEFINED);
+
+    oir_optimizer_sccp_edges_destroy(edges);
+}
+
 int main(void) {
     OirOptimizerSccpLatticeValue undefined_value;
     OirOptimizerSccpLatticeValue overdefined_value;
@@ -109,6 +237,7 @@ int main(void) {
     OirOptimizerSccpLatticeValue invalid;
 
     test_successor_indexed_edges();
+    test_executable_edge_block_parameter_merge();
 
     oir_optimizer_sccp_lattice_undefined(&undefined_value);
     oir_optimizer_sccp_lattice_overdefined(&overdefined_value);
