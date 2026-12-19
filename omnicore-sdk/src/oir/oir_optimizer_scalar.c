@@ -1507,3 +1507,340 @@ cleanup:
     free(collapsed_branches);
     return status;
 }
+
+
+/* O1 candidate: local SSA value forwarding. IDs and instruction records remain
+ * stable; only later VALUE references to an identity result are redirected. */
+static uint32_t optimizer_forward_resolve(
+    const uint32_t* aliases, uint32_t value_id, uint32_t value_count
+) {
+    uint32_t steps = 0u;
+    while (value_id != 0u && value_id <= value_count &&
+        aliases[value_id] != 0u && steps < value_count) {
+        value_id = aliases[value_id];
+        ++steps;
+    }
+    return steps < value_count ? value_id : 0u;
+}
+
+static int optimizer_forward_constant(
+    const OirModuleView* module,
+    const OirModuleInstruction* instructions,
+    const OirModuleOperand* operands,
+    const uint32_t* operand_owners,
+    uint32_t value_id,
+    uint32_t block_id,
+    uint32_t before_instruction_id,
+    uint64_t expected
+) {
+    OirModuleValue value;
+    OirModuleInstruction definition;
+    OirModuleType type;
+    uint64_t maximum;
+    if (value_id == 0u || value_id > module->value_count ||
+        oir_module_get_value(module, value_id - 1u, &value) != OIR_STATUS_OK ||
+        value.defining_instruction_id == 0u ||
+        value.defining_instruction_id >= before_instruction_id ||
+        value.defining_instruction_id > module->instruction_count) return 0;
+    definition = instructions[value.defining_instruction_id - 1u];
+    if (definition.block_id != block_id ||
+        definition.opcode_id != OIR_OP_CONST_INT ||
+        definition.result_value_id != value_id ||
+        definition.operand_count != 1u ||
+        operand_owners[definition.first_operand] != 1u ||
+        operands[definition.first_operand].kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
+        operands[definition.first_operand].immediate != expected ||
+        oir_module_get_type(module, value.type_id - 1u, &type) != OIR_STATUS_OK ||
+        !optimizer_unsigned_integer_type(&type, &maximum)) return 0;
+    return 1;
+}
+
+OirOptimizerPassStatus oir_optimizer_forward_local_ssa_values(
+    const uint8_t* module_payload,
+    size_t module_payload_length,
+    uint8_t** out_payload,
+    size_t* out_payload_length,
+    uint32_t* out_forwarded_use_count
+) {
+    OirModuleView module;
+    OirModuleInstruction* instructions = NULL;
+    OirModuleOperand* operands = NULL;
+    uint32_t* operand_owners = NULL;
+    uint32_t* aliases = NULL;
+    uint32_t* alias_blocks = NULL;
+    uint32_t* alias_instruction_ids = NULL;
+    uint8_t* output = NULL;
+    uint32_t i, j, expected_instruction = 0u, expected_operand = 0u;
+    uint32_t forwarded = 0u;
+    size_t operand_base;
+    OirOptimizerPassStatus status = OIR_OPTIMIZER_PASS_INVALID_MODULE;
+
+    if (out_payload) *out_payload = NULL;
+    if (out_payload_length) *out_payload_length = module_payload_length;
+    if (out_forwarded_use_count) *out_forwarded_use_count = 0u;
+    if (!module_payload || !out_payload || !out_payload_length ||
+        !out_forwarded_use_count) return OIR_OPTIMIZER_PASS_INVALID_ARGUMENT;
+    if (oir_module_open(module_payload, module_payload_length, &module) !=
+        OIR_STATUS_OK) return OIR_OPTIMIZER_PASS_INVALID_MODULE;
+    if (module.instruction_count == 0u || module.value_count == 0u ||
+        module.operand_count == 0u) return OIR_OPTIMIZER_PASS_NO_CHANGE;
+
+    /* Exclude auxiliary tables that can carry SSA references outside operands. */
+    if (module.block_parameter_count != 0u ||
+        module.edge_argument_count != 0u ||
+        module.runtime_check_obligation_count != 0u ||
+        module.memory_access_count != 0u) return OIR_OPTIMIZER_PASS_NO_CHANGE;
+
+    instructions = (OirModuleInstruction*)calloc(module.instruction_count,
+        sizeof(*instructions));
+    operands = (OirModuleOperand*)calloc(module.operand_count, sizeof(*operands));
+    operand_owners = (uint32_t*)calloc(module.operand_count,
+        sizeof(*operand_owners));
+    aliases = (uint32_t*)calloc((size_t)module.value_count + 1u,
+        sizeof(*aliases));
+    alias_blocks = (uint32_t*)calloc((size_t)module.value_count + 1u,
+        sizeof(*alias_blocks));
+    alias_instruction_ids = (uint32_t*)calloc(
+        (size_t)module.value_count + 1u, sizeof(*alias_instruction_ids));
+    if (!instructions || !operands || !operand_owners || !aliases ||
+        !alias_blocks || !alias_instruction_ids) {
+        status = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY;
+        goto forward_cleanup;
+    }
+
+    for (i = 0u; i < module.instruction_count; ++i) {
+        const OirOpcodeDescriptor* descriptor;
+        uint32_t kinds[255];
+        OirModuleInstruction instruction;
+        if (oir_module_get_instruction(&module, i, &instruction) !=
+            OIR_STATUS_OK) goto forward_cleanup;
+        if (instruction.id != i + 1u ||
+            instruction.first_operand != expected_operand ||
+            instruction.first_operand > module.operand_count ||
+            instruction.operand_count >
+                module.operand_count - instruction.first_operand ||
+            instruction.operand_count > 255u) goto forward_cleanup;
+        descriptor = oir_opcode_lookup(instruction.opcode_id);
+        if (!descriptor) { status = OIR_OPTIMIZER_PASS_NO_CHANGE; goto forward_cleanup; }
+        instructions[i] = instruction;
+        for (j = 0u; j < instruction.operand_count; ++j) {
+            uint32_t index = instruction.first_operand + j;
+            if (oir_module_get_operand(&module, index, &operands[index]) !=
+                OIR_STATUS_OK) goto forward_cleanup;
+            if (operand_owners[index] == UINT32_MAX) goto forward_cleanup;
+            operand_owners[index]++;
+            kinds[j] = operands[index].kind;
+        }
+        if (!oir_opcode_validate_shape(instruction.opcode_id, kinds,
+            instruction.operand_count, instruction.result_value_id != 0u))
+            goto forward_cleanup;
+        expected_operand += instruction.operand_count;
+    }
+    if (expected_operand != module.operand_count) goto forward_cleanup;
+
+    for (i = 0u; i < module.block_count; ++i) {
+        OirModuleBlock block;
+        if (oir_module_get_block(&module, i, &block) != OIR_STATUS_OK ||
+            block.first_instruction != expected_instruction ||
+            block.first_instruction > module.instruction_count ||
+            block.instruction_count >
+                module.instruction_count - block.first_instruction)
+            goto forward_cleanup;
+        for (j = 0u; j < block.instruction_count; ++j) {
+            if (instructions[block.first_instruction + j].block_id != block.id)
+                goto forward_cleanup;
+        }
+        expected_instruction += block.instruction_count;
+    }
+    if (expected_instruction != module.instruction_count)
+        goto forward_cleanup;
+    for (i = 0u; i < module.operand_count; ++i) {
+        if (operand_owners[i] != 1u) goto forward_cleanup;
+    }
+    for (i = 0u; i < module.value_count; ++i) {
+        OirModuleValue value;
+        if (oir_module_get_value(&module, i, &value) != OIR_STATUS_OK ||
+            value.id != i + 1u || value.defining_instruction_id == 0u ||
+            value.defining_instruction_id > module.instruction_count ||
+            instructions[value.defining_instruction_id - 1u].result_value_id !=
+                value.id) goto forward_cleanup;
+    }
+
+    for (i = 0u; i < module.instruction_count; ++i) {
+        OirModuleInstruction* instruction = &instructions[i];
+        OirModuleValue result_value;
+        OirModuleType result_type;
+        uint32_t source_id = 0u;
+        int eligible = 0;
+
+        /* Resolve earlier aliases at each use. */
+        for (j = 0u; j < instruction->operand_count; ++j) {
+            uint32_t index = instruction->first_operand + j;
+            OirModuleOperand* operand = &operands[index];
+            if (operand->kind == OIR_OPERAND_VALUE) {
+                uint32_t resolved = optimizer_forward_resolve(aliases,
+                    operand->reference_id, module.value_count);
+                if (resolved == 0u) goto forward_cleanup;
+                if (resolved != operand->reference_id) {
+                    uint32_t original = operand->reference_id;
+                    if (alias_blocks[original] != instruction->block_id ||
+                        instruction->id <= alias_instruction_ids[original]) {
+                        status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+                        goto forward_cleanup;
+                    }
+                    operand->reference_id = resolved;
+                    ++forwarded;
+                }
+            }
+        }
+
+        if (instruction->result_value_id == 0u ||
+            instruction->result_value_id > module.value_count ||
+            instruction->operand_count != 2u ||
+            (instruction->opcode_id != OIR_OP_BIT_AND &&
+             instruction->opcode_id != OIR_OP_BIT_OR &&
+             instruction->opcode_id != OIR_OP_BIT_XOR &&
+             instruction->opcode_id != OIR_OP_ADD &&
+             instruction->opcode_id != OIR_OP_MUL)) continue;
+
+        {
+            const OirOpcodeDescriptor* descriptor =
+                oir_opcode_lookup(instruction->opcode_id);
+            OirModuleOperand left = operands[instruction->first_operand];
+            OirModuleOperand right = operands[instruction->first_operand + 1u];
+            uint64_t maximum;
+            if (!descriptor || (descriptor->flags & OIR_OPCODE_FLAG_PURE) == 0u ||
+                (descriptor->flags & OIR_OPCODE_FLAG_MAY_TRAP) != 0u ||
+                left.kind != OIR_OPERAND_VALUE ||
+                right.kind != OIR_OPERAND_VALUE ||
+                left.reference_id == 0u || right.reference_id == 0u ||
+                left.reference_id > module.value_count ||
+                right.reference_id > module.value_count ||
+                oir_module_get_value(&module, instruction->result_value_id - 1u,
+                    &result_value) != OIR_STATUS_OK ||
+                oir_module_get_type(&module, result_value.type_id - 1u,
+                    &result_type) != OIR_STATUS_OK ||
+                !optimizer_unsigned_integer_type(&result_type, &maximum))
+                continue;
+
+            if ((instruction->opcode_id == OIR_OP_BIT_AND ||
+                 instruction->opcode_id == OIR_OP_BIT_OR) &&
+                left.reference_id == right.reference_id) {
+                source_id = left.reference_id;
+                eligible = 1;
+            } else if (instruction->opcode_id == OIR_OP_BIT_XOR ||
+                       instruction->opcode_id == OIR_OP_ADD) {
+                if (optimizer_forward_constant(&module, instructions, operands,
+                    operand_owners, left.reference_id, instruction->block_id,
+                    instruction->id, 0u)) {
+                    source_id = right.reference_id;
+                    eligible = 1;
+                } else if (optimizer_forward_constant(&module, instructions,
+                    operands, operand_owners, right.reference_id,
+                    instruction->block_id, instruction->id, 0u)) {
+                    source_id = left.reference_id;
+                    eligible = 1;
+                }
+            } else if (instruction->opcode_id == OIR_OP_MUL) {
+                if (optimizer_forward_constant(&module, instructions, operands,
+                    operand_owners, left.reference_id, instruction->block_id,
+                    instruction->id, 1u)) {
+                    source_id = right.reference_id;
+                    eligible = 1;
+                } else if (optimizer_forward_constant(&module, instructions,
+                    operands, operand_owners, right.reference_id,
+                    instruction->block_id, instruction->id, 1u)) {
+                    source_id = left.reference_id;
+                    eligible = 1;
+                }
+            }
+        }
+
+        if (eligible && source_id != 0u &&
+            source_id != instruction->result_value_id) {
+            OirModuleValue source_value;
+            OirModuleInstruction source_definition;
+            if (oir_module_get_value(&module, source_id - 1u,
+                &source_value) != OIR_STATUS_OK ||
+                source_value.type_id != result_value.type_id ||
+                source_value.defining_instruction_id == 0u ||
+                source_value.defining_instruction_id >= instruction->id ||
+                source_value.defining_instruction_id > module.instruction_count)
+                continue;
+            source_definition = instructions[source_value.defining_instruction_id - 1u];
+            if (source_definition.block_id != instruction->block_id ||
+                source_definition.result_value_id != source_id) continue;
+            aliases[instruction->result_value_id] = source_id;
+            alias_blocks[instruction->result_value_id] = instruction->block_id;
+            alias_instruction_ids[instruction->result_value_id] = instruction->id;
+        }
+    }
+
+    /* Validate every rewritten use, including any malformed use that appeared
+       before its definition in serialized instruction order. */
+    for (i = 0u; i < module.instruction_count; ++i) {
+        OirModuleInstruction* instruction = &instructions[i];
+        for (j = 0u; j < instruction->operand_count; ++j) {
+            OirModuleOperand original;
+            uint32_t index = instruction->first_operand + j;
+            if (oir_module_get_operand(&module, index, &original) != OIR_STATUS_OK)
+                goto forward_cleanup;
+            if (original.kind == OIR_OPERAND_VALUE &&
+                optimizer_forward_resolve(aliases, original.reference_id,
+                    module.value_count) != original.reference_id) {
+                uint32_t alias_id = original.reference_id;
+                while (alias_id != 0u && alias_id <= module.value_count &&
+                    aliases[alias_id] != 0u) {
+                    if (alias_blocks[alias_id] != instruction->block_id ||
+                        instruction->id <= alias_instruction_ids[alias_id]) {
+                        status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+                        goto forward_cleanup;
+                    }
+                    alias_id = aliases[alias_id];
+                }
+            }
+        }
+    }
+
+    if (forwarded == 0u) {
+        status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+        goto forward_cleanup;
+    }
+    output = (uint8_t*)malloc(module_payload_length);
+    if (!output) {
+        status = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY;
+        goto forward_cleanup;
+    }
+    memcpy(output, module_payload, module_payload_length);
+    operand_base = (size_t)(module.operands - module_payload);
+    for (i = 0u; i < module.operand_count; ++i) {
+        OirModuleOperand original;
+        if (oir_module_get_operand(&module, i, &original) != OIR_STATUS_OK)
+            goto forward_cleanup;
+        if (original.kind == OIR_OPERAND_VALUE) {
+            uint32_t resolved = optimizer_forward_resolve(aliases,
+                original.reference_id, module.value_count);
+            if (resolved == 0u) goto forward_cleanup;
+            if (resolved != original.reference_id) {
+                optimizer_put_u32(output + operand_base +
+                    (size_t)i * sizeof(OirModuleOperand) +
+                    offsetof(OirModuleOperand, reference_id), resolved);
+            }
+        }
+    }
+    *out_payload = output;
+    *out_payload_length = module_payload_length;
+    *out_forwarded_use_count = forwarded;
+    output = NULL;
+    status = OIR_OPTIMIZER_PASS_CHANGED;
+
+forward_cleanup:
+    free(output);
+    free(instructions);
+    free(operands);
+    free(operand_owners);
+    free(aliases);
+    free(alias_blocks);
+    free(alias_instruction_ids);
+    return status;
+}
