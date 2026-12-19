@@ -268,6 +268,73 @@ static int write_dce_module_artifact(uint8_t* output, size_t capacity,
         out_length) == OIR_STATUS_OK;
 }
 
+static int write_forwarding_module_artifact(
+    uint8_t* output, size_t capacity, uint64_t job_id, size_t* out_length
+) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 4u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u },
+        { 2u, 1u, 2u, 0u },
+        { 3u, 1u, 3u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_ADD, 0u, 3u, 2u, 2u },
+        { 4u, 1u, OIR_OP_RETURN, 0u, 0u, 4u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 9u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 3u, 0u }
+    };
+    OirModuleInput module_input;
+    OirArtifactHeader header;
+    OirSectionInput section;
+    uint8_t payload[512];
+    size_t payload_length = 0u;
+    memset(&module_input, 0, sizeof(module_input));
+    module_input.types = types; module_input.type_count = 2u;
+    module_input.functions = functions; module_input.function_count = 1u;
+    module_input.blocks = blocks; module_input.block_count = 1u;
+    module_input.values = values; module_input.value_count = 3u;
+    module_input.instructions = instructions; module_input.instruction_count = 4u;
+    module_input.operands = operands; module_input.operand_count = 5u;
+    module_input.strings = name; module_input.strings_length = sizeof(name);
+    module_input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    if (oir_module_write(payload, sizeof(payload), &module_input,
+        &payload_length) != OIR_STATUS_OK) return 0;
+    memset(&header, 0, sizeof(header));
+    header.container_major = OIR_CONTAINER_MAJOR;
+    header.container_minor = OIR_CONTAINER_MINOR;
+    header.artifact_kind = OIR_KIND_MODULE;
+    header.payload_schema_major = 1u;
+    header.payload_schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    header.producer_stage_id = OCC_STAGE_OIR_VERIFY;
+    header.validity = OIR_VALIDITY_VALID;
+    header.job_id = job_id;
+    memset(&section, 0, sizeof(section));
+    section.type = OIR_SECTION_PAYLOAD;
+    section.version = 1u;
+    section.flags = OIR_SECTION_FLAG_REQUIRED;
+    section.data = payload;
+    section.length = payload_length;
+    return oir_artifact_write(output, capacity, &header, &section, 1u,
+        out_length) == OIR_STATUS_OK;
+}
+
 int main(void) {
     const OccStageModuleV1* module = occ_get_stage_module_v1();
     uint8_t module_bytes[1024];
@@ -470,7 +537,11 @@ int main(void) {
     result.struct_size = (uint32_t)sizeof(result);
     assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
 
-    /* Pass 5 is registered; a module without a forwarding identity is unchanged. */
+    /* Pass 5 must rewrite a real later SSA use through the stage DLL. */
+    assert(write_forwarding_module_artifact(module_bytes,
+        sizeof(module_bytes), 55u, &module_length));
+    inputs[1].bytes = module_bytes;
+    inputs[1].length = module_length;
     config.pass_id = OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING;
     assert(oir_optimizer_config_artifact_write(config_bytes,
         sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
@@ -482,6 +553,24 @@ int main(void) {
     assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
     assert(result.output_validity == OIR_VALIDITY_VALID);
     assert(result.failure_code == 0u);
+    assert(oir_artifact_open(output_bytes, (size_t)result.bytes_written,
+        &output_view) == OIR_STATUS_OK);
+    assert(oir_artifact_get_section(&output_view, 0u, &output_payload) ==
+        OIR_STATUS_OK);
+    {
+        OirModuleView forwarded_module;
+        OirModuleInstruction ret;
+        OirModuleOperand returned_value;
+        assert(oir_module_open(output_payload.data,
+            (size_t)output_payload.length, &forwarded_module) == OIR_STATUS_OK);
+        assert(oir_module_get_instruction(&forwarded_module, 3u, &ret) ==
+            OIR_STATUS_OK);
+        assert(ret.opcode_id == OIR_OP_RETURN);
+        assert(oir_module_get_operand(&forwarded_module, ret.first_operand,
+            &returned_value) == OIR_STATUS_OK);
+        assert(returned_value.kind == OIR_OPERAND_VALUE);
+        assert(returned_value.reference_id == 1u);
+    }
 
     /* The stage rejects an unregistered future pass ID. */
     config.pass_id = 6u; /* Reserved/unregistered pass ID. */
