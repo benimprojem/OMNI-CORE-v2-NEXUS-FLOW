@@ -397,3 +397,139 @@ parameter_merge_cleanup:
     free(argument_seen);
     return status;
 }
+
+
+typedef struct OirOptimizerSccpQueue {
+    uint32_t* items;
+    uint8_t* pending;
+    uint32_t capacity;
+    uint32_t head;
+    uint32_t count;
+} OirOptimizerSccpQueue;
+
+struct OirOptimizerSccpWorklist {
+    OirOptimizerSccpQueue blocks;
+    OirOptimizerSccpQueue values;
+};
+
+static int sccp_queue_init(OirOptimizerSccpQueue* queue, uint32_t capacity) {
+    size_t slots = capacity ? (size_t)capacity : 1u;
+    if (!queue || slots > SIZE_MAX / sizeof(*queue->items)) return 0;
+    queue->items = (uint32_t*)calloc(slots, sizeof(*queue->items));
+    queue->pending = (uint8_t*)calloc(slots + 1u, sizeof(*queue->pending));
+    if (!queue->items || !queue->pending) {
+        free(queue->items);
+        free(queue->pending);
+        memset(queue, 0, sizeof(*queue));
+        return 0;
+    }
+    queue->capacity = capacity;
+    return 1;
+}
+
+static void sccp_queue_destroy(OirOptimizerSccpQueue* queue) {
+    if (!queue) return;
+    free(queue->items);
+    free(queue->pending);
+    memset(queue, 0, sizeof(*queue));
+}
+
+static OirStatus sccp_queue_enqueue(
+    OirOptimizerSccpQueue* queue, uint32_t id, uint32_t* out_new
+) {
+    uint32_t tail;
+    if (out_new) *out_new = 0u;
+    if (!queue || !out_new || id == 0u || id > queue->capacity)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    if (queue->pending[id]) return OIR_STATUS_OK;
+    if (queue->count >= queue->capacity) return OIR_STATUS_OVERFLOW;
+    tail = (queue->head + queue->count) % queue->capacity;
+    queue->items[tail] = id;
+    queue->pending[id] = 1u;
+    ++queue->count;
+    *out_new = 1u;
+    return OIR_STATUS_OK;
+}
+
+static OirStatus sccp_queue_dequeue(
+    OirOptimizerSccpQueue* queue, uint32_t* out_id
+) {
+    if (!queue || !out_id) return OIR_STATUS_INVALID_ARGUMENT;
+    *out_id = 0u;
+    if (queue->count == 0u) return OIR_STATUS_OK;
+    *out_id = queue->items[queue->head];
+    queue->pending[*out_id] = 0u;
+    queue->items[queue->head] = 0u;
+    queue->head = (queue->head + 1u) % queue->capacity;
+    --queue->count;
+    return OIR_STATUS_OK;
+}
+
+OirStatus oir_optimizer_sccp_worklist_create(
+    uint32_t block_count, uint32_t value_count,
+    OirOptimizerSccpWorklist** out_worklist
+) {
+    OirOptimizerSccpWorklist* worklist;
+    if (out_worklist) *out_worklist = NULL;
+    if (!out_worklist || block_count > OIR_MODULE_TABLE_COUNT_MAX ||
+        value_count > OIR_MODULE_TABLE_COUNT_MAX)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    worklist = (OirOptimizerSccpWorklist*)calloc(1u, sizeof(*worklist));
+    if (!worklist) return OIR_STATUS_OUT_OF_MEMORY;
+    if (!sccp_queue_init(&worklist->blocks, block_count) ||
+        !sccp_queue_init(&worklist->values, value_count)) {
+        sccp_queue_destroy(&worklist->blocks);
+        sccp_queue_destroy(&worklist->values);
+        free(worklist);
+        return OIR_STATUS_OUT_OF_MEMORY;
+    }
+    *out_worklist = worklist;
+    return OIR_STATUS_OK;
+}
+
+void oir_optimizer_sccp_worklist_destroy(
+    OirOptimizerSccpWorklist* worklist
+) {
+    if (!worklist) return;
+    sccp_queue_destroy(&worklist->blocks);
+    sccp_queue_destroy(&worklist->values);
+    free(worklist);
+}
+
+OirStatus oir_optimizer_sccp_worklist_enqueue_block(
+    OirOptimizerSccpWorklist* worklist, uint32_t block_id,
+    uint32_t* out_newly_queued
+) {
+    if (!worklist) {
+        if (out_newly_queued) *out_newly_queued = 0u;
+        return OIR_STATUS_INVALID_ARGUMENT;
+    }
+    return sccp_queue_enqueue(&worklist->blocks, block_id, out_newly_queued);
+}
+
+OirStatus oir_optimizer_sccp_worklist_dequeue_block(
+    OirOptimizerSccpWorklist* worklist, uint32_t* out_block_id
+) {
+    return worklist
+        ? sccp_queue_dequeue(&worklist->blocks, out_block_id)
+        : OIR_STATUS_INVALID_ARGUMENT;
+}
+
+OirStatus oir_optimizer_sccp_worklist_enqueue_value(
+    OirOptimizerSccpWorklist* worklist, uint32_t value_id,
+    uint32_t* out_newly_queued
+) {
+    if (!worklist) {
+        if (out_newly_queued) *out_newly_queued = 0u;
+        return OIR_STATUS_INVALID_ARGUMENT;
+    }
+    return sccp_queue_enqueue(&worklist->values, value_id, out_newly_queued);
+}
+
+OirStatus oir_optimizer_sccp_worklist_dequeue_value(
+    OirOptimizerSccpWorklist* worklist, uint32_t* out_value_id
+) {
+    return worklist
+        ? sccp_queue_dequeue(&worklist->values, out_value_id)
+        : OIR_STATUS_INVALID_ARGUMENT;
+}
