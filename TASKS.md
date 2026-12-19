@@ -686,7 +686,7 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Implement initial O2 Pass 7 block-parameter copy propagation: identical incoming SSA value, exact type identity, shared CFG dominance and per-instruction-use dominance; rewrite instruction VALUE operands only, preserving edge arguments and all IDs.
 - [x] Add direct positive/mismatch, input-immutability and idempotence tests, Optimizer DLL dispatch coverage and independent Verifier acceptance.
 - [x] Close Pass 7 exact-commit CI; run `50496777834` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
-- [ ] Complete remaining O2 passes and host's per-pass Verifier chain before enabling `--o2`.
+- [x] Complete O2 Passes 6–9 and host's cumulative Pass 1–9 per-pass Verifier chain before enabling `--o2`; exact CI run `50515013428` passed 5/5.
 
 
 ## 2026-12-19 — O2 Pass 8 SCCP design gate
@@ -728,7 +728,7 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Add Pass 9 stage integration fixture: Optimizer output is sent through the independent Verifier DLL; metadata, selected edge arguments and an unrelated backedge are checked.
 - [x] Exact CI run `50513945504` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5), including direct true/false, parallel-edge, malformed-edge, OVERDEFINED/UNDEFINED and idempotence tests.
 - [x] Cover runtime-check-obligation branch skip and preservation; final direct/integration suite passed exact CI run `50514375049` on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
-- [x] Close Pass 9 for the documented conservative boolean-branch subset. Keep host `--o2` disabled until host-controlled per-pass Verifier orchestration is complete.
-- [ ] Keep host --o2 disabled until the full O2 pass set and host verifier chain are complete.
+- [x] Close Pass 9 for the documented conservative boolean-branch subset.
+- [x] Enable host `--o2` only after cumulative Pass 1–9 orchestration and independent Verifier after every pass passed exact CI run `50515013428` (5/5). `--o3` and `--o4` remain disabled.
 
 Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_PASS9_BRANCH_SIMPLIFICATION_DESIGN.md), version 1.0.00.
