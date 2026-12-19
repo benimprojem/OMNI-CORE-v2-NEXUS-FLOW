@@ -132,6 +132,101 @@ static int build_optimized_cfg_artifact(uint64_t condition_value, int same_targe
     return 1;
 }
 
+
+static int build_optimized_cse_artifact(uint8_t** out, size_t* out_length) {
+    static const uint8_t name[] = { 'c', 's', 'e' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 5u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
+        { 3u, 1u, 3u, 0u }, { 4u, 1u, 4u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_BIT_AND, 0u, 3u, 2u, 2u },
+        { 4u, 1u, OIR_OP_BIT_AND, 0u, 4u, 4u, 2u },
+        { 5u, 1u, OIR_OP_RETURN, 0u, 0u, 6u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 7u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 3u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 4u, 0u }
+    };
+    OirModuleInput input;
+    OirModuleFunctionSignature signature;
+    OirArtifactHeader header;
+    OirSectionInput section;
+    uint8_t payload[512];
+    uint8_t* optimized = NULL;
+    uint8_t* artifact = NULL;
+    size_t payload_length = 0u, optimized_length = 0u, capacity;
+    uint32_t rewritten = 0u;
+
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = 2u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 4u;
+    input.instructions = instructions; input.instruction_count = 5u;
+    input.operands = operands; input.operand_count = 7u;
+    input.strings = name; input.strings_length = sizeof(name);
+    memset(&signature, 0, sizeof(signature));
+    signature.function_type_id = 2u;
+    signature.return_type_id = 1u;
+    signature.first_parameter_type = 0u;
+    signature.parameter_count = 0u;
+    signature.calling_convention = OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
+    input.schema_minor = 3u;
+    input.function_signatures = &signature;
+    input.function_signature_count = 1u;
+    if (oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) != OIR_STATUS_OK) return 0;
+    if (oir_optimizer_eliminate_local_common_subexpressions(payload,
+        payload_length, &optimized, &optimized_length, &rewritten) !=
+        OIR_OPTIMIZER_PASS_CHANGED || rewritten != 1u) {
+        free(optimized);
+        return 0;
+    }
+    capacity = OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE + optimized_length;
+    artifact = (uint8_t*)malloc(capacity);
+    if (!artifact) { free(optimized); return 0; }
+    memset(&header, 0, sizeof(header));
+    header.container_major = OIR_CONTAINER_MAJOR;
+    header.container_minor = OIR_CONTAINER_MINOR;
+    header.artifact_kind = OIR_KIND_MODULE;
+    header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
+    header.payload_schema_minor = 3u;
+    header.producer_stage_id = OCC_STAGE_OIR_OPTIMIZER;
+    header.validity = OIR_VALIDITY_VALID;
+    header.job_id = 4404u;
+    memset(&section, 0, sizeof(section));
+    section.type = OIR_SECTION_PAYLOAD;
+    section.version = 1u;
+    section.flags = OIR_SECTION_FLAG_REQUIRED;
+    section.data = optimized;
+    section.length = optimized_length;
+    if (oir_artifact_write(artifact, capacity, &header, &section, 1u,
+        out_length) != OIR_STATUS_OK) {
+        free(optimized); free(artifact); return 0;
+    }
+    free(optimized);
+    *out = artifact;
+    return 1;
+}
+
 int main(int argc, char** argv) {
     OccLoadedStageModule verifier;
     OccDiagnosticCollector diagnostics;
@@ -172,6 +267,20 @@ int main(int argc, char** argv) {
             occ_diagnostics_init(&diagnostics);
         }
     }
+    /* The independently verified output of Pass 6 must remain valid OIR. */
+    assert(build_optimized_cse_artifact(&artifact, &artifact_length));
+    memset(&stage_input, 0, sizeof(stage_input));
+    stage_input.bytes = artifact;
+    stage_input.length = artifact_length;
+    assert(occ_module_loader_invoke(&verifier, &stage_input, 1u, 4404u,
+        &diagnostics, 256u, 1024u * 1024u, &verified, &verified_length) ==
+        OCC_MODULE_LOADER_OK);
+    assert(verified != NULL && verified_length != 0u);
+    assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_ERROR) == 0u);
+    assert(occ_diagnostics_count_severity(&diagnostics, OCC_DIAG_FATAL) == 0u);
+    free(verified); verified = NULL;
+    free(artifact); artifact = NULL;
+
     occ_module_loader_close(&verifier);
     occ_diagnostics_destroy(&diagnostics);
     return 0;
