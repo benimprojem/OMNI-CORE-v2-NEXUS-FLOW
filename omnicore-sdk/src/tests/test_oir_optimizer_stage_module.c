@@ -651,6 +651,7 @@ int main(void) {
         55u, &module_length));
     inputs[1].bytes = module_bytes;
     inputs[1].length = module_length;
+    config.optimization_level = 2u;
     config.pass_id = OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION;
     assert(oir_optimizer_config_artifact_write(config_bytes,
         sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
@@ -703,7 +704,8 @@ int main(void) {
     }
 
     /* The stage rejects an unregistered future pass ID. */
-    config.pass_id = 6u; /* Reserved/unregistered pass ID. */
+    config.optimization_level = 1u;
+    config.pass_id = 7u; /* Unregistered pass ID. */
     assert(oir_optimizer_config_artifact_write(config_bytes,
         sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
         &config_length) == OIR_OPTIMIZER_CONFIG_OK);
