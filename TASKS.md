@@ -714,7 +714,7 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Add idempotent executable-edge marking and direct tests for parallel successor slots.
 - [x] Add `oir_optimizer_sccp_typed_lattice` to CTest.
 - [ ] Complete exact-commit CI run `50503801660`; all five jobs passed (`50503801660`).
-- [ ] Next: implement executable-edge/value worklists and block-parameter merge from executable incoming edges only. Pass 8 is not registered in the stage DLL yet; `--o2` remains disabled.
+- [x] Pass 8 SCCP conservative scalar subset, stage registration and independent Verifier integration are closed; see the Pass 9 gate below.
 
 
 ## 2026-12-19 — O2 Pass 9 branch simplification design gate
