@@ -223,7 +223,7 @@ static void test_executable_edge_block_parameter_merge(void) {
         5u, 0u, &newly_marked) == OIR_STATUS_OK);
     assert(newly_marked == 1u);
     assert(oir_optimizer_sccp_merge_block_parameter(&view, edges, edge_count,
-        2u, 0u, lattice, 5u, &merged) == OIR_STATUS_OK);
+        2u, 0u, lattice, 6u, &merged) == OIR_STATUS_OK);
     expect_state(&merged, OIR_OPTIMIZER_SCCP_CONSTANT);
     assert(merged.type_id == 2u && merged.bits == 42u);
 
@@ -231,7 +231,7 @@ static void test_executable_edge_block_parameter_merge(void) {
         5u, 1u, &newly_marked) == OIR_STATUS_OK);
     assert(newly_marked == 1u);
     assert(oir_optimizer_sccp_merge_block_parameter(&view, edges, edge_count,
-        2u, 0u, lattice, 5u, &merged) == OIR_STATUS_OK);
+        2u, 0u, lattice, 6u, &merged) == OIR_STATUS_OK);
     expect_state(&merged, OIR_OPTIMIZER_SCCP_OVERDEFINED);
 
     /* A missing argument on an executable incoming edge is rejected. */
@@ -240,7 +240,7 @@ static void test_executable_edge_block_parameter_merge(void) {
     assert(oir_optimizer_sccp_lattice_constant(2u, 7u, &unchanged));
     merged = unchanged;
     assert(oir_optimizer_sccp_merge_block_parameter(&incomplete_view, edges,
-        edge_count, 2u, 0u, lattice, 5u, &merged) ==
+        edge_count, 2u, 0u, lattice, 6u, &merged) ==
         OIR_STATUS_INVALID_SECTION);
     assert(memcmp(&merged, &unchanged, sizeof(merged)) == 0);
 
