@@ -886,7 +886,7 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 
 
 
-## 19 Aralık 2026 — O2 Pass 6: same-block CSE implementation
+## 19 Aralık 2026 — O2 Pass 6: same-block CSE implementation and closure
 
 - Pass ID `6` (`LOCAL_COMMON_SUBEXPRESSION_ELIMINATION`) eklendi. İlk uygulama yalnızca aynı basic block içindeki unsigned 8/16/32/64-bit `BIT_AND`, `BIT_OR`, `BIT_XOR` ifadelerinde birebir opcode/type/operand identity eşleşmesini kullanır.
 - Daha sonraki aynı blok VALUE kullanımları en erken eşleşen SSA sonucuna yönlendirilir. Instruction/value/block ID'leri ve redundant instruction korunur; DCE ayrı sorumluluktur.
