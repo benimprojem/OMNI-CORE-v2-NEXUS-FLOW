@@ -763,12 +763,111 @@ static void test_local_cfg_cleanup_same_destination(void) {
     assert(output == NULL && collapsed == 0u);
 }
 
+
+
+static int build_local_forward_fixture(uint8_t* output, size_t capacity,
+    size_t* out_length, uint32_t integer_flags) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, integer_flags },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 6u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
+        { 3u, 1u, 3u, 0u }, { 4u, 1u, 4u, 0u },
+        { 5u, 1u, 5u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_ADD, 0u, 3u, 2u, 2u },
+        { 4u, 1u, OIR_OP_CONST_INT, 0u, 4u, 4u, 1u },
+        { 5u, 1u, OIR_OP_MUL, 0u, 5u, 5u, 2u },
+        { 6u, 1u, OIR_OP_RETURN, 0u, 0u, 7u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 9u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_VALUE, 3u, 0u },
+        { OIR_OPERAND_VALUE, 4u, 0u },
+        { OIR_OPERAND_VALUE, 5u, 0u }
+    };
+    OirModuleInput input;
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = 2u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 5u;
+    input.instructions = instructions; input.instruction_count = 6u;
+    input.operands = operands; input.operand_count = 8u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    return oir_module_write(output, capacity, &input, out_length) ==
+        OIR_STATUS_OK;
+}
+
+static void test_local_ssa_value_forwarding(void) {
+    uint8_t input[1024], original[1024];
+    uint8_t* output = NULL;
+    size_t input_length = 0u, output_length = 0u;
+    uint32_t forwarded = 0u;
+    OirModuleView view;
+    OirModuleOperand operand;
+
+    assert(build_local_forward_fixture(input, sizeof(input), &input_length, 0u));
+    memcpy(original, input, input_length);
+    assert(oir_optimizer_forward_local_ssa_values(input, input_length,
+        &output, &output_length, &forwarded) == OIR_OPTIMIZER_PASS_CHANGED);
+    assert(output != NULL && output_length == input_length);
+    assert(forwarded == 2u);
+    assert(memcmp(input, original, input_length) == 0);
+    assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
+    assert(view.instruction_count == 6u && view.value_count == 5u);
+    assert(oir_module_get_operand(&view, 5u, &operand) == OIR_STATUS_OK);
+    assert(operand.kind == OIR_OPERAND_VALUE && operand.reference_id == 1u);
+    assert(oir_module_get_operand(&view, 7u, &operand) == OIR_STATUS_OK);
+    assert(operand.kind == OIR_OPERAND_VALUE && operand.reference_id == 1u);
+
+    {
+        uint8_t* second = NULL;
+        size_t second_length = 0u;
+        uint32_t second_forwarded = 99u;
+        assert(oir_optimizer_forward_local_ssa_values(output, output_length,
+            &second, &second_length, &second_forwarded) ==
+            OIR_OPTIMIZER_PASS_NO_CHANGE);
+        assert(second == NULL && second_length == output_length);
+        assert(second_forwarded == 0u);
+    }
+    free(output);
+
+    /* Signed arithmetic identities are intentionally outside this pass. */
+    output = NULL;
+    forwarded = 99u;
+    assert(build_local_forward_fixture(input, sizeof(input), &input_length,
+        OIR_MODULE_TYPE_FLAG_SIGNED));
+    assert(oir_optimizer_forward_local_ssa_values(input, input_length,
+        &output, &output_length, &forwarded) == OIR_OPTIMIZER_PASS_NO_CHANGE);
+    assert(output == NULL && forwarded == 0u);
+
+    /* Runtime obligations and other auxiliary SSA references are gated. */
+}
+
 int main(void) {
     uint8_t malformed[] = { 0u, 1u, 2u };
     uint8_t* output = NULL;
     size_t output_length = 0u;
     uint32_t folded_count = 0u;
 
+    test_local_ssa_value_forwarding();
     test_dead_pure_value_elimination();
     test_local_cfg_cleanup_same_destination();
     /* Shift counts may use a distinct unsigned integer type. */
