@@ -245,3 +245,160 @@ OirStatus oir_optimizer_sccp_edge_mark_executable(
     }
     return OIR_STATUS_OK;
 }
+
+OirStatus oir_optimizer_sccp_merge_block_parameter(
+    const OirModuleView* module,
+    const OirOptimizerSccpEdge* edges,
+    uint32_t edge_count,
+    uint32_t block_id,
+    uint32_t parameter_index,
+    const OirOptimizerSccpLatticeValue* lattice_values,
+    uint32_t lattice_value_count,
+    OirOptimizerSccpLatticeValue* out_value
+) {
+    uint32_t parameter_count = 0u, i, found_edges = 0u;
+    uint32_t* parameter_values = NULL;
+    uint32_t* parameter_types = NULL;
+    uint8_t* argument_seen = NULL;
+    OirOptimizerSccpLatticeValue merged;
+    OirStatus status = OIR_STATUS_INVALID_SECTION;
+    int is_entry = 0;
+
+    if (!module || (!edges && edge_count != 0u) || !lattice_values ||
+        !out_value || block_id == 0u || block_id > module->block_count ||
+        lattice_value_count < module->value_count + 1u)
+        return OIR_STATUS_INVALID_ARGUMENT;
+
+    for (i = 0u; i < module->block_parameter_count; ++i) {
+        OirModuleBlockParameter parameter;
+        if (oir_module_get_block_parameter(module, i, &parameter) !=
+            OIR_STATUS_OK) return OIR_STATUS_INVALID_SECTION;
+        if (parameter.block_id == block_id) ++parameter_count;
+    }
+    if (parameter_count == 0u || parameter_index >= parameter_count)
+        return OIR_STATUS_INVALID_ARGUMENT;
+
+    parameter_values = (uint32_t*)calloc(parameter_count,
+        sizeof(*parameter_values));
+    parameter_types = (uint32_t*)calloc(parameter_count,
+        sizeof(*parameter_types));
+    argument_seen = (uint8_t*)calloc(parameter_count,
+        sizeof(*argument_seen));
+    if (!parameter_values || !parameter_types || !argument_seen) {
+        status = OIR_STATUS_OUT_OF_MEMORY;
+        goto parameter_merge_cleanup;
+    }
+
+    {
+        uint32_t expected_index = 0u;
+        for (i = 0u; i < module->block_parameter_count; ++i) {
+            OirModuleBlockParameter parameter;
+            OirModuleValue value;
+            if (oir_module_get_block_parameter(module, i, &parameter) !=
+                OIR_STATUS_OK) goto parameter_merge_cleanup;
+            if (parameter.block_id != block_id) continue;
+            if (parameter.parameter_index != expected_index ||
+                parameter.flags != 0u || parameter.value_id == 0u ||
+                parameter.value_id > module->value_count ||
+                oir_module_get_value(module, parameter.value_id - 1u,
+                    &value) != OIR_STATUS_OK ||
+                value.id != parameter.value_id ||
+                value.defining_instruction_id != 0u ||
+                value.type_id == 0u || value.type_id > module->type_count)
+                goto parameter_merge_cleanup;
+            parameter_values[expected_index] = parameter.value_id;
+            parameter_types[expected_index] = value.type_id;
+            ++expected_index;
+        }
+        if (expected_index != parameter_count)
+            goto parameter_merge_cleanup;
+    }
+
+    for (i = 0u; i < module->function_count; ++i) {
+        OirModuleFunction function;
+        if (oir_module_get_function(module, i, &function) != OIR_STATUS_OK)
+            goto parameter_merge_cleanup;
+        if (function.entry_block_id == block_id) {
+            is_entry = 1;
+            break;
+        }
+    }
+    if (is_entry) {
+        oir_optimizer_sccp_lattice_overdefined(&merged);
+        *out_value = merged;
+        status = OIR_STATUS_OK;
+        goto parameter_merge_cleanup;
+    }
+
+    oir_optimizer_sccp_lattice_undefined(&merged);
+    for (i = 0u; i < edge_count; ++i) {
+        const OirOptimizerSccpEdge* edge = &edges[i];
+        uint32_t j, supplied = 0u;
+        if (edge->terminator_instruction_id == 0u ||
+            edge->terminator_instruction_id > module->instruction_count ||
+            edge->successor_index > 1u ||
+            edge->target_block_id == 0u ||
+            edge->target_block_id > module->block_count ||
+            edge->executable > 1u ||
+            edge->reserved[0] != 0u || edge->reserved[1] != 0u ||
+            edge->reserved[2] != 0u) goto parameter_merge_cleanup;
+        if (!edge->executable || edge->target_block_id != block_id) continue;
+
+        memset(argument_seen, 0, parameter_count * sizeof(*argument_seen));
+        for (j = 0u; j < module->edge_argument_count; ++j) {
+            OirModuleEdgeArgument argument;
+            OirModuleValue incoming_value;
+            OirOptimizerSccpLatticeValue incoming_lattice, validated;
+            uint32_t argument_index;
+            if (oir_module_get_edge_argument(module, j, &argument) !=
+                OIR_STATUS_OK) goto parameter_merge_cleanup;
+            if (argument.terminator_instruction_id !=
+                    edge->terminator_instruction_id ||
+                argument.successor_index != edge->successor_index)
+                continue;
+            argument_index = argument.argument_index;
+            if (argument_index >= parameter_count ||
+                argument_seen[argument_index] ||
+                argument.value_id == 0u ||
+                argument.value_id > module->value_count ||
+                oir_module_get_value(module, argument.value_id - 1u,
+                    &incoming_value) != OIR_STATUS_OK ||
+                incoming_value.type_id != parameter_types[argument_index])
+                goto parameter_merge_cleanup;
+            argument_seen[argument_index] = 1u;
+            ++supplied;
+
+            incoming_lattice = lattice_values[argument.value_id];
+            if (!oir_optimizer_sccp_lattice_merge(&incoming_lattice,
+                    &incoming_lattice, &validated))
+                goto parameter_merge_cleanup;
+            if (incoming_lattice.state ==
+                    (uint8_t)OIR_OPTIMIZER_SCCP_CONSTANT &&
+                incoming_lattice.type_id != incoming_value.type_id)
+                goto parameter_merge_cleanup;
+            if (argument_index == parameter_index) {
+                OirOptimizerSccpLatticeValue next;
+                if (!oir_optimizer_sccp_lattice_merge(&merged,
+                        &incoming_lattice, &next))
+                    goto parameter_merge_cleanup;
+                merged = next;
+            }
+        }
+        if (supplied != parameter_count)
+            goto parameter_merge_cleanup;
+        for (j = 0u; j < parameter_count; ++j)
+            if (!argument_seen[j]) goto parameter_merge_cleanup;
+        ++found_edges;
+    }
+
+    if (found_edges == 0u)
+        oir_optimizer_sccp_lattice_undefined(&merged);
+    *out_value = merged;
+    status = OIR_STATUS_OK;
+
+parameter_merge_cleanup:
+    free(parameter_values);
+    free(parameter_types);
+    free(argument_seen);
+    return status;
+}
