@@ -699,6 +699,19 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Require no-change for runtime-check obligations/payload, memory access records and unsupported sidecars; preserve independent Verifier as the acceptance gate.
 - [x] Add normative design gate: [O2 SCCP Design](docs/compiler/optimizer/O2_SCCP_DESIGN.md), version 1.0.00.
 - [x] Update [Optimizer Pass Inventory](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md) to reflect Pass 7 closure and Pass 8 design status.
-- [ ] Implement Pass 8 lattice and executable-edge worklists in C11; add direct positive/negative, loop, block-parameter and fail-closed tests.
+- [x] Implement the typed SCCP lattice primitive in C11: canonical UNDEFINED/OVERDEFINED states, exact type-ID + payload constant equality, monotone merge, malformed-state rejection and output immutability tests.
+- [x] Implement validated CFG edge extraction using the shared CFG analysis API; preserve `(terminator_instruction_id, successor_index)` identity and test parallel successor slots to the same destination plus idempotent executable marking.
+- [ ] Implement deterministic executable-edge/value worklists, final unresolved-value promotion, and executable-edge-only block-parameter merges; add diamond, loop/backedge, malformed-argument and fail-closed tests.
 - [ ] Register Pass 8 in the Optimizer stage DLL at O2 only; keep host `--o2` disabled and verify every changed output independently.
-- [ ] Close exact-commit Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI before marking Pass 8 implemented.
+- [ ] Close exact-commit Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI before marking the current SCCP lattice/edge increment validated; run `50503801660` is in progress.
+
+
+## 2026-12-19 — O2 Pass 8 implementation increment
+
+- [x] Add `oir_optimizer_sccp.h/.c` with a typed three-state lattice and fail-closed least-upper-bound merge.
+- [x] Add exact-type constant merge semantics; differing payloads or type IDs become OVERDEFINED.
+- [x] Add validated edge extraction through shared CFG analysis. Edge keys preserve terminator instruction ID and successor index; parallel edges to the same block remain distinct.
+- [x] Add idempotent executable-edge marking and direct tests for parallel successor slots.
+- [x] Add `oir_optimizer_sccp_typed_lattice` to CTest.
+- [ ] Complete exact-commit CI run `50503801660`; Ubuntu, macOS, Windows and ASan/UBSan passed at last check, Valgrind still running.
+- [ ] Next: implement executable-edge/value worklists and block-parameter merge from executable incoming edges only. Pass 8 is not registered in the stage DLL yet; `--o2` remains disabled.
