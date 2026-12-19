@@ -14,6 +14,90 @@ static void expect_state(
     }
 }
 
+
+static void test_successor_indexed_edges(void) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 2u },
+        { 2u, 1u, 2u, 1u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 1u, 3u },
+        { 3u, 2u, OIR_OP_RETURN, 0u, 0u, 4u, 0u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u }
+    };
+    OirModuleInput input;
+    OirModuleView view;
+    OirOptimizerSccpEdge* edges = NULL;
+    uint32_t edge_count = 0u, newly_marked = 0u;
+    uint8_t payload[512];
+    size_t payload_length = 0u;
+
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    input.types = types;
+    input.type_count = 2u;
+    input.functions = functions;
+    input.function_count = 1u;
+    input.blocks = blocks;
+    input.block_count = 2u;
+    input.values = values;
+    input.value_count = 1u;
+    input.instructions = instructions;
+    input.instruction_count = 3u;
+    input.operands = operands;
+    input.operand_count = 4u;
+    input.strings = name;
+    input.strings_length = sizeof(name);
+
+    assert(oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) == OIR_STATUS_OK);
+    assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+    assert(oir_optimizer_sccp_edges_create(&view, &edges, &edge_count) ==
+        OIR_STATUS_OK);
+    assert(edge_count == 2u);
+    assert(edges[0].terminator_instruction_id == 2u);
+    assert(edges[0].successor_index == 0u);
+    assert(edges[1].terminator_instruction_id == 2u);
+    assert(edges[1].successor_index == 1u);
+    /* Parallel CFG edges to one destination remain distinct by successor slot. */
+    assert(edges[0].target_block_id == 2u);
+    assert(edges[1].target_block_id == 2u);
+    assert(edges[0].executable == 0u && edges[1].executable == 0u);
+
+    assert(oir_optimizer_sccp_edge_mark_executable(edges, edge_count,
+        2u, 0u, &newly_marked) == OIR_STATUS_OK);
+    assert(newly_marked == 1u);
+    assert(edges[0].executable == 1u && edges[1].executable == 0u);
+    assert(oir_optimizer_sccp_edge_mark_executable(edges, edge_count,
+        2u, 0u, &newly_marked) == OIR_STATUS_OK);
+    assert(newly_marked == 0u);
+    assert(oir_optimizer_sccp_edge_mark_executable(edges, edge_count,
+        2u, 1u, &newly_marked) == OIR_STATUS_OK);
+    assert(newly_marked == 1u);
+    assert(edges[0].executable == 1u && edges[1].executable == 1u);
+    assert(oir_optimizer_sccp_edge_mark_executable(edges, edge_count,
+        2u, 2u, &newly_marked) == OIR_STATUS_INVALID_ARGUMENT);
+
+    oir_optimizer_sccp_edges_destroy(edges);
+}
+
 int main(void) {
     OirOptimizerSccpLatticeValue undefined_value;
     OirOptimizerSccpLatticeValue overdefined_value;
@@ -23,6 +107,8 @@ int main(void) {
     OirOptimizerSccpLatticeValue type_mismatch;
     OirOptimizerSccpLatticeValue merged;
     OirOptimizerSccpLatticeValue invalid;
+
+    test_successor_indexed_edges();
 
     oir_optimizer_sccp_lattice_undefined(&undefined_value);
     oir_optimizer_sccp_lattice_overdefined(&overdefined_value);
