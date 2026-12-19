@@ -10,6 +10,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int write_test_module_artifact(
@@ -335,6 +336,78 @@ static int write_forwarding_module_artifact(
         out_length) == OIR_STATUS_OK;
 }
 
+
+static int write_cse_module_artifact(
+    uint8_t* output, size_t capacity, uint64_t job_id, size_t* out_length
+) {
+    static const uint8_t name[] = { 'c', 's', 'e' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 5u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u },
+        { 2u, 1u, 2u, 0u },
+        { 3u, 1u, 3u, 0u },
+        { 4u, 1u, 4u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_BIT_AND, 0u, 3u, 2u, 2u },
+        { 4u, 1u, OIR_OP_BIT_AND, 0u, 4u, 4u, 2u },
+        { 5u, 1u, OIR_OP_RETURN, 0u, 0u, 6u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 7u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 3u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 4u, 0u }
+    };
+    uint8_t payload[512];
+    size_t payload_length = 0u;
+    OirModuleInput input;
+    OirArtifactHeader header;
+    OirSectionInput section;
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = 2u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 4u;
+    input.instructions = instructions; input.instruction_count = 5u;
+    input.operands = operands; input.operand_count = 7u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    if (oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) != OIR_STATUS_OK) return 0;
+    memset(&header, 0, sizeof(header));
+    header.container_major = OIR_CONTAINER_MAJOR;
+    header.container_minor = OIR_CONTAINER_MINOR;
+    header.artifact_kind = OIR_KIND_MODULE;
+    header.payload_schema_major = 1u;
+    header.payload_schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    header.producer_stage_id = OCC_STAGE_OIR_VERIFY;
+    header.validity = OIR_VALIDITY_VALID;
+    header.job_id = job_id;
+    memset(&section, 0, sizeof(section));
+    section.type = OIR_SECTION_PAYLOAD;
+    section.version = 1u;
+    section.flags = OIR_SECTION_FLAG_REQUIRED;
+    section.data = payload;
+    section.length = payload_length;
+    return oir_artifact_write(output, capacity, &header, &section, 1u,
+        out_length) == OIR_STATUS_OK;
+}
+
 int main(void) {
     const OccStageModuleV1* module = occ_get_stage_module_v1();
     uint8_t module_bytes[1024];
@@ -570,6 +643,63 @@ int main(void) {
             &returned_value) == OIR_STATUS_OK);
         assert(returned_value.kind == OIR_OPERAND_VALUE);
         assert(returned_value.reference_id == 1u);
+    }
+
+
+    /* Pass 6 CSE redirects a later duplicate's return use to the first result. */
+    assert(write_cse_module_artifact(module_bytes, sizeof(module_bytes),
+        55u, &module_length));
+    inputs[1].bytes = module_bytes;
+    inputs[1].length = module_length;
+    config.pass_id = OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION;
+    assert(oir_optimizer_config_artifact_write(config_bytes,
+        sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
+        &config_length) == OIR_OPTIMIZER_CONFIG_OK);
+    inputs[0].length = config_length;
+    invocation.output_capacity = sizeof(output_bytes);
+    memset(&result, 0, sizeof(result));
+    result.struct_size = (uint32_t)sizeof(result);
+    assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
+    assert(oir_artifact_open(output_bytes, (size_t)result.bytes_written,
+        &output_view) == OIR_STATUS_OK);
+    assert(oir_artifact_get_section(&output_view, 0u, &output_payload) ==
+        OIR_STATUS_OK);
+    {
+        OirModuleView optimized;
+        OirModuleInstruction ret;
+        OirModuleOperand returned;
+        uint8_t* direct_output = NULL;
+        size_t direct_length = 0u;
+        uint32_t direct_rewrites = 0u;
+        OirModuleView original;
+        OirSectionView original_payload;
+        assert(oir_artifact_open(module_bytes, module_length,
+            &output_view) == OIR_STATUS_OK);
+        assert(oir_artifact_get_section(&output_view, 0u,
+            &original_payload) == OIR_STATUS_OK);
+        assert(oir_module_open(original_payload.data,
+            (size_t)original_payload.length, &original) == OIR_STATUS_OK);
+        assert(oir_optimizer_eliminate_local_common_subexpressions(
+            original_payload.data, (size_t)original_payload.length,
+            &direct_output, &direct_length, &direct_rewrites) ==
+            OIR_OPTIMIZER_PASS_CHANGED);
+        assert(direct_rewrites == 1u);
+        assert(direct_length == original_payload.length);
+        assert(oir_module_open(direct_output, direct_length, &optimized) ==
+            OIR_STATUS_OK);
+        assert(oir_module_get_instruction(&optimized, 4u, &ret) ==
+            OIR_STATUS_OK);
+        assert(oir_module_get_operand(&optimized, ret.first_operand,
+            &returned) == OIR_STATUS_OK);
+        assert(returned.reference_id == 3u);
+        free(direct_output);
+        assert(oir_module_open(output_payload.data,
+            (size_t)output_payload.length, &optimized) == OIR_STATUS_OK);
+        assert(oir_module_get_instruction(&optimized, 4u, &ret) ==
+            OIR_STATUS_OK);
+        assert(oir_module_get_operand(&optimized, ret.first_operand,
+            &returned) == OIR_STATUS_OK);
+        assert(returned.reference_id == 3u);
     }
 
     /* The stage rejects an unregistered future pass ID. */
