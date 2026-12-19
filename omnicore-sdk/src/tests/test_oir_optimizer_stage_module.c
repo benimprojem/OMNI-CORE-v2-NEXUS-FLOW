@@ -492,7 +492,7 @@ int main(void) {
         assert(simplified_operand.immediate == 0u);
     }
 
-    /* Pass 3 compacts dead pure values and remaps instruction/value IDs. */
+    /* Pass 5 compacts dead pure values and remaps instruction/value IDs. */
     /* Each Optimizer output must be independently verified before it can
        become the next pass input. Use a fresh Verifier-produced fixture here. */
     assert(write_dce_module_artifact(module_bytes,
@@ -537,7 +537,7 @@ int main(void) {
     result.struct_size = (uint32_t)sizeof(result);
     assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
 
-    /* Pass 5 must rewrite a real later SSA use through the stage DLL. */
+    /* Pass 3 must rewrite a real later SSA use through the stage DLL. */
     assert(write_forwarding_module_artifact(module_bytes,
         sizeof(module_bytes), 55u, &module_length));
     inputs[1].bytes = module_bytes;
