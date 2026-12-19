@@ -15,6 +15,7 @@ extern "C" {
 #define OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP 4u
 #define OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION 5u
 #define OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION 6u
+#define OIR_OPTIMIZER_PASS_BLOCK_PARAMETER_COPY_PROPAGATION 7u
 
 typedef enum OirOptimizerPassStatus {
     OIR_OPTIMIZER_PASS_CHANGED = 0,
@@ -103,6 +104,17 @@ OirOptimizerPassStatus oir_optimizer_eliminate_local_common_subexpressions(
     uint8_t** out_payload,
     size_t* out_payload_length,
     uint32_t* out_rewritten_use_count
+);
+
+/* Pass 7: forwards a non-entry block parameter only when every incoming CFG
+ * edge supplies the same SSA value and that value dominates every rewritten
+ * instruction/edge use. IDs and edge records are preserved. */
+OirOptimizerPassStatus oir_optimizer_forward_block_parameter_aliases(
+    const uint8_t* module_payload,
+    size_t module_payload_length,
+    uint8_t** out_payload,
+    size_t* out_payload_length,
+    uint32_t* out_forwarded_use_count
 );
 
 #ifdef __cplusplus
