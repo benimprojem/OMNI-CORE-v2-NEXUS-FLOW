@@ -154,10 +154,10 @@ static void assert_absorbing_fold(
 }
 
 static int build_same_value_fixture(uint8_t* output, size_t capacity,
-    uint16_t opcode, size_t* out_length) {
+    uint16_t opcode, uint32_t integer_flags, size_t* out_length) {
     static const uint8_t name[] = { 'f' };
     const OirModuleType types[] = {
-        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, integer_flags },
         { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
     };
     const OirModuleFunction functions[] = {
@@ -193,14 +193,14 @@ static int build_same_value_fixture(uint8_t* output, size_t capacity,
     return oir_module_write(output, capacity, &input, out_length) == OIR_STATUS_OK;
 }
 
-static void assert_same_value_identity(uint16_t opcode) {
+static void assert_same_value_identity(uint16_t opcode, uint32_t integer_flags) {
     uint8_t input[1024], *output = NULL;
     size_t input_length = 0u, output_length = 0u;
     uint32_t simplified = 0u;
     OirModuleView view;
     OirModuleInstruction instruction;
     OirModuleOperand immediate;
-    assert(build_same_value_fixture(input, sizeof(input), opcode, &input_length));
+    assert(build_same_value_fixture(input, sizeof(input), opcode, integer_flags, &input_length));
     assert(oir_optimizer_simplify_unsigned_integer_identities(input,
         input_length, &output, &output_length, &simplified) ==
         OIR_OPTIMIZER_PASS_CHANGED);
@@ -786,8 +786,9 @@ int main(void) {
     assert_folded(OIR_OP_BIT_XOR, 32u, 7u, 3u, 4u);
     assert_unary_fold(OIR_OP_BIT_NOT, 5u, UINT32_MAX ^ UINT64_C(5));
     /* Identical SSA operands cancel without evaluating their definition. */
-    assert_same_value_identity(OIR_OP_SUB);
-    assert_same_value_identity(OIR_OP_BIT_XOR);
+    assert_same_value_identity(OIR_OP_SUB, 0u);
+    assert_same_value_identity(OIR_OP_BIT_XOR, 0u);
+    assert_same_value_identity(OIR_OP_BIT_XOR, OIR_MODULE_TYPE_FLAG_SIGNED);
     /* One-constant absorbing identities retain the other SSA definition. */
     assert_absorbing_fold(OIR_OP_MUL, 0u, 0u);
     assert_absorbing_fold(OIR_OP_BIT_AND, 0u, 0u);
