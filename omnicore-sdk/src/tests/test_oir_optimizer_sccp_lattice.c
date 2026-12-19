@@ -553,6 +553,126 @@ static void test_rewrite_preserves_runtime_check_obligations(void) {
 }
 
 
+
+static void test_rewrite_preserves_memory_effect_tables(void) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u },
+        { 3u, OIR_MODULE_TYPE_POINTER, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 5u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
+        { 3u, 1u, 3u, 0u }, { 4u, 3u, 0u, 0u },
+        { 5u, 1u, 4u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_BIT_AND, 0u, 3u, 2u, 2u },
+        { 4u, 1u, OIR_OP_LOAD, 0u, 5u, 4u, 1u },
+        { 5u, 1u, OIR_OP_RETURN, 0u, 0u, 5u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 7u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 3u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 4u, 0u },
+        { OIR_OPERAND_VALUE, 5u, 0u }
+    };
+    const OirModuleFunctionSignature signature[] = {
+        { 2u, 1u, 0u, 1u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    const uint32_t parameter_types[] = { 3u };
+    const OirModuleBlockParameter block_parameters[] = {
+        { 1u, 0u, 4u, 0u }
+    };
+    const OirModuleAddressSpace address_spaces[] = {
+        { OIR_MODULE_ADDRESS_SPACE_PRIVATE, 0u,
+          OIR_MODULE_ADDRESS_CAP_READ, 0u }
+    };
+    const OirModulePointerDescriptor pointers[] = {
+        { 3u, 1u, OIR_MODULE_ADDRESS_SPACE_PRIVATE, 0u }
+    };
+    const OirModuleMemoryAccess memory_accesses[] = {
+        { 4u, 1u, 4u, 0u, OIR_MODULE_ATOMIC_ORDER_NONE, 0u }
+    };
+    const OirModuleFunctionEffect effects[] = {
+        { 1u, OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY, 0u }
+    };
+    OirModuleInput input;
+    OirModuleView view, rewritten_view;
+    OirOptimizerSccpResult result;
+    OirModuleInstruction folded, preserved_load;
+    OirModuleMemoryAccess decoded_access;
+    OirModuleFunctionEffect decoded_effect;
+    uint8_t payload[2048], rewritten_payload[2048];
+    size_t payload_length = 0u, rewritten_length = 0u;
+    uint32_t rewritten_count = 0u;
+
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 6u;
+    input.types = types; input.type_count = 3u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 5u;
+    input.instructions = instructions; input.instruction_count = 5u;
+    input.operands = operands; input.operand_count = 6u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = signature; input.function_signature_count = 1u;
+    input.parameter_type_ids = parameter_types; input.parameter_type_count = 1u;
+    input.block_parameters = block_parameters; input.block_parameter_count = 1u;
+    input.address_spaces = address_spaces; input.address_space_count = 1u;
+    input.pointer_descriptors = pointers; input.pointer_descriptor_count = 1u;
+    input.memory_accesses = memory_accesses; input.memory_access_count = 1u;
+    input.function_effects = effects; input.function_effect_count = 1u;
+
+    assert(oir_module_write(payload, sizeof(payload), &input,
+        &payload_length) == OIR_STATUS_OK);
+    assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+    memset(&result, 0, sizeof(result));
+    assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+    expect_state(&result.lattice_values[3], OIR_OPTIMIZER_SCCP_CONSTANT);
+    assert(result.lattice_values[3].bits == 3u);
+    assert(oir_optimizer_sccp_rewrite(&view, &result, rewritten_payload,
+        sizeof(rewritten_payload), &rewritten_length,
+        &rewritten_count) == OIR_STATUS_OK);
+    assert(rewritten_count == 1u);
+    assert(oir_module_open(rewritten_payload, rewritten_length,
+        &rewritten_view) == OIR_STATUS_OK);
+    assert(rewritten_view.address_space_count == 1u);
+    assert(rewritten_view.pointer_descriptor_count == 1u);
+    assert(rewritten_view.memory_access_count == 1u);
+    assert(rewritten_view.function_effect_count == 1u);
+    assert(rewritten_view.block_parameter_count == 1u);
+    assert(oir_module_get_instruction(&rewritten_view, 2u, &folded) ==
+        OIR_STATUS_OK);
+    assert(folded.opcode_id == OIR_OP_CONST_INT &&
+        folded.result_value_id == 3u && folded.operand_count == 1u);
+    assert(oir_module_get_instruction(&rewritten_view, 3u,
+        &preserved_load) == OIR_STATUS_OK);
+    assert(preserved_load.opcode_id == OIR_OP_LOAD &&
+        preserved_load.result_value_id == 5u);
+    assert(oir_module_get_memory_access(&rewritten_view, 0u,
+        &decoded_access) == OIR_STATUS_OK);
+    assert(decoded_access.instruction_id == 4u &&
+        decoded_access.access_type_id == 1u);
+    assert(oir_module_get_function_effect(&rewritten_view, 0u,
+        &decoded_effect) == OIR_STATUS_OK);
+    assert(decoded_effect.function_id == 1u &&
+        decoded_effect.effect_flags == OIR_MODULE_FUNCTION_EFFECT_READS_MEMORY);
+    oir_optimizer_sccp_result_destroy(&result);
+}
+
+
 static void test_deterministic_worklists(void) {
     OirOptimizerSccpWorklist* worklist = NULL;
     uint32_t newly_queued = 0u, id = 0u;
@@ -628,6 +748,7 @@ int main(void) {
     test_executable_edge_block_parameter_merge();
     test_sccp_diamond_and_loop_fixed_points();
     test_rewrite_preserves_runtime_check_obligations();
+    test_rewrite_preserves_memory_effect_tables();
     test_deterministic_worklists();
 
     oir_optimizer_sccp_lattice_undefined(&undefined_value);
