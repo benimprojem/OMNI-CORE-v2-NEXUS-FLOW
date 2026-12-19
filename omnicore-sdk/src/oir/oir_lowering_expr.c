@@ -1084,10 +1084,12 @@ static OirStatus lower_if_tree(
         return OIR_STATUS_INVALID_SECTION;
     saved_local_count = st->local_count;
     if (saved_local_count != 0u) {
-        if ((size_t)saved_local_count > SIZE_MAX / sizeof(*saved_locals))
+        size_t snapshot_bytes = (size_t)saved_local_count *
+            sizeof(*saved_locals);
+        if (snapshot_bytes / sizeof(*saved_locals) !=
+            (size_t)saved_local_count)
             return OIR_STATUS_OVERFLOW;
-        saved_locals = (OirLoweringLocal*)malloc(
-            (size_t)saved_local_count * sizeof(*saved_locals));
+        saved_locals = (OirLoweringLocal*)malloc(snapshot_bytes);
         if (!saved_locals) return OIR_STATUS_OUT_OF_MEMORY;
         memcpy(saved_locals, st->ws->locals,
             (size_t)saved_local_count * sizeof(*saved_locals));
@@ -1227,8 +1229,7 @@ OirStatus oir_lower_semantic_ast_return(
         !declared_len) return OIR_STATUS_INVALID_SECTION;
     if ((s=ref(&a->ast,fn.node_id,7u,&body_id))!=OIR_STATUS_OK || !body_id ||
         (s=node(&a->ast,body_id,&body))!=OIR_STATUS_OK || body.node_kind_id!=N_BLOCK ||
-        (s=ref(&a->ast,body_id,1u,&statement_id))!=OIR_STATUS_OK || !statement_id ||
-        (s=node(&a->ast,statement_id,&statement))!=OIR_STATUS_OK)
+        (s=ref(&a->ast,body_id,1u,&statement_id))!=OIR_STATUS_OK || !statement_id)
         return OIR_STATUS_INVALID_SECTION;
     {
         uint32_t lo=0u, hi=a->annotations.record_count;
