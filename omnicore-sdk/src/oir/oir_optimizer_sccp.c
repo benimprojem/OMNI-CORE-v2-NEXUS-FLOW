@@ -580,7 +580,7 @@ OirStatus oir_optimizer_sccp_evaluate_instruction(
     OirModuleValue operand_values[2];
     OirModuleType operand_types[2];
     OirOptimizerSccpLatticeValue operand_lattice[2];
-    uint32_t i;
+    uint32_t i, operand_kinds[2];
     uint64_t maximum = 0u, computed = 0u, other_maximum = 0u;
 
     if (!module || !lattice_values || !out_value ||
@@ -615,7 +615,11 @@ OirStatus oir_optimizer_sccp_evaluate_instruction(
         if (oir_module_get_operand(module,
                 instruction.first_operand + i, &operands[i]) != OIR_STATUS_OK)
             return OIR_STATUS_INVALID_SECTION;
+        operand_kinds[i] = operands[i].kind;
     }
+    if (!oir_opcode_validate_shape(instruction.opcode_id, operand_kinds,
+            instruction.operand_count, 1))
+        return OIR_STATUS_INVALID_SECTION;
 
     if ((descriptor->flags & OIR_OPCODE_FLAG_PURE) == 0u ||
         (descriptor->flags & (OIR_OPCODE_FLAG_MAY_TRAP |
