@@ -412,6 +412,87 @@ static int build_dce_fixture(uint8_t* output, size_t capacity,
         OIR_STATUS_OK;
 }
 
+static int build_shift_fixture(uint8_t* output, size_t capacity,
+    uint16_t opcode, uint32_t count_type_flags, uint64_t left,
+    uint64_t count, size_t* out_length) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_INTEGER, 8u, count_type_flags },
+        { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 3u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 4u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u },
+        { 2u, 2u, 2u, 0u },
+        { 3u, 1u, 3u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, opcode, 0u, 3u, 2u, 2u },
+        { 4u, 1u, OIR_OP_RETURN, 0u, 0u, 4u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, left },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, count },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 3u, 0u }
+    };
+    OirModuleInput input;
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = 3u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 3u;
+    input.instructions = instructions; input.instruction_count = 4u;
+    input.operands = operands; input.operand_count = 5u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    return oir_module_write(output, capacity, &input, out_length) ==
+        OIR_STATUS_OK;
+}
+
+static void assert_shift_fold(uint16_t opcode, uint64_t left,
+    uint64_t count, uint64_t expected) {
+    uint8_t input[1024], *output = NULL;
+    size_t input_length = 0u, output_length = 0u;
+    uint32_t folded_count = 0u;
+    OirModuleView view;
+    OirModuleInstruction instruction;
+    OirModuleOperand immediate;
+    assert(build_shift_fixture(input, sizeof(input), opcode, 0u, left,
+        count, &input_length));
+    assert(oir_optimizer_fold_unsigned_integer_constants(input, input_length,
+        &output, &output_length, &folded_count) == OIR_OPTIMIZER_PASS_CHANGED);
+    assert(output != NULL && folded_count == 1u);
+    assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
+    assert(oir_module_get_instruction(&view, 2u, &instruction) == OIR_STATUS_OK);
+    assert(instruction.opcode_id == OIR_OP_CONST_INT);
+    assert(oir_module_get_operand(&view, instruction.first_operand,
+        &immediate) == OIR_STATUS_OK);
+    assert(immediate.immediate == expected);
+    free(output);
+}
+
+static void assert_signed_shift_count_not_folded(uint16_t opcode) {
+    uint8_t input[1024], *output = NULL;
+    size_t input_length = 0u, output_length = 0u;
+    uint32_t folded_count = 99u;
+    assert(build_shift_fixture(input, sizeof(input), opcode,
+        OIR_MODULE_TYPE_FLAG_SIGNED, 0x80000001u, UINT8_MAX,
+        &input_length));
+    assert(oir_optimizer_fold_unsigned_integer_constants(input, input_length,
+        &output, &output_length, &folded_count) == OIR_OPTIMIZER_PASS_NO_CHANGE);
+    assert(output == NULL && output_length == input_length && folded_count == 0u);
+}
+
 static void test_dead_pure_value_elimination(void) {
     uint8_t input[1024];
     uint8_t* output = NULL;
@@ -559,6 +640,11 @@ int main(void) {
 
     test_dead_pure_value_elimination();
     test_local_cfg_cleanup_same_destination();
+    /* Shift counts may use a distinct unsigned integer type. */
+    assert_shift_fold(OIR_OP_BIT_SHL, 0x80000001u, 1u, 2u);
+    assert_shift_fold(OIR_OP_BIT_SHR, 0x80000001u, 1u, 0x40000000u);
+    assert_shift_fold(OIR_OP_BIT_SHL, 0x80000001u, 32u, 0u);
+    assert_signed_shift_count_not_folded(OIR_OP_BIT_SHL);
     assert_folded(OIR_OP_ADD, 32u, 2u, 3u, 5u);
     assert_folded(OIR_OP_SUB, 32u, 8u, 3u, 5u);
     assert_folded(OIR_OP_MUL, 32u, 5u, 3u, 15u);
