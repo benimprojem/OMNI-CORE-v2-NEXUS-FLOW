@@ -533,3 +533,237 @@ OirStatus oir_optimizer_sccp_worklist_dequeue_value(
         ? sccp_queue_dequeue(&worklist->values, out_value_id)
         : OIR_STATUS_INVALID_ARGUMENT;
 }
+
+
+static int sccp_unsigned_type(
+    const OirModuleType* type, uint64_t* out_maximum
+) {
+    if (!type || !out_maximum ||
+        type->kind != OIR_MODULE_TYPE_INTEGER ||
+        (type->flags & (OIR_MODULE_TYPE_FLAG_SIGNED |
+            OIR_MODULE_TYPE_FLAG_CHAR | OIR_MODULE_TYPE_FLAG_RUNE)) != 0u)
+        return 0;
+    switch (type->bit_width) {
+        case 8u: *out_maximum = UINT8_MAX; return 1;
+        case 16u: *out_maximum = UINT16_MAX; return 1;
+        case 32u: *out_maximum = UINT32_MAX; return 1;
+        case 64u: *out_maximum = UINT64_MAX; return 1;
+        default: return 0;
+    }
+}
+
+static int sccp_bool_type(const OirModuleType* type) {
+    return type && type->kind == OIR_MODULE_TYPE_BOOLEAN &&
+        type->bit_width == 1u && type->flags == 0u;
+}
+
+static int sccp_lattice_is_valid(
+    const OirOptimizerSccpLatticeValue* value
+) {
+    OirOptimizerSccpLatticeValue ignored;
+    return oir_optimizer_sccp_lattice_merge(value, value, &ignored);
+}
+
+OirStatus oir_optimizer_sccp_evaluate_instruction(
+    const OirModuleView* module,
+    uint32_t instruction_id,
+    const OirOptimizerSccpLatticeValue* lattice_values,
+    uint32_t lattice_value_count,
+    OirOptimizerSccpLatticeValue* out_value
+) {
+    OirModuleInstruction instruction;
+    OirModuleValue result_value;
+    OirModuleType result_type;
+    const OirOpcodeDescriptor* descriptor;
+    OirOptimizerSccpLatticeValue result;
+    OirModuleOperand operands[2];
+    OirModuleValue operand_values[2];
+    OirModuleType operand_types[2];
+    OirOptimizerSccpLatticeValue operand_lattice[2];
+    uint32_t i;
+    uint64_t maximum = 0u, computed = 0u;
+    int is_boolean_result = 0;
+
+    if (!module || !lattice_values || !out_value ||
+        instruction_id == 0u ||
+        instruction_id > module->instruction_count ||
+        lattice_value_count < module->value_count + 1u)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    if (oir_module_get_instruction(module, instruction_id - 1u,
+            &instruction) != OIR_STATUS_OK ||
+        instruction.id != instruction_id ||
+        instruction.result_value_id == 0u ||
+        instruction.result_value_id > module->value_count ||
+        instruction.first_operand > module->operand_count ||
+        instruction.operand_count >
+            module->operand_count - instruction.first_operand ||
+        oir_module_get_value(module, instruction.result_value_id - 1u,
+            &result_value) != OIR_STATUS_OK ||
+        result_value.type_id == 0u ||
+        result_value.type_id > module->type_count ||
+        oir_module_get_type(module, result_value.type_id - 1u,
+            &result_type) != OIR_STATUS_OK)
+        return OIR_STATUS_INVALID_SECTION;
+
+    descriptor = oir_opcode_lookup(instruction.opcode_id);
+    if (!descriptor ||
+        !oir_opcode_validate_shape(instruction.opcode_id, NULL, 0u, 0) &&
+            instruction.operand_count == 0u)
+        return OIR_STATUS_INVALID_SECTION;
+    if (instruction.operand_count > 2u)
+        goto unsupported;
+    for (i = 0u; i < instruction.operand_count; ++i) {
+        if (oir_module_get_operand(module,
+                instruction.first_operand + i, &operands[i]) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+    }
+
+    if ((descriptor->flags & OIR_OPCODE_FLAG_PURE) == 0u ||
+        (descriptor->flags & (OIR_OPCODE_FLAG_MAY_TRAP |
+            OIR_OPCODE_FLAG_READS_MEMORY | OIR_OPCODE_FLAG_WRITES_MEMORY |
+            OIR_OPCODE_FLAG_TERMINATOR)) != 0u)
+        goto unsupported;
+
+    if (instruction.opcode_id == OIR_OP_CONST_BOOL ||
+        instruction.opcode_id == OIR_OP_CONST_INT) {
+        uint64_t type_maximum;
+        if (instruction.operand_count != 1u ||
+            operands[0].kind != OIR_OPERAND_INTEGER_IMMEDIATE)
+            return OIR_STATUS_INVALID_SECTION;
+        if (instruction.opcode_id == OIR_OP_CONST_BOOL) {
+            if (!sccp_bool_type(&result_type) || operands[0].immediate > 1u)
+                goto unsupported;
+        } else if (!sccp_unsigned_type(&result_type, &type_maximum) ||
+            operands[0].immediate > type_maximum) {
+            goto unsupported;
+        }
+        if (!oir_optimizer_sccp_lattice_constant(result_value.type_id,
+                operands[0].immediate, &result))
+            return OIR_STATUS_INVALID_SECTION;
+        *out_value = result;
+        return OIR_STATUS_OK;
+    }
+
+    if (instruction.opcode_id == OIR_OP_BIT_NOT) {
+        if (instruction.operand_count != 1u ||
+            !sccp_unsigned_type(&result_type, &maximum) ||
+            operands[0].kind != OIR_OPERAND_VALUE)
+            goto unsupported;
+    } else if (instruction.opcode_id == OIR_OP_BIT_AND ||
+        instruction.opcode_id == OIR_OP_BIT_OR ||
+        instruction.opcode_id == OIR_OP_BIT_XOR) {
+        if (instruction.operand_count != 2u ||
+            !sccp_unsigned_type(&result_type, &maximum) ||
+            operands[0].kind != OIR_OPERAND_VALUE ||
+            operands[1].kind != OIR_OPERAND_VALUE)
+            goto unsupported;
+    } else if (instruction.opcode_id >= OIR_OP_CMP_EQ &&
+        instruction.opcode_id <= OIR_OP_CMP_GE) {
+        if (instruction.operand_count != 2u ||
+            !sccp_bool_type(&result_type) ||
+            operands[0].kind != OIR_OPERAND_VALUE ||
+            operands[1].kind != OIR_OPERAND_VALUE)
+            goto unsupported;
+        is_boolean_result = 1;
+    } else {
+        goto unsupported;
+    }
+
+    for (i = 0u; i < instruction.operand_count; ++i) {
+        uint32_t value_id = operands[i].reference_id;
+        if (value_id == 0u || value_id > module->value_count ||
+            oir_module_get_value(module, value_id - 1u,
+                &operand_values[i]) != OIR_STATUS_OK ||
+            operand_values[i].type_id == 0u ||
+            operand_values[i].type_id > module->type_count ||
+            oir_module_get_type(module, operand_values[i].type_id - 1u,
+                &operand_types[i]) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+        operand_lattice[i] = lattice_values[value_id];
+        if (!sccp_lattice_is_valid(&operand_lattice[i]))
+            return OIR_STATUS_INVALID_SECTION;
+        if (operand_lattice[i].state ==
+            (uint8_t)OIR_OPTIMIZER_SCCP_OVERDEFINED)
+            goto overdefined;
+        if (operand_lattice[i].state ==
+            (uint8_t)OIR_OPTIMIZER_SCCP_UNDEFINED)
+            goto undefined;
+        if (operand_lattice[i].type_id != operand_values[i].type_id)
+            return OIR_STATUS_INVALID_SECTION;
+    }
+
+    if (instruction.opcode_id == OIR_OP_BIT_NOT) {
+        if (operand_values[0].type_id != result_value.type_id ||
+            !sccp_unsigned_type(&operand_types[0], &maximum) ||
+            operand_lattice[0].bits > maximum)
+            goto unsupported;
+        computed = (~operand_lattice[0].bits) & maximum;
+    } else if (instruction.opcode_id == OIR_OP_BIT_AND ||
+        instruction.opcode_id == OIR_OP_BIT_OR ||
+        instruction.opcode_id == OIR_OP_BIT_XOR) {
+        if (operand_values[0].type_id != result_value.type_id ||
+            operand_values[1].type_id != result_value.type_id ||
+            !sccp_unsigned_type(&operand_types[0], &maximum) ||
+            !sccp_unsigned_type(&operand_types[1], &computed) ||
+            computed != maximum ||
+            operand_lattice[0].bits > maximum ||
+            operand_lattice[1].bits > maximum)
+            goto unsupported;
+        switch (instruction.opcode_id) {
+            case OIR_OP_BIT_AND:
+                computed = operand_lattice[0].bits & operand_lattice[1].bits;
+                break;
+            case OIR_OP_BIT_OR:
+                computed = operand_lattice[0].bits | operand_lattice[1].bits;
+                break;
+            default:
+                computed = operand_lattice[0].bits ^ operand_lattice[1].bits;
+                break;
+        }
+    } else {
+        int comparison;
+        if (operand_values[0].type_id != operand_values[1].type_id ||
+            !sccp_unsigned_type(&operand_types[0], &maximum) ||
+            !sccp_unsigned_type(&operand_types[1], &computed) ||
+            computed != maximum ||
+            operand_lattice[0].bits > maximum ||
+            operand_lattice[1].bits > maximum)
+            goto unsupported;
+        switch (instruction.opcode_id) {
+            case OIR_OP_CMP_EQ:
+                comparison = operand_lattice[0].bits == operand_lattice[1].bits;
+                break;
+            case OIR_OP_CMP_NE:
+                comparison = operand_lattice[0].bits != operand_lattice[1].bits;
+                break;
+            case OIR_OP_CMP_LT:
+                comparison = operand_lattice[0].bits < operand_lattice[1].bits;
+                break;
+            case OIR_OP_CMP_LE:
+                comparison = operand_lattice[0].bits <= operand_lattice[1].bits;
+                break;
+            case OIR_OP_CMP_GT:
+                comparison = operand_lattice[0].bits > operand_lattice[1].bits;
+                break;
+            default:
+                comparison = operand_lattice[0].bits >= operand_lattice[1].bits;
+                break;
+        }
+        computed = (uint64_t)(comparison != 0);
+    }
+    if (!oir_optimizer_sccp_lattice_constant(result_value.type_id,
+            computed, &result))
+        return OIR_STATUS_INVALID_SECTION;
+    *out_value = result;
+    return OIR_STATUS_OK;
+
+undefined:
+    oir_optimizer_sccp_lattice_undefined(&result);
+    *out_value = result;
+    return OIR_STATUS_OK;
+overdefined:
+unsupported:
+    oir_optimizer_sccp_lattice_overdefined(&result);
+    *out_value = result;
+    return OIR_STATUS_OK;
+}
