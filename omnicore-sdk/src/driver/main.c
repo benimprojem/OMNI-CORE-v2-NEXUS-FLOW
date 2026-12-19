@@ -348,13 +348,26 @@ static int occ_run_optimizer_pipeline(
     size_t current_verified_module_length;
     uint8_t* owned_verified_module = NULL;
     size_t owned_verified_module_length = 0u;
-    const uint32_t pass_ids[] = {
+    const uint32_t pass_ids_o1[] = {
         OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER,
         OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER,
         OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING,
         OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP,
         OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION
     };
+    const uint32_t pass_ids_o2[] = {
+        OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER,
+        OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER,
+        OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING,
+        OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP,
+        OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION,
+        OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION,
+        OIR_OPTIMIZER_PASS_BLOCK_PARAMETER_COPY_PROPAGATION,
+        OIR_OPTIMIZER_PASS_SPARSE_CONDITIONAL_CONSTANT_PROPAGATION,
+        OIR_OPTIMIZER_PASS_REDUNDANT_BRANCH_SIMPLIFICATION
+    };
+    const uint32_t* pass_ids = NULL;
+    size_t pass_count = 0u;
     size_t pass_index;
 
     memset(&optimizer_loaded, 0, sizeof(optimizer_loaded));
@@ -364,7 +377,7 @@ static int occ_run_optimizer_pipeline(
     if (!executable_dir || !verified_module || verified_module_length == 0u ||
         !semantic_artifact || semantic_artifact_length == 0u || !job ||
         !out_verified_module || !out_verified_module_length ||
-        job->optimization_level != 1u) {
+        (job->optimization_level != 1u && job->optimization_level != 2u)) {
         if (job) occ_add_host_diagnostic(job, OCC_STAGE_OCC_HOST, 6030u,
             "The requested optimizer profile or its input evidence is invalid.");
         return 0;
@@ -415,12 +428,20 @@ static int occ_run_optimizer_pipeline(
 
     current_verified_module = verified_module;
     current_verified_module_length = verified_module_length;
+    if (job->optimization_level == 1u) {
+        pass_ids = pass_ids_o1;
+        pass_count = sizeof(pass_ids_o1) / sizeof(pass_ids_o1[0]);
+    } else {
+        pass_ids = pass_ids_o2;
+        pass_count = sizeof(pass_ids_o2) / sizeof(pass_ids_o2[0]);
+    }
 
-    /* O1 is a host-owned ordered sequence. CFG cleanup precedes DCE so values
+    /* Each profile is a host-owned ordered sequence. O2 is cumulative:
+       it runs O1 first, then O2 passes 6-9. CFG cleanup precedes DCE so values
        made dead by branch simplification are removed in the same O1 run.
        Each pass consumes only the previous pass's independently verified output. */
     for (pass_index = 0u;
-         pass_index < sizeof(pass_ids) / sizeof(pass_ids[0]);
+         pass_index < pass_count;
          ++pass_index) {
         memset(&config, 0, sizeof(config));
         config.request_version = OIR_OPTIMIZER_CONFIG_REQUEST_VERSION;
@@ -491,7 +512,8 @@ static int occ_run_optimizer_pipeline(
         optimizer_output_length = 0u;
         current_verified_module = owned_verified_module;
         current_verified_module_length = owned_verified_module_length;
-        printf("[OCC optimizer] pass=%u verified\n", pass_ids[pass_index]);
+        printf("[OCC optimizer] O%u pass=%u verified\n",
+            (unsigned)job->optimization_level, pass_ids[pass_index]);
     }
 
     *out_verified_module = owned_verified_module;
@@ -1138,6 +1160,7 @@ int main(int argc, char **argv) {
     if (argc < 2) {
         printf("%s\n", msg_get(MSG_USAGE));
         printf("  --o1 : guvenli OIR scalar optimizasyon profili\n");
+        printf("  --o2 : O1 + SCCP ve CFG optimizasyon profili\n");
         list_targets(target_dir);
         return 1;
     }
@@ -1164,10 +1187,16 @@ int main(int argc, char **argv) {
             }
             optimization_level = 1u;
             optimization_option_seen = 1;
-        } else if (strcmp(argv[i], "--o2") == 0 ||
-                   strcmp(argv[i], "--o3") == 0 ||
+        } else if (strcmp(argv[i], "--o2") == 0) {
+            if (optimization_option_seen) {
+                fprintf(stderr, "Hata: Birden fazla optimizasyon seviyesi belirtilemez.\n");
+                return 1;
+            }
+            optimization_level = 2u;
+            optimization_option_seen = 1;
+        } else if (strcmp(argv[i], "--o3") == 0 ||
                    strcmp(argv[i], "--o4") == 0) {
-            fprintf(stderr, "Hata: Bu derleyici surumunde yalnizca --o1 profili destekleniyor.\n");
+            fprintf(stderr, "Hata: Bu derleyici surumunde --o1 ve --o2 profilleri destekleniyor.\n");
             return 1;
         } else if (strcmp(argv[i], "--target") == 0) {
             if (i + 1 >= argc || argv[i + 1][0] == '-') {
