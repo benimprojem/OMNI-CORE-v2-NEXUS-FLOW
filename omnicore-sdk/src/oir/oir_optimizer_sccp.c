@@ -581,8 +581,7 @@ OirStatus oir_optimizer_sccp_evaluate_instruction(
     OirModuleType operand_types[2];
     OirOptimizerSccpLatticeValue operand_lattice[2];
     uint32_t i;
-    uint64_t maximum = 0u, computed = 0u;
-    int is_boolean_result = 0;
+    uint64_t maximum = 0u, computed = 0u, other_maximum = 0u;
 
     if (!module || !lattice_values || !out_value ||
         instruction_id == 0u ||
@@ -607,8 +606,8 @@ OirStatus oir_optimizer_sccp_evaluate_instruction(
 
     descriptor = oir_opcode_lookup(instruction.opcode_id);
     if (!descriptor ||
-        !oir_opcode_validate_shape(instruction.opcode_id, NULL, 0u, 0) &&
-            instruction.operand_count == 0u)
+        instruction.operand_count < descriptor->min_operand_count ||
+        instruction.operand_count > descriptor->max_operand_count)
         return OIR_STATUS_INVALID_SECTION;
     if (instruction.operand_count > 2u)
         goto unsupported;
@@ -664,7 +663,6 @@ OirStatus oir_optimizer_sccp_evaluate_instruction(
             operands[0].kind != OIR_OPERAND_VALUE ||
             operands[1].kind != OIR_OPERAND_VALUE)
             goto unsupported;
-        is_boolean_result = 1;
     } else {
         goto unsupported;
     }
@@ -704,8 +702,8 @@ OirStatus oir_optimizer_sccp_evaluate_instruction(
         if (operand_values[0].type_id != result_value.type_id ||
             operand_values[1].type_id != result_value.type_id ||
             !sccp_unsigned_type(&operand_types[0], &maximum) ||
-            !sccp_unsigned_type(&operand_types[1], &computed) ||
-            computed != maximum ||
+            !sccp_unsigned_type(&operand_types[1], &other_maximum) ||
+            other_maximum != maximum ||
             operand_lattice[0].bits > maximum ||
             operand_lattice[1].bits > maximum)
             goto unsupported;
@@ -724,8 +722,8 @@ OirStatus oir_optimizer_sccp_evaluate_instruction(
         int comparison;
         if (operand_values[0].type_id != operand_values[1].type_id ||
             !sccp_unsigned_type(&operand_types[0], &maximum) ||
-            !sccp_unsigned_type(&operand_types[1], &computed) ||
-            computed != maximum ||
+            !sccp_unsigned_type(&operand_types[1], &other_maximum) ||
+            other_maximum != maximum ||
             operand_lattice[0].bits > maximum ||
             operand_lattice[1].bits > maximum)
             goto unsupported;
