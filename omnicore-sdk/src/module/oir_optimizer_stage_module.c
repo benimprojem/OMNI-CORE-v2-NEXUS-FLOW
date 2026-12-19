@@ -122,7 +122,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
          config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_BLOCK_PARAMETER_COPY_PROPAGATION ||
          config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_SPARSE_CONDITIONAL_CONSTANT_PROPAGATION) &&
+            OIR_OPTIMIZER_PASS_SPARSE_CONDITIONAL_CONSTANT_PROPAGATION ||
+         config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_REDUNDANT_BRANCH_SIMPLIFICATION) &&
         config_artifact.config.optimization_level < 2u) {
         return optimizer_fail(invocation, result,
             OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
@@ -151,7 +153,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_BLOCK_PARAMETER_COPY_PROPAGATION ||
         config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_SPARSE_CONDITIONAL_CONSTANT_PROPAGATION) {
+            OIR_OPTIMIZER_PASS_SPARSE_CONDITIONAL_CONSTANT_PROPAGATION ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_REDUNDANT_BRANCH_SIMPLIFICATION) {
         OirSectionView payload_section = {0};
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
@@ -256,7 +260,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 &optimized_payload, &optimized_payload_length,
                 &folded_instruction_count);
         } else if (config_artifact.config.pass_id ==
-                OIR_OPTIMIZER_PASS_SPARSE_CONDITIONAL_CONSTANT_PROPAGATION) {
+                OIR_OPTIMIZER_PASS_SPARSE_CONDITIONAL_CONSTANT_PROPAGATION ||
+            config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_REDUNDANT_BRANCH_SIMPLIFICATION) {
             OirModuleView sccp_module;
             if (oir_module_open(payload_section.data,
                     (size_t)payload_section.length, &sccp_module) != OIR_STATUS_OK ||
@@ -274,10 +280,18 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                     OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                     "SCCP could not allocate its rewritten OIR payload");
             }
-            write_status = oir_optimizer_sccp_rewrite(&sccp_module,
-                &sccp_analysis, optimized_payload,
-                (size_t)payload_section.length, &optimized_payload_length,
-                &sccp_rewritten_count);
+            if (config_artifact.config.pass_id ==
+                    OIR_OPTIMIZER_PASS_SPARSE_CONDITIONAL_CONSTANT_PROPAGATION) {
+                write_status = oir_optimizer_sccp_rewrite(&sccp_module,
+                    &sccp_analysis, optimized_payload,
+                    (size_t)payload_section.length, &optimized_payload_length,
+                    &sccp_rewritten_count);
+            } else {
+                write_status = oir_optimizer_sccp_simplify_branches(&sccp_module,
+                    &sccp_analysis, optimized_payload,
+                    (size_t)payload_section.length, &optimized_payload_length,
+                    &sccp_rewritten_count);
+            }
             oir_optimizer_sccp_result_destroy(&sccp_analysis);
             if (write_status != OIR_STATUS_OK) {
                 free(optimized_payload);
