@@ -811,14 +811,16 @@ static int validate_terminators(const OirModuleView* m, OirVerifyFailure* failur
    The predecessor table was built only after opcode/terminator shape checks;
    this stage remains responsible for semantic validation and diagnostics. */
 static int validate_dominance(const OirModuleView* m,
-    const uint32_t* block_function, const uint64_t* pred, uint64_t* dom,
-    size_t words, OirVerifyFailure* failure) {
+    const uint32_t* block_function, const uint64_t* pred, size_t words,
+    OirCfgAnalysis** out_analysis, OirVerifyFailure* failure) {
     OirCfgAnalysisInput input;
     OirCfgAnalysis* analysis = NULL;
     uint32_t* entries = NULL;
-    uint32_t f, b, d;
+    uint32_t f;
     OirStatus status;
 
+    if (out_analysis) *out_analysis = NULL;
+    if (!out_analysis) return 0;
     entries = (uint32_t*)calloc((size_t)m->function_count + 1u,
         sizeof(uint32_t));
     if (!entries) {
@@ -856,32 +858,21 @@ static int validate_dominance(const OirModuleView* m,
         }
         return 0;
     }
-
-    memset(dom, 0, ((size_t)m->block_count + 1u) * words * sizeof(uint64_t));
-    for (b = 1u; b <= m->block_count; ++b) {
-        for (d = 1u; d <= m->block_count; ++d) {
-            uint32_t dominates = 0u;
-            if (oir_cfg_analysis_block_dominates(analysis, d, b,
-                    &dominates) != OIR_STATUS_OK) {
-                oir_cfg_analysis_destroy(analysis);
-                if (failure) {
-                    memset(failure, 0, sizeof(*failure));
-                    failure->code = OIR_VERIFY_DIAG_DOMINANCE;
-                    failure->block_id = b;
-                }
-                return 0;
-            }
-            if (dominates) bit_set(dom + (size_t)b * words, d);
-        }
-    }
-    oir_cfg_analysis_destroy(analysis);
+    *out_analysis = analysis;
     return 1;
+}
+
+static int cfg_analysis_block_dominates(const OirCfgAnalysis* analysis,
+    uint32_t dominator_block_id, uint32_t block_id) {
+    uint32_t dominates = 0u;
+    return oir_cfg_analysis_block_dominates(analysis, dominator_block_id,
+        block_id, &dominates) == OIR_STATUS_OK && dominates != 0u;
 }
 
 /* Pass 6: validate local SSA order and cross-block dominance for every use. */
 static int validate_ssa_uses(const OirModuleView* m,
     const uint32_t* block_function, const uint32_t* definition_instruction,
-    const uint32_t* definition_block, const uint64_t* dom, size_t words,
+    const uint32_t* definition_block, const OirCfgAnalysis* cfg_analysis,
     uint32_t* use_count, OirVerifyFailure* failure) {
     uint32_t i, j;
 
@@ -904,7 +895,7 @@ static int validate_ssa_uses(const OirModuleView* m,
                 def_block = definition_block[v.id];
                 if (def_id != 0u && def_block == ins.block_id && def_id >= ins.id) return 0;
                 if (def_block != ins.block_id &&
-                    !bit_get(dom + (size_t)ins.block_id * words, def_block)) return 0;
+                    !cfg_analysis_block_dominates(cfg_analysis, def_block, ins.block_id)) return 0;
                 if (use_count[op.reference_id] == UINT32_MAX) return 0;
                 use_count[op.reference_id]++;
             }
@@ -928,7 +919,7 @@ static int validate_ssa_uses(const OirModuleView* m,
             def_block = definition_block[value.id];
             if (def_id != 0u && def_block == term.block_id && def_id >= term.id) return 0;
             if (def_block != term.block_id &&
-                !bit_get(dom + (size_t)term.block_id * words, def_block)) return 0;
+                !cfg_analysis_block_dominates(cfg_analysis, def_block, term.block_id)) return 0;
             if (use_count[value.id] == UINT32_MAX) return 0;
             use_count[value.id]++;
         }
@@ -953,13 +944,13 @@ static int runtime_check_failure(OirVerifyFailure* failure,
    protected path. Existing predecessor/dominator data is reused unchanged. */
 static int validate_runtime_check_obligations(const OirModuleView* m,
     const uint32_t* block_function, const uint64_t* pred,
-    const uint64_t* dom, size_t words,
+    const OirCfgAnalysis* cfg_analysis,
     const uint32_t* use_count, OirVerifyFailure* failure) {
     uint8_t* guard_owner = NULL;
     uint32_t i;
     int ok = 0;
 
-    if (!m || !block_function || !pred || !dom || !use_count)
+    if (!m || !block_function || !pred || !cfg_analysis || !use_count)
         return runtime_check_failure(failure, 0u, 0u);
 
     /* Legacy schemas cannot carry CHECK/TRAP provenance; their codec already
@@ -1148,8 +1139,8 @@ static int validate_runtime_check_obligations(const OirModuleView* m,
             failure_block == 0u || failure_block > m->block_count ||
             block_function[success_block] != block_function[branch.block_id] ||
             block_function[failure_block] != block_function[branch.block_id] ||
-            !bit_get(dom + (size_t)success_block * words, branch.block_id) ||
-            !bit_get(dom + (size_t)subject.block_id * words, success_block) ||
+            !cfg_analysis_block_dominates(cfg_analysis, branch.block_id, success_block) ||
+            !cfg_analysis_block_dominates(cfg_analysis, success_block, subject.block_id) ||
             block_function[subject.block_id] != block_function[branch.block_id] ||
             !get_operand(m, &subject, obligation.subject_operand_ordinal, &operand) ||
             operand.kind != OIR_OPERAND_VALUE ||
@@ -1455,7 +1446,8 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
     uint32_t *definition_instruction = NULL, *definition_block = NULL;
     uint32_t *use_count = NULL;
     uint8_t *covered = NULL;
-    uint64_t *pred = NULL, *dom = NULL;
+    uint64_t *pred = NULL;
+    OirCfgAnalysis* cfg_analysis = NULL;
     size_t words, matrix_words;
     int ok = 0;
 
@@ -1487,9 +1479,8 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
     use_count = (uint32_t*)calloc((size_t)m->value_count + 1u, sizeof(uint32_t));
     covered = (uint8_t*)calloc((size_t)m->instruction_count + 1u, 1u);
     pred = (uint64_t*)calloc(matrix_words, sizeof(uint64_t));
-    dom = (uint64_t*)calloc(matrix_words, sizeof(uint64_t));
     if (!block_function || !definition_instruction ||
-        !definition_block || !use_count || !covered || !pred || !dom) {
+        !definition_block || !use_count || !covered || !pred) {
         if (failure) failure->code = OIR_VERIFY_DIAG_INTERNAL_WORKSPACE;
         goto done;
     }
@@ -1505,11 +1496,11 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
 
     if (!validate_terminators(m, failure)) goto done;
 
-    if (!validate_dominance(m, block_function, pred, dom, words, failure) ||
-        !validate_ssa_uses(m, block_function, definition_instruction, definition_block, dom, words, use_count, failure))
+    if (!validate_dominance(m, block_function, pred, words, &cfg_analysis, failure) ||
+        !validate_ssa_uses(m, block_function, definition_instruction, definition_block, cfg_analysis, use_count, failure))
         goto done;
 
-    if (!validate_runtime_check_obligations(m, block_function, pred, dom, words,
+    if (!validate_runtime_check_obligations(m, block_function, pred, cfg_analysis,
             use_count, failure))
         goto done;
 
@@ -1522,7 +1513,8 @@ static int validate_module(const OirModuleView* m, OirVerifyFailure* failure,
 done:
     free(block_function);
     free(definition_instruction); free(definition_block); free(use_count);
-    free(covered); free(pred); free(dom);
+    free(covered); free(pred);
+    oir_cfg_analysis_destroy(cfg_analysis);
     return ok;
 }
 
