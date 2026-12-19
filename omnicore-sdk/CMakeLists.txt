@@ -82,6 +82,7 @@ set_target_properties(occ_oir_optimizer_config PROPERTIES POSITION_INDEPENDENT_C
 # Conservative O1 scalar transformations; kept separate from the stage DLL.
 add_library(occ_oir_optimizer_scalar STATIC
     "${C_SOURCE_DIR}/oir/oir_optimizer_scalar.c"
+    "${C_SOURCE_DIR}/oir/oir_optimizer_sccp.c"
 )
 target_include_directories(occ_oir_optimizer_scalar PUBLIC "${C_SOURCE_DIR}/oir")
 target_link_libraries(occ_oir_optimizer_scalar PUBLIC occ_oir occ_oir_module)
@@ -1365,6 +1366,20 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME oir_optimizer_unsigned_constant_folding
         COMMAND test_oir_optimizer_scalar)
+
+    add_executable(test_oir_optimizer_sccp_lattice
+        "${C_SOURCE_DIR}/tests/test_oir_optimizer_sccp_lattice.c"
+    )
+    target_link_libraries(test_oir_optimizer_sccp_lattice PRIVATE
+        occ_oir_optimizer_scalar
+    )
+    if(MSVC)
+        target_compile_options(test_oir_optimizer_sccp_lattice PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_optimizer_sccp_lattice PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_optimizer_sccp_typed_lattice
+        COMMAND test_oir_optimizer_sccp_lattice)
 
     add_executable(test_oir_optimizer_config
         "${C_SOURCE_DIR}/tests/test_oir_optimizer_config.c"
