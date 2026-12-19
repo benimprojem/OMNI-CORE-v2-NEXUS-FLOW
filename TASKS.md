@@ -682,6 +682,6 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Define Pass 7 copy-propagation gate in [O2_COPY_PROPAGATION_DESIGN.md](docs/compiler/optimizer/O2_COPY_PROPAGATION_DESIGN.md): only trivial block-parameter aliases with identical incoming SSA values; identity CAST is not treated as COPY.
 - [x] Implement shared C11 CFG reachability/dominator API in `oir_cfg_analysis.h/.c`; add bounded OIR-module CFG extraction, immutable result ownership, one-based query APIs and fail-closed dimension/edge checks.
 - [x] Refactor the independent Verifier to consume the shared analysis object directly for SSA and runtime-check dominance queries; remove its duplicate dominator algorithm and avoid copying a second dominator matrix.
-- [ ] Close the shared CFG analysis API and Verifier integration on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind for the exact final commit.
+- [x] Close the shared CFG analysis API and Verifier integration on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind; CI run `50495927386` passed 5/5.
 - [ ] Implement O2 Pass 7 copy propagation after the shared analysis API is validated; preserve conversion provenance and require dominance proof for every rewritten use.
 - [ ] Complete remaining O2 passes and host's per-pass Verifier chain before enabling `--o2`.
