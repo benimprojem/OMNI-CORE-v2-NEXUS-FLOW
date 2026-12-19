@@ -273,42 +273,69 @@ static OirOptimizerPassStatus optimizer_transform_unsigned_integer(
                     &right_type) == OIR_STATUS_OK &&
                 optimizer_unsigned_integer_type(&left_type, &maximum) &&
                 optimizer_unsigned_integer_type(&right_type, &maximum)) {
-                left_constant = &constants[left_operand.reference_id];
-                right_constant = &constants[right_operand.reference_id];
-                if (left_constant->known && right_constant->known &&
-                    left_constant->type_id == left_value.type_id &&
-                    right_constant->type_id == right_value.type_id &&
-                    left_constant->block_id == instruction->block_id &&
-                    right_constant->block_id == instruction->block_id &&
-                    left_constant->instruction_id < instruction->id &&
-                    right_constant->instruction_id < instruction->id) {
+                if (left_operand.reference_id == right_operand.reference_id &&
+                    left_type.kind == OIR_MODULE_TYPE_INTEGER &&
+                    (left_type.flags & (OIR_MODULE_TYPE_FLAG_CHAR |
+                        OIR_MODULE_TYPE_FLAG_RUNE)) == 0u &&
+                    (left_type.bit_width == 8u || left_type.bit_width == 16u ||
+                     left_type.bit_width == 32u || left_type.bit_width == 64u ||
+                     left_type.bit_width == 128u)) {
+                    /* Identity comparisons do not evaluate arithmetic and are
+                     * valid for signed and unsigned integer SSA values. */
                     switch (instruction->opcode_id) {
                         case OIR_OP_CMP_EQ:
-                            comparison = left_constant->value == right_constant->value;
+                        case OIR_OP_CMP_LE:
+                        case OIR_OP_CMP_GE:
+                            comparison = 1;
                             can_compare = 1;
                             break;
                         case OIR_OP_CMP_NE:
-                            comparison = left_constant->value != right_constant->value;
-                            can_compare = 1;
-                            break;
                         case OIR_OP_CMP_LT:
-                            comparison = left_constant->value < right_constant->value;
-                            can_compare = 1;
-                            break;
-                        case OIR_OP_CMP_LE:
-                            comparison = left_constant->value <= right_constant->value;
-                            can_compare = 1;
-                            break;
                         case OIR_OP_CMP_GT:
-                            comparison = left_constant->value > right_constant->value;
-                            can_compare = 1;
-                            break;
-                        case OIR_OP_CMP_GE:
-                            comparison = left_constant->value >= right_constant->value;
+                            comparison = 0;
                             can_compare = 1;
                             break;
                         default:
                             break;
+                    }
+                } else {
+                    left_constant = &constants[left_operand.reference_id];
+                    right_constant = &constants[right_operand.reference_id];
+                    if (left_constant->known && right_constant->known &&
+                        left_constant->type_id == left_value.type_id &&
+                        right_constant->type_id == right_value.type_id &&
+                        left_constant->block_id == instruction->block_id &&
+                        right_constant->block_id == instruction->block_id &&
+                        left_constant->instruction_id < instruction->id &&
+                        right_constant->instruction_id < instruction->id) {
+                        switch (instruction->opcode_id) {
+                            case OIR_OP_CMP_EQ:
+                                comparison = left_constant->value == right_constant->value;
+                                can_compare = 1;
+                                break;
+                            case OIR_OP_CMP_NE:
+                                comparison = left_constant->value != right_constant->value;
+                                can_compare = 1;
+                                break;
+                            case OIR_OP_CMP_LT:
+                                comparison = left_constant->value < right_constant->value;
+                                can_compare = 1;
+                                break;
+                            case OIR_OP_CMP_LE:
+                                comparison = left_constant->value <= right_constant->value;
+                                can_compare = 1;
+                                break;
+                            case OIR_OP_CMP_GT:
+                                comparison = left_constant->value > right_constant->value;
+                                can_compare = 1;
+                                break;
+                            case OIR_OP_CMP_GE:
+                                comparison = left_constant->value >= right_constant->value;
+                                can_compare = 1;
+                                break;
+                            default:
+                                break;
+                        }
                     }
                 }
             }
