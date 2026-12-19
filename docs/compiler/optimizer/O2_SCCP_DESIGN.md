@@ -116,7 +116,7 @@ A changed output is serialized into a distinct buffer. The host must independent
 - Complete multi-parameter edge arguments map by exact parameter index.
 - Missing, duplicate, reordered and mismatched edge arguments produce NO_CHANGE.
 - Entry parameters are OVERDEFINED.
-- Runtime obligations/payload, memory accesses and sidecars produce NO_CHANGE.
+- Runtime-check-associated or memory-access-associated instructions are not rewritten. All corresponding OIR_MODULE tables are preserved byte-semantically through decode/encode; external artifact sidecars are copied unchanged because SCCP preserves every instruction/value ID. Any unknown or malformed sidecar remains fail-closed.
 - Input bytes remain immutable; repeated execution is deterministic and idempotent.
 - Independent Verifier accepts every changed output.
 - Windows, Ubuntu, macOS, ASan/UBSan and Valgrind pass on the exact implementation commit.
