@@ -2,6 +2,6 @@
 f:main() !u32 {
     v:x!u32 = 42;
     v:y!u32 = 3;
-    v:z!u32 = x + y * 2;
+    v:z!u32 = x + y * 0;
     ret z;
 }
