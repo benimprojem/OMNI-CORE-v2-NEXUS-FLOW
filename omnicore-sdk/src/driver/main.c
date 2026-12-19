@@ -1218,6 +1218,7 @@ int main(int argc, char **argv) {
     if (!source_file) {
         printf("%s\n", msg_get(MSG_USAGE));
         printf("  --o1 : guvenli OIR scalar optimizasyon profili\n");
+        printf("  --o2 : O1 + SCCP ve CFG optimizasyon profili\n");
         list_targets(target_dir);
         return 1;
     }
