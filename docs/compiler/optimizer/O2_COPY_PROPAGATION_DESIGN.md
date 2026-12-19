@@ -66,4 +66,4 @@ No cast folding, conversion removal, constant propagation, memory forwarding, al
 
 ## 6. Enablement gate
 
-Pass ID 7 is registered in the Optimizer DLL and requires optimization level O2. Its initial implementation is complete and independently verified. The host `--o2` profile remains disabled until the complete O2 pass set and host-controlled per-pass Verifier chain are implemented.
+Pass ID 7 is registered in the Optimizer DLL and requires optimization level O2. Its initial implementation is complete and independently verified. The host `--o2` profile is now enabled: the cumulative Pass 1–9 sequence and independent Verifier after every pass passed exact CI run `50515013428` (Windows, Ubuntu, macOS, ASan/UBSan and Valgrind: 5/5).
