@@ -1,7 +1,11 @@
-# OCC O1 CLI integration fixture: unsigned scalar arithmetic only.
+# OCC O1 CLI fixture: a call-produced unsigned value plus a local zero identity.
+f:get() !u32 {
+    ret 42;
+}
+
 f:main() !u32 {
-    v:x!u32 = 42;
-    v:y!u32 = 3;
-    v:z!u32 = x + y * 0;
+    v:x!u32 = get();
+    v:y!u32 = 0;
+    v:z!u32 = x + y;
     ret z;
 }
