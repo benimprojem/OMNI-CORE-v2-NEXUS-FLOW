@@ -881,6 +881,170 @@ static void test_local_ssa_value_forwarding(void) {
     assert(output == NULL && forwarded == 0u);
 }
 
+static int build_block_parameter_alias_fixture(uint8_t* output,
+    size_t capacity, size_t* out_length, int mismatch) {
+    static const uint8_t name[] = { 'm', 'a', 'i', 'n' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 4u, 3u, 1u }
+    };
+    const OirModuleBlock blocks_positive[] = {
+        { 1u, 1u, 0u, 3u },
+        { 2u, 1u, 3u, 1u },
+        { 3u, 1u, 4u, 1u },
+        { 4u, 1u, 5u, 1u }
+    };
+    const OirModuleBlock blocks_mismatch[] = {
+        { 1u, 1u, 0u, 3u },
+        { 2u, 1u, 3u, 1u },
+        { 3u, 1u, 4u, 2u },
+        { 4u, 1u, 6u, 1u }
+    };
+    const OirModuleValue values_positive[] = {
+        { 1u, 1u, 1u, 0u },
+        { 2u, 2u, 2u, 0u },
+        { 3u, 1u, 0u, 0u }
+    };
+    const OirModuleValue values_mismatch[] = {
+        { 1u, 1u, 1u, 0u },
+        { 2u, 2u, 2u, 0u },
+        { 3u, 1u, 0u, 0u },
+        { 4u, 1u, 5u, 0u }
+    };
+    const OirModuleInstruction instructions_positive[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_BOOL, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 2u, 3u },
+        { 4u, 2u, OIR_OP_BRANCH, 0u, 0u, 5u, 1u },
+        { 5u, 3u, OIR_OP_BRANCH, 0u, 0u, 6u, 1u },
+        { 6u, 4u, OIR_OP_RETURN, 0u, 0u, 7u, 1u }
+    };
+    const OirModuleInstruction instructions_mismatch[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_BOOL, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 2u, 3u },
+        { 4u, 2u, OIR_OP_BRANCH, 0u, 0u, 5u, 1u },
+        { 5u, 3u, OIR_OP_CONST_INT, 0u, 4u, 6u, 1u },
+        { 6u, 3u, OIR_OP_BRANCH, 0u, 0u, 7u, 1u },
+        { 7u, 4u, OIR_OP_RETURN, 0u, 0u, 8u, 1u }
+    };
+    const OirModuleOperand operands_positive[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 3u, 0u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_VALUE, 3u, 0u }
+    };
+    const OirModuleOperand operands_mismatch[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 3u, 0u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 99u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_BLOCK, 4u, 0u },
+        { OIR_OPERAND_VALUE, 3u, 0u }
+    };
+    const OirModuleBlockParameter parameters[] = {
+        { 4u, 0u, 3u, 0u }
+    };
+    const OirModuleEdgeArgument edges_positive[] = {
+        { 4u, 0u, 0u, 1u },
+        { 5u, 0u, 0u, 1u }
+    };
+    const OirModuleEdgeArgument edges_mismatch[] = {
+        { 4u, 0u, 0u, 1u },
+        { 6u, 0u, 0u, 4u }
+    };
+    const OirModuleFunctionSignature signature[] = {
+        { 3u, 1u, 0u, 0u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    OirModuleInput input;
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 5u;
+    input.types = types; input.type_count = 3u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = mismatch ? blocks_mismatch : blocks_positive;
+    input.block_count = 4u;
+    input.values = mismatch ? values_mismatch : values_positive;
+    input.value_count = mismatch ? 4u : 3u;
+    input.instructions = mismatch ? instructions_mismatch : instructions_positive;
+    input.instruction_count = mismatch ? 7u : 6u;
+    input.operands = mismatch ? operands_mismatch : operands_positive;
+    input.operand_count = mismatch ? 10u : 8u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = signature;
+    input.function_signature_count = 1u;
+    input.block_parameters = parameters;
+    input.block_parameter_count = 1u;
+    input.edge_arguments = mismatch ? edges_mismatch : edges_positive;
+    input.edge_argument_count = 2u;
+    return oir_module_write(output, capacity, &input, out_length) ==
+        OIR_STATUS_OK;
+}
+
+static void test_block_parameter_copy_propagation(void) {
+    uint8_t input[2048], original[2048];
+    uint8_t* output = NULL;
+    size_t input_length = 0u, output_length = 0u;
+    uint32_t forwarded = 0u;
+    OirModuleView view;
+    OirModuleInstruction ret;
+    OirModuleOperand operand;
+
+    assert(build_block_parameter_alias_fixture(input, sizeof(input),
+        &input_length, 0));
+    memcpy(original, input, input_length);
+    assert(oir_optimizer_forward_block_parameter_aliases(input, input_length,
+        &output, &output_length, &forwarded) == OIR_OPTIMIZER_PASS_CHANGED);
+    assert(output != NULL && output_length == input_length);
+    assert(forwarded == 1u);
+    assert(memcmp(input, original, input_length) == 0);
+    assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
+    assert(oir_module_get_instruction(&view, 5u, &ret) == OIR_STATUS_OK);
+    assert(ret.opcode_id == OIR_OP_RETURN && ret.operand_count == 1u);
+    assert(oir_module_get_operand(&view, ret.first_operand, &operand) ==
+        OIR_STATUS_OK);
+    assert(operand.kind == OIR_OPERAND_VALUE && operand.reference_id == 1u);
+    {
+        OirModuleEdgeArgument edge;
+        assert(oir_module_get_edge_argument(&view, 0u, &edge) == OIR_STATUS_OK);
+        assert(edge.value_id == 1u);
+        assert(oir_module_get_edge_argument(&view, 1u, &edge) == OIR_STATUS_OK);
+        assert(edge.value_id == 1u);
+    }
+    {
+        uint8_t* second = NULL;
+        size_t second_length = 0u;
+        uint32_t second_forwarded = 99u;
+        assert(oir_optimizer_forward_block_parameter_aliases(output,
+            output_length, &second, &second_length, &second_forwarded) ==
+            OIR_OPTIMIZER_PASS_NO_CHANGE);
+        assert(second == NULL && second_length == output_length);
+        assert(second_forwarded == 0u);
+    }
+    free(output);
+
+    /* Different values on the two incoming edges are not a common copy. */
+    output = NULL;
+    forwarded = 99u;
+    assert(build_block_parameter_alias_fixture(input, sizeof(input),
+        &input_length, 1));
+    assert(oir_optimizer_forward_block_parameter_aliases(input, input_length,
+        &output, &output_length, &forwarded) == OIR_OPTIMIZER_PASS_NO_CHANGE);
+    assert(output == NULL && output_length == input_length && forwarded == 0u);
+}
+
 int main(void) {
     uint8_t malformed[] = { 0u, 1u, 2u };
     uint8_t* output = NULL;
@@ -888,6 +1052,7 @@ int main(void) {
     uint32_t folded_count = 0u;
 
     test_local_ssa_value_forwarding();
+    test_block_parameter_copy_propagation();
     test_dead_pure_value_elimination();
     test_local_cfg_cleanup_same_destination();
     /* Shift counts may use a distinct unsigned integer type. */
