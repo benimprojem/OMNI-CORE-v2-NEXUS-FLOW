@@ -1164,8 +1164,35 @@ static OirStatus sccp_rewrite_internal(
     if (out_rewritten_count) *out_rewritten_count = 0u;
     if (!module || !analysis || !analysis->lattice_values ||
         analysis->value_count != module->value_count || !output ||
-        !out_written || !out_rewritten_count)
+        !out_written || !out_rewritten_count ||
+        (simplify_branches && analysis->edge_count != 0u &&
+         !analysis->edges))
         return OIR_STATUS_INVALID_ARGUMENT;
+    if (simplify_branches) {
+        OirOptimizerSccpEdge* expected_edges = NULL;
+        uint32_t expected_count = 0u, edge_index;
+        status = oir_optimizer_sccp_edges_create(module, &expected_edges,
+            &expected_count);
+        if (status != OIR_STATUS_OK) return status;
+        if (expected_count != analysis->edge_count) {
+            free(expected_edges);
+            return OIR_STATUS_INVALID_SECTION;
+        }
+        for (edge_index = 0u; edge_index < expected_count; ++edge_index) {
+            const OirOptimizerSccpEdge* actual = &analysis->edges[edge_index];
+            const OirOptimizerSccpEdge* expected = &expected_edges[edge_index];
+            if (actual->terminator_instruction_id !=
+                    expected->terminator_instruction_id ||
+                actual->successor_index != expected->successor_index ||
+                actual->target_block_id != expected->target_block_id ||
+                actual->executable > 1u || actual->reserved[0] != 0u ||
+                actual->reserved[1] != 0u || actual->reserved[2] != 0u) {
+                free(expected_edges);
+                return OIR_STATUS_INVALID_SECTION;
+            }
+        }
+        free(expected_edges);
+    }
     memset(&input, 0, sizeof(input));
 
     for (i = 0u; i <= module->value_count; ++i) {
@@ -1269,6 +1296,7 @@ static OirStatus sccp_rewrite_internal(
         OirModuleType result_type;
         uint64_t maximum = 0u;
         if (oir_module_get_instruction(module, i, &instruction) != OIR_STATUS_OK ||
+            instruction.id == 0u || instruction.id > module->instruction_count ||
             instruction.first_operand > module->operand_count ||
             instruction.operand_count > module->operand_count - instruction.first_operand) {
             status = OIR_STATUS_INVALID_SECTION;
