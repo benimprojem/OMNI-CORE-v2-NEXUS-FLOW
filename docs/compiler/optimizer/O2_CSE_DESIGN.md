@@ -111,4 +111,4 @@ Boundary:
 
 ## 9. Completion gate
 
-Pass 6 remains provisional until independent Verifier acceptance tests and Windows/Ubuntu/macOS/ASan-UBSan/Valgrind CI pass on the exact commit. Direct C and stage-DLL positive tests are present. O2 must remain rejected until every O2 pass is implemented and independently verified in the host pipeline. O2 must remain rejected until every O2 pass is implemented and independently verified in the host pipeline.
+Pass 6 is complete: direct C coverage, stage-DLL dispatch coverage, and an independent Verifier acceptance test are present. CI run `50492878964` passed all five jobs: Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. The pass remains deliberately narrow (same-block unsigned `BIT_AND`, `BIT_OR`, `BIT_XOR` only). Cross-block dominator-scoped CSE is not implemented. O2 must remain rejected until every O2 pass is implemented and independently verified in the host pipeline.
