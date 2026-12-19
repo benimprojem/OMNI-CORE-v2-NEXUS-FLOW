@@ -186,21 +186,6 @@ OirStatus oir_optimizer_sccp_simplify_branches(
 );
 
 
-/*
- * Pass 9: fold only conditional branches whose condition is a proven
- * constant boolean in the supplied SCCP result. Selected edge arguments are
- * retained and normalized to successor index zero; unselected arguments are
- * removed. All stable IDs and unrelated OIR tables are preserved.
- */
-OirStatus oir_optimizer_sccp_simplify_constant_branches(
-    const OirModuleView* module,
-    const OirOptimizerSccpResult* analysis,
-    uint8_t* output,
-    size_t output_capacity,
-    size_t* out_written,
-    uint32_t* out_rewritten_count
-);
-
 void oir_optimizer_sccp_result_destroy(OirOptimizerSccpResult* result);
 
 /* Marks one exact edge executable. out_newly_marked is 1 only on transition. */
