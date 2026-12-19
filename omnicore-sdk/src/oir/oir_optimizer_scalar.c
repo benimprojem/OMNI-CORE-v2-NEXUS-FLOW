@@ -1988,6 +1988,7 @@ OirOptimizerPassStatus oir_optimizer_eliminate_local_common_subexpressions(
                 ref = replacements[ref];
                 if (ref == 0u || ref > module.value_count) goto cse_cleanup;
             }
+            if (ref != operand->reference_id) ++rewritten;
             operand->reference_id = ref;
         }
 
