@@ -1275,7 +1275,8 @@ static OirStatus sccp_rewrite_internal(
             goto rewrite_cleanup;
         }
 
-        if (instruction.result_value_id != 0u &&
+        if (!simplify_branches &&
+            instruction.result_value_id != 0u &&
             instruction.result_value_id <= module->value_count &&
             (instruction.opcode_id == OIR_OP_BIT_AND ||
              instruction.opcode_id == OIR_OP_BIT_OR ||
