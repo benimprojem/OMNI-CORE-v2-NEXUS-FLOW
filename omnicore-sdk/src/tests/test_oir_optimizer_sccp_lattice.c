@@ -294,6 +294,29 @@ static void test_executable_edge_block_parameter_merge(void) {
         OIR_STATUS_INVALID_SECTION);
     assert(memcmp(&merged, &unchanged, sizeof(merged)) == 0);
 
+    /* A constant false condition selects successor slot 1, even when both
+       slots target the same block; the selected edge supplies value 99. */
+    {
+        OirModuleInput false_input = input;
+        OirModuleOperand false_operands[9];
+        OirOptimizerSccpResult false_result;
+        memcpy(false_operands, operands, sizeof(false_operands));
+        false_operands[0].immediate = 0u;
+        false_input.operands = false_operands;
+        payload_length = 0u;
+        assert(oir_module_write(payload, sizeof(payload), &false_input,
+            &payload_length) == OIR_STATUS_OK);
+        assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+        memset(&false_result, 0, sizeof(false_result));
+        assert(oir_optimizer_sccp_run(&view, &false_result) == OIR_STATUS_OK);
+        assert(false_result.edges[0].executable == 0u);
+        assert(false_result.edges[1].executable == 1u);
+        expect_state(&false_result.lattice_values[4],
+            OIR_OPTIMIZER_SCCP_CONSTANT);
+        assert(false_result.lattice_values[4].bits == 99u);
+        oir_optimizer_sccp_result_destroy(&false_result);
+    }
+
     oir_optimizer_sccp_edges_destroy(edges);
 }
 
