@@ -672,7 +672,7 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Keep the common stage ABI and profile-to-pass ordering explicit; O1 is registered as pass IDs 1→2→3→4→5.
 - [x] Require independent OIR Verifier acceptance after every changed pass output in the host pipeline.
 
-## O2 — Pass 6 local CSE (closed)
+## O2 — Pass 6 closed; Pass 7 initial copy propagation implemented
 
 - [x] Freeze the conservative same-block CSE contract; cross-block CSE remains blocked on a shared validated dominator-analysis API.
 - [x] Implement unsigned same-block `BIT_AND`, `BIT_OR`, and `BIT_XOR` CSE as pass ID 6; preserve IDs and redirect VALUE uses only.
@@ -683,5 +683,7 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Implement shared C11 CFG reachability/dominator API in `oir_cfg_analysis.h/.c`; add bounded OIR-module CFG extraction, immutable result ownership, one-based query APIs and fail-closed dimension/edge checks.
 - [x] Refactor the independent Verifier to consume the shared analysis object directly for SSA and runtime-check dominance queries; remove its duplicate dominator algorithm and avoid copying a second dominator matrix.
 - [x] Close the shared CFG analysis API and Verifier integration on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind; CI run `50495927386` passed 5/5.
-- [ ] Implement O2 Pass 7 copy propagation after the shared analysis API is validated; preserve conversion provenance and require dominance proof for every rewritten use.
+- [x] Implement initial O2 Pass 7 block-parameter copy propagation: identical incoming SSA value, exact type identity, shared CFG dominance and per-instruction-use dominance; rewrite instruction VALUE operands only, preserving edge arguments and all IDs.
+- [x] Add direct positive/mismatch, input-immutability and idempotence tests, Optimizer DLL dispatch coverage and independent Verifier acceptance.
+- [x] Close Pass 7 exact-commit CI; run `50496777834` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
 - [ ] Complete remaining O2 passes and host's per-pass Verifier chain before enabling `--o2`.

@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-OPTIMIZER-O2-COPY-001  
 **Version:** 1.0.00  
-**Status:** Design only. Pass ID 7 is reserved; it is not implemented or registered.  
+**Status:** Initial Pass 7 implementation is registered and tested; exact-commit CI run `50496777834` passed all five jobs.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -21,7 +21,7 @@ The first candidate is a trivial block-parameter alias:
 - The source definition dominates the destination block and every rewritten use.
 - The source is not the parameter itself and does not create an alias cycle.
 
-The pass may then redirect later VALUE uses of the block-parameter value to the common source value. It must preserve block parameters, edge arguments, instruction IDs, value IDs, block IDs and definitions. Dead parameter/edge-argument cleanup is not part of Pass 7.
+The initial pass redirects only instruction `VALUE` operand uses of the block-parameter value to the common source value. Edge-argument records are deliberately left unchanged, as are block parameters, instruction IDs, value IDs, block IDs and definitions. Entry-block parameters are excluded. Alias chains are not collapsed in this increment; this keeps the first pass deterministic and idempotent. Dead parameter/edge-argument cleanup and edge-argument-use forwarding are not part of Pass 7.
 
 ## 3. Required shared CFG analysis
 
@@ -35,7 +35,7 @@ The shared C11 API now exists:
 
 The independent Verifier has been refactored to consume the shared reachability/dominator implementation after its own structural, opcode, CFG and terminator checks. The module-based builder extracts bounded block ownership, final terminators, branch targets and same-function edges for Optimizer consumers. It does not replace complete Verifier validation. The analysis object owns immutable facts, retains no caller pointers, and exposes reachability and block-dominance queries.
 
-Focused tests cover diamond dominance, unreachable blocks, cross-function edges, invalid dimensions/IDs and module-based forward branches. CI run `50495927386` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). The shared analysis prerequisite is now closed; Pass 7 implementation may proceed with explicit instruction-level ordering checks on top of block dominance. The host must still run the independent Verifier after every changed pass output.
+Focused CFG API tests cover diamond dominance, unreachable blocks, cross-function edges, invalid dimensions/IDs and module-based forward branches. CI run `50495927386` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Pass 7 adds explicit instruction-level ordering checks on top of block dominance. Its direct tests cover identical incoming values, mismatched incoming values, input immutability and idempotence; stage-DLL dispatch and independent Verifier acceptance are also covered. CI run `50496777834` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). The host must still run the independent Verifier after every changed pass output.
 
 ## 4. Initial exclusions
 
@@ -66,4 +66,4 @@ No cast folding, conversion removal, constant propagation, memory forwarding, al
 
 ## 6. Enablement gate
 
-Pass ID 7 remains unregistered until the shared CFG analysis API is implemented, independently consumed by the Verifier, and covered by focused tests. O2 remains disabled until the complete O2 pass set and host-controlled Verifier chain are implemented.
+Pass ID 7 is registered in the Optimizer DLL and requires optimization level O2. Its initial implementation is complete and independently verified. The host `--o2` profile remains disabled until the complete O2 pass set and host-controlled per-pass Verifier chain are implemented.

@@ -904,3 +904,14 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - Added focused tests for diamond dominance, entry reachability, unreachable blocks, cross-function edges, invalid dimensions/IDs and module-based forward-branch extraction.
 - Normative API contract: [OIR_CFG_ANALYSIS.md](docs/oir/OIR_CFG_ANALYSIS.md). Exact-commit CI run `50495927386` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). The Pass 7 implementation gate is now open; O2 remains disabled.
 - Active branch: `refactor/c-core-roadmap`; `main` remains untouched.
+
+
+## 19 Aralık 2026 — O2 Pass 7: block-parameter copy propagation
+
+- Pass ID `7` (`BLOCK_PARAMETER_COPY_PROPAGATION`) Optimizer DLL'ine kaydedildi ve yalnızca O2 veya üzeri stage çağrılarında kabul edilir. Host `--o2` profili hâlâ kapalıdır.
+- İlk uygulama yalnızca non-entry block parameter için çalışır: bütün incoming CFG edge kayıtları mevcut ve doğru sırada olmalı; her kenar aynı SSA value ID'yi ve tam aynı OIR type ID'yi sağlamalıdır. Kaynak tanım hedef bloğu ve yeniden yazılacak her instruction use noktasını domine etmelidir.
+- Yalnızca instruction VALUE operandları kaynak SSA değerine yönlendirilir. Block parameter, edge-argument kayıtları, instruction/value/block ID'leri ve tanımlar korunur. Edge-argument use forwarding, entry parameter'ları ve alias zincirleri ilk artışta kapsam dışıdır.
+- Runtime-check obligations/payload, memory-access kayıtları veya external SOURCE_MAP/CONVERSION_MAP/METADATA/unknown sidecar taşıyan artifact'lerde dönüşüm yapılmaz.
+- Direct testler aynı incoming değer pozitifini, farklı incoming değer negatifini, input byte immutability ve idempotence'i kapsar. Optimizer DLL dispatch ve bağımsız Verifier kabul fixture'ı eklendi.
+- CI run `50496777834`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Pass 7'nin bu dar kapsamı tamamlandı; O2 profilinin açılması için kalan O2 pass seti ve host-controlled per-pass Verifier zinciri gereklidir.
+- Aktif dal `refactor/c-core-roadmap`; `main` değiştirilmedi.
