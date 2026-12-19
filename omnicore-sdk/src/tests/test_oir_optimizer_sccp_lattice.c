@@ -1011,6 +1011,21 @@ static void test_sccp_pass9_constant_branch_rewrite(void) {
         assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
         assert(result.edges[0].executable == (selected == 0u ? 1u : 0u));
         assert(result.edges[1].executable == (selected == 0u ? 0u : 1u));
+        if (selected == 0u) {
+            OirOptimizerSccpEdge saved_edge = result.edges[0];
+            uint8_t sentinel[sizeof(rewritten_payload)];
+            memset(rewritten_payload, 0xa5, sizeof(rewritten_payload));
+            memcpy(sentinel, rewritten_payload, sizeof(sentinel));
+            result.edges[0].target_block_id = 3u;
+            rewritten_length = 77u;
+            rewritten_count = 77u;
+            assert(oir_optimizer_sccp_simplify_branches(&view, &result,
+                rewritten_payload, sizeof(rewritten_payload), &rewritten_length,
+                &rewritten_count) == OIR_STATUS_INVALID_SECTION);
+            assert(rewritten_length == 0u && rewritten_count == 0u);
+            assert(memcmp(rewritten_payload, sentinel, sizeof(sentinel)) == 0);
+            result.edges[0] = saved_edge;
+        }
         assert(oir_optimizer_sccp_simplify_branches(&view, &result,
             rewritten_payload, sizeof(rewritten_payload), &rewritten_length,
             &rewritten_count) == OIR_STATUS_OK);
