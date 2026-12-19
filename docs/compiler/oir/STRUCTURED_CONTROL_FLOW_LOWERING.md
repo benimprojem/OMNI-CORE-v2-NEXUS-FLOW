@@ -2,14 +2,14 @@
 
 **Document ID:** OC-OIR-LOWER-CFG-001  
 **Version:** 1.0.00  
-**Status:** Normative lowering design gate  
+**Status:** Normative lowering design gate — implementation increment 1 complete  
 **Implementation language:** C11  
 **Source contract:** NEXUS FLOW AST + SemanticResult  
 **Output contract:** OIR_MODULE schema with block parameters and edge arguments
 
 ## 1. Purpose
 
-The current source-level lowerer supports straight-line scalar expressions/locals and conditional trees whose branches terminate in a single return or nested conditional. It does not yet lower multi-statement branch bodies, loop AST nodes, break/continue, or values merged after control-flow joins.
+The source-level lowerer now supports straight-line scalar expressions/locals and multi-statement if/elsif/else branch bodies when every branch terminates in return or a nested terminating conditional. Exact CI run `50516735297` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). It does not yet lower branch values merged after joins, loop AST nodes, break/continue, or foreach.
 
 This document defines the next OIR lowering increment. It does not change NEXUS FLOW syntax or Semantic rules. Semantic remains the authority for type, ownership, borrow, lifetime and control-flow legality. Lowering converts the validated Semantic AST into explicit OIR CFG and SSA values.
 
@@ -17,7 +17,7 @@ This document defines the next OIR lowering increment. It does not change NEXUS 
 
 Implement in this order:
 
-1. Multi-statement blocks and if/els with explicit terminating/non-terminating path tracking.
+1. [Complete] Multi-statement blocks and if/els with explicit terminating/non-terminating path tracking. The first increment supports branch-local declarations, assignments, nested if/elsif and returns; both arms must terminate. Branch local environments are snapshotted/restored so values cannot leak between arms. Test `multi_statement_if_source` passed exact CI `50516735297` (5/5).
 2. SSA joins for locals using OIR block parameters and edge arguments.
 3. Nested conditional branches and early-return paths.
 4. loop_type=1 while loops.
