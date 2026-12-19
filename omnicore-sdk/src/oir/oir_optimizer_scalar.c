@@ -270,9 +270,7 @@ static OirOptimizerPassStatus optimizer_transform_unsigned_integer(
                 oir_module_get_type(&module, left_value.type_id - 1u,
                     &left_type) == OIR_STATUS_OK &&
                 oir_module_get_type(&module, right_value.type_id - 1u,
-                    &right_type) == OIR_STATUS_OK &&
-                optimizer_unsigned_integer_type(&left_type, &maximum) &&
-                optimizer_unsigned_integer_type(&right_type, &maximum)) {
+                    &right_type) == OIR_STATUS_OK) {
                 if (left_operand.reference_id == right_operand.reference_id &&
                     left_type.kind == OIR_MODULE_TYPE_INTEGER &&
                     (left_type.flags & (OIR_MODULE_TYPE_FLAG_CHAR |
@@ -298,7 +296,9 @@ static OirOptimizerPassStatus optimizer_transform_unsigned_integer(
                         default:
                             break;
                     }
-                } else {
+                } else if (optimizer_unsigned_integer_type(&left_type,
+                    &maximum) && optimizer_unsigned_integer_type(&right_type,
+                    &maximum)) {
                     left_constant = &constants[left_operand.reference_id];
                     right_constant = &constants[right_operand.reference_id];
                     if (left_constant->known && right_constant->known &&
