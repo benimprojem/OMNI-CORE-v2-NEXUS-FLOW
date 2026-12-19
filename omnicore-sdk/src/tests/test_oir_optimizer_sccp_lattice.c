@@ -947,6 +947,89 @@ static void test_sccp_unsigned_widths_and_comparison_rewrite(void) {
 }
 
 
+
+static void test_sccp_pass9_constant_branch_rewrite(void) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 2u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 2u }, { 2u, 1u, 2u, 1u },
+        { 3u, 1u, 3u, 1u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 1u, 3u },
+        { 3u, 2u, OIR_OP_UNREACHABLE, 0u, 0u, 4u, 0u },
+        { 4u, 3u, OIR_OP_UNREACHABLE, 0u, 0u, 4u, 0u }
+    };
+    OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 3u, 0u }
+    };
+    const OirModuleFunctionSignature signature[] = {
+        { 2u, 1u, 0u, 0u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    OirModuleInput input;
+    OirModuleView view, rewritten_view;
+    OirOptimizerSccpResult result;
+    OirModuleInstruction branch;
+    OirModuleOperand target;
+    uint8_t payload[1024], rewritten_payload[1024];
+    size_t payload_length = 0u, rewritten_length = 0u;
+    uint32_t rewritten_count = 0u, selected;
+
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 3u;
+    input.types = types; input.type_count = 2u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 3u;
+    input.values = values; input.value_count = 1u;
+    input.instructions = instructions; input.instruction_count = 4u;
+    input.operands = operands; input.operand_count = 4u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = signature; input.function_signature_count = 1u;
+
+    for (selected = 0u; selected < 2u; ++selected) {
+        operands[0].immediate = selected == 0u ? 1u : 0u;
+        payload_length = rewritten_length = 0u;
+        assert(oir_module_write(payload, sizeof(payload), &input,
+            &payload_length) == OIR_STATUS_OK);
+        assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+        memset(&result, 0, sizeof(result));
+        assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+        assert(result.edges[0].executable == (selected == 0u ? 1u : 0u));
+        assert(result.edges[1].executable == (selected == 0u ? 0u : 1u));
+        assert(oir_optimizer_sccp_simplify_branches(&view, &result,
+            rewritten_payload, sizeof(rewritten_payload), &rewritten_length,
+            &rewritten_count) == OIR_STATUS_OK);
+        assert(rewritten_count == 1u);
+        assert(oir_module_open(rewritten_payload, rewritten_length,
+            &rewritten_view) == OIR_STATUS_OK);
+        assert(oir_module_get_instruction(&rewritten_view, 1u, &branch) ==
+            OIR_STATUS_OK);
+        assert(branch.opcode_id == OIR_OP_BRANCH &&
+            branch.id == 2u && branch.block_id == 1u &&
+            branch.operand_count == 1u);
+        assert(oir_module_get_operand(&rewritten_view, branch.first_operand,
+            &target) == OIR_STATUS_OK);
+        assert(target.kind == OIR_OPERAND_BLOCK &&
+            target.reference_id == (selected == 0u ? 2u : 3u));
+        oir_optimizer_sccp_result_destroy(&result);
+    }
+}
+
+
 static void test_deterministic_worklists(void) {
     OirOptimizerSccpWorklist* worklist = NULL;
     uint32_t newly_queued = 0u, id = 0u;
@@ -1025,6 +1108,7 @@ int main(void) {
     test_rewrite_preserves_memory_effect_tables();
     test_sccp_rejects_signed_and_may_trap_folding();
     test_sccp_unsigned_widths_and_comparison_rewrite();
+    test_sccp_pass9_constant_branch_rewrite();
     test_deterministic_worklists();
 
     oir_optimizer_sccp_lattice_undefined(&undefined_value);
