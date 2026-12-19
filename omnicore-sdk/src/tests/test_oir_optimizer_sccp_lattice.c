@@ -807,6 +807,146 @@ static void test_sccp_rejects_signed_and_may_trap_folding(void) {
 }
 
 
+
+static void test_sccp_unsigned_widths_and_comparison_rewrite(void) {
+    static const uint8_t name[] = { 'f' };
+    const uint16_t widths[] = { 8u, 16u, 32u, 64u };
+    uint32_t width_index;
+    for (width_index = 0u; width_index < 4u; ++width_index) {
+        OirModuleType types[] = {
+            { 1u, OIR_MODULE_TYPE_INTEGER, widths[width_index], 0u },
+            { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+        };
+        const OirModuleFunction functions[] = { { 1u, 0u, 1u, 2u, 1u } };
+        const OirModuleBlock blocks[] = { { 1u, 1u, 0u, 4u } };
+        const OirModuleValue values[] = {
+            { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
+            { 3u, 1u, 3u, 0u }
+        };
+        const OirModuleInstruction instructions[] = {
+            { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+            { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+            { 3u, 1u, OIR_OP_BIT_AND, 0u, 3u, 2u, 2u },
+            { 4u, 1u, OIR_OP_RETURN, 0u, 0u, 4u, 1u }
+        };
+        OirModuleOperand operands[] = {
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+            { OIR_OPERAND_VALUE, 1u, 0u },
+            { OIR_OPERAND_VALUE, 2u, 0u },
+            { OIR_OPERAND_VALUE, 3u, 0u }
+        };
+        const OirModuleFunctionSignature signature[] = {
+            { 2u, 1u, 0u, 0u,
+              OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+        };
+        OirModuleInput input;
+        OirModuleView view;
+        OirOptimizerSccpResult result;
+        uint8_t payload[1024];
+        size_t payload_length = 0u;
+        uint64_t maximum = widths[width_index] == 64u ? UINT64_MAX :
+            ((UINT64_C(1) << widths[width_index]) - UINT64_C(1));
+        operands[0].immediate = maximum;
+        memset(&input, 0, sizeof(input));
+        input.schema_minor = 3u;
+        input.types = types; input.type_count = 2u;
+        input.functions = functions; input.function_count = 1u;
+        input.blocks = blocks; input.block_count = 1u;
+        input.values = values; input.value_count = 3u;
+        input.instructions = instructions; input.instruction_count = 4u;
+        input.operands = operands; input.operand_count = 5u;
+        input.strings = name; input.strings_length = sizeof(name);
+        input.function_signatures = signature; input.function_signature_count = 1u;
+        assert(oir_module_write(payload, sizeof(payload), &input,
+            &payload_length) == OIR_STATUS_OK);
+        assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+        memset(&result, 0, sizeof(result));
+        assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+        expect_state(&result.lattice_values[1], OIR_OPTIMIZER_SCCP_CONSTANT);
+        expect_state(&result.lattice_values[2], OIR_OPTIMIZER_SCCP_CONSTANT);
+        expect_state(&result.lattice_values[3], OIR_OPTIMIZER_SCCP_CONSTANT);
+        assert(result.lattice_values[1].bits == maximum);
+        assert(result.lattice_values[2].bits == 1u);
+        assert(result.lattice_values[3].bits == 1u);
+        oir_optimizer_sccp_result_destroy(&result);
+    }
+
+    /* Unsigned comparison results retain boolean type and rewrite to CONST_BOOL. */
+    {
+        const OirModuleType types[] = {
+            { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+            { 2u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+            { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+        };
+        const OirModuleFunction functions[] = { { 1u, 0u, 1u, 3u, 1u } };
+        const OirModuleBlock blocks[] = { { 1u, 1u, 0u, 4u } };
+        const OirModuleValue values[] = {
+            { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
+            { 3u, 2u, 3u, 0u }
+        };
+        const OirModuleInstruction instructions[] = {
+            { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+            { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+            { 3u, 1u, OIR_OP_CMP_GT, 0u, 3u, 2u, 2u },
+            { 4u, 1u, OIR_OP_RETURN, 0u, 0u, 4u, 1u }
+        };
+        const OirModuleOperand operands[] = {
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 7u },
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 3u },
+            { OIR_OPERAND_VALUE, 1u, 0u },
+            { OIR_OPERAND_VALUE, 2u, 0u },
+            { OIR_OPERAND_VALUE, 3u, 0u }
+        };
+        const OirModuleFunctionSignature signature[] = {
+            { 3u, 2u, 0u, 0u,
+              OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+        };
+        OirModuleInput input;
+        OirModuleView view, rewritten_view;
+        OirOptimizerSccpResult result;
+        OirModuleInstruction rewritten;
+        OirModuleOperand immediate;
+        uint8_t payload[1024], rewritten_payload[1024];
+        size_t payload_length = 0u, rewritten_length = 0u;
+        uint32_t rewritten_count = 0u;
+        memset(&input, 0, sizeof(input));
+        input.schema_minor = 3u;
+        input.types = types; input.type_count = 3u;
+        input.functions = functions; input.function_count = 1u;
+        input.blocks = blocks; input.block_count = 1u;
+        input.values = values; input.value_count = 3u;
+        input.instructions = instructions; input.instruction_count = 4u;
+        input.operands = operands; input.operand_count = 5u;
+        input.strings = name; input.strings_length = sizeof(name);
+        input.function_signatures = signature; input.function_signature_count = 1u;
+        assert(oir_module_write(payload, sizeof(payload), &input,
+            &payload_length) == OIR_STATUS_OK);
+        assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+        memset(&result, 0, sizeof(result));
+        assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+        expect_state(&result.lattice_values[3], OIR_OPTIMIZER_SCCP_CONSTANT);
+        assert(result.lattice_values[3].type_id == 2u &&
+            result.lattice_values[3].bits == 1u);
+        assert(oir_optimizer_sccp_rewrite(&view, &result, rewritten_payload,
+            sizeof(rewritten_payload), &rewritten_length,
+            &rewritten_count) == OIR_STATUS_OK);
+        assert(rewritten_count == 1u);
+        assert(oir_module_open(rewritten_payload, rewritten_length,
+            &rewritten_view) == OIR_STATUS_OK);
+        assert(oir_module_get_instruction(&rewritten_view, 2u,
+            &rewritten) == OIR_STATUS_OK);
+        assert(rewritten.opcode_id == OIR_OP_CONST_BOOL &&
+            rewritten.result_value_id == 3u);
+        assert(oir_module_get_operand(&rewritten_view,
+            rewritten.first_operand, &immediate) == OIR_STATUS_OK);
+        assert(immediate.kind == OIR_OPERAND_INTEGER_IMMEDIATE &&
+            immediate.immediate == 1u);
+        oir_optimizer_sccp_result_destroy(&result);
+    }
+}
+
+
 static void test_deterministic_worklists(void) {
     OirOptimizerSccpWorklist* worklist = NULL;
     uint32_t newly_queued = 0u, id = 0u;
@@ -884,6 +1024,7 @@ int main(void) {
     test_rewrite_preserves_runtime_check_obligations();
     test_rewrite_preserves_memory_effect_tables();
     test_sccp_rejects_signed_and_may_trap_folding();
+    test_sccp_unsigned_widths_and_comparison_rewrite();
     test_deterministic_worklists();
 
     oir_optimizer_sccp_lattice_undefined(&undefined_value);
