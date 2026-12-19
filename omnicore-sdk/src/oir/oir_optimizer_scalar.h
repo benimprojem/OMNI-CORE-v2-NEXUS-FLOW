@@ -73,6 +73,18 @@ OirOptimizerPassStatus oir_optimizer_eliminate_dead_pure_values(
  * same-block canonical const.bool (0/1) conditions, only when block parameters,
  * edge arguments and runtime-check obligations are absent. IDs remain stable. */
 
+/* Local unsigned SSA forwarding. Preserves IDs and rewrites VALUE uses only.
+ * The initial implementation rejects auxiliary SSA-reference tables and
+ * requires canonical same-block instruction/operand ranges.
+ */
+OirOptimizerPassStatus oir_optimizer_forward_local_ssa_values(
+    const uint8_t* module_payload,
+    size_t module_payload_length,
+    uint8_t** out_payload,
+    size_t* out_payload_length,
+    uint32_t* out_forwarded_use_count
+);
+
 /* Applies only local, same-block unsigned absorbing identities. */
 OirOptimizerPassStatus oir_optimizer_simplify_unsigned_integer_identities(
     const uint8_t* module_payload,
