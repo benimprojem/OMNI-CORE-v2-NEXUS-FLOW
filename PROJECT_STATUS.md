@@ -915,3 +915,20 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - Direct testler aynı incoming değer pozitifini, farklı incoming değer negatifini, input byte immutability ve idempotence'i kapsar. Optimizer DLL dispatch ve bağımsız Verifier kabul fixture'ı eklendi.
 - CI run `50496777834`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind **5/5 başarılı**. Pass 7'nin bu dar kapsamı tamamlandı; O2 profilinin açılması için kalan O2 pass seti ve host-controlled per-pass Verifier zinciri gereklidir.
 - Aktif dal `refactor/c-core-roadmap`; `main` değiştirilmedi.
+
+
+## Optimizer — 19 Aralık 2026 güncel ilerleme
+
+O1, Pass 1–5 sıralamasıyla tamamlandı ve exact-commit CI ile doğrulandı. O2 Pass 6 (same-block CSE), Pass 7 (başlangıç block-parameter copy propagation) ve ortak CFG/reachability/dominator API'si önceki CI kayıtlarıyla doğrulanmıştır.
+
+Pass 8 SCCP için yeni C11 altyapı increment'i eklendi:
+
+- `omnicore-sdk/src/oir/oir_optimizer_sccp.h/.c`: typed UNDEFINED / CONSTANT / OVERDEFINED lattice, exact type-ID ve payload eşitliği, least-upper-bound merge, malformed-state fail-closed kontrolü.
+- Shared CFG analysis API üzerinden validated CFG edge extraction.
+- Edge identity: `(terminator_instruction_id, successor_index)`; aynı hedefe giden farklı successor slotları ayrı kalır.
+- Idempotent executable-edge marking.
+- `oir_optimizer_sccp_typed_lattice` CTest: lattice merge, malformed state, parallel successor slots ve marking idempotence.
+
+CI run `50503801660` için son kontrol: Ubuntu, macOS, Windows ve ASan/UBSan başarılı; Valgrind CTest işi sürüyordu. Bu nedenle beşli CI kapanışı henüz kaydedilmemiştir.
+
+**Henüz uygulanmayan Pass 8 işleri:** deterministic value/edge worklists, executable-edge-only block-parameter merge, supported scalar transfer evaluator, constant-result rewrite, stage-DLL dispatch ve Pass ID 8 registration. Bu increment Pass 8'in tamamlandığı anlamına gelmez. `--o2` kapalı kalır; Codegen aşamasına geçilmez. Güncel ayrıntı: [O2 SCCP Design](docs/compiler/optimizer/O2_SCCP_DESIGN.md), [Optimizer Pass Inventory](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md), [TASKS](TASKS.md).
