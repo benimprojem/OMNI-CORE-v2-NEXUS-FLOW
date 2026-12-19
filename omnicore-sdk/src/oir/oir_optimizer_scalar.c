@@ -1531,6 +1531,7 @@ static int optimizer_forward_constant(
     uint32_t value_id,
     uint32_t block_id,
     uint32_t before_instruction_id,
+    uint32_t expected_type_id,
     uint64_t expected
 ) {
     OirModuleValue value;
@@ -1547,6 +1548,7 @@ static int optimizer_forward_constant(
         definition.opcode_id != OIR_OP_CONST_INT ||
         definition.result_value_id != value_id ||
         definition.operand_count != 1u ||
+        value.type_id != expected_type_id ||
         operand_owners[definition.first_operand] != 1u ||
         operands[definition.first_operand].kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
         operands[definition.first_operand].immediate != expected ||
@@ -1680,7 +1682,9 @@ OirOptimizerPassStatus oir_optimizer_forward_local_ssa_values(
             if (operand->kind == OIR_OPERAND_VALUE) {
                 uint32_t resolved = optimizer_forward_resolve(aliases,
                     operand->reference_id, module.value_count);
-                if (resolved == 0u) goto forward_cleanup;
+                if (operand->reference_id == 0u ||
+                    operand->reference_id > module.value_count ||
+                    resolved == 0u) goto forward_cleanup;
                 if (resolved != operand->reference_id) {
                     uint32_t original = operand->reference_id;
                     if (alias_blocks[original] != instruction->block_id ||
@@ -1732,7 +1736,7 @@ OirOptimizerPassStatus oir_optimizer_forward_local_ssa_values(
                        instruction->opcode_id == OIR_OP_ADD) {
                 if (optimizer_forward_constant(&module, instructions, operands,
                     operand_owners, left.reference_id, instruction->block_id,
-                    instruction->id, 0u)) {
+                    instruction->id, result_value.type_id, 0u)) {
                     source_id = right.reference_id;
                     eligible = 1;
                 } else if (optimizer_forward_constant(&module, instructions,
@@ -1744,7 +1748,7 @@ OirOptimizerPassStatus oir_optimizer_forward_local_ssa_values(
             } else if (instruction->opcode_id == OIR_OP_MUL) {
                 if (optimizer_forward_constant(&module, instructions, operands,
                     operand_owners, left.reference_id, instruction->block_id,
-                    instruction->id, 1u)) {
+                    instruction->id, result_value.type_id, 1u)) {
                     source_id = right.reference_id;
                     eligible = 1;
                 } else if (optimizer_forward_constant(&module, instructions,
