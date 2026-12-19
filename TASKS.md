@@ -723,9 +723,9 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Specify successor-slot normalization and exact edge-argument reconstruction, including false successor index 1 becoming branch successor index 0.
 - [x] Preserve instruction/value/block IDs, runtime-check obligations, source/conversion maps and external sidecars.
 - [x] Define no-change and fail-closed behavior for OVERDEFINED/UNDEFINED conditions, malformed edge arguments and runtime-check-associated branches.
-- [ ] Implement the C11 branch rewrite API.
-- [ ] Register Pass ID 9 in the O2-gated Optimizer DLL.
-- [ ] Verify stage output through the independent Verifier DLL and close exact-commit CI on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind.
+- [x] Implement the C11 branch rewrite API: exact boolean lattice/type checks, selected target rewrite and edge-argument successor normalization/filtering; Pass 9 remains branch-only.
+- [x] Register Pass ID 9 in the O2-gated Optimizer DLL; reject requests below O2.
+- [ ] Add/verify Pass 9 stage output through the independent Verifier DLL and close exact-commit CI on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. Direct true/false branch tests are present; current CI is pending.
 - [ ] Keep host --o2 disabled until the full O2 pass set and host verifier chain are complete.
 
 Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_PASS9_BRANCH_SIMPLIFICATION_DESIGN.md), version 1.0.00.
