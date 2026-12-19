@@ -25,7 +25,9 @@ typedef enum OirOptimizerPassStatus {
 /*
  * Pass 1: folds eligible same-block unsigned integer binary operations when
  * both operands are earlier constants, plus unary BIT_NOT and unsigned
- * comparisons. Same-block unsigned constant BIT_SHL/BIT_SHR are also folded;
+ * comparisons. Comparisons of an identical SSA integer value are folded to
+ * canonical bool constants for signed and unsigned integer types. Same-block
+ * unsigned constant BIT_SHL/BIT_SHR are also folded;
  * the count may use a different unsigned width and counts >= the left width
  * produce zero. Signed/dynamic counts and unsupported widths are unchanged.
  * Arithmetic results must be exactly representable.
