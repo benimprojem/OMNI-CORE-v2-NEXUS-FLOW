@@ -672,11 +672,12 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Keep the common stage ABI and profile-to-pass ordering explicit; O1 is registered as pass IDs 1→2→3→4→5.
 - [x] Require independent OIR Verifier acceptance after every changed pass output in the host pipeline.
 
-## O2 — Pass 6 local CSE (in progress)
+## O2 — Pass 6 local CSE (closed)
 
 - [x] Freeze the conservative same-block CSE contract; cross-block CSE remains blocked on a shared validated dominator-analysis API.
 - [x] Implement unsigned same-block `BIT_AND`, `BIT_OR`, and `BIT_XOR` CSE as pass ID 6; preserve IDs and redirect VALUE uses only.
 - [x] Add direct C API and Optimizer DLL dispatch tests, including immutability and idempotence.
 - [x] Add independent OIR Verifier acceptance fixture.
-- [ ] Close Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI on the exact code commit.
+- [x] Close Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI on the exact code commit; run `50492878964`, 5/5 successful.
+- [ ] Implement O2 Pass 7 copy propagation; preserve conversion provenance and require reusable dominance proof for cross-block rewrites.
 - [ ] Complete remaining O2 passes and host's per-pass Verifier chain before enabling `--o2`.
