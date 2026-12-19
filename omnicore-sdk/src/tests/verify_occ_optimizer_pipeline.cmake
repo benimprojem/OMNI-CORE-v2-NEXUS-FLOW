@@ -65,12 +65,17 @@ if(pass_one_verified LESS 0 OR pass_two_verified LESS 0 OR
         "O1 did not execute and independently verify all five registered passes:\n${occ_stdout}\n${occ_stderr}")
 endif()
 
+string(FIND "${occ_stdout}" "pass=2 verified" identities_verified_position)
+string(FIND "${occ_stdout}" "pass=5 verified" forwarding_verified_position)
 string(FIND "${occ_stdout}" "pass=4 verified" cfg_verified_position)
 string(FIND "${occ_stdout}" "pass=3 verified" dce_verified_position)
-if(cfg_verified_position LESS 0 OR dce_verified_position LESS 0 OR
+if(identities_verified_position LESS 0 OR forwarding_verified_position LESS 0 OR
+   cfg_verified_position LESS 0 OR dce_verified_position LESS 0 OR
+   NOT identities_verified_position LESS forwarding_verified_position OR
+   NOT forwarding_verified_position LESS cfg_verified_position OR
    NOT cfg_verified_position LESS dce_verified_position)
     message(FATAL_ERROR
-        "O1 must independently verify CFG cleanup before DCE so newly dead values can be removed:\n${occ_stdout}\n${occ_stderr}")
+        "O1 must verify local identities, SSA forwarding, CFG cleanup and DCE in dependency order:\n${occ_stdout}\n${occ_stderr}")
 endif()
 
 string(FIND "${occ_stdout}" "Verifier cikisinda duruldu; Codegen calistirilmadi." stop_message)
