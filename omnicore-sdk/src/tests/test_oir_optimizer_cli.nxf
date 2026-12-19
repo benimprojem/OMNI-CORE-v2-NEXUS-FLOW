@@ -1,6 +1,7 @@
 # OCC O1 CLI fixture: a call-produced unsigned value plus a local zero identity.
 f:get() !u32 {
-    ret 42;
+    v:value!u32 = 42;
+    ret value;
 }
 
 f:main() !u32 {
