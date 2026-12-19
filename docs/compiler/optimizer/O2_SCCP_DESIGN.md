@@ -78,13 +78,13 @@ Initial implementation scope:
 
 If an operand is OVERDEFINED, the result is OVERDEFINED. If an operand is UNDEFINED, defer evaluation until the worklist changes; unresolved values at the final fixed point are conservatively promoted to OVERDEFINED. Unsupported instructions with results produce OVERDEFINED. Instructions without results do not create lattice entries.
 
-No speculative evaluation is permitted. In particular, DIV/REM by zero, overflow/underflow, MAY_TRAP operations, CAST, CALL, LOAD/STORE, CHECK/TRAP and unknown opcodes are never evaluated by SCCP.
+No speculative evaluation is permitted. In particular, DIV/REM by zero, overflow/underflow, MAY_TRAP operations, CAST, CALL, LOAD/STORE, CHECK/TRAP and unknown opcodes are never evaluated by SCCP. The first rewrite subset only replaces supported pure scalar result definitions with constants; branch rewriting and edge pruning are deliberately deferred to Pass 9 so that edge-argument tables are not left stale.
 
 ## 6. Runtime checks, effects and observable behavior
 
 The initial implementation returns NO_CHANGE for any module carrying runtime-check obligations or payload, memory-access records, or unsupported function-effect metadata. It does not rewrite or remove CHECK, COND_BRANCH guard edges, TRAP, CALL, LOAD, STORE, volatile or atomic operations.
 
-Even where a branch appears constant, SCCP may not erase a required guard or alter trap reachability. No instruction deletion, block deletion, block merging, edge-argument rewriting or ID compaction is part of Pass 8. The first implementation changes only proven constant VALUE uses or constant result definitions through an explicit, independently verifiable rewrite contract; if that contract cannot preserve all references and sidecars, return NO_CHANGE.
+Even where a branch appears constant, SCCP may not erase a required guard or alter trap reachability. No instruction deletion, block deletion, block merging, edge-argument rewriting or ID compaction is part of Pass 8. The first implementation changes only an eligible, proven constant-producing instruction into its matching CONST_INT or CONST_BOOL form while preserving the instruction ID, result value ID, block membership and definition identity. Its operand range is rebuilt canonically. It does not rewrite block-parameter records, edge arguments, branch terminators, or arbitrary VALUE operands; constant block-parameter facts may still feed the lattice and enable downstream supported instructions to fold. It does not delete unreachable blocks or instructions. If the rewrite cannot preserve every reference and sidecar, return NO_CHANGE.
 
 ## 7. Artifact and sidecar policy
 
