@@ -839,13 +839,25 @@ static void test_local_ssa_value_forwarding(void) {
     assert(oir_optimizer_forward_local_ssa_values(input, input_length,
         &output, &output_length, &forwarded) == OIR_OPTIMIZER_PASS_CHANGED);
     assert(output != NULL && output_length == input_length);
-    assert(forwarded == 8u);
+    assert(forwarded == 7u);
     assert(memcmp(input, original, input_length) == 0);
     assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
     assert(view.instruction_count == 9u && view.value_count == 8u);
-    for (i = 5u; i <= 13u; ++i) {
-        assert(oir_module_get_operand(&view, i, &operand) == OIR_STATUS_OK);
-        assert(operand.kind == OIR_OPERAND_VALUE && operand.reference_id == 1u);
+    {
+        static const uint32_t forwarded_operands[] = {
+            5u, 7u, 8u, 9u, 10u, 11u, 13u
+        };
+        for (i = 0u; i < sizeof(forwarded_operands) /
+                sizeof(forwarded_operands[0]); ++i) {
+            assert(oir_module_get_operand(&view, forwarded_operands[i],
+                &operand) == OIR_STATUS_OK);
+            assert(operand.kind == OIR_OPERAND_VALUE &&
+                operand.reference_id == 1u);
+        }
+        assert(oir_module_get_operand(&view, 6u, &operand) == OIR_STATUS_OK);
+        assert(operand.reference_id == 4u);
+        assert(oir_module_get_operand(&view, 12u, &operand) == OIR_STATUS_OK);
+        assert(operand.reference_id == 2u);
     }
     {
         uint8_t* second = NULL;
