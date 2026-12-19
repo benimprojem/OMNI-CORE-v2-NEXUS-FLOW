@@ -7,6 +7,7 @@
 #include "oir_source_map.h"
 #include "oir_conversion_map.h"
 #include "oir_type_map.h"
+#include "oir_cfg_analysis.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -807,93 +808,89 @@ static int validate_terminators(const OirModuleView* m, OirVerifyFailure* failur
     return 1;
 }
 
-/* Pass 5: compute reachability and dominators for each function. */
+/* Pass 5: consume the shared immutable CFG/dominator analysis.
+   The predecessor table was built only after opcode/terminator shape checks;
+   this stage remains responsible for semantic validation and diagnostics. */
 static int validate_dominance(const OirModuleView* m,
     const uint32_t* block_function, const uint64_t* pred, uint64_t* dom,
     uint8_t* reachable, uint32_t* queue, size_t words,
     OirVerifyFailure* failure) {
-    uint32_t f, j;
-    /* 8192 blocks require at most 129 words; keep the scratch row bounded
-       and avoid heap allocation inside the iterative fixed-point loop. */
-    uint64_t temp[OIR_VERIFY_MAX_DOM_WORDS];
+    OirCfgAnalysisInput input;
+    OirCfgAnalysis* analysis = NULL;
+    uint32_t* entries = NULL;
+    uint32_t f, b, d;
+    OirStatus status;
+    (void)queue;
 
-    /* Per-function reachability and iterative dominators for SSA use validation. */
+    entries = (uint32_t*)calloc((size_t)m->function_count + 1u,
+        sizeof(uint32_t));
+    if (!entries) {
+        if (failure) failure->code = OIR_VERIFY_DIAG_INTERNAL_WORKSPACE;
+        return 0;
+    }
     for (f = 0u; f < m->function_count; ++f) {
         OirModuleFunction fn;
-        uint32_t head = 0u, tail = 0u, b;
-        int changed = 1;
-        if (failure) { memset(failure, 0, sizeof(*failure)); failure->code = OIR_VERIFY_DIAG_DOMINANCE; failure->function_id = f + 1u; }
-        if (oir_module_get_function(m, f, &fn) != OIR_STATUS_OK) return 0;
-        memset(reachable, 0, (size_t)m->block_count + 1u);
-        queue[tail++] = fn.entry_block_id;
-        reachable[fn.entry_block_id] = 1u;
-        while (head < tail) {
-            uint32_t current = queue[head++];
-            if (failure) failure->block_id = current;
-            OirModuleBlock cb;
-            OirModuleInstruction term;
-            uint32_t targets[2], count = 0u, k;
-            if (oir_module_get_block(m, current - 1u, &cb) != OIR_STATUS_OK ||
-                oir_module_get_instruction(m,
-                    cb.first_instruction + cb.instruction_count - 1u, &term) != OIR_STATUS_OK) return 0;
-            if (term.opcode_id == OIR_OP_BRANCH) {
-                if (!get_block_operand(m, &term, 0u, &targets[count++])) return 0;
-            } else if (term.opcode_id == OIR_OP_COND_BRANCH) {
-                if (!get_block_operand(m, &term, 1u, &targets[count++]) ||
-                    !get_block_operand(m, &term, 2u, &targets[count++])) return 0;
+        if (oir_module_get_function(m, f, &fn) != OIR_STATUS_OK) {
+            free(entries);
+            if (failure) {
+                memset(failure, 0, sizeof(*failure));
+                failure->code = OIR_VERIFY_DIAG_DOMINANCE;
+                failure->function_id = f + 1u;
             }
-            for (k = 0u; k < count; ++k) {
-                uint32_t t = targets[k];
-                if (failure) failure->block_id = t;
-                if (block_function[t] != fn.id) return 0;
-                if (!reachable[t]) { reachable[t] = 1u; queue[tail++] = t; }
-            }
+            return 0;
         }
-        for (b = 1u; b <= m->block_count; ++b) {
-            uint64_t* row = dom + (size_t)b * words;
-            if (block_function[b] != fn.id) continue;
-            if (reachable[b]) {
-                for (j = 1u; j <= m->block_count; ++j)
-                    if (block_function[j] == fn.id && reachable[j]) bit_set(row, j);
-            } else {
-                /* Unreachable blocks remain independently verifiable. They
-                   cannot dominate another block or consume external SSA defs. */
-                memset(row, 0, words * sizeof(uint64_t));
-                bit_set(row, b);
-            }
-            if (b == fn.entry_block_id) {
-                memset(row, 0, words * sizeof(uint64_t));
-                bit_set(row, b);
-            }
-        }
-        while (changed) {
-            changed = 0;
-            for (b = 1u; b <= m->block_count; ++b) {
-                uint64_t* row = dom + (size_t)b * words;
-                const uint64_t* pred_row;
-                int have_pred = 0;
-                if (block_function[b] != fn.id || b == fn.entry_block_id || !reachable[b]) continue;
-                if (failure) failure->block_id = b;
-                memset(temp, 0xFF, words * sizeof(uint64_t));
-                pred_row = pred + (size_t)b * words;
-                for (j = 1u; j <= m->block_count; ++j) {
-                    if (bit_get(pred_row, j) && reachable[j]) {
-                        uint32_t k;
-                        uint64_t* pdom = dom + (size_t)j * words;
-                        for (k = 0u; k < words; ++k) temp[k] &= pdom[k];
-                        have_pred = 1;
-                    }
-                }
-                if (!have_pred) return 0;
-                bit_set(temp, b);
-                if (memcmp(row, temp, words * sizeof(uint64_t)) != 0) {
-                    memcpy(row, temp, words * sizeof(uint64_t));
-                    changed = 1;
-                }
-            }
-        }
+        entries[fn.id] = fn.entry_block_id;
     }
 
+    memset(&input, 0, sizeof(input));
+    input.block_count = m->block_count;
+    input.function_count = m->function_count;
+    input.predecessor_words = words;
+    input.block_function = block_function;
+    input.entry_block = entries;
+    input.predecessors = pred;
+    status = oir_cfg_analysis_create(&input, &analysis);
+    free(entries);
+    if (status != OIR_STATUS_OK) {
+        if (failure) {
+            memset(failure, 0, sizeof(*failure));
+            failure->code = status == OIR_STATUS_OUT_OF_MEMORY ?
+                OIR_VERIFY_DIAG_INTERNAL_WORKSPACE : OIR_VERIFY_DIAG_DOMINANCE;
+        }
+        return 0;
+    }
+
+    memset(dom, 0, ((size_t)m->block_count + 1u) * words * sizeof(uint64_t));
+    memset(reachable, 0, (size_t)m->block_count + 1u);
+    for (b = 1u; b <= m->block_count; ++b) {
+        uint32_t is_reachable = 0u;
+        if (oir_cfg_analysis_is_reachable(analysis, b,
+                &is_reachable) != OIR_STATUS_OK) {
+            oir_cfg_analysis_destroy(analysis);
+            if (failure) {
+                memset(failure, 0, sizeof(*failure));
+                failure->code = OIR_VERIFY_DIAG_DOMINANCE;
+                failure->block_id = b;
+            }
+            return 0;
+        }
+        reachable[b] = (uint8_t)is_reachable;
+        for (d = 1u; d <= m->block_count; ++d) {
+            uint32_t dominates = 0u;
+            if (oir_cfg_analysis_block_dominates(analysis, d, b,
+                    &dominates) != OIR_STATUS_OK) {
+                oir_cfg_analysis_destroy(analysis);
+                if (failure) {
+                    memset(failure, 0, sizeof(*failure));
+                    failure->code = OIR_VERIFY_DIAG_DOMINANCE;
+                    failure->block_id = b;
+                }
+                return 0;
+            }
+            if (dominates) bit_set(dom + (size_t)b * words, d);
+        }
+    }
+    oir_cfg_analysis_destroy(analysis);
     return 1;
 }
 
