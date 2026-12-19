@@ -82,6 +82,59 @@ int main(void) {
         OIR_STATUS_INVALID_ARGUMENT);
     assert(analysis == NULL);
 
+    /* The public module builder extracts a forward edge without relying
+       on block table iteration order. */
+    {
+        static const uint8_t strings[] = "main";
+        OirModuleType types[] = {
+            { 1u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+        };
+        OirModuleFunction functions[] = {
+            { 1u, 0u, 4u, 1u, 1u }
+        };
+        OirModuleBlock blocks[] = {
+            { 1u, 1u, 0u, 1u },
+            { 2u, 1u, 1u, 1u }
+        };
+        OirModuleInstruction instructions[] = {
+            { 1u, 1u, OIR_OP_BRANCH, 0u, 0u, 0u, 1u },
+            { 2u, 2u, OIR_OP_RETURN, 0u, 0u, 1u, 0u }
+        };
+        OirModuleOperand operands[] = {
+            { OIR_OPERAND_BLOCK, 2u, 0u }
+        };
+        OirModuleInput module_input;
+        OirModuleView module_view;
+        uint8_t module_bytes[512];
+        size_t module_length = 0u;
+        memset(&module_input, 0, sizeof(module_input));
+        module_input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
+        module_input.types = types;
+        module_input.type_count = 1u;
+        module_input.functions = functions;
+        module_input.function_count = 1u;
+        module_input.blocks = blocks;
+        module_input.block_count = 2u;
+        module_input.instructions = instructions;
+        module_input.instruction_count = 2u;
+        module_input.operands = operands;
+        module_input.operand_count = 1u;
+        module_input.strings = strings;
+        module_input.strings_length = 4u;
+        assert(oir_module_write(module_bytes, sizeof(module_bytes),
+            &module_input, &module_length) == OIR_STATUS_OK);
+        assert(oir_module_open(module_bytes, module_length,
+            &module_view) == OIR_STATUS_OK);
+        assert(oir_cfg_analysis_create_from_module(&module_view,
+            &analysis) == OIR_STATUS_OK);
+        assert(oir_cfg_analysis_is_reachable(analysis, 2u,
+            &answer) == OIR_STATUS_OK && answer == 1u);
+        assert(oir_cfg_analysis_block_dominates(analysis, 1u, 2u,
+            &answer) == OIR_STATUS_OK && answer == 1u);
+        oir_cfg_analysis_destroy(analysis);
+        analysis = NULL;
+    }
+
     puts("OIR CFG reachability/dominator analysis tests passed.");
     return 0;
 }
