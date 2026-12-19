@@ -215,11 +215,8 @@ This pass is separate from Pass 2 because it redirects uses from one SSA result 
 
 The pass rejects malformed/non-canonical instruction or operand ranges, unknown opcodes/shapes, non-dominating or cross-block sources, type mismatches, block parameters, edge arguments, runtime-check obligations, memory-access records and external sidecar sections. It does not compact or delete instructions; DCE remains a separate later pass. Direct tests cover all five identities in a chained fixture, signed-type refusal, byte-for-byte input immutability and idempotence. The stage dispatch and O1 driver sequence invoke the independent Verifier immediately after this pass. The pass is included in CI run validation before it is marked complete.
 
-## 12. O2 first-pass design gate
+## 12. O2 first-pass closure and remaining gates
 
-O2's first candidate is same-basic-block Common Subexpression Elimination (CSE), with proposed stable pass ID 6. The design is specified in [O2 CSE Design](O2_CSE_DESIGN.md). Pass ID 6 is reserved in the design only: it is not registered in the DLL, not dispatched by the host, and not counted as implemented.
+The initial same-basic-block CSE subset is implemented and registered as Pass ID 6. Its allow-list is unsigned `BIT_AND`, `BIT_OR`, and `BIT_XOR`; it preserves IDs and redirects only later same-block VALUE uses. Direct C API, stage-DLL, input-immutability, idempotence, and independent Verifier acceptance tests are present. CI run `50492878964` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
 
-The first implementation must remain within a single verified basic block. Cross-block CSE is prohibited until a reusable, independently validated CFG/dominator analysis API is available; the Optimizer must not duplicate the Verifier's private dominator implementation. O2 remains disabled until its complete pass set and post-pass Verifier chain are implemented and tested.
-
-
-**Pass 6 closure gate:** Pass 6 is not marked complete until its independent Verifier acceptance fixture and Windows/Ubuntu/macOS/ASan-UBSan/Valgrind CI pass on the exact code commit. Registering an individual O2 pass does not enable `--o2`.
+Cross-block CSE remains prohibited until a reusable, independently validated CFG/dominator analysis API is available; the Optimizer must not duplicate the Verifier's private dominator implementation. The remaining O2 work starts with copy propagation, followed by sparse conditional constant propagation and redundant comparison/branch simplification. O2 remains disabled until its complete pass set and host-controlled post-pass Verifier chain are implemented and tested. Registering an individual O2 pass does not enable `--o2`.
