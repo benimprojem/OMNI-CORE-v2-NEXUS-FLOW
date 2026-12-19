@@ -191,6 +191,11 @@ static void test_executable_edge_block_parameter_merge(void) {
     assert(oir_optimizer_sccp_lattice_constant(2u, 42u, &lattice[2]));
     assert(oir_optimizer_sccp_lattice_constant(2u, 99u, &lattice[3]));
 
+    /* No executable incoming edges leaves a non-entry parameter UNDEFINED. */
+    assert(oir_optimizer_sccp_merge_block_parameter(&view, edges, edge_count,
+        2u, 0u, lattice, 5u, &merged) == OIR_STATUS_OK);
+    expect_state(&merged, OIR_OPTIMIZER_SCCP_UNDEFINED);
+
     assert(oir_optimizer_sccp_edge_mark_executable(edges, edge_count,
         4u, 0u, &newly_marked) == OIR_STATUS_OK);
     assert(newly_marked == 1u);
@@ -215,13 +220,6 @@ static void test_executable_edge_block_parameter_merge(void) {
         edge_count, 2u, 0u, lattice, 5u, &merged) ==
         OIR_STATUS_INVALID_SECTION);
     assert(memcmp(&merged, &unchanged, sizeof(merged)) == 0);
-
-    /* No executable incoming edges leaves a non-entry parameter UNDEFINED. */
-    edges[0].executable = 0u;
-    edges[1].executable = 0u;
-    assert(oir_optimizer_sccp_merge_block_parameter(&view, edges, edge_count,
-        2u, 0u, lattice, 5u, &merged) == OIR_STATUS_OK);
-    expect_state(&merged, OIR_OPTIMIZER_SCCP_UNDEFINED);
 
     oir_optimizer_sccp_edges_destroy(edges);
 }
