@@ -130,7 +130,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP ||
         config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING) {
+            OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION) {
         OirSectionView payload_section = {0};
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
@@ -159,7 +161,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         if (config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION ||
             config_artifact.config.pass_id ==
-                OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING) {
+                OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING ||
+            config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION) {
             /* Both passes may affect references represented outside the
                payload. Until section-specific remappers exist, do not rewrite
                an artifact carrying any external sidecar section. */
@@ -213,6 +217,13 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             pass_status = oir_optimizer_forward_local_ssa_values(
+                payload_section.data, (size_t)payload_section.length,
+                &optimized_payload, &optimized_payload_length,
+                &folded_instruction_count);
+        } else if (config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION &&
+            pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+            pass_status = oir_optimizer_eliminate_local_common_subexpressions(
                 payload_section.data, (size_t)payload_section.length,
                 &optimized_payload, &optimized_payload_length,
                 &folded_instruction_count);
