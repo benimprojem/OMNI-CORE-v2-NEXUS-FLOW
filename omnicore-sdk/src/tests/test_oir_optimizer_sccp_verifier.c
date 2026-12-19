@@ -395,6 +395,10 @@ int main(int argc, char** argv) {
         OirModuleInstruction branch;
         OirModuleOperand target;
         OirModuleEdgeArgument selected_argument, backedge_argument;
+        OirOptimizerSccpResult repeated_analysis;
+        uint8_t repeated_payload[2048], original_payload[2048];
+        size_t repeated_length = 0u;
+        uint32_t repeated_rewrites = 0u;
         static const uint8_t expected_metadata[] = {
             'p', 'a', 's', 's', '9', '-', 's', 'i', 'd', 'e', 'c', 'a', 'r'
         };
@@ -433,6 +437,25 @@ int main(int argc, char** argv) {
             backedge_argument.successor_index == 0u &&
             backedge_argument.argument_index == 0u &&
             backedge_argument.value_id == 5u);
+
+        /* The already simplified artifact is immutable and Pass 9 is
+           deterministic/idempotent on a second invocation. */
+        assert(payload_section.length <= sizeof(original_payload));
+        memcpy(original_payload, payload_section.data,
+            (size_t)payload_section.length);
+        memset(&repeated_analysis, 0, sizeof(repeated_analysis));
+        assert(oir_optimizer_sccp_run(&module, &repeated_analysis) ==
+            OIR_STATUS_OK);
+        assert(oir_optimizer_sccp_simplify_branches(&module,
+            &repeated_analysis, repeated_payload, sizeof(repeated_payload),
+            &repeated_length, &repeated_rewrites) == OIR_STATUS_OK);
+        assert(repeated_rewrites == 0u);
+        assert(repeated_length == payload_section.length);
+        assert(memcmp(repeated_payload, original_payload,
+            repeated_length) == 0);
+        assert(memcmp(payload_section.data, original_payload,
+            (size_t)payload_section.length) == 0);
+        oir_optimizer_sccp_result_destroy(&repeated_analysis);
     }
 
     free(verified_source);
