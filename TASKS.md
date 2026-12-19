@@ -725,7 +725,9 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Define no-change and fail-closed behavior for OVERDEFINED/UNDEFINED conditions, malformed edge arguments and runtime-check-associated branches.
 - [x] Implement the C11 branch rewrite API: exact boolean lattice/type checks, selected target rewrite and edge-argument successor normalization/filtering; Pass 9 remains branch-only.
 - [x] Register Pass ID 9 in the O2-gated Optimizer DLL; reject requests below O2.
-- [ ] Add/verify Pass 9 stage output through the independent Verifier DLL and close exact-commit CI on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind. Direct true/false branch tests are present; current CI is pending.
+- [x] Add Pass 9 stage integration fixture: Optimizer output is sent through the independent Verifier DLL; metadata, selected edge arguments and an unrelated backedge are checked.
+- [x] Exact CI run `50513945504` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5), including direct true/false, parallel-edge, malformed-edge, OVERDEFINED/UNDEFINED and idempotence tests.
+- [ ] Add explicit runtime-check-obligation branch-skip coverage and complete final malformed/no-change review before closing Pass 9.
 - [ ] Keep host --o2 disabled until the full O2 pass set and host verifier chain are complete.
 
 Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_PASS9_BRANCH_SIMPLIFICATION_DESIGN.md), version 1.0.00.
