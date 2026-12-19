@@ -1,7 +1,7 @@
 # OCC OIR Optimizer — Pass Inventory and Safety Contract
 
 **Document ID:** OC2-OIR-OPTIMIZER-001  
-**Status:** The separate Optimizer DLL is implemented. O1 currently has four distinct passes: same-block unsigned constant folding (pass 1), local absorbing-identity simplification (pass 2), conservative SSA dead pure value elimination (pass 3), and conservative local CFG cleanup (pass 4). The O1 execution order is 1 → 2 → 4 → 3 so CFG simplification exposes dead values before DCE. The host executes passes in dependency order (1 → 2 → 4 → 3) and independently verifies after each. O2–O4 remain pending; pass 4 still requires CI validation.  
+**Status:** The separate Optimizer DLL is implemented. O1 currently has four distinct passes: same-block unsigned constant folding (pass 1), local absorbing-identity simplification (pass 2), conservative SSA dead pure value elimination (pass 3), and conservative local CFG cleanup (pass 4). The O1 execution order is 1 → 2 → 4 → 3 so CFG simplification exposes dead values before DCE. The host executes passes in dependency order (1 → 2 → 4 → 3) and independently verifies after each. O2–O4 remain pending; pass 4 is implemented and validated by cross-platform CI, ASan/UBSan and Valgrind.  
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
