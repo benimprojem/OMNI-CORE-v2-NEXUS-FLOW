@@ -1129,13 +1129,14 @@ sccp_run_cleanup:
 }
 
 
-OirStatus oir_optimizer_sccp_rewrite(
+static OirStatus sccp_rewrite_internal(
     const OirModuleView* module,
     const OirOptimizerSccpResult* analysis,
     uint8_t* output,
     size_t output_capacity,
     size_t* out_written,
-    uint32_t* out_rewritten_count
+    uint32_t* out_rewritten_count,
+    int simplify_branches
 ) {
     OirModuleInput input;
     OirModuleType* types = NULL;
@@ -1153,6 +1154,8 @@ OirStatus oir_optimizer_sccp_rewrite(
     OirModulePointerDescriptor* pointer_descriptors = NULL;
     OirModuleMemoryAccess* memory_accesses = NULL;
     OirModuleFunctionEffect* function_effects = NULL;
+    uint8_t* branch_successors = NULL;
+    uint32_t edge_argument_cursor = 0u;
     uint32_t i, operand_cursor = 0u, rewritten = 0u;
     size_t written = 0u;
     OirStatus status = OIR_STATUS_INVALID_ARGUMENT;
@@ -1204,6 +1207,16 @@ OirStatus oir_optimizer_sccp_rewrite(
         OirModuleMemoryAccess);
     SCCP_ALLOC_TABLE(function_effects, module->function_effect_count,
         OirModuleFunctionEffect);
+    if (simplify_branches && module->instruction_count != 0u) {
+        branch_successors = (uint8_t*)malloc(
+            (size_t)module->instruction_count + 1u);
+        if (!branch_successors) {
+            status = OIR_STATUS_OUT_OF_MEMORY;
+            goto rewrite_cleanup;
+        }
+        memset(branch_successors, 0xff,
+            (size_t)module->instruction_count + 1u);
+    }
 
     for (i = 0u; i < module->type_count; ++i)
         if (oir_module_get_type(module, i, &types[i]) != OIR_STATUS_OK)
@@ -1251,6 +1264,8 @@ OirStatus oir_optimizer_sccp_rewrite(
         int has_runtime_obligation = 0, has_memory_metadata = 0;
         OirOptimizerSccpLatticeValue lattice;
         OirModuleValue result_value;
+        uint32_t selected_successor = UINT32_MAX;
+        OirModuleOperand selected_target;
         OirModuleType result_type;
         uint64_t maximum = 0u;
         if (oir_module_get_instruction(module, i, &instruction) != OIR_STATUS_OK ||
@@ -1340,9 +1355,90 @@ OirStatus oir_optimizer_sccp_rewrite(
             }
         }
 
+        if (simplify_branches &&
+            instruction.opcode_id == OIR_OP_COND_BRANCH &&
+            instruction.result_value_id == 0u &&
+            instruction.operand_count == 3u) {
+            OirModuleOperand condition;
+            OirModuleValue condition_value;
+            OirModuleType condition_type;
+            uint32_t k, has_runtime_obligation = 0u;
+            if (oir_module_get_operand(module, instruction.first_operand,
+                    &condition) != OIR_STATUS_OK ||
+                condition.kind != OIR_OPERAND_VALUE ||
+                condition.reference_id == 0u ||
+                condition.reference_id > module->value_count ||
+                oir_module_get_value(module, condition.reference_id - 1u,
+                    &condition_value) != OIR_STATUS_OK ||
+                condition_value.type_id == 0u ||
+                condition_value.type_id > module->type_count ||
+                oir_module_get_type(module, condition_value.type_id - 1u,
+                    &condition_type) != OIR_STATUS_OK) {
+                status = OIR_STATUS_INVALID_SECTION;
+                goto rewrite_cleanup;
+            }
+            lattice = analysis->lattice_values[condition.reference_id];
+            if (!sccp_lattice_is_valid(&lattice)) {
+                status = OIR_STATUS_INVALID_SECTION;
+                goto rewrite_cleanup;
+            }
+            if (lattice.state == (uint8_t)OIR_OPTIMIZER_SCCP_CONSTANT &&
+                lattice.type_id == condition_value.type_id &&
+                sccp_bool_type(&condition_type) && lattice.bits <= 1u) {
+                for (k = 0u; k < module->runtime_check_obligation_count; ++k) {
+                    if (obligations[k].subject_instruction_id == instruction.id ||
+                        obligations[k].check_instruction_id == instruction.id ||
+                        obligations[k].branch_instruction_id == instruction.id ||
+                        obligations[k].trap_instruction_id == instruction.id) {
+                        has_runtime_obligation = 1u;
+                        break;
+                    }
+                }
+                if (!has_runtime_obligation) {
+                    uint32_t edge_index, found_selected = 0u, found_other = 0u;
+                    selected_successor = lattice.bits == 1u ? 0u : 1u;
+                    for (edge_index = 0u; edge_index < analysis->edge_count;
+                         ++edge_index) {
+                        const OirOptimizerSccpEdge* edge =
+                            &analysis->edges[edge_index];
+                        if (edge->terminator_instruction_id != instruction.id)
+                            continue;
+                        if (edge->successor_index == selected_successor &&
+                            edge->executable == 1u) found_selected++;
+                        else if (edge->successor_index == (selected_successor ^ 1u) &&
+                            edge->executable == 0u) found_other++;
+                        else {
+                            status = OIR_STATUS_INVALID_SECTION;
+                            goto rewrite_cleanup;
+                        }
+                    }
+                    if (found_selected != 1u || found_other != 1u) {
+                        status = OIR_STATUS_INVALID_SECTION;
+                        goto rewrite_cleanup;
+                    }
+                    if (oir_module_get_operand(module,
+                            instruction.first_operand + 1u + selected_successor,
+                            &selected_target) != OIR_STATUS_OK ||
+                        selected_target.kind != OIR_OPERAND_BLOCK ||
+                        selected_target.reference_id == 0u ||
+                        selected_target.reference_id > module->block_count) {
+                        status = OIR_STATUS_INVALID_SECTION;
+                        goto rewrite_cleanup;
+                    }
+                    branch_successors[instruction.id] =
+                        (uint8_t)selected_successor;
+                }
+            }
+        }
+
         instructions[i] = instruction;
         instructions[i].first_operand = operand_cursor;
-        if (new_opcode != 0u) {
+        if (selected_successor != UINT32_MAX) {
+            instructions[i].opcode_id = OIR_OP_BRANCH;
+            instructions[i].operand_count = 1u;
+            operands[operand_cursor++] = selected_target;
+            ++rewritten;
+        } else if (new_opcode != 0u) {
             OirModuleOperand constant_operand;
             const OirOpcodeDescriptor* descriptor =
                 oir_opcode_lookup((uint16_t)new_opcode);
@@ -1375,6 +1471,23 @@ OirStatus oir_optimizer_sccp_rewrite(
         }
     }
 
+    if (simplify_branches) {
+        for (i = 0u; i < module->edge_argument_count; ++i) {
+            OirModuleEdgeArgument edge_argument = edge_arguments[i];
+            uint8_t selected = edge_argument.terminator_instruction_id <=
+                module->instruction_count ?
+                branch_successors[edge_argument.terminator_instruction_id] : 0xffu;
+            if (selected != 0xffu) {
+                if (edge_argument.successor_index != (uint32_t)selected)
+                    continue;
+                edge_argument.successor_index = 0u;
+            }
+            edge_arguments[edge_argument_cursor++] = edge_argument;
+        }
+    } else {
+        edge_argument_cursor = module->edge_argument_count;
+    }
+
     input.types = types; input.type_count = module->type_count;
     input.functions = functions; input.function_count = module->function_count;
     input.blocks = blocks; input.block_count = module->block_count;
@@ -1398,7 +1511,7 @@ OirStatus oir_optimizer_sccp_rewrite(
     input.block_parameters = block_parameters;
     input.block_parameter_count = module->block_parameter_count;
     input.edge_arguments = edge_arguments;
-    input.edge_argument_count = module->edge_argument_count;
+    input.edge_argument_count = edge_argument_cursor;
     input.address_spaces = address_spaces;
     input.address_space_count = module->address_space_count;
     input.pointer_descriptors = pointer_descriptors;
@@ -1419,7 +1532,32 @@ rewrite_cleanup:
     free(instructions); free(operands); free(signatures); free(parameter_types);
     free(obligations); free(block_parameters); free(edge_arguments);
     free(address_spaces); free(pointer_descriptors); free(memory_accesses);
-    free(function_effects);
+    free(function_effects); free(branch_successors);
 #undef SCCP_ALLOC_TABLE
     return status;
 }
+
+OirStatus oir_optimizer_sccp_rewrite(
+    const OirModuleView* module,
+    const OirOptimizerSccpResult* analysis,
+    uint8_t* output,
+    size_t output_capacity,
+    size_t* out_written,
+    uint32_t* out_rewritten_count
+) {
+    return sccp_rewrite_internal(module, analysis, output, output_capacity,
+        out_written, out_rewritten_count, 0);
+}
+
+OirStatus oir_optimizer_sccp_simplify_branches(
+    const OirModuleView* module,
+    const OirOptimizerSccpResult* analysis,
+    uint8_t* output,
+    size_t output_capacity,
+    size_t* out_written,
+    uint32_t* out_simplified_count
+) {
+    return sccp_rewrite_internal(module, analysis, output, output_capacity,
+        out_written, out_simplified_count, 1);
+}
+
