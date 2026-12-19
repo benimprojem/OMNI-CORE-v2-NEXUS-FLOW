@@ -776,12 +776,13 @@ static int build_local_forward_fixture(uint8_t* output, size_t capacity,
         { 1u, 0u, 1u, 2u, 1u }
     };
     const OirModuleBlock blocks[] = {
-        { 1u, 1u, 0u, 6u }
+        { 1u, 1u, 0u, 9u }
     };
     const OirModuleValue values[] = {
         { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
         { 3u, 1u, 3u, 0u }, { 4u, 1u, 4u, 0u },
-        { 5u, 1u, 5u, 0u }
+        { 5u, 1u, 5u, 0u }, { 6u, 1u, 6u, 0u },
+        { 7u, 1u, 7u, 0u }, { 8u, 1u, 8u, 0u }
     };
     const OirModuleInstruction instructions[] = {
         { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
@@ -789,7 +790,10 @@ static int build_local_forward_fixture(uint8_t* output, size_t capacity,
         { 3u, 1u, OIR_OP_ADD, 0u, 3u, 2u, 2u },
         { 4u, 1u, OIR_OP_CONST_INT, 0u, 4u, 4u, 1u },
         { 5u, 1u, OIR_OP_MUL, 0u, 5u, 5u, 2u },
-        { 6u, 1u, OIR_OP_RETURN, 0u, 0u, 7u, 1u }
+        { 6u, 1u, OIR_OP_BIT_AND, 0u, 6u, 7u, 2u },
+        { 7u, 1u, OIR_OP_BIT_OR, 0u, 7u, 9u, 2u },
+        { 8u, 1u, OIR_OP_BIT_XOR, 0u, 8u, 11u, 2u },
+        { 9u, 1u, OIR_OP_RETURN, 0u, 0u, 13u, 1u }
     };
     const OirModuleOperand operands[] = {
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 9u },
@@ -799,16 +803,22 @@ static int build_local_forward_fixture(uint8_t* output, size_t capacity,
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
         { OIR_OPERAND_VALUE, 3u, 0u },
         { OIR_OPERAND_VALUE, 4u, 0u },
-        { OIR_OPERAND_VALUE, 5u, 0u }
+        { OIR_OPERAND_VALUE, 5u, 0u },
+        { OIR_OPERAND_VALUE, 5u, 0u },
+        { OIR_OPERAND_VALUE, 6u, 0u },
+        { OIR_OPERAND_VALUE, 6u, 0u },
+        { OIR_OPERAND_VALUE, 7u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u },
+        { OIR_OPERAND_VALUE, 8u, 0u }
     };
     OirModuleInput input;
     memset(&input, 0, sizeof(input));
     input.types = types; input.type_count = 2u;
     input.functions = functions; input.function_count = 1u;
     input.blocks = blocks; input.block_count = 1u;
-    input.values = values; input.value_count = 5u;
-    input.instructions = instructions; input.instruction_count = 6u;
-    input.operands = operands; input.operand_count = 8u;
+    input.values = values; input.value_count = 8u;
+    input.instructions = instructions; input.instruction_count = 9u;
+    input.operands = operands; input.operand_count = 14u;
     input.strings = name; input.strings_length = sizeof(name);
     input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
     return oir_module_write(output, capacity, &input, out_length) ==
@@ -822,21 +832,21 @@ static void test_local_ssa_value_forwarding(void) {
     uint32_t forwarded = 0u;
     OirModuleView view;
     OirModuleOperand operand;
+    uint32_t i;
 
     assert(build_local_forward_fixture(input, sizeof(input), &input_length, 0u));
     memcpy(original, input, input_length);
     assert(oir_optimizer_forward_local_ssa_values(input, input_length,
         &output, &output_length, &forwarded) == OIR_OPTIMIZER_PASS_CHANGED);
     assert(output != NULL && output_length == input_length);
-    assert(forwarded == 2u);
+    assert(forwarded == 8u);
     assert(memcmp(input, original, input_length) == 0);
     assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
-    assert(view.instruction_count == 6u && view.value_count == 5u);
-    assert(oir_module_get_operand(&view, 5u, &operand) == OIR_STATUS_OK);
-    assert(operand.kind == OIR_OPERAND_VALUE && operand.reference_id == 1u);
-    assert(oir_module_get_operand(&view, 7u, &operand) == OIR_STATUS_OK);
-    assert(operand.kind == OIR_OPERAND_VALUE && operand.reference_id == 1u);
-
+    assert(view.instruction_count == 9u && view.value_count == 8u);
+    for (i = 5u; i <= 13u; ++i) {
+        assert(oir_module_get_operand(&view, i, &operand) == OIR_STATUS_OK);
+        assert(operand.kind == OIR_OPERAND_VALUE && operand.reference_id == 1u);
+    }
     {
         uint8_t* second = NULL;
         size_t second_length = 0u;
@@ -857,8 +867,6 @@ static void test_local_ssa_value_forwarding(void) {
     assert(oir_optimizer_forward_local_ssa_values(input, input_length,
         &output, &output_length, &forwarded) == OIR_OPTIMIZER_PASS_NO_CHANGE);
     assert(output == NULL && forwarded == 0u);
-
-    /* Runtime obligations and other auxiliary SSA references are gated. */
 }
 
 int main(void) {
