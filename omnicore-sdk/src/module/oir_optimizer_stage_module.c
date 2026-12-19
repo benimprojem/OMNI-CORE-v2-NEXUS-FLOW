@@ -113,6 +113,13 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         OCC_STAGE_OCC_HOST, invocation->job_id, &config_artifact);
     if (status != (uint32_t)OIR_OPTIMIZER_CONFIG_OK)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
+    if (config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION &&
+        config_artifact.config.optimization_level < 2u) {
+        return optimizer_fail(invocation, result,
+            OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
+            "local CSE requires optimization level O2 or higher");
+    }
 
     if (invocation->output_capacity < module_input->length) {
         result->required_output_capacity = module_input->length;
@@ -164,7 +171,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING ||
             config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION) {
-            /* Both passes may affect references represented outside the
+            /* These passes may affect references represented outside the
                payload. Until section-specific remappers exist, do not rewrite
                an artifact carrying any external sidecar section. */
             pass_status = OIR_OPTIMIZER_PASS_CHANGED;
@@ -233,7 +240,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             free(optimized_payload);
             return optimizer_fail(invocation, result,
                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
-                "O1 pass rejected the verified OIR payload");
+                "optimizer pass rejected the verified OIR payload");
         }
     } else if (config_artifact.config.pass_id != OIR_OPTIMIZER_PASS_NOOP) {
         return optimizer_fail(invocation, result,
