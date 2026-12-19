@@ -337,6 +337,74 @@ static int build_comparison_fixture(
         OIR_STATUS_OK;
 }
 
+static int build_same_value_comparison_fixture(
+    uint8_t* output, size_t capacity, uint16_t opcode,
+    uint32_t integer_flags, size_t* out_length
+) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, integer_flags },
+        { 2u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 3u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 3u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u }, { 2u, 2u, 2u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, opcode, 0u, 2u, 1u, 2u },
+        { 3u, 1u, OIR_OP_RETURN, 0u, 0u, 3u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 17u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 2u, 0u }
+    };
+    OirModuleInput input;
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = 3u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 2u;
+    input.instructions = instructions; input.instruction_count = 3u;
+    input.operands = operands; input.operand_count = 4u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.schema_minor = OIR_MODULE_SCHEMA_MINOR_LEGACY;
+    return oir_module_write(output, capacity, &input, out_length) ==
+        OIR_STATUS_OK;
+}
+
+static void assert_same_value_comparison(uint16_t opcode,
+    uint32_t integer_flags, uint64_t expected) {
+    uint8_t input[1024], *output = NULL;
+    size_t input_length = 0u, output_length = 0u;
+    uint32_t folded_count = 0u;
+    OirModuleView view;
+    OirModuleInstruction instruction;
+    OirModuleOperand immediate;
+    assert(build_same_value_comparison_fixture(input, sizeof(input), opcode,
+        integer_flags, &input_length));
+    assert(oir_optimizer_fold_unsigned_integer_constants(input, input_length,
+        &output, &output_length, &folded_count) == OIR_OPTIMIZER_PASS_CHANGED);
+    assert(output != NULL && folded_count == 1u);
+    assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
+    assert(oir_module_get_instruction(&view, 1u, &instruction) == OIR_STATUS_OK);
+    assert(instruction.opcode_id == OIR_OP_CONST_BOOL);
+    assert(instruction.operand_count == 1u);
+    assert(oir_module_get_operand(&view, instruction.first_operand,
+        &immediate) == OIR_STATUS_OK);
+    assert(immediate.kind == OIR_OPERAND_INTEGER_IMMEDIATE);
+    assert(immediate.immediate == expected);
+    free(output);
+}
+
 static void assert_comparison_fold(
     uint16_t opcode,
     uint64_t left,
@@ -725,6 +793,19 @@ int main(void) {
     assert_absorbing_fold(OIR_OP_BIT_AND, 0u, 0u);
     assert_absorbing_fold(OIR_OP_BIT_OR, UINT32_MAX, UINT32_MAX);
     assert_absorbing_fold(OIR_OP_REM, 1u, 0u);
+    /* Identical SSA integer comparisons fold without signed arithmetic. */
+    assert_same_value_comparison(OIR_OP_CMP_EQ, 0u, 1u);
+    assert_same_value_comparison(OIR_OP_CMP_LE, 0u, 1u);
+    assert_same_value_comparison(OIR_OP_CMP_GE, 0u, 1u);
+    assert_same_value_comparison(OIR_OP_CMP_NE, 0u, 0u);
+    assert_same_value_comparison(OIR_OP_CMP_LT, 0u, 0u);
+    assert_same_value_comparison(OIR_OP_CMP_GT, 0u, 0u);
+    assert_same_value_comparison(OIR_OP_CMP_EQ, OIR_MODULE_TYPE_FLAG_SIGNED, 1u);
+    assert_same_value_comparison(OIR_OP_CMP_LE, OIR_MODULE_TYPE_FLAG_SIGNED, 1u);
+    assert_same_value_comparison(OIR_OP_CMP_GE, OIR_MODULE_TYPE_FLAG_SIGNED, 1u);
+    assert_same_value_comparison(OIR_OP_CMP_NE, OIR_MODULE_TYPE_FLAG_SIGNED, 0u);
+    assert_same_value_comparison(OIR_OP_CMP_LT, OIR_MODULE_TYPE_FLAG_SIGNED, 0u);
+    assert_same_value_comparison(OIR_OP_CMP_GT, OIR_MODULE_TYPE_FLAG_SIGNED, 0u);
     /* Unsigned comparisons fold to canonical boolean constants. */
     assert_comparison_fold(OIR_OP_CMP_EQ, 5u, 5u, 1u);
     assert_comparison_fold(OIR_OP_CMP_NE, 5u, 3u, 1u);
