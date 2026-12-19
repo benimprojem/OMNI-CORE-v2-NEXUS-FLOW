@@ -480,6 +480,23 @@ static void test_sccp_diamond_and_loop_fixed_points(void) {
     for (uint32_t i = 0u; i < result.edge_count; ++i)
         assert(result.edges[i].executable == 1u);
     assert(memcmp(payload, original_payload, payload_length) == 0);
+    {
+        uint8_t unchanged_output[2048];
+        size_t unchanged_length = 0u;
+        uint32_t unchanged_count = 99u;
+        assert(oir_optimizer_sccp_simplify_branches(&view, &result,
+            unchanged_output, sizeof(unchanged_output), &unchanged_length,
+            &unchanged_count) == OIR_STATUS_OK);
+        assert(unchanged_count == 0u);
+        /* An explicitly UNDEFINED condition is also never guessed. */
+        oir_optimizer_sccp_lattice_undefined(&result.lattice_values[1]);
+        unchanged_length = 0u;
+        unchanged_count = 99u;
+        assert(oir_optimizer_sccp_simplify_branches(&view, &result,
+            unchanged_output, sizeof(unchanged_output), &unchanged_length,
+            &unchanged_count) == OIR_STATUS_OK);
+        assert(unchanged_count == 0u);
+    }
     oir_optimizer_sccp_result_destroy(&repeated_result);
     oir_optimizer_sccp_result_destroy(&result);
 
