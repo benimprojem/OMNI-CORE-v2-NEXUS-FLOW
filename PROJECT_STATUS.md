@@ -894,3 +894,13 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 - Direct C API, stage DLL dispatch, input immutability ve idempotence testleri ile bağımsız Verifier kabul fixture'ı eklendi. CI run `50492878964` Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind işlerinin tamamını başarılı bitirdi (5/5). Pass 6 kapatıldı.
 - `--o2` CLI profili kapalıdır; tek bir O2 pass'inin kaydedilmesi O2 profilini etkinleştirmez. O2'nin kalan pass'leri ve host doğrulama zinciri tamamlanmalıdır.
 - Aktif çalışma dalı `refactor/c-core-roadmap`. Bir araç çağrısında branch parametresi eksik kaldığı için `main` dalına geçici olarak yeni C dosyası eklenmiş; hemen sonraki commit'te aynı dosya silinerek main'in içerik ağacı eski haline döndürülmüştür. Main'de optimizer dosyası bulunmadığı doğrulanmıştır; bundan sonra tüm yazma işlemlerinde branch açıkça belirtilecektir.
+
+
+## 19 Aralık 2026 — Shared OIR CFG analysis API
+
+- Added `oir_cfg_analysis.h/.c` and the `occ_oir_cfg_analysis` C11 library. It provides bounded, immutable reachability and block-dominance facts, explicit ownership/destruction, one-based queries, and fail-closed input dimension/function-edge checks.
+- Added `oir_cfg_analysis_create_from_module` for bounded block ownership, instruction coverage, final terminators, branch target and same-function edge extraction. This is not a substitute for full independent Verifier acceptance.
+- Refactored the independent Verifier to consume the shared analysis object for SSA-use and runtime-check dominance queries. The duplicate dominator implementation and redundant temporary dominator matrix were removed; Verifier semantic validation and diagnostic ownership remain unchanged.
+- Added focused tests for diamond dominance, entry reachability, unreachable blocks, cross-function edges, invalid dimensions/IDs and module-based forward-branch extraction.
+- Normative API contract: [OIR_CFG_ANALYSIS.md](docs/oir/OIR_CFG_ANALYSIS.md). Pass 7 remains design-only until exact-commit Windows, Ubuntu, macOS, ASan/UBSan and Valgrind CI passes. O2 remains disabled.
+- Active branch: `refactor/c-core-roadmap`; `main` remains untouched.
