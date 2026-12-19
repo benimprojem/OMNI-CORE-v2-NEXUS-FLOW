@@ -21,7 +21,7 @@ static int build_optimized_cfg_artifact(uint64_t condition_value, int same_targe
         { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
     };
     const OirModuleFunction functions[] = {
-        { 1u, 0u, 1u, 3u, 1u }
+        { 1u, 0u, 1u, 2u, 1u }
     };
     const OirModuleBlock blocks[] = {
         { 1u, 1u, 0u, 2u },
