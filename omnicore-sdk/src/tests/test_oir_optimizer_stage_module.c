@@ -672,6 +672,7 @@ int main(void) {
         uint8_t* direct_output = NULL;
         size_t direct_length = 0u;
         uint32_t direct_rewrites = 0u;
+        uint8_t original_copy[512];
         OirModuleView original;
         OirSectionView original_payload;
         assert(oir_artifact_open(module_bytes, module_length,
@@ -680,12 +681,27 @@ int main(void) {
             &original_payload) == OIR_STATUS_OK);
         assert(oir_module_open(original_payload.data,
             (size_t)original_payload.length, &original) == OIR_STATUS_OK);
+        assert(original_payload.length <= sizeof(original_copy));
+        memcpy(original_copy, original_payload.data,
+            (size_t)original_payload.length);
         assert(oir_optimizer_eliminate_local_common_subexpressions(
             original_payload.data, (size_t)original_payload.length,
             &direct_output, &direct_length, &direct_rewrites) ==
             OIR_OPTIMIZER_PASS_CHANGED);
         assert(direct_rewrites == 1u);
         assert(direct_length == original_payload.length);
+        assert(memcmp(original_payload.data, original_copy,
+            (size_t)original_payload.length) == 0);
+        {
+            uint8_t* second_output = NULL;
+            size_t second_length = 0u;
+            uint32_t second_rewrites = 0u;
+            assert(oir_optimizer_eliminate_local_common_subexpressions(
+                direct_output, direct_length, &second_output, &second_length,
+                &second_rewrites) == OIR_OPTIMIZER_PASS_NO_CHANGE);
+            assert(second_output == NULL);
+            assert(second_rewrites == 0u);
+        }
         assert(oir_module_open(direct_output, direct_length, &optimized) ==
             OIR_STATUS_OK);
         assert(oir_module_get_instruction(&optimized, 4u, &ret) ==
