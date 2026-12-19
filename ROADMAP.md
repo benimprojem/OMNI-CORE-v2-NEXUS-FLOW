@@ -224,7 +224,8 @@ O1–O4 pass envanteri ve güvenlik sözleşmesi hazırdır. Ayrı no-op DLL yal
 5. [ ] Block parameter/phi merge sözleşmesini parameter SSA modeliyle birlikte netleştir ve doğrula.
 6. [ ] Memory/effect metadata ve LOAD/STORE sözleşmesini tanımla; ardından Verifier testlerini ekle.
 7. [ ] Aggregate/source-map ve dil genelinde conversion/promotion doğrulamasını OIR temsilleri hazır oldukça sırayla ekle.
-8. [x] Verifier desteklenen OIR sözleşmeleri için CI çıkış kapısı kapandı; Optimizer pass envanteri, stage registry, config codec ve no-op DLL temeli eklendi. Sonraki iş gerçek O1 constant-folding pass'i.
+8. [x] Verifier desteklenen OIR sözleşmeleri için CI çıkış kapısı kapandı; Optimizer O1 pass seti 1→2→3→4→5 tamamlandı ve CI ile doğrulandı.
+9. [ ] O2 Pass 6 same-block unsigned bitwise CSE uygulaması ve doğrudan/DLL/bağımsız Verifier testleri eklendi; exact-commit CI kapanışı sürüyor. O2'nin tamamı ve CLI profili kapalı.
 
 ## 9. Tamamlanma raporu
 
