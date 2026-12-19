@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-OPTIMIZER-O2-PASS9-001  
 **Version:** 1.0.00  
-**Status:** COMPLETE for the documented conservative boolean-branch subset. C11 API, O2 stage dispatch, direct tests, runtime-check branch preservation and independent Verifier integration passed exact CI run `50514375049` (5/5). Host `--o2` remains disabled pending host-controlled per-pass Verifier orchestration.  
+**Status:** COMPLETE for the documented conservative boolean-branch subset. C11 API, O2 stage dispatch, direct tests, runtime-check branch preservation and independent Verifier integration passed exact CI run `50514375049` (5/5). Host `--o2` is enabled after host-controlled per-pass Verifier orchestration passed exact cumulative CI run `50515013428` (5/5).  
 **Scope:** C11 OIR optimizer pass; no Codegen dependency
 
 ## 1. Purpose
@@ -18,7 +18,7 @@ The first implementation deliberately does not invent new comparison semantics, 
 3. Only a `CONSTANT` value whose OIR type is BOOLEAN, whose lattice type ID exactly matches the value type ID, and whose payload is 0 or 1 may select a branch.
 4. `OVERDEFINED` and `UNDEFINED` conditions are unchanged.
 5. A changed module is serialized to a distinct output buffer and must be accepted by the independent Verifier before another pass consumes it.
-6. Pass ID 9 is available only at optimization level O2 or higher. Host `--o2` remains disabled until the complete O2 pass set and host verification chain are closed.
+6. Pass ID 9 is available only at optimization level O2 or higher. Host `--o2` is enabled after the complete O2 pass set and host verification chain closed; exact CI run `50515013428` passed 5/5.
 
 ## 3. Branch transformation
 
