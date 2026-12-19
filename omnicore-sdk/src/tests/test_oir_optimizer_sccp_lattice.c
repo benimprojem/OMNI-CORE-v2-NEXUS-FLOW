@@ -1030,6 +1030,102 @@ static void test_sccp_pass9_constant_branch_rewrite(void) {
 }
 
 
+
+static void test_sccp_pass9_parallel_edge_argument_rebuild(void) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 2u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = {
+        { 1u, 0u, 1u, 3u, 1u }
+    };
+    const OirModuleBlock blocks[] = {
+        { 1u, 1u, 0u, 4u }, { 2u, 1u, 4u, 1u }
+    };
+    const OirModuleValue values[] = {
+        { 1u, 1u, 1u, 0u }, { 2u, 2u, 2u, 0u },
+        { 3u, 2u, 3u, 0u }, { 4u, 2u, 0u, 0u }
+    };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_BOOL, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+        { 3u, 1u, OIR_OP_CONST_INT, 0u, 3u, 2u, 1u },
+        { 4u, 1u, OIR_OP_COND_BRANCH, 0u, 0u, 3u, 3u },
+        { 5u, 2u, OIR_OP_RETURN, 0u, 0u, 6u, 1u }
+    };
+    OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 42u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 99u },
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_BLOCK, 2u, 0u },
+        { OIR_OPERAND_VALUE, 4u, 0u }
+    };
+    const OirModuleFunctionSignature signature[] = {
+        { 3u, 2u, 0u, 0u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    const OirModuleBlockParameter parameters[] = {
+        { 2u, 0u, 4u, 0u }
+    };
+    const OirModuleEdgeArgument edge_arguments[] = {
+        { 4u, 0u, 0u, 2u }, { 4u, 1u, 0u, 3u }
+    };
+    OirModuleInput input;
+    OirModuleView view, rewritten_view;
+    OirOptimizerSccpResult result;
+    OirModuleInstruction branch;
+    OirModuleEdgeArgument selected_argument;
+    uint8_t payload[1024], rewritten_payload[1024];
+    size_t payload_length = 0u, rewritten_length = 0u;
+    uint32_t rewritten_count = 0u, selected;
+
+    memset(&input, 0, sizeof(input));
+    input.schema_minor = 5u;
+    input.types = types; input.type_count = 3u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 2u;
+    input.values = values; input.value_count = 4u;
+    input.instructions = instructions; input.instruction_count = 5u;
+    input.operands = operands; input.operand_count = 7u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = signature; input.function_signature_count = 1u;
+    input.block_parameters = parameters; input.block_parameter_count = 1u;
+    input.edge_arguments = edge_arguments; input.edge_argument_count = 2u;
+
+    for (selected = 0u; selected < 2u; ++selected) {
+        operands[0].immediate = selected == 0u ? 1u : 0u;
+        payload_length = rewritten_length = 0u;
+        assert(oir_module_write(payload, sizeof(payload), &input,
+            &payload_length) == OIR_STATUS_OK);
+        assert(oir_module_open(payload, payload_length, &view) == OIR_STATUS_OK);
+        memset(&result, 0, sizeof(result));
+        assert(oir_optimizer_sccp_run(&view, &result) == OIR_STATUS_OK);
+        assert(oir_optimizer_sccp_simplify_branches(&view, &result,
+            rewritten_payload, sizeof(rewritten_payload), &rewritten_length,
+            &rewritten_count) == OIR_STATUS_OK);
+        assert(rewritten_count == 1u);
+        assert(oir_module_open(rewritten_payload, rewritten_length,
+            &rewritten_view) == OIR_STATUS_OK);
+        assert(rewritten_view.edge_argument_count == 1u);
+        assert(oir_module_get_instruction(&rewritten_view, 3u, &branch) ==
+            OIR_STATUS_OK);
+        assert(branch.opcode_id == OIR_OP_BRANCH &&
+            branch.operand_count == 1u);
+        assert(oir_module_get_edge_argument(&rewritten_view, 0u,
+            &selected_argument) == OIR_STATUS_OK);
+        assert(selected_argument.terminator_instruction_id == 4u &&
+            selected_argument.successor_index == 0u &&
+            selected_argument.argument_index == 0u &&
+            selected_argument.value_id == (selected == 0u ? 2u : 3u));
+        oir_optimizer_sccp_result_destroy(&result);
+    }
+}
+
+
 static void test_deterministic_worklists(void) {
     OirOptimizerSccpWorklist* worklist = NULL;
     uint32_t newly_queued = 0u, id = 0u;
@@ -1109,6 +1205,7 @@ int main(void) {
     test_sccp_rejects_signed_and_may_trap_folding();
     test_sccp_unsigned_widths_and_comparison_rewrite();
     test_sccp_pass9_constant_branch_rewrite();
+    test_sccp_pass9_parallel_edge_argument_rebuild();
     test_deterministic_worklists();
 
     oir_optimizer_sccp_lattice_undefined(&undefined_value);
