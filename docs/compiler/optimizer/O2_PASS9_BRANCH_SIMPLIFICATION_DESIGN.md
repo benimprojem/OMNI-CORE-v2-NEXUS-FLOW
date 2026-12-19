@@ -127,4 +127,4 @@ The C11 rewrite API and O2-gated stage dispatch are present. Direct tests cover 
 5. [x] Register Pass ID 9 in the Optimizer stage DLL with an O2 gate.
 6. [x] Integration test runs the rewritten artifact through the independent Verifier DLL.
 7. [x] Tests cover true/false, selected/unselected edge arguments, OVERDEFINED/UNDEFINED no-change, runtime-check guard preservation and rewrite idempotence. Exact CI run `50515013428` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5; 89 CTests, including `sccp_output_accepted_by_independent_verifier`).
-8. [ ] Keep host `--o2` disabled until the host profile runner and Verifier-after-each-pass chain are complete.
+8. [x] Host profile runner executes cumulative Pass 1–9 and invokes the independent Verifier after every changed pass; exact CI run `50515013428` passed 89 CTests and all five platform/sanitizer jobs. `--o2` is enabled; `--o3` and `--o4` remain disabled.
