@@ -53,7 +53,7 @@ The compiler implementation is C-only. Its single source root is [`omnicore-sdk/
 | `omnicore-sdk/src/semantic/` | Semantic analysis and result model |
 | `omnicore-sdk/src/oir/` | OIR representation, codecs and lowering |
 | `omnicore-sdk/src/module/` | DLL ABI, loader, resolver and stage adapters |
-| `omnicore-sdk/src/codegen/` | Code-generation implementation |
+| `omnicore-sdk/src/codegen/` | Codegen stage scaffold and interfaces; target backend implementation is pending |
 | `omnicore-sdk/src/target/` | Target profiles and target parsing |
 | `omnicore-sdk/src/core/` | Compilation context, diagnostics and failure persistence |
 | `omnicore-sdk/src/tests/` | C tests and NEXUS Flow fixtures |
