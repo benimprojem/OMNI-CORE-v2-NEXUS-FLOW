@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-OPTIMIZER-O2-CSE-001  
 **Version:** 1.0.00  
-**Status:** Pass 6 is implemented and directly/stage tested; independent Verifier acceptance and CI validation are pending. O2 profile remains disabled.
+**Status:** Pass 6 is implemented, directly tested, stage-DLL tested, and accepted by the independent OIR Verifier. CI run `50492878964` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Pass 6 is closed; the O2 profile remains disabled until the complete O2 pass set and host-controlled verification chain are implemented.
 
 ## 1. Purpose
 
