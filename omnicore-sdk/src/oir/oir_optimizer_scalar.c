@@ -480,7 +480,7 @@ static OirOptimizerPassStatus optimizer_transform_unsigned_integer(
                     result_type.bit_width == 16u ||
                     result_type.bit_width == 32u ||
                     result_type.bit_width == 64u ||
-                    result_type.bit_width == 128u)) &&
+                    result_type.bit_width == 128u))) &&
                 oir_module_get_value(&module, left_operand.reference_id - 1u,
                     &left_value) != OIR_STATUS_OK ||
                 oir_module_get_value(&module, right_operand.reference_id - 1u,
