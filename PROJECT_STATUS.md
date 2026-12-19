@@ -921,14 +921,17 @@ SCALAR_TARGET_RANGE için Semantic → OIR Lowering → bağımsız Verifier zin
 
 O1, Pass 1–5 sıralamasıyla tamamlandı ve exact-commit CI ile doğrulandı. O2 Pass 6 (same-block CSE), Pass 7 (başlangıç block-parameter copy propagation) ve ortak CFG/reachability/dominator API'si önceki CI kayıtlarıyla doğrulanmıştır.
 
-Pass 8 SCCP için yeni C11 altyapı increment'i eklendi:
+Pass 8 SCCP için C11 altyapısı genişletildi:
 
-- `omnicore-sdk/src/oir/oir_optimizer_sccp.h/.c`: typed UNDEFINED / CONSTANT / OVERDEFINED lattice, exact type-ID ve payload eşitliği, least-upper-bound merge, malformed-state fail-closed kontrolü.
-- Shared CFG analysis API üzerinden validated CFG edge extraction.
-- Edge identity: `(terminator_instruction_id, successor_index)`; aynı hedefe giden farklı successor slotları ayrı kalır.
+- Typed UNDEFINED / CONSTANT / OVERDEFINED lattice; exact type-ID/payload merge ve malformed-state fail-closed kontrolü.
+- Shared CFG analysis API üzerinden validated CFG edge extraction. Edge identity `(terminator_instruction_id, successor_index)`; aynı hedefe giden successor slotları ayrı tutulur.
 - Idempotent executable-edge marking.
-- `oir_optimizer_sccp_typed_lattice` CTest: lattice merge, malformed state, parallel successor slots ve marking idempotence.
+- Bounded deterministic FIFO block/value worklists: duplicate enqueue bastırılır; dequeue edilen kayıt daha sonra yeniden kuyruğa alınabilir; boş dequeue ID 0 döndürür.
+- Executable-edge-only block-parameter merge helper: complete/unique argument-index coverage ve exact OIR type ID kontrol edilir. Entry parameter OVERDEFINED, executable incoming edge yoksa non-entry parameter UNDEFINED kalır. Eksik veya hatalı executable edge argument fail-closed reddedilir.
+- `oir_optimizer_sccp_typed_lattice` CTest artık lattice, parallel successor, executable-edge merge, malformed edge arguments, FIFO order, deduplication, requeue ve empty-queue davranışını kapsar.
 
-CI run `50503801660`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı. Bu nedenle beşli CI kapanışı henüz kaydedilmemiştir.
+CI run `50506219030`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind 5/5 başarılı.
 
-**Henüz uygulanmayan Pass 8 işleri:** deterministic value/edge worklists, executable-edge-only block-parameter merge, supported scalar transfer evaluator, constant-result rewrite, stage-DLL dispatch ve Pass ID 8 registration. Bu increment Pass 8'in tamamlandığı anlamına gelmez. `--o2` kapalı kalır; Codegen aşamasına geçilmez. Güncel ayrıntı: [O2 SCCP Design](docs/compiler/optimizer/O2_SCCP_DESIGN.md), [Optimizer Pass Inventory](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md), [TASKS](TASKS.md).
+**Sıradaki Pass 8 işleri:** worklist'leri birbirine bağlayan deterministic SCCP fixed-point driver, desteklenen scalar transfer evaluator ve constant-result rewrite. Ardından stage-DLL dispatch, Pass ID 8 registration ve independent Verifier acceptance gelir. Bu altyapı Pass 8'in tamamlandığı anlamına gelmez; `--o2` kapalı kalır. Pass 9 kapanmadan O2 etkinleştirilmez. Codegen'e geçilmez. Memory/alias optimizasyonları Semantic ownership/lifetime provenance tamamlanana kadar kapalıdır.
+
+Güncel ayrıntı: [O2 SCCP Design](docs/compiler/optimizer/O2_SCCP_DESIGN.md), [Optimizer Pass Inventory](docs/compiler/optimizer/OPTIMIZER_PASS_INVENTORY.md), [TASKS](TASKS.md).
