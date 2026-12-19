@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-OPTIMIZER-O2-CSE-001  
 **Version:** 1.0.00  
-**Status:** Pass 6 is implemented, directly tested, stage-DLL tested, and accepted by the independent OIR Verifier. CI run `50492878964` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Pass 6 is closed; the O2 profile remains disabled until the complete O2 pass set and host-controlled verification chain are implemented.
+**Status:** Pass 6 is implemented, directly tested, stage-DLL tested, and accepted by the independent OIR Verifier. CI run `50492878964` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Pass 6 is closed. The complete cumulative O2 Pass 1–9 host sequence now runs with independent Verifier acceptance after each pass; exact CI run `50515013428` passed 5/5.
 
 ## 1. Purpose
 
@@ -14,7 +14,7 @@ Cross-block CSE is a later extension and is prohibited until the Verifier's CFG/
 
 - Stable pass ID: `6` (`LOCAL_COMMON_SUBEXPRESSION_ELIMINATION`).
 - Name: `LOCAL_COMMON_SUBEXPRESSION_ELIMINATION`.
-- Profile: O2 only; O2 remains unavailable until its complete pass set and host-controlled Verifier chain are implemented.
+- Profile: O2 only; host `--o2` is enabled after the complete cumulative pass set and host-controlled Verifier chain passed exact CI run `50515013428` (5/5).
 - The pass runs after all O1 passes (1 → 2 → 3 → 4 → 5).
 - The initial implementation must not change O1 dispatch, CLI behavior, or Codegen.
 
