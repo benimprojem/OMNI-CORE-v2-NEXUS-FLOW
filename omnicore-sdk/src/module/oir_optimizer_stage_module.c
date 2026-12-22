@@ -573,8 +573,6 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 folded_instruction_count = licm_moved_instruction_count;
                 pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             }
-        }
-
         } else if (config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
