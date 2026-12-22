@@ -21,7 +21,7 @@ OIR -> Independent Verifier
 Codegen -> Target artifact
 ```
 
-Each stage has a separate responsibility and explicit C interface. The implementation order is AST → Semantic → OIR → independent Verifier → Optimizer → Codegen. `--o1` and cumulative `--o2` are supported; `--o3` and `--o4` remain unavailable. O2 executes Pass 1–9 in numeric order and the host independently verifies every pass output before continuing. Optimizer is optional at compile time.
+Each stage has a separate responsibility and explicit C interface. The implementation order is AST → Semantic → OIR → independent Verifier → Optimizer → Codegen. `--o1` and cumulative `--o2` are supported; `--o3` and `--o4` remain unavailable. O2 executes Pass 1–9 in numeric order and the host independently verifies every pass output before continuing. O3 Passes 10–12 now have conservative C implementations and O3-gated DLL dispatch with direct/stage fixtures; those fixtures have not been run, and cumulative host orchestration plus independent-Verifier integration remain pending. Optimizer is optional at compile time.
 
 ## Compiler backend design
 
