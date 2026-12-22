@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O3-LSR-001  
 **Version:** 1.0.00  
-**Status:** Normative implementation contract. A shared C analysis helper now recognizes the restricted post-tested unsigned induction form and exposes its initial/update/step/bound/trip-count facts. The strength-reduction rewrite itself is not implemented. Direct positive/signed-rejection fixtures are added but not run.  
+**Status:** Normative implementation contract. The C analysis helper recognizes the restricted post-tested unsigned induction form, validates one header MUL candidate and proves conservative no-overflow bounds. The SSA/CFG rewrite is not implemented. Analysis fixtures are authored but not run.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -67,15 +67,16 @@ The initial product and delta may be materialized as preheader constants only af
 
 ## 5. SSA and artifact rewrite requirements
 
-The transformation introduces a block parameter, one or more SSA values and a latch update instruction. It therefore requires a transactional OIR_MODULE builder capable of:
+The transformation introduces a block parameter, one or more SSA values and a latch update instruction. It therefore requires a transactional OIR_MODULE and artifact-sidecar builder capable of:
 
 - Appending values/instructions and extending the relevant block instruction range.
 - Extending the header block-parameter table and all incoming edge-argument lists.
 - Rewriting candidate VALUE uses without changing unrelated provenance.
-- Reassigning dense instruction/value IDs and updating every OIR_MODULE-owned reference.
-- Rewriting SOURCE_MAP and CONVERSION_MAP records with one-to-many origin handling where necessary.
-- Preserving runtime-check obligations and all unknown sections; unsupported sections force no-change.
-- Reopening the complete payload before returning it.
+- Reassigning dense instruction/value IDs and updating every OIR_MODULE-owned reference, including runtime-check instruction references, memory-access instruction IDs and edge-argument terminator IDs.
+- Rebuilding SOURCE_MAP rather than using its existing ID-only remapper: each generated instruction receives a distinct instruction entity marked `OIR_SOURCE_MAP_ENTITY_FLAG_SYNTHETIC`, associated with the original multiplication's source/span. SOURCE_MAP requires unique entity IDs but permits multiple instruction entities to refer to the same source node.
+- Remapping existing CONVERSION_MAP cast-instruction IDs. Generated ADD/MUL recurrence instructions do not receive conversion records; all original conversion records and value IDs remain intact.
+- Preserving runtime-check obligations and all unknown sections; any opaque section forces no-change. Reject candidate values referenced by any runtime-check obligation field whose semantics would be altered.
+- Reopening the complete payload and validating every rebuilt sidecar before returning it.
 
 Do not mutate the input buffer. On allocation, bounds, arithmetic, CFG or serialization failure, discard all temporary output and return no-change or a distinct error status as appropriate.
 
