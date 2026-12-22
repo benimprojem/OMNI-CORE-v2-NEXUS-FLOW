@@ -705,6 +705,24 @@ else()
     target_compile_options(occ_oir_licm_types PRIVATE -Wall -Wextra)
 endif()
 
+# O3 Pass 10: conservative scalar loop-invariant code motion.
+add_library(occ_oir_optimizer_licm STATIC
+    "${C_SOURCE_DIR}/oir/oir_optimizer_licm.c"
+)
+target_include_directories(occ_oir_optimizer_licm PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_optimizer_licm PUBLIC
+    occ_oir_module
+    occ_oir_loop_analysis
+    occ_oir_licm_operands
+    occ_oir_licm_types
+)
+set_target_properties(occ_oir_optimizer_licm PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(occ_oir_optimizer_licm PRIVATE /W4)
+else()
+    target_compile_options(occ_oir_optimizer_licm PRIVATE -Wall -Wextra)
+endif()
+
 # Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
 add_library(occ_oir_verify_stage SHARED
     "${C_SOURCE_DIR}/module/oir_verify_stage_module.c"
@@ -748,6 +766,7 @@ target_link_libraries(occ_oir_optimizer_stage PRIVATE
     occ_oir_optimizer_scalar
     occ_oir_cfg_analysis
     occ_oir_loop_analysis
+    occ_oir_optimizer_licm
     occ_oir
 )
 set_target_properties(occ_oir_optimizer_stage PROPERTIES
@@ -1445,7 +1464,7 @@ if(BUILD_TESTING)
         "${C_SOURCE_DIR}/tests/test_oir_licm_operands.c"
     )
     target_link_libraries(test_oir_licm_operands PRIVATE
-        occ_oir_licm_operands occ_oir_licm_types
+        occ_oir_licm_operands occ_oir_licm_types occ_oir_optimizer_licm
     )
     if(MSVC)
         target_compile_options(test_oir_licm_operands PRIVATE /W4)
