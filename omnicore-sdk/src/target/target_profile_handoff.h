@@ -1,0 +1,25 @@
+#ifndef OCC_TARGET_PROFILE_HANDOFF_H
+#define OCC_TARGET_PROFILE_HANDOFF_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Reads, parses and validates one Target Profile v2 file, then emits a
+ * job-bound OIR_KIND_TARGET_PROFILE artifact. Caller owns the output bytes. */
+int occ_target_profile_artifact_load_file(
+    const char* path,
+    uint64_t job_id,
+    uint8_t** out_artifact,
+    size_t* out_artifact_length,
+    char* error_message,
+    size_t error_message_size
+);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
