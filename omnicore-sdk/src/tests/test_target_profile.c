@@ -194,10 +194,12 @@ int main(int argc, char** argv) {
     {
         char* p = strstr(too_latency, "opcode_16 = alu,1,1");
         if (!p) return 1;
-        memcpy(p, "opcode_16 = alu,1000001,1", strlen("opcode_16 = alu,1000001,1"));
-        memmove(p + strlen("opcode_16 = alu,1000001,1"),
-            p + strlen("opcode_16 = alu,1,1"),
-            strlen(p + strlen("opcode_16 = alu,1,1")) + 1u);
+        {
+            size_t old_length = strlen("opcode_16 = alu,1,1");
+            size_t new_length = strlen("opcode_16 = alu,1000001,1");
+            memmove(p + new_length, p + old_length, strlen(p + old_length) + 1u);
+            memcpy(p, "opcode_16 = alu,1000001,1", new_length);
+        }
     }
     if (!expect_rejected(argv[2], too_latency)) return 1;
 
