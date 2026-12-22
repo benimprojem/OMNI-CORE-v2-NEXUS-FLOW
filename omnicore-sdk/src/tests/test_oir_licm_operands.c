@@ -103,6 +103,8 @@ int main(void) {
     OirModuleView module;
     OirCfgAnalysis* cfg = NULL;
     OirLoopAnalysis* loops = NULL;
+    OirModuleInstruction instruction;
+    OirModuleValue value;
     uint32_t loop_count = 0u, preheader = 0u, eligible = 0u;
     int ok = 0;
     uint8_t* optimized_payload = NULL;
