@@ -254,7 +254,7 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
     if (!file || !profile) { fail(error,error_size,"Target stream or profile is null."); return 0; }
     memset(profile,0,sizeof(*profile));
     profile->schema_major=OCC_TARGET_PROFILE_SCHEMA_MAJOR;
-    profile->schema_minor=OCC_TARGET_PROFILE_SCHEMA_MINOR;
+    profile->schema_minor=0u; /* Omitted minor preserves the original 2.0 descriptor contract. */
     profile->profile_kind=OCC_TARGET_PROFILE_FAMILY;
     profile->stack_alignment_bytes=16u;
     profile->device_count=1u;
