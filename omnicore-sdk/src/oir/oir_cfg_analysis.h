@@ -40,6 +40,14 @@ OirStatus oir_cfg_analysis_is_reachable(const OirCfgAnalysis* analysis,
     uint32_t block_id, uint32_t* out_reachable);
 OirStatus oir_cfg_analysis_block_dominates(const OirCfgAnalysis* analysis,
     uint32_t dominator_block_id, uint32_t block_id, uint32_t* out_dominates);
+OirStatus oir_cfg_analysis_get_block_count(const OirCfgAnalysis* analysis,
+    uint32_t* out_block_count);
+OirStatus oir_cfg_analysis_get_block_function(const OirCfgAnalysis* analysis,
+    uint32_t block_id, uint32_t* out_function_id);
+OirStatus oir_cfg_analysis_get_predecessor_count(const OirCfgAnalysis* analysis,
+    uint32_t block_id, uint32_t* out_count);
+OirStatus oir_cfg_analysis_get_predecessor(const OirCfgAnalysis* analysis,
+    uint32_t block_id, uint32_t predecessor_index, uint32_t* out_predecessor);
 
 #ifdef __cplusplus
 }
