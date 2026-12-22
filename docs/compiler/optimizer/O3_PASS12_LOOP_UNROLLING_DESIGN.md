@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O3-UNROLL-001  
 **Version:** 1.0.00  
-**Status:** Normative implementation contract; C transformation not yet implemented. The shared `OirModuleOwnedInput` snapshot/rebuild utility is available for safe table cloning; Pass 12 still needs its bounded CFG/SSA clone builder and one-to-many provenance reconstruction.  
+**Status:** C transformation and O3 Optimizer DLL dispatch are implemented for the bounded single-block subset documented below. Direct and stage/provenance fixtures are authored and registered; no build or test has been run. Host --o3 remains disabled pending cumulative host ordering and independent-Verifier integration.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -96,7 +96,7 @@ Pass 12 code completion requires exact trip-count proof, bounded cloning, comple
 
 ## Shared rewrite-construction increment
 
-The owned OIR snapshot now exposes append-only helpers for SSA values, operands, instructions, block parameters and edge arguments. Each successful append updates the corresponding `OirModuleInput` pointer/count; invalid dense IDs, out-of-range references, legacy schema block-parameter/edge-argument requests and allocation failures leave the table unchanged. These helpers are shared infrastructure only. Pass 12 still requires the multi-clone SSA/CFG remapper, provenance cloning and transactional artifact integration; no unrolling transformation is registered.
+The owned OIR snapshot and append-only table helpers are shared construction infrastructure used by the Pass 11/12 transactional builders. Pass 12's bounded clone builder and SOURCE_MAP one-to-many provenance reconstruction are now implemented in the C pass and Optimizer DLL stage; see Section 10.
 
 
 ## 10. C implementation and stage integration
