@@ -1425,6 +1425,7 @@ static OirStatus lower_if_tree(
 
     status = alloc_inst(st, 3u, if_node_id, &iid, &first);
     if (status != OIR_STATUS_OK) {
+        free(join_local_indices);
         free(saved_locals);
         return status;
     }
@@ -1476,14 +1477,17 @@ static OirStatus lower_if_tree(
         memcpy(st->ws->locals, saved_locals,
             (size_t)saved_local_count * sizeof(*saved_locals));
     st->local_count = saved_local_count;
-    free(join_local_indices);
     free(saved_locals);
-    if (status != OIR_STATUS_OK || else_terminated != else_terminates_before)
+    if (status != OIR_STATUS_OK || else_terminated != else_terminates_before) {
+        free(join_local_indices);
         return status != OIR_STATUS_OK ? status : OIR_STATUS_INVALID_SECTION;
+    }
 
     if (needs_join) {
-        if ((status = begin_block(st, join_block_id)) != OIR_STATUS_OK)
+        if ((status = begin_block(st, join_block_id)) != OIR_STATUS_OK) {
+            free(join_local_indices);
             return status;
+        }
         for (i = 0u; i < join_parameter_count; ++i)
             st->ws->locals[join_local_indices[i]].value_id =
                 st->ws->block_parameters[join_parameter_start + i].value_id;
@@ -1492,6 +1496,7 @@ static OirStatus lower_if_tree(
     } else {
         *out_terminated = 1;
     }
+    free(join_local_indices);
     return OIR_STATUS_OK;
 }
 
