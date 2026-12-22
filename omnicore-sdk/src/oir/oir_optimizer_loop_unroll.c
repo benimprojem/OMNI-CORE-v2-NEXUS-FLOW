@@ -214,16 +214,20 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
         oir_module_get_operand(&module, preheader_terminator.first_operand,
             &preheader_target) != OIR_STATUS_OK ||
         preheader_target.kind != OIR_OPERAND_BLOCK ||
-        preheader_target.reference_id != header_id)
-        return OIR_OPTIMIZER_PASS_NO_CHANGE;
+        preheader_target.reference_id != header_id) {
+        result = OIR_OPTIMIZER_PASS_NO_CHANGE;
+        goto cleanup;
+    }
     exit_id = exit_target.reference_id;
     if (exit_id == preheader_id ||
         oir_module_get_block_parameter(&module, 0u,
             &induction_parameter) != OIR_STATUS_OK ||
         induction_parameter.block_id != header_id ||
         induction_parameter.parameter_index != 0u ||
-        induction_parameter.value_id != induction.induction_value_id)
-        return OIR_OPTIMIZER_PASS_NO_CHANGE;
+        induction_parameter.value_id != induction.induction_value_id) {
+        result = OIR_OPTIMIZER_PASS_NO_CHANGE;
+        goto cleanup;
+    }
 
     /* The exact self-edge and preheader edge arguments are the only CFG args. */
     for (i = 0u; i < module.edge_argument_count; ++i) {
