@@ -1212,18 +1212,15 @@ int main(int argc, char **argv) {
             }
             optimization_level = 2u;
             optimization_option_seen = 1;
-#ifdef OCC_ENABLE_O3_TEST_HOOK
-        } else if (strcmp(argv[i], "--o3-test-only") == 0) {
+        } else if (strcmp(argv[i], "--o3") == 0) {
             if (optimization_option_seen) {
                 fprintf(stderr, "Hata: Birden fazla optimizasyon seviyesi belirtilemez.\n");
                 return 1;
             }
             optimization_level = 3u;
             optimization_option_seen = 1;
-#endif
-        } else if (strcmp(argv[i], "--o3") == 0 ||
-                   strcmp(argv[i], "--o4") == 0) {
-            fprintf(stderr, "Hata: Bu derleyici surumunde --o1 ve --o2 profilleri destekleniyor.\n");
+        } else if (strcmp(argv[i], "--o4") == 0) {
+            fprintf(stderr, "Hata: Bu derleyici surumunde --o4 profili desteklenmiyor.\n");
             return 1;
         } else if (strcmp(argv[i], "--target") == 0) {
             if (i + 1 >= argc || argv[i + 1][0] == '-') {
