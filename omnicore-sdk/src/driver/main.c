@@ -1336,7 +1336,7 @@ int main(int argc, char **argv) {
             }
             target_name = argv[++i];
             if (!valid_target_profile_name(target_name)) {
-                fprintf(stderr, "Hata: Target adi yalnizca 1-63 harf, rakam, '_' veya '-' icerebilir.\\n");
+                fprintf(stderr, "Hata: Target adi yalnizca 1-63 harf, rakam, '_' veya '-' icerebilir.\n");
                 return 1;
             }
             if (strcmp(target_name, "list") == 0) target_list_requested = 1;
