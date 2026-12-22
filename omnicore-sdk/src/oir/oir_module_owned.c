@@ -220,16 +220,16 @@ invalid_source:
 /* Grow one owned table by exactly one record. realloc failure preserves the
  * old allocation and callers publish the new pointer only on success.
  */
-static OirStatus owned_grow_one(void** table, uint32_t count, size_t element_size,
-    void** out_slot) {
+static OirStatus owned_grow_one(const void* table, uint32_t count,
+    size_t element_size, void** out_table, void** out_slot) {
     void* grown;
-    if (!table || !out_slot || element_size == 0u ||
+    if (!out_table || !out_slot || element_size == 0u ||
         count >= OIR_MODULE_TABLE_COUNT_MAX ||
         (size_t)(count + 1u) > SIZE_MAX / element_size)
         return OIR_STATUS_OVERFLOW;
-    grown = realloc(*table, (size_t)(count + 1u) * element_size);
+    grown = realloc((void*)table, (size_t)(count + 1u) * element_size);
     if (!grown) return OIR_STATUS_OUT_OF_MEMORY;
-    *table = grown;
+    *out_table = grown;
     *out_slot = (uint8_t*)grown + (size_t)count * element_size;
     memset(*out_slot, 0, element_size);
     return OIR_STATUS_OK;
@@ -244,8 +244,12 @@ OirStatus oir_module_owned_append_value(
         value->type_id == 0u || value->type_id > owned->input.type_count ||
         value->defining_instruction_id > owned->input.instruction_count)
         return OIR_STATUS_INVALID_ARGUMENT;
-    status = owned_grow_one((void**)&owned->values, owned->input.value_count,
-        sizeof(*owned->values), &raw_slot);
+    {
+        void* grown_table = NULL;
+        status = owned_grow_one(owned->values, owned->input.value_count, sizeof(*owned->values),
+            &grown_table, &raw_slot);
+        if (status == OIR_STATUS_OK) owned->values = grown_table;
+    }
     if (status != OIR_STATUS_OK) return status;
     slot = (OirModuleValue*)raw_slot;
     *slot = *value;
@@ -279,8 +283,12 @@ OirStatus oir_module_owned_append_operand(
          operand->kind != OIR_OPERAND_INTEGER_IMMEDIATE &&
          operand->kind != OIR_OPERAND_FLOAT_IMMEDIATE))
         return OIR_STATUS_INVALID_ARGUMENT;
-    status = owned_grow_one((void**)&owned->operands, owned->input.operand_count,
-        sizeof(*owned->operands), &raw_slot);
+    {
+        void* grown_table = NULL;
+        status = owned_grow_one(owned->operands, owned->input.operand_count, sizeof(*owned->operands),
+            &grown_table, &raw_slot);
+        if (status == OIR_STATUS_OK) owned->operands = grown_table;
+    }
     if (status != OIR_STATUS_OK) return status;
     slot = (OirModuleOperand*)raw_slot;
     *slot = *operand;
@@ -305,8 +313,12 @@ OirStatus oir_module_owned_append_instruction(
             owned->input.operand_count - instruction->first_operand ||
         instruction->result_value_id > owned->input.value_count)
         return OIR_STATUS_INVALID_ARGUMENT;
-    status = owned_grow_one((void**)&owned->instructions,
-        owned->input.instruction_count, sizeof(*owned->instructions), &raw_slot);
+    {
+        void* grown_table = NULL;
+        status = owned_grow_one(owned->instructions, owned->input.instruction_count, sizeof(*owned->instructions),
+            &grown_table, &raw_slot);
+        if (status == OIR_STATUS_OK) owned->instructions = grown_table;
+    }
     if (status != OIR_STATUS_OK) return status;
     slot = (OirModuleInstruction*)raw_slot;
     *slot = *instruction;
@@ -326,9 +338,12 @@ OirStatus oir_module_owned_append_block_parameter(
         parameter->value_id == 0u ||
         parameter->value_id > owned->input.value_count)
         return OIR_STATUS_INVALID_ARGUMENT;
-    status = owned_grow_one((void**)&owned->block_parameters,
-        owned->input.block_parameter_count, sizeof(*owned->block_parameters),
-        &raw_slot);
+    {
+        void* grown_table = NULL;
+        status = owned_grow_one(owned->block_parameters, owned->input.block_parameter_count, sizeof(*owned->block_parameters),
+            &grown_table, &raw_slot);
+        if (status == OIR_STATUS_OK) owned->block_parameters = grown_table;
+    }
     if (status != OIR_STATUS_OK) return status;
     slot = (OirModuleBlockParameter*)raw_slot;
     *slot = *parameter;
@@ -348,9 +363,12 @@ OirStatus oir_module_owned_append_edge_argument(
         argument->value_id == 0u ||
         argument->value_id > owned->input.value_count)
         return OIR_STATUS_INVALID_ARGUMENT;
-    status = owned_grow_one((void**)&owned->edge_arguments,
-        owned->input.edge_argument_count, sizeof(*owned->edge_arguments),
-        &raw_slot);
+    {
+        void* grown_table = NULL;
+        status = owned_grow_one(owned->edge_arguments, owned->input.edge_argument_count, sizeof(*owned->edge_arguments),
+            &grown_table, &raw_slot);
+        if (status == OIR_STATUS_OK) owned->edge_arguments = grown_table;
+    }
     if (status != OIR_STATUS_OK) return status;
     slot = (OirModuleEdgeArgument*)raw_slot;
     *slot = *argument;
