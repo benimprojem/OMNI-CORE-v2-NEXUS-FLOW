@@ -742,7 +742,7 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Exact CI run `50513945504` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5), including direct true/false, parallel-edge, malformed-edge, OVERDEFINED/UNDEFINED and idempotence tests.
 - [x] Cover runtime-check-obligation branch skip and preservation; final direct/integration suite passed exact CI run `50514375049` on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
 - [x] Close Pass 9 for the documented conservative boolean-branch subset.
-- [x] Enable host `--o2` only after cumulative Pass 1–9 orchestration and independent Verifier after every pass passed exact CI run `50515013428` (5/5). `--o3` and `--o4` remain disabled.
+- [x] Enable host `--o2` only after cumulative Pass 1–9 orchestration and independent Verifier after every pass passed exact CI run `50515013428` (5/5). `--o3` is enabled; `--o4` remains unavailable.
 
 Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_PASS9_BRANCH_SIMPLIFICATION_DESIGN.md), version 1.0.00.
 
