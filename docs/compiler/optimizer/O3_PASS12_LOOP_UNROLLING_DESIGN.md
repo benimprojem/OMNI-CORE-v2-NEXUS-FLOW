@@ -92,3 +92,8 @@ Tests are authored before the implementation is declared complete. Test executio
 ## 8. Exit criteria
 
 Pass 12 code completion requires exact trip-count proof, bounded cloning, complete SSA/CFG/metadata remapping, direct and stage fixtures, documentation and static review. Verification completion additionally requires the independent Verifier path and cross-platform/sanitizer/Valgrind results. The host `--o3` profile remains disabled until Passes 10–12 are code-complete and the host runs O1→O2→O3 cumulatively with independent verification after every pass.
+
+
+## Shared rewrite-construction increment
+
+The owned OIR snapshot now exposes append-only helpers for SSA values, operands, instructions, block parameters and edge arguments. Each successful append updates the corresponding `OirModuleInput` pointer/count; invalid dense IDs, out-of-range references, legacy schema block-parameter/edge-argument requests and allocation failures leave the table unchanged. These helpers are shared infrastructure only. Pass 12 still requires the multi-clone SSA/CFG remapper, provenance cloning and transactional artifact integration; no unrolling transformation is registered.
