@@ -1607,8 +1607,11 @@ OirStatus oir_lower_semantic_ast_return(
     function_signature.calling_convention=OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
     m.function_signatures=&function_signature;
     m.function_signature_count=1u;
-    m.parameter_type_ids=w->parameter_type_ids;
-    m.parameter_type_count=w->block_parameter_count;
+    /* parameter_type_ids belongs to the function-signature parameter
+       table. Block-parameter types are derived from their SSA value records;
+       the workspace array above is only temporary lowering state. */
+    m.parameter_type_ids=NULL;
+    m.parameter_type_count=0u;
     m.block_parameters=w->block_parameters;
     m.block_parameter_count=w->block_parameter_count;
     m.edge_arguments=w->edge_arguments;
@@ -1638,33 +1641,6 @@ OirStatus oir_lower_semantic_ast_return(
         m.check_registry_minor=OIR_RUNTIME_CHECK_REGISTRY_MINOR;
         m.fault_registry_major=OIR_RUNTIME_FAULT_REGISTRY_MAJOR;
         m.fault_registry_minor=OIR_RUNTIME_FAULT_REGISTRY_MINOR;
-    }
-    if (w->block_parameter_count != 0u) {
-        uint32_t di;
-        for (di = 0u; di < m.block_count; ++di)
-            fprintf(stderr, "CFG block %u first=%u count=%u\\n",
-                w->blocks[di].id, w->blocks[di].first_instruction,
-                w->blocks[di].instruction_count);
-        for (di = 0u; di < m.value_count; ++di)
-            fprintf(stderr, "CFG value %u type=%u def=%u\\n",
-                w->values[di].id, w->values[di].type_id,
-                w->values[di].defining_instruction_id);
-        for (di = 0u; di < m.instruction_count; ++di)
-            fprintf(stderr, "CFG inst %u block=%u op=%u result=%u first=%u count=%u\\n",
-                w->instructions[di].id, w->instructions[di].block_id,
-                w->instructions[di].opcode_id, w->instructions[di].result_value_id,
-                w->instructions[di].first_operand, w->instructions[di].operand_count);
-        for (di = 0u; di < m.block_parameter_count; ++di)
-            fprintf(stderr, "CFG param block=%u index=%u value=%u type=%u\\n",
-                w->block_parameters[di].block_id,
-                w->block_parameters[di].parameter_index,
-                w->block_parameters[di].value_id, w->parameter_type_ids[di]);
-        for (di = 0u; di < m.edge_argument_count; ++di)
-            fprintf(stderr, "CFG edge term=%u succ=%u arg=%u value=%u\\n",
-                w->edge_arguments[di].terminator_instruction_id,
-                w->edge_arguments[di].successor_index,
-                w->edge_arguments[di].argument_index,
-                w->edge_arguments[di].value_id);
     }
     s = oir_module_write(output,capacity,&m,written);
     if (s != OIR_STATUS_OK)
