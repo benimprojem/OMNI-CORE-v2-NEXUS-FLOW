@@ -26,7 +26,7 @@ execute_process(
 )
 if(NOT occ_result EQUAL 0)
     message(FATAL_ERROR
-        "OCC test-only O3 pipeline failed (exit=${occ_result}):\n${occ_stdout}\n${occ_stderr}")
+        "OCC O3 pipeline failed (exit=${occ_result}):\n${occ_stdout}\n${occ_stderr}")
 endif()
 
 if(NOT EXISTS "${module_artifact}")
