@@ -1,4 +1,5 @@
 #include "oir_loop_induction.h"
+#include "oir_optimizer_strength_reduction.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -54,7 +55,9 @@ static int build_induction_module(uint8_t* output, size_t capacity,
         { OIR_OPERAND_VALUE, 6u, 0u },
         { OIR_OPERAND_BLOCK, 2u, 0u },
         { OIR_OPERAND_BLOCK, 3u, 0u },
-        { OIR_OPERAND_VALUE, 1u, 0u }
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 8u, 0u },
+        { OIR_OPERAND_VALUE, 4u, 0u }
     };
     const OirModuleBlockParameter parameters[] = {
         { 2u, 0u, 4u, 0u }
@@ -142,14 +145,15 @@ static int build_multiply_module(uint8_t* output, size_t capacity,
     };
     const OirModuleBlock blocks[] = {
         { 1u, 1u, 0u, 5u },
-        { 2u, 1u, 5u, 4u },
-        { 3u, 1u, 9u, 1u }
+        { 2u, 1u, 5u, 5u },
+        { 3u, 1u, 10u, 1u }
     };
     const OirModuleValue values[] = {
         { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
         { 3u, 1u, 3u, 0u }, { 4u, 1u, 0u, 0u },
         { 5u, 1u, 7u, 0u }, { 6u, 2u, 8u, 0u },
-        { 7u, 1u, 4u, 0u }, { 8u, 1u, 6u, 0u }
+        { 7u, 1u, 4u, 0u }, { 8u, 1u, 6u, 0u },
+        { 9u, 1u, 7u, 0u }
     };
     const OirModuleInstruction instructions[] = {
         { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
@@ -158,10 +162,11 @@ static int build_multiply_module(uint8_t* output, size_t capacity,
         { 4u, 1u, OIR_OP_CONST_INT, 0u, 7u, 3u, 1u },
         { 5u, 1u, OIR_OP_BRANCH, 0u, 0u, 4u, 1u },
         { 6u, 2u, OIR_OP_MUL, 0u, 8u, 5u, 2u },
-        { 7u, 2u, OIR_OP_ADD, 0u, 5u, 7u, 2u },
-        { 8u, 2u, OIR_OP_CMP_LT, 0u, 6u, 9u, 2u },
-        { 9u, 2u, OIR_OP_COND_BRANCH, 0u, 0u, 11u, 3u },
-        { 10u, 3u, OIR_OP_RETURN, 0u, 0u, 14u, 1u }
+        { 7u, 2u, OIR_OP_ADD, 0u, 9u, 15u, 2u },
+        { 8u, 2u, OIR_OP_ADD, 0u, 5u, 7u, 2u },
+        { 9u, 2u, OIR_OP_CMP_LT, 0u, 6u, 9u, 2u },
+        { 10u, 2u, OIR_OP_COND_BRANCH, 0u, 0u, 11u, 3u },
+        { 11u, 3u, OIR_OP_RETURN, 0u, 0u, 17u, 1u }
     };
     const OirModuleOperand operands[] = {
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, initial },
@@ -192,15 +197,16 @@ static int build_multiply_module(uint8_t* output, size_t capacity,
     input.types = types; input.type_count = 3u;
     input.functions = functions; input.function_count = 1u;
     input.blocks = blocks; input.block_count = 3u;
-    input.values = values; input.value_count = 8u;
-    input.instructions = instructions; input.instruction_count = 10u;
-    input.operands = operands; input.operand_count = 15u;
+    input.values = values; input.value_count = 9u;
+    input.instructions = instructions; input.instruction_count = 11u;
+    input.operands = operands; input.operand_count = 17u;
     input.strings = name; input.strings_length = sizeof(name);
     input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
     input.function_signatures = signatures;
     input.function_signature_count = 1u;
     input.block_parameters = parameters; input.block_parameter_count = 1u;
     input.edge_arguments = edge_arguments; input.edge_argument_count = 2u;
+    (void)export_candidate;
     return oir_module_write(output, capacity, &input, out_length) ==
         OIR_STATUS_OK;
 }
