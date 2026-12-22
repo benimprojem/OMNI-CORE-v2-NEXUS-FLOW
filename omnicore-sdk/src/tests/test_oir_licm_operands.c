@@ -52,6 +52,7 @@ static int build_module(uint8_t* payload, size_t capacity,
         { OIR_OPERAND_BLOCK, 3u, 0u }
     };
     OirModuleFunctionSignature signature;
+    OirModuleRuntimeCheckObligation obligation;
     OirModuleInput input;
     if (variant == 1u) values[2].type_id = 4u;
     if (variant == 2u) {
@@ -60,6 +61,18 @@ static int build_module(uint8_t* payload, size_t capacity,
     }
     memset(&input, 0, sizeof(input));
     memset(&signature, 0, sizeof(signature));
+    memset(&obligation, 0, sizeof(obligation));
+    if (variant == 3u) {
+        obligation.obligation_id = 1u;
+        obligation.check_kind_id = 1u;
+        obligation.flags = OIR_MODULE_RUNTIME_CHECK_FLAG_REQUIRED;
+        obligation.source_node_id = 1u;
+        obligation.subject_instruction_id = 4u;
+        obligation.checked_value_id = 2u;
+        obligation.check_instruction_id = 6u;
+        obligation.branch_instruction_id = 7u;
+        obligation.trap_instruction_id = 8u;
+    }
     signature.function_type_id = 2u;
     signature.return_type_id = 1u;
     signature.calling_convention = OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
@@ -73,6 +86,12 @@ static int build_module(uint8_t* payload, size_t capacity,
     input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
     input.function_signatures = &signature;
     input.function_signature_count = 1u;
+    if (variant == 3u) {
+        input.runtime_check_obligations = &obligation;
+        input.runtime_check_obligation_count = 1u;
+        input.check_registry_major = 1u;
+        input.fault_registry_major = 1u;
+    }
     return oir_module_write(payload, capacity, &input, out_length) ==
         OIR_STATUS_OK;
 }
@@ -143,6 +162,36 @@ int main(void) {
             value.defining_instruction_id != 3u ||
             oir_module_get_block(&module, 1u, &block) != OIR_STATUS_OK ||
             block.first_instruction != 1u || block.instruction_count != 3u)
+            goto done;
+    }
+
+    {
+        uint8_t obligation_payload[2048], rewritten_payload[2048];
+        const uint32_t new_to_old[] = { 1u, 2u, 5u, 3u, 4u, 6u, 7u, 8u };
+        const uint32_t old_to_new[] = { 1u, 2u, 4u, 5u, 3u, 6u, 7u, 8u };
+        const uint32_t new_blocks[] = { 1u, 2u, 2u, 2u, 3u, 3u, 3u, 4u };
+        OirModuleRuntimeCheckObligation obligation;
+        size_t obligation_length = 0u, rewritten_length = 0u;
+        if (!build_module(obligation_payload, sizeof(obligation_payload),
+                &obligation_length, 3u) ||
+            oir_module_open(obligation_payload, obligation_length, &module) !=
+                OIR_STATUS_OK ||
+            oir_licm_instruction_has_runtime_check_reference(
+                &module, 4u, &eligible) != OIR_STATUS_OK || eligible != 1u ||
+            oir_licm_instruction_has_runtime_check_reference(
+                &module, 5u, &eligible) != OIR_STATUS_OK || eligible != 0u ||
+            oir_module_rewrite_instruction_order(rewritten_payload,
+                sizeof(rewritten_payload), obligation_payload, obligation_length,
+                new_to_old, old_to_new, new_blocks, 8u,
+                &rewritten_length) != OIR_STATUS_OK ||
+            oir_module_open(rewritten_payload, rewritten_length, &module) !=
+                OIR_STATUS_OK ||
+            oir_module_get_runtime_check_obligation(&module, 0u,
+                &obligation) != OIR_STATUS_OK ||
+            obligation.subject_instruction_id != 5u ||
+            obligation.check_instruction_id != 6u ||
+            obligation.branch_instruction_id != 7u ||
+            obligation.trap_instruction_id != 8u)
             goto done;
     }
 
