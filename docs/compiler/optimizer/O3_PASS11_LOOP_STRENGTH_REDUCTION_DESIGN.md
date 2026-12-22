@@ -116,7 +116,7 @@ Tests are authored before the implementation is declared complete. Test executio
 
 ## 9. Exit criteria
 
-Pass 11 code completion requires the recurrence transformation, transactional SSA/CFG rewrite, metadata handling, direct and stage fixtures, documentation and static review. Verification completion additionally requires the independent Verifier path and cross-platform/sanitizer/Valgrind results. `--o3` remains disabled until Passes 10–12 are code-complete and the host executes them cumulatively with independent verification after every pass.
+Pass 11 code completion requires the recurrence transformation, transactional SSA/CFG rewrite, metadata handling, direct and stage fixtures, documentation and static review. Verification completion additionally requires the independent Verifier path and cross-platform/sanitizer/Valgrind results. Public `--o3` is enabled and executes Pass 1→12 cumulatively with independent verification after every pass. Build/test/CI validation remains pending.
 
 
 ## 10. Transactional construction strategy
