@@ -174,3 +174,36 @@ OirStatus oir_conversion_map_write(uint8_t* output, size_t capacity,
     *out_written = total;
     return OIR_STATUS_OK;
 }
+
+
+OirStatus oir_conversion_map_remap_instruction_ids(
+    uint8_t* output, size_t output_capacity,
+    const uint8_t* input, size_t input_length,
+    const uint32_t* old_to_new_ids, uint32_t id_map_count,
+    size_t* out_written) {
+    OirConversionMapView view, validated;
+    uint32_t i;
+    OirStatus status;
+    if (out_written) *out_written = 0u;
+    if (!output || !input || !out_written ||
+        (id_map_count != 0u && !old_to_new_ids))
+        return OIR_STATUS_INVALID_ARGUMENT;
+    status = oir_conversion_map_open(input, input_length, &view);
+    if (status != OIR_STATUS_OK) return status;
+    if (output_capacity < input_length) return OIR_STATUS_BUFFER_TOO_SMALL;
+    memmove(output, input, input_length);
+    for (i = 0u; i < view.record_count; ++i) {
+        uint8_t* record = output + view.records_offset +
+            (size_t)i * OIR_CONVERSION_MAP_RECORD_SIZE;
+        uint32_t old_id = read_u32(record + 8u);
+        if (old_id == 0u) continue; /* identity conversion has no CAST */
+        if (old_id > id_map_count || old_to_new_ids[old_id - 1u] == 0u)
+            return OIR_STATUS_INVALID_SECTION;
+        write_u32(record + 8u, old_to_new_ids[old_id - 1u]);
+    }
+    status = oir_conversion_map_open(output, input_length, &validated);
+    if (status != OIR_STATUS_OK) return status;
+    *out_written = input_length;
+    return OIR_STATUS_OK;
+}
+
