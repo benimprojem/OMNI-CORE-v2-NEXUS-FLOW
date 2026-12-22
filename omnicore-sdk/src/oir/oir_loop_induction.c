@@ -84,7 +84,11 @@ static OirStatus induction_find_single_incoming_edges(
     uint32_t* out_preheader_successor,
     uint32_t* out_latch_successor) {
     uint32_t block_id, incoming_count = 0u;
-    uint32_t preheader_count = 0u, latch_count = 0u;
+    uint32_t preheader_count = 0u;
+    *out_preheader_terminator = 0u;
+    *out_latch_terminator = 0u;
+    *out_preheader_successor = 0u;
+    *out_latch_successor = 0u;
     for (block_id = 1u; block_id <= module->block_count; ++block_id) {
         OirModuleBlock block;
         OirModuleInstruction terminator;
@@ -121,12 +125,20 @@ static OirStatus induction_find_single_incoming_edges(
                 *out_latch_terminator = terminator.id;
                 *out_latch_successor = successor_index;
             } else {
+                *out_preheader_terminator = 0u;
+                *out_latch_terminator = 0u;
+                *out_preheader_successor = 0u;
+                *out_latch_successor = 0u;
                 return OIR_STATUS_OK;
             }
         }
     }
-    if (incoming_count != 2u || preheader_count != 1u || latch_count != 1u)
-        return OIR_STATUS_OK;
+    if (incoming_count != 2u || preheader_count != 1u || latch_count != 1u) {
+        *out_preheader_terminator = 0u;
+        *out_latch_terminator = 0u;
+        *out_preheader_successor = 0u;
+        *out_latch_successor = 0u;
+    }
     return OIR_STATUS_OK;
 }
 
@@ -148,7 +160,7 @@ OirStatus oir_loop_induction_analyze(
     uint32_t parameter_index = 0u;
     OirModuleBlockParameter parameter;
     OirModuleValue induction_value, initial_value, update_value, step_value;
-    OirModuleType induction_type, initial_type, update_type, step_type;
+    OirModuleType induction_type;
     OirModuleInstruction update, step_definition;
     OirModuleOperand left, right, immediate;
     uint32_t initial_block = 0u, step_block = 0u;
