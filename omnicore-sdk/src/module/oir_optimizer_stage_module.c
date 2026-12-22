@@ -183,6 +183,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     size_t optimized_payload_length = 0u;
     uint8_t* remapped_source_map = NULL;
     uint8_t* remapped_conversion_map = NULL;
+    size_t remapped_source_map_length = 0u;
+    size_t remapped_conversion_map_length = 0u;
     uint32_t* licm_instruction_id_map = NULL;
     uint32_t licm_instruction_id_map_count = 0u;
     uint32_t licm_moved_instruction_count = 0u;
@@ -626,7 +628,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                                 licm_instruction_id_map, licm_instruction_id_map_count,
                                 strength_generated_instruction_ids,
                                 strength_replaced_instruction_id,
-                                &remapped_source_map, &output_length);
+                                &remapped_source_map, &remapped_source_map_length);
                     } else if (section_view.type == OIR_SECTION_CONVERSION_MAP) {
                         OirConversionMapView conversion_view;
                         uint32_t record_index;
@@ -647,6 +649,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                                 }
                             }
                         }
+                        if (section_view.length > (uint64_t)SIZE_MAX)
+                            remap_status = OIR_STATUS_OVERFLOW;
                         if (remap_status == OIR_STATUS_OK) {
                             remapped_conversion_map = (uint8_t*)malloc(
                                 section_view.length ? (size_t)section_view.length : 1u);
@@ -656,7 +660,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                                 remapped_conversion_map, (size_t)section_view.length,
                                 section_view.data, (size_t)section_view.length,
                                 licm_instruction_id_map,
-                                licm_instruction_id_map_count, &output_length);
+                                licm_instruction_id_map_count,
+                                &remapped_conversion_map_length);
                         }
                     }
                     if (remap_status != OIR_STATUS_OK) {
@@ -733,9 +738,11 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         } else if (remapped_source_map &&
             section_view.type == OIR_SECTION_SOURCE_MAP) {
             output_sections[i].data = remapped_source_map;
+            output_sections[i].length = remapped_source_map_length;
         } else if (remapped_conversion_map &&
             section_view.type == OIR_SECTION_CONVERSION_MAP) {
             output_sections[i].data = remapped_conversion_map;
+            output_sections[i].length = remapped_conversion_map_length;
         }
     }
 
