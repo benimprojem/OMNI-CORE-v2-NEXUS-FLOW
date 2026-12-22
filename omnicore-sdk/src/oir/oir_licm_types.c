@@ -79,7 +79,6 @@ OirStatus oir_licm_instruction_has_safe_types(
     OirModuleInstruction instruction;
     OirModuleValue result_value, a_value, b_value;
     OirModuleType result_type, a_type, b_type;
-    uint32_t i;
 
     if (out_eligible) *out_eligible = 0u;
     if (!module || !out_eligible || instruction_id == 0u)
@@ -191,9 +190,6 @@ OirStatus oir_licm_instruction_has_safe_types(
         return OIR_STATUS_OK;
     }
 
-    /* Keep the implementation warning-clean and explicitly document that
-       every accepted operand has been resolved through the canonical table. */
-    for (i = 0u; i < 0u; ++i) { /* no-op */ }
     *out_eligible = 1u;
     return OIR_STATUS_OK;
 }
