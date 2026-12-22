@@ -403,3 +403,15 @@ OirStatus oir_cfg_analysis_get_predecessor(const OirCfgAnalysis* analysis,
     }
     return OIR_STATUS_INVALID_ARGUMENT;
 }
+
+OirStatus oir_cfg_analysis_copy_predecessor_row(
+    const OirCfgAnalysis* analysis, uint32_t block_id,
+    uint64_t* out_words, size_t out_word_count) {
+    if (!analysis || !out_words || block_id == 0u ||
+        block_id > analysis->block_count || out_word_count != analysis->words)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    memcpy(out_words,
+        analysis->predecessors + (size_t)block_id * analysis->words,
+        analysis->words * sizeof(uint64_t));
+    return OIR_STATUS_OK;
+}
