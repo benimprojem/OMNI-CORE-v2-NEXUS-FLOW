@@ -149,6 +149,77 @@ static OirStatus induction_find_single_incoming_edges(
     return OIR_STATUS_OK;
 }
 
+
+/* A recurrence value may only replace uses that execute within the loop.
+ * Live-outs, edge exports and runtime-check obligations are deliberately
+ * excluded until Pass 11 has explicit provenance/SSA rewrite rules for them. */
+static OirStatus induction_candidate_uses_are_loop_local(
+    const OirModuleView* module, const OirLoopAnalysis* loops,
+    uint32_t loop_index, uint32_t candidate_instruction_id,
+    uint32_t candidate_value_id, uint32_t* out_safe) {
+    uint32_t i;
+    *out_safe = 0u;
+    for (i = 0u; i < module->instruction_count; ++i) {
+        OirModuleInstruction instruction;
+        uint32_t j, in_loop = 0u;
+        if (oir_module_get_instruction(module, i, &instruction) !=
+            OIR_STATUS_OK) return OIR_STATUS_INVALID_SECTION;
+        if (instruction.id == candidate_instruction_id) continue;
+        for (j = 0u; j < instruction.operand_count; ++j) {
+            OirModuleOperand operand;
+            if (oir_module_get_operand(module, instruction.first_operand + j,
+                    &operand) != OIR_STATUS_OK)
+                return OIR_STATUS_INVALID_SECTION;
+            if (operand.kind != OIR_OPERAND_VALUE ||
+                operand.reference_id != candidate_value_id)
+                continue;
+            if (oir_loop_analysis_contains(loops, loop_index,
+                    instruction.block_id, &in_loop) != OIR_STATUS_OK)
+                return OIR_STATUS_INVALID_SECTION;
+            if (!in_loop) return OIR_STATUS_OK;
+        }
+    }
+    for (i = 0u; i < module->edge_argument_count; ++i) {
+        OirModuleEdgeArgument edge;
+        OirModuleInstruction terminator;
+        OirModuleOperand target;
+        uint32_t target_operand, in_loop = 0u;
+        if (oir_module_get_edge_argument(module, i, &edge) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+        if (edge.value_id != candidate_value_id) continue;
+        if (induction_find_instruction(module, edge.terminator_instruction_id,
+                &terminator) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+        if (terminator.opcode_id == OIR_OP_BRANCH) target_operand = 0u;
+        else if (terminator.opcode_id == OIR_OP_COND_BRANCH)
+            target_operand = edge.successor_index + 1u;
+        else return OIR_STATUS_INVALID_SECTION;
+        if (target_operand >= terminator.operand_count ||
+            oir_module_get_operand(module,
+                terminator.first_operand + target_operand, &target) !=
+                    OIR_STATUS_OK || target.kind != OIR_OPERAND_BLOCK)
+            return OIR_STATUS_INVALID_SECTION;
+        if (oir_loop_analysis_contains(loops, loop_index,
+                terminator.block_id, &in_loop) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+        if (!in_loop) return OIR_STATUS_OK;
+        if (oir_loop_analysis_contains(loops, loop_index,
+                target.reference_id, &in_loop) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+        if (!in_loop) return OIR_STATUS_OK;
+    }
+    for (i = 0u; i < module->runtime_check_obligation_count; ++i) {
+        OirModuleRuntimeCheckObligation obligation;
+        if (oir_module_get_runtime_check_obligation(module, i,
+                &obligation) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_SECTION;
+        if (obligation.checked_value_id == candidate_value_id)
+            return OIR_STATUS_OK;
+    }
+    *out_safe = 1u;
+    return OIR_STATUS_OK;
+}
+
 OirStatus oir_loop_induction_analyze(
     const OirModuleView* module,
     const OirCfgAnalysis* cfg,
@@ -516,6 +587,14 @@ OirStatus oir_loop_induction_analyze(
                 !induction_immediate_fits(induction_type.bit_width,
                     immediate.immediate))
                 return OIR_STATUS_OK;
+            {
+                uint32_t uses_are_local = 0u;
+                status = induction_candidate_uses_are_loop_local(module,
+                    loops, loop_index, candidate.id, candidate.result_value_id,
+                    &uses_are_local);
+                if (status != OIR_STATUS_OK) return status;
+                if (!uses_are_local) return OIR_STATUS_OK;
+            }
             candidate_stride = immediate.immediate;
             if (candidate_stride == 0u ||
                 initial_immediate.immediate > maximum_value / candidate_stride ||
