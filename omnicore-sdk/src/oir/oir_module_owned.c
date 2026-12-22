@@ -220,14 +220,14 @@ invalid_source:
 /* Grow one owned table by exactly one record. realloc failure preserves the
  * old allocation and callers publish the new pointer only on success.
  */
-static OirStatus owned_grow_one(const void* table, uint32_t count,
+static OirStatus owned_grow_one(void* table, uint32_t count,
     size_t element_size, void** out_table, void** out_slot) {
     void* grown;
     if (!out_table || !out_slot || element_size == 0u ||
         count >= OIR_MODULE_TABLE_COUNT_MAX ||
         (size_t)(count + 1u) > SIZE_MAX / element_size)
         return OIR_STATUS_OVERFLOW;
-    grown = realloc((void*)table, (size_t)(count + 1u) * element_size);
+    grown = realloc(table, (size_t)(count + 1u) * element_size);
     if (!grown) return OIR_STATUS_OUT_OF_MEMORY;
     *out_table = grown;
     *out_slot = (uint8_t*)grown + (size_t)count * element_size;
