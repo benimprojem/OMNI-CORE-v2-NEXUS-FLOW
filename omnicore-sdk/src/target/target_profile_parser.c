@@ -9,7 +9,7 @@
 
 #define TARGET_V2_LINE_SIZE 512u
 #define TARGET_V2_TEXT_MAX_SIZE (1024u * 1024u)
-#define TARGET_V2_SEEN_MAX 64u
+#define TARGET_V2_SEEN_MAX 512u
 #define TARGET_V2_SEEN_SIZE 96u
 
 static void fail(char* out, size_t size, const char* format, ...) {
@@ -177,6 +177,64 @@ static int add_cpu_flags(const char* s, uint32_t* flags) {
     return *flags != 0u;
 }
 
+static int parse_bool(const char* src, uint8_t* out) {
+    if (!src || !out) return 0;
+    if (!strcmp(src, "true")) { *out = 1u; return 1; }
+    if (!strcmp(src, "false")) { *out = 0u; return 1; }
+    return 0;
+}
+
+static int valid_profile_key_id(const char* id) {
+    size_t i, n;
+    if (!id || !(n = strlen(id)) || n >= OCC_TARGET_OPERATION_ID_SIZE) return 0;
+    for (i = 0u; i < n; ++i) {
+        unsigned char ch = (unsigned char)id[i];
+        if (!((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+              (ch >= '0' && ch <= '9') || ch == '_' || ch == '-')) return 0;
+    }
+    return 1;
+}
+
+static int add_functional_unit(OccTargetDevice* cpu, const char* key, const char* value) {
+    const char* id = key + 3u;
+    uint32_t i, capacity;
+    if (!cpu || strncmp(key, "fu_", 3u) != 0 || !valid_profile_key_id(id) ||
+        !read_u32(value, &capacity) || capacity == 0u ||
+        cpu->functional_unit_count >= OCC_TARGET_MAX_FUNCTIONAL_UNITS) return 0;
+    for (i = 0u; i < cpu->functional_unit_count; ++i)
+        if (!strcmp(cpu->functional_units[i].id, id)) return 0;
+    strcpy(cpu->functional_units[cpu->functional_unit_count].id, id);
+    cpu->functional_units[cpu->functional_unit_count].capacity_per_cycle = capacity;
+    ++cpu->functional_unit_count;
+    return 1;
+}
+
+static int add_opcode_cost(OccTargetDevice* cpu, const char* key, const char* value) {
+    char copy[TARGET_V2_LINE_SIZE], *cursor, *unit, *latency_text, *ii_text;
+    uint32_t opcode_id, latency, ii, i;
+    size_t n;
+    if (!cpu || strncmp(key, "opcode_", 7u) != 0 ||
+        !read_u32(key + 7u, &opcode_id) || opcode_id == 0u ||
+        cpu->opcode_cost_count >= OCC_TARGET_MAX_OPCODE_COSTS ||
+        !value || (n = strlen(value)) >= sizeof(copy)) return 0;
+    for (i = 0u; i < cpu->opcode_cost_count; ++i)
+        if (cpu->opcode_costs[i].opcode_id == opcode_id) return 0;
+    memcpy(copy, value, n + 1u);
+    cursor = copy;
+    if (!next_csv_token(&cursor, &unit) || !cursor ||
+        !next_csv_token(&cursor, &latency_text) || !cursor ||
+        !next_csv_token(&cursor, &ii_text) || cursor ||
+        !valid_profile_key_id(unit) ||
+        !read_u32(latency_text, &latency) || latency == 0u ||
+        !read_u32(ii_text, &ii) || ii == 0u) return 0;
+    cpu->opcode_costs[cpu->opcode_cost_count].opcode_id = opcode_id;
+    strcpy(cpu->opcode_costs[cpu->opcode_cost_count].functional_unit_id, unit);
+    cpu->opcode_costs[cpu->opcode_cost_count].latency_cycles = latency;
+    cpu->opcode_costs[cpu->opcode_cost_count].initiation_interval_cycles = ii;
+    ++cpu->opcode_cost_count;
+    return 1;
+}
+
 static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile,
                             char* error, size_t error_size) {
     char line[TARGET_V2_LINE_SIZE], section[32]="";
@@ -275,6 +333,10 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
                 else if(!strcmp(key,"isa_profile")) { if(!read_string(value,cpu->isa_profile,sizeof(cpu->isa_profile))) ok=0; else required_cpu|=C_ISA; }
                 else if(!strcmp(key,"core_count")) { if(!read_u32(value,&cpu->core_count)) ok=0; }
                 else if(!strcmp(key,"execution_unit_count")) { if(!read_u32(value,&cpu->execution_unit_count)) ok=0; }
+                else if(!strcmp(key,"issue_width")) { if(!read_u32(value,&cpu->issue_width) || cpu->issue_width == 0u) ok=0; }
+                else if(!strcmp(key,"scheduling_complete")) { if(!parse_bool(value,&cpu->scheduling_complete)) ok=0; }
+                else if(!strncmp(key,"fu_",3u)) { if(!add_functional_unit(cpu,key,value)) ok=0; }
+                else if(!strncmp(key,"opcode_",7u)) { if(!add_opcode_cost(cpu,key,value)) ok=0; }
                 else if(!strcmp(key,"word_size_bits")) { if(!read_u32(value,&cpu->word_size_bits)) ok=0; else required_cpu|=C_WORD; }
                 else if(!strcmp(key,"address_size_bits")) { if(!read_u32(value,&cpu->address_size_bits)) ok=0; else required_cpu|=C_ADDR; }
                 else if(!strcmp(key,"endian")) { if(!read_string(value,str,sizeof(str))) ok=0; else if(!strcmp(str,"little")) cpu->endian=OCC_TARGET_ENDIAN_LITTLE; else if(!strcmp(str,"big")) cpu->endian=OCC_TARGET_ENDIAN_BIG; else ok=0; if(ok) required_cpu|=C_ENDIAN; }
@@ -298,6 +360,15 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
     }
     if(ok && required_cpu != (C_ID|C_KIND|C_ARCH|C_ISA|C_WORD|C_ADDR|C_ENDIAN|C_GPR|C_ATOMIC|C_FP|C_FLAGS|C_EXT)) {
         fail(error,error_size,"Target v2 descriptor is missing required CPU capability fields."); ok=0;
+    }
+    if (ok && profile->schema_minor >= 1u) {
+        if (profile->devices[0].issue_width == 0u ||
+            profile->devices[0].scheduling_complete != 1u ||
+            profile->devices[0].functional_unit_count == 0u ||
+            profile->devices[0].opcode_cost_count == 0u) {
+            fail(error,error_size,"Target Profile 2.1 requires issue_width, functional units, opcode costs and scheduling_complete=true.");
+            ok=0;
+        }
     }
     if(ok && profile->profile_kind == OCC_TARGET_PROFILE_EXACT_MACHINE) {
         fail(error,error_size,"The initial Target v2 parser supports family profiles only; exact_machine requires machine_binding fields.");
