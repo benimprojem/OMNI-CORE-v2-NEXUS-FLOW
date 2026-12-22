@@ -156,7 +156,7 @@ OirStatus oir_loop_induction_analyze(
     uint32_t preheader_term = 0u, latch_term = 0u;
     uint32_t preheader_successor = 0u, latch_successor = 0u;
     uint32_t preheader_value = 0u, latch_value = 0u;
-    uint32_t preheader_count = 0u, latch_count = 0u;
+    uint32_t header_parameter_count = 0u;
     uint32_t parameter_index = 0u;
     OirModuleBlockParameter parameter;
     OirModuleValue induction_value, initial_value, update_value, step_value;
@@ -191,9 +191,9 @@ OirStatus oir_loop_induction_analyze(
         if (oir_module_get_block_parameter(module, parameter_index,
                 &current) != OIR_STATUS_OK)
             return OIR_STATUS_INVALID_SECTION;
-        if (current.block_id == loop.header_block_id) ++preheader_count;
+        if (current.block_id == loop.header_block_id) ++header_parameter_count;
     }
-    if (preheader_count != 1u) return OIR_STATUS_OK;
+    if (header_parameter_count != 1u) return OIR_STATUS_OK;
 
     status = induction_find_single_incoming_edges(module,
         loop.header_block_id, preheader, latch,
@@ -301,10 +301,6 @@ OirStatus oir_loop_induction_analyze(
         immediate.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
         immediate.immediate == 0u)
         return OIR_STATUS_OK;
-
-    status = oir_loop_analysis_contains(loops, loop_index,
-        step_block, &step_in_loop);
-    if (status != OIR_STATUS_OK || step_in_loop) return OIR_STATUS_OK;
 
     info.header_block_id = loop.header_block_id;
     info.preheader_block_id = preheader;
