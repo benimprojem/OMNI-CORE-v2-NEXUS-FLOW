@@ -991,6 +991,11 @@ target_include_directories(occ PRIVATE
 )
 
 target_compile_definitions(occ PRIVATE OCC_STATIC)
+if(BUILD_TESTING)
+    # Hidden test-only switch exercises the cumulative O3 host pipeline
+    # without exposing --o3 in release CLI builds.
+    target_compile_definitions(occ PRIVATE OCC_ENABLE_O3_TEST_HOOK=1)
+endif()
 if(NOT MSVC)
     target_compile_definitions(occ PRIVATE _POSIX_C_SOURCE=200809L)
 endif()
