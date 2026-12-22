@@ -67,7 +67,7 @@ A correct rewrite must update every owned reference, including:
 
 SOURCE_MAP and CONVERSION_MAP are container sidecars and must be remapped by their versioned codecs. Unknown optional sections must remain byte-for-byte unchanged; if they may contain opaque instruction IDs, the pass must return no-change. The pass must never drop a sidecar to make the rewrite appear valid.
 
-**Integration gate:** until complete SOURCE_MAP/CONVERSION_MAP remappers are registered and independently verified, Pass 10 may be exercised only by payload-only fixtures and must return no-change for production artifacts carrying those sidecars. The `--o3` CLI profile remains disabled until the host can run and verify the complete real artifact path.
+**Integration gate:** SOURCE_MAP v1 and CONVERSION_MAP v1 now expose bounded instruction-ID remap APIs in `oir_source_map.c` and `oir_conversion_map.c`. SOURCE_MAP remapping rewrites instruction entities and restores canonical entity ordering; CONVERSION_MAP remapping rewrites CAST instruction references while preserving value/type provenance. Direct positive, incomplete-map and canonical-order regression cases were added to the existing codec tests. These codecs are not yet wired into the LICM artifact rewrite, runtime-check obligation IDs inside OIR_MODULE are not yet remapped, and the independent Verifier/stage path has not yet exercised the remapped sidecars. Until the complete transformation and host verification path exists, Pass 10 must remain no-change for production artifacts and `--o3` remains disabled.
 
 ## 5. Deterministic rewrite
 
