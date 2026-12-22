@@ -291,10 +291,6 @@ OirStatus oir_module_rewrite_instruction_order(
         status = OIR_STATUS_INVALID_ARGUMENT;
         goto cleanup;
     }
-    if ((size_t)instruction_count + 1u > SIZE_MAX) {
-        status = OIR_STATUS_OVERFLOW;
-        goto cleanup;
-    }
     seen = (uint8_t*)calloc((size_t)instruction_count + 1u, 1u);
     block_first = (uint32_t*)malloc(
         (source.block_count ? (size_t)source.block_count : 1u) * sizeof(uint32_t));
@@ -330,16 +326,20 @@ OirStatus oir_module_rewrite_instruction_order(
             goto cleanup;
         }
     }
-    for (i = 0u; i < source.block_count; ++i) {
-        if (block_first[i] == UINT32_MAX) {
-            uint32_t j;
-            block_first[i] = instruction_count;
-            for (j = 0u; j < instruction_count; ++j) {
-                if (new_instruction_block_ids[j] > i + 1u) {
-                    block_first[i] = j;
-                    break;
-                }
+    {
+        uint32_t cursor = 0u;
+        for (i = 0u; i < source.block_count; ++i) {
+            if (block_first[i] == UINT32_MAX) block_first[i] = cursor;
+            if (block_first[i] != cursor ||
+                block_counts[i] > instruction_count - cursor) {
+                status = OIR_STATUS_INVALID_SECTION;
+                goto cleanup;
             }
+            cursor += block_counts[i];
+        }
+        if (cursor != instruction_count) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto cleanup;
         }
     }
     memmove(output, snapshot, input_length);
