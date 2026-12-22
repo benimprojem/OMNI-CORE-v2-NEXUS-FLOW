@@ -54,6 +54,29 @@ OirStatus oir_module_owned_copy(
     memset(out_owned, 0, sizeof(*out_owned));
     memset(&owned, 0, sizeof(owned));
 
+    if (source->schema_minor < 1u ||
+        source->schema_minor > OIR_MODULE_SCHEMA_MINOR ||
+        (source->type_count && !source->types) ||
+        (source->function_count && !source->functions) ||
+        (source->block_count && !source->blocks) ||
+        (source->value_count && !source->values) ||
+        (source->instruction_count && !source->instructions) ||
+        (source->operand_count && !source->operands) ||
+        (source->strings_length && !source->strings) ||
+        (source->function_signature_count && !source->function_signatures) ||
+        (source->parameter_type_count && !source->parameter_type_ids) ||
+        (source->runtime_check_obligation_count &&
+            !source->runtime_check_obligations) ||
+        (source->runtime_check_payload_length &&
+            !source->runtime_check_payload) ||
+        (source->block_parameter_count && !source->block_parameters) ||
+        (source->edge_argument_count && !source->edge_arguments) ||
+        (source->address_space_count && !source->address_spaces) ||
+        (source->pointer_descriptor_count && !source->pointer_descriptors) ||
+        (source->memory_access_count && !source->memory_accesses) ||
+        (source->function_effect_count && !source->function_effects))
+        return OIR_STATUS_INVALID_ARGUMENT;
+
     if (source->type_count > OIR_MODULE_TABLE_COUNT_MAX ||
         source->function_count > OIR_MODULE_TABLE_COUNT_MAX ||
         source->block_count > OIR_MODULE_TABLE_COUNT_MAX ||
