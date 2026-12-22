@@ -2015,6 +2015,32 @@ if(BUILD_TESTING)
         COMMAND test_oir_optimizer_stage_module
     )
 
+    add_executable(test_oir_optimizer_target_profile
+        "${C_SOURCE_DIR}/tests/test_oir_optimizer_target_profile.c"
+    )
+    target_link_libraries(test_oir_optimizer_target_profile PRIVATE
+        occ_oir_optimizer_stage
+        occ_module_abi
+        occ_oir_optimizer_config
+        occ_oir_target_profile_artifact
+        occ_oir
+        occ_diagnostics
+    )
+    target_include_directories(test_oir_optimizer_target_profile PRIVATE
+        "${C_SOURCE_DIR}/module"
+        "${C_SOURCE_DIR}/oir"
+        "${C_SOURCE_DIR}/core"
+    )
+    add_dependencies(test_oir_optimizer_target_profile occ_oir_optimizer_stage)
+    if(MSVC)
+        target_compile_options(test_oir_optimizer_target_profile PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_optimizer_target_profile PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME optimizer_dll_independently_parses_target_profile
+        COMMAND test_oir_optimizer_target_profile
+    )
+
     # SCCP is exercised through its independent stage DLL, then the emitted
     # artifact is passed through the separate OIR Verifier DLL.
     add_executable(test_oir_optimizer_sccp_verifier
