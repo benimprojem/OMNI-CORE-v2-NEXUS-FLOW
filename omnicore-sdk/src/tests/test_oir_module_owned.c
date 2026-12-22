@@ -27,11 +27,19 @@ int main(void) {
         { 2u, 1u, 0u, 0u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
     };
     OirModuleInput input;
-    OirModuleView view, rebuilt;
+    OirModuleView view, rebuilt, malformed;
     OirModuleOwnedInput owned;
     uint8_t original[1024], output[1024];
     size_t original_length = 0u, output_length = 0u;
     OirModuleInstruction decoded;
+
+    memset(&malformed, 0, sizeof(malformed));
+    malformed.schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    malformed.type_count = 1u;
+    memset(&owned, 0xA5, sizeof(owned));
+    assert(oir_module_owned_copy(&malformed, &owned) ==
+        OIR_STATUS_INVALID_ARGUMENT);
+    assert(owned.input.types == NULL && owned.types == NULL);
 
     memset(&input, 0, sizeof(input));
     input.types = types; input.type_count = 2u;
