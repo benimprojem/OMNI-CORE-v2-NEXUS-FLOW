@@ -1070,6 +1070,65 @@ static void list_targets(const char* target_dir) {
 }
 
 
+static void list_target_profiles(const char* dir) {
+    printf("\nKayitli Target Profile'lar (targets/v2):\n");
+#if defined(_WIN32)
+    char pattern[OCC_PATH_BUFFER];
+    if (path_join(pattern, sizeof(pattern), dir, "*.target2")) {
+        WIN32_FIND_DATAA data; HANDLE h = FindFirstFileA(pattern, &data);
+        if (h != INVALID_HANDLE_VALUE) {
+            do { if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) printf("  %s\n", data.cFileName); }
+            while (FindNextFileA(h, &data));
+            FindClose(h);
+        }
+    }
+#else
+    DIR* d = opendir(dir);
+    if (d) {
+        struct dirent* e; int found = 0;
+        while ((e = readdir(d)) != NULL) {
+            size_t n = strlen(e->d_name);
+            if (n > 8u && strcmp(e->d_name+n-8u, ".target2") == 0) {
+                printf("  %s\n", e->d_name); found = 1;
+            }
+        }
+        if (!found) printf("  (kayitli profil yok)\n");
+        closedir(d);
+    } else printf("  (profil dizini acilamadi)\n");
+#endif
+}
+
+static int create_target_profile_scaffold(const char* dir) {
+    char name[64], filename[96], path[OCC_PATH_BUFFER]; FILE* f; size_t n, i;
+    printf("Yeni profil adi: ");
+    if (!fgets(name, sizeof(name), stdin)) return 0;
+    n = strcspn(name, "\r\n"); name[n] = '\0';
+    if (!n || n >= sizeof(name)-1u) return 0;
+    for (i=0;i<n;i++) {
+        unsigned char ch=(unsigned char)name[i];
+        if (!((ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch=='_'||ch=='-')) return 0;
+    }
+    if (snprintf(filename,sizeof(filename),"%s.target2",name)<0 ||
+        !path_join(path,sizeof(path),dir,filename)) return 0;
+    f=fopen(path,"rb"); if(f){fclose(f);fprintf(stderr,"Hata: Profil zaten mevcut.\n");return 0;}
+    f=fopen(path,"wb"); if(!f)return 0;
+    if(fprintf(f,
+        "# OCC Target Profile v2 template. TODO alanlarini gercek hedefe gore doldurun.\n"
+        "[target_info]\nschema_major = 2\nprofile_id = \"%s\"\nprofile_kind = \"family\"\n"
+        "os = \"TODO\"\nruntime = \"TODO\"\npackage_format = \"TODO\"\nabi = \"TODO\"\n"
+        "binary_format = \"TODO\"\nentry_point = \"_start\"\nstack_alignment_bytes = 16\npage_size_bytes = 4096\n\n"
+        "[cpu]\nid = \"cpu0\"\nkind = \"cpu\"\nvendor = \"TODO\"\nmodel = \"TODO\"\n"
+        "architecture = \"TODO\"\nisa_profile = \"TODO\"\ncore_count = 0\nword_size_bits = 64\n"
+        "address_size_bits = 64\nendian = \"little\"\ngeneral_register_count = 1\n"
+        "vector_register_count = 0\npredicate_register_count = 0\nvector_width_bits = 0\n"
+        "atomic_widths = 8\nfp_formats = fp32\nfeatures = hardware_float\nisa_extensions = baseline\n",name)<0) {
+        fclose(f); remove(path); return 0;
+    }
+    if(fclose(f)!=0){remove(path);return 0;}
+    printf("Profil taslagi olusturuldu: %s\nTODO alanlarini tamamlamadan kullanmayin.\n",path);
+    return 1;
+}
+
 static uint64_t occ_make_job_id(void) {
     struct timespec now;
     static uint32_t sequence = 0u;
@@ -1163,12 +1222,14 @@ int main(int argc, char **argv) {
     char executable_dir[OCC_PATH_BUFFER];
     char config_path[OCC_PATH_BUFFER];
     char target_dir[OCC_PATH_BUFFER];
+    char target_profile_dir[OCC_PATH_BUFFER];
     char lang_path[OCC_PATH_BUFFER];
     char lang_relative[96];
 
     if (!get_executable_dir(executable_dir, sizeof(executable_dir)) ||
         !path_join(config_path, sizeof(config_path), executable_dir, "../occ.ocf") ||
-        !path_join(target_dir, sizeof(target_dir), executable_dir, "../targets")) {
+        !path_join(target_dir, sizeof(target_dir), executable_dir, "../targets") ||
+        !path_join(target_profile_dir, sizeof(target_profile_dir), target_dir, "v2")) {
         fprintf(stderr, "Hata: OCC package/runtime dizinleri cozumlenemedi.\n");
         return 1;
     }
@@ -1188,8 +1249,9 @@ int main(int argc, char **argv) {
         printf("  --o1 : guvenli OIR scalar optimizasyon profili\n");
         printf("  --o2 : O1 + SCCP ve CFG optimizasyon profili\n");
         printf("  --o3 : O1 + O2 + dongu optimizasyon profili\n");
-        printf("  --target-profile <path> : Optimizer icin acik Target Profile v2\n");
+        printf("  --target <profile_name> : Hedef sec\n  --target list : profilleri listele\n  --target new : yeni profil taslagi\n");
         list_targets(target_dir);
+        list_target_profiles(target_profile_dir);
         return 1;
     }
 
