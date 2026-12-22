@@ -1548,7 +1548,7 @@ if(BUILD_TESTING)
     else()
         target_compile_options(test_oir_loop_induction PRIVATE -Wall -Wextra)
     endif()
-    add_test(NAME oir_canonical_unsigned_loop_induction_analysis
+    add_test(NAME oir_canonical_unsigned_loop_induction_and_strength_reduction
         COMMAND test_oir_loop_induction)
 
     add_executable(test_oir_licm_eligibility
