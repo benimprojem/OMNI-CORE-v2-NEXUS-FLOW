@@ -39,6 +39,22 @@ OirStatus oir_module_owned_copy(
 
 void oir_module_owned_destroy(OirModuleOwnedInput* owned);
 
+/* Append-only mutation helpers used by transactional OIR rewrites. IDs must
+ * be the next dense one-based ID. Each successful append refreshes the
+ * matching OirModuleInput pointer/count. A failed append leaves the snapshot
+ * unchanged. Block-parameter/edge-argument appends require schema >= 5.
+ */
+OirStatus oir_module_owned_append_value(
+    OirModuleOwnedInput* owned, const OirModuleValue* value);
+OirStatus oir_module_owned_append_operand(
+    OirModuleOwnedInput* owned, const OirModuleOperand* operand);
+OirStatus oir_module_owned_append_instruction(
+    OirModuleOwnedInput* owned, const OirModuleInstruction* instruction);
+OirStatus oir_module_owned_append_block_parameter(
+    OirModuleOwnedInput* owned, const OirModuleBlockParameter* parameter);
+OirStatus oir_module_owned_append_edge_argument(
+    OirModuleOwnedInput* owned, const OirModuleEdgeArgument* argument);
+
 #ifdef __cplusplus
 }
 #endif
