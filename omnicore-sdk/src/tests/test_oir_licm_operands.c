@@ -1,15 +1,18 @@
 #include "oir_licm_operands.h"
+#include "oir_licm_types.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static int build_module(uint8_t* payload, size_t capacity,
-    size_t* out_length) {
+    size_t* out_length, uint32_t variant) {
     static const uint8_t name[] = { 'l', 'i', 'c', 'm' };
-    const OirModuleType types[] = {
+    OirModuleType types[] = {
         { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
-        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u },
+        { 3u, OIR_MODULE_TYPE_FLOAT, 32u, OIR_MODULE_TYPE_FLAG_FLOAT_BINARY },
+        { 4u, OIR_MODULE_TYPE_BIT_VECTOR, 32u, 0u }
     };
     const OirModuleFunction functions[] = {
         { 1u, 0u, 4u, 2u, 1u }
@@ -20,7 +23,7 @@ static int build_module(uint8_t* payload, size_t capacity,
         { 3u, 1u, 3u, 4u },
         { 4u, 1u, 7u, 1u }
     };
-    const OirModuleValue values[] = {
+    OirModuleValue values[] = {
         { 1u, 1u, 2u, 0u },
         { 2u, 1u, 4u, 0u },
         { 3u, 1u, 5u, 0u },
@@ -36,7 +39,7 @@ static int build_module(uint8_t* payload, size_t capacity,
         { 7u, 3u, OIR_OP_BRANCH, 0u, 0u, 8u, 1u },
         { 8u, 4u, OIR_OP_BRANCH, 0u, 0u, 9u, 1u }
     };
-    const OirModuleOperand operands[] = {
+    OirModuleOperand operands[] = {
         { OIR_OPERAND_BLOCK, 2u, 0u },
         { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 7u },
         { OIR_OPERAND_BLOCK, 3u, 0u },
@@ -50,12 +53,17 @@ static int build_module(uint8_t* payload, size_t capacity,
     };
     OirModuleFunctionSignature signature;
     OirModuleInput input;
+    if (variant == 1u) values[2].type_id = 4u;
+    if (variant == 2u) {
+        values[1].type_id = 3u;
+        operands[5].reference_id = 2u;
+    }
     memset(&input, 0, sizeof(input));
     memset(&signature, 0, sizeof(signature));
     signature.function_type_id = 2u;
     signature.return_type_id = 1u;
     signature.calling_convention = OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
-    input.types = types; input.type_count = 2u;
+    input.types = types; input.type_count = 4u;
     input.functions = functions; input.function_count = 1u;
     input.blocks = blocks; input.block_count = 4u;
     input.values = values; input.value_count = 4u;
@@ -78,7 +86,7 @@ int main(void) {
     uint32_t loop_count = 0u, preheader = 0u, eligible = 0u;
     int ok = 0;
 
-    if (!build_module(payload, sizeof(payload), &payload_length) ||
+    if (!build_module(payload, sizeof(payload), &payload_length, 0u) ||
         oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
         oir_cfg_analysis_create_from_module(&module, &cfg) != OIR_STATUS_OK ||
         oir_loop_analysis_create(cfg, &loops) != OIR_STATUS_OK ||
@@ -86,6 +94,12 @@ int main(void) {
         loop_count != 1u ||
         oir_loop_analysis_get_preheader(loops, cfg, 0u, &preheader) !=
             OIR_STATUS_OK || preheader != 2u)
+        goto done;
+
+    if (oir_licm_instruction_has_safe_types(&module, 5u, &eligible) !=
+            OIR_STATUS_OK || eligible != 1u ||
+        oir_licm_instruction_has_safe_types(&module, 2u, &eligible) !=
+            OIR_STATUS_OK || eligible != 1u)
         goto done;
 
     if (oir_licm_instruction_operands_dominate_preheader(&module, cfg,
@@ -100,6 +114,17 @@ int main(void) {
     if (oir_licm_instruction_operands_dominate_preheader(&module, cfg,
             loops, 0u, 2u, preheader, &eligible) != OIR_STATUS_OK ||
         eligible != 0u)
+        goto done;
+    /* Aggregate/vector results and mismatched operand types fail closed. */
+    if (!build_module(payload, sizeof(payload), &payload_length, 1u) ||
+        oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
+        oir_licm_instruction_has_safe_types(&module, 5u, &eligible) !=
+            OIR_STATUS_OK || eligible != 0u)
+        goto done;
+    if (!build_module(payload, sizeof(payload), &payload_length, 2u) ||
+        oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
+        oir_licm_instruction_has_safe_types(&module, 5u, &eligible) !=
+            OIR_STATUS_OK || eligible != 0u)
         goto done;
     ok = 1;
 done:
