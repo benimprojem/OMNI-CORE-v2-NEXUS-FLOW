@@ -1,5 +1,6 @@
 #include "oir_licm_operands.h"
 #include "oir_licm_types.h"
+#include "oir_optimizer_licm.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -104,6 +105,11 @@ int main(void) {
     OirLoopAnalysis* loops = NULL;
     uint32_t loop_count = 0u, preheader = 0u, eligible = 0u;
     int ok = 0;
+    uint8_t* optimized_payload = NULL;
+    size_t optimized_payload_length = 0u;
+    uint32_t* instruction_id_map = NULL;
+    uint32_t instruction_id_map_count = 0u;
+    uint32_t moved_instruction_count = 0u;
 
     if (!build_module(payload, sizeof(payload), &payload_length, 0u) ||
         oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
@@ -210,6 +216,33 @@ int main(void) {
             goto done;
     }
 
+    if (oir_optimizer_licm(payload, payload_length, &optimized_payload,
+            &optimized_payload_length, &instruction_id_map,
+            &instruction_id_map_count, &moved_instruction_count) !=
+            OIR_OPTIMIZER_PASS_CHANGED ||
+        moved_instruction_count != 1u || instruction_id_map_count != 8u ||
+        instruction_id_map[4] != 3u ||
+        oir_module_open(optimized_payload, optimized_payload_length, &module) !=
+            OIR_STATUS_OK ||
+        oir_module_get_instruction(&module, 2u, &instruction) != OIR_STATUS_OK ||
+        instruction.opcode_id != OIR_OP_ADD || instruction.block_id != 2u ||
+        oir_module_get_value(&module, 2u, &value) != OIR_STATUS_OK ||
+        value.defining_instruction_id != 3u)
+        goto done;
+    free(optimized_payload);
+    optimized_payload = NULL;
+    free(instruction_id_map);
+    instruction_id_map = NULL;
+    if (oir_optimizer_licm(payload, payload_length, &optimized_payload,
+            &optimized_payload_length, &instruction_id_map,
+            &instruction_id_map_count, &moved_instruction_count) !=
+            OIR_OPTIMIZER_PASS_CHANGED)
+        goto done;
+    free(optimized_payload);
+    optimized_payload = NULL;
+    free(instruction_id_map);
+    instruction_id_map = NULL;
+
     /* Aggregate/vector results and mismatched operand types fail closed. */
     if (!build_module(payload, sizeof(payload), &payload_length, 1u) ||
         oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
@@ -223,6 +256,8 @@ int main(void) {
         goto done;
     ok = 1;
 done:
+    free(optimized_payload);
+    free(instruction_id_map);
     oir_loop_analysis_destroy(loops);
     oir_cfg_analysis_destroy(cfg);
     if (!ok) fprintf(stderr, "LICM operand/type eligibility test failed\n");
