@@ -44,6 +44,7 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
         return OIR_STATUS_INVALID_ARGUMENT;
     matrix_words = matrix_rows * input->predecessor_words;
     if (matrix_words > SIZE_MAX / sizeof(uint64_t) ||
+        matrix_rows > SIZE_MAX / sizeof(uint32_t) ||
         matrix_rows > SIZE_MAX / sizeof(uint8_t))
         return OIR_STATUS_INVALID_ARGUMENT;
     for (f = 1u; f <= input->function_count; ++f) {
