@@ -31,6 +31,7 @@ static int unroll_body_instruction_is_safe(
             OIR_OPCODE_FLAG_READS_MEMORY | OIR_OPCODE_FLAG_WRITES_MEMORY |
             OIR_OPCODE_FLAG_TERMINATOR)) != 0u ||
         descriptor->result_rule != OIR_OPCODE_RESULT_REQUIRED ||
+        descriptor->min_operand_count != descriptor->max_operand_count ||
         instruction->result_value_id == 0u ||
         instruction->operand_count != descriptor->min_operand_count ||
         instruction->opcode_id == OIR_OP_CAST)
