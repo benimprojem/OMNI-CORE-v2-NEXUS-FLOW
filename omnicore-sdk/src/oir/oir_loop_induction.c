@@ -84,7 +84,7 @@ static OirStatus induction_find_single_incoming_edges(
     uint32_t* out_preheader_successor,
     uint32_t* out_latch_successor) {
     uint32_t block_id, incoming_count = 0u;
-    uint32_t preheader_count = 0u;
+    uint32_t preheader_count = 0u, latch_count = 0u;
     *out_preheader_terminator = 0u;
     *out_latch_terminator = 0u;
     *out_preheader_successor = 0u;
