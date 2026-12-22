@@ -750,7 +750,7 @@ set_target_properties(occ_oir_verify_stage PROPERTIES
 )
 
 # Independent OIR optimizer DLL. Pass ID 0 remains the identity path;
-# O1 scalar constant folding, local identities, SSA forwarding, CFG cleanup and DCE are registered.
+# O1/O2 scalar passes and O3 Pass 10 conservative LICM are registered.
 add_library(occ_oir_optimizer_stage SHARED
     "${C_SOURCE_DIR}/module/oir_optimizer_stage_module.c"
 )
