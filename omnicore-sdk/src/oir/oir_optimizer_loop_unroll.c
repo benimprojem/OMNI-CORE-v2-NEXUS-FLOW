@@ -157,6 +157,7 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
     header_terminator_id = header.first_instruction + header.instruction_count;
     if (oir_module_get_instruction(&module, header_terminator_id - 1u,
             &header_terminator) != OIR_STATUS_OK ||
+        header_terminator.block_id != header_id ||
         header_terminator.id != induction.condition_instruction_id + 1u ||
         header_terminator.opcode_id != OIR_OP_COND_BRANCH ||
         header_terminator.operand_count != 3u ||
@@ -180,6 +181,7 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
         oir_module_get_instruction(&module,
             preheader.first_instruction + preheader.instruction_count - 1u,
             &preheader_terminator) != OIR_STATUS_OK ||
+        preheader_terminator.block_id != preheader_id ||
         preheader_terminator.opcode_id != OIR_OP_BRANCH ||
         preheader_terminator.operand_count != 1u ||
         oir_module_get_operand(&module, preheader_terminator.first_operand,
@@ -285,8 +287,7 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
         if (oir_module_get_instruction(&module, header.first_instruction + i,
                 &inst) != OIR_STATUS_OK ||
             !unroll_body_instruction_is_safe(&module, &inst) ||
-            inst.result_value_id > old_value_count ||
-            module.values == NULL) {
+            inst.result_value_id > old_value_count) {
             result = OIR_OPTIMIZER_PASS_NO_CHANGE; goto cleanup;
         }
         if (inst.result_value_id == induction.update_value_id &&
