@@ -89,8 +89,20 @@ OirStatus oir_licm_instruction_operands_dominate_preheader(
     if (status != OIR_STATUS_OK) return status;
     if (candidate.block_id == 0u ||
         !oir_licm_opcode_has_safe_effects(candidate.opcode_id) ||
-        candidate.result_value_id == 0u)
+        candidate.result_value_id == 0u ||
+        candidate.result_value_id > module->value_count ||
+        candidate.first_operand > module->operand_count ||
+        candidate.operand_count >
+            module->operand_count - candidate.first_operand)
         return OIR_STATUS_OK;
+
+    {
+        OirModuleValue result_value;
+        if (oir_module_get_value(module, candidate.result_value_id - 1u,
+                &result_value) != OIR_STATUS_OK ||
+            result_value.defining_instruction_id != candidate.id)
+            return OIR_STATUS_OK;
+    }
 
     status = oir_loop_analysis_contains(loops, loop_index,
         candidate.block_id, &candidate_in_loop);
@@ -110,9 +122,6 @@ OirStatus oir_licm_instruction_operands_dominate_preheader(
     for (i = 0u; i < candidate.operand_count; ++i) {
         OirModuleOperand operand;
         uint32_t operand_index;
-        if (candidate.first_operand > module->operand_count ||
-            i > module->operand_count - candidate.first_operand)
-            return OIR_STATUS_INVALID_ARGUMENT;
         operand_index = candidate.first_operand + i;
         if (oir_module_get_operand(module, operand_index, &operand) !=
             OIR_STATUS_OK) return OIR_STATUS_INVALID_ARGUMENT;
@@ -128,6 +137,7 @@ OirStatus oir_licm_instruction_operands_dominate_preheader(
         {
             OirModuleValue value;
             uint32_t definition_block = 0u;
+            uint32_t definition_function = 0u;
             uint32_t definition_in_loop = 0u;
             uint32_t dominates_preheader = 0u;
 
@@ -138,9 +148,9 @@ OirStatus oir_licm_instruction_operands_dominate_preheader(
                 &definition_block);
             if (status != OIR_STATUS_OK) return OIR_STATUS_OK;
             status = oir_cfg_analysis_get_block_function(cfg,
-                definition_block, &candidate_function);
+                definition_block, &definition_function);
             if (status != OIR_STATUS_OK ||
-                candidate_function != loop.function_id)
+                definition_function != loop.function_id)
                 return OIR_STATUS_OK;
             status = oir_loop_analysis_contains(loops, loop_index,
                 definition_block, &definition_in_loop);
