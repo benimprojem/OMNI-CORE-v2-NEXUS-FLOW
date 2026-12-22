@@ -2,9 +2,9 @@
 
 **Document ID:** OC2-OIR-O3-LICM-001  
 **Version:** 1.0.01  
-**Status:** Pass 10 implementation is code-complete for the documented conservative subset: payload transformation, complete OIR_MODULE instruction-reference remap, SOURCE_MAP/CONVERSION_MAP remap, O3-gated Optimizer DLL dispatch, and direct/stage regression fixtures are present. Static review fixes are recorded below. Tests and CI are intentionally deferred; host `--o3` cumulative orchestration remains gated until Passes 11–12 are implemented.  
+**Status:** Pass 10 implementation and O3-gated Optimizer DLL dispatch are complete for the documented conservative subset. The host now runs Pass 1→12 cumulatively under public `--o3`, with independent Verifier acceptance after every pass. Direct/stage fixtures are registered but not run; consolidated tests and CI remain pending.  
 **Branch:** `refactor/c-core-roadmap`  
-**Scope:** Architecture-independent OIR transformation. This document does not enable `--o3`.
+**Scope:** Architecture-independent OIR transformation. The public host `--o3` profile is enabled; this document specifies Pass 10 semantics only.
 
 ## 1. Purpose and order
 
