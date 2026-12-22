@@ -87,6 +87,20 @@ target_include_directories(occ_oir_target_profile_artifact PUBLIC "${C_SOURCE_DI
 target_link_libraries(occ_oir_target_profile_artifact PUBLIC occ_oir)
 set_target_properties(occ_oir_target_profile_artifact PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+add_library(occ_target_profile_handoff STATIC
+    "${C_TARGET_DIR}/target_profile_handoff.c"
+)
+target_include_directories(occ_target_profile_handoff PUBLIC
+    "${C_TARGET_DIR}"
+    "${C_SOURCE_DIR}/oir"
+    "${C_SOURCE_DIR}/core"
+)
+target_link_libraries(occ_target_profile_handoff PUBLIC
+    occ_target_profile
+    occ_oir_target_profile_artifact
+)
+set_target_properties(occ_target_profile_handoff PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Conservative O1 scalar transformations; kept separate from the stage DLL.
 add_library(occ_oir_optimizer_scalar STATIC
     "${C_SOURCE_DIR}/oir/oir_optimizer_scalar.c"
@@ -1008,6 +1022,7 @@ target_link_libraries(occ PRIVATE
     occ_failure_store
     occ_module_loader
     occ_oir_optimizer_config
+    occ_target_profile_handoff
     occ_oir
     occ_oir_module
     occ_oir_token_stream
