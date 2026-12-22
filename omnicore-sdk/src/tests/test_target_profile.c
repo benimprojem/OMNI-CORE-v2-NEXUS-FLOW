@@ -73,6 +73,9 @@ int main(int argc, char** argv) {
     char zero_capacity[4096];
     char zero_issue_width[4096];
     char incomplete_marker[4096];
+    char too_wide[4096];
+    char too_capacity[4096];
+    char too_latency[4096];
 
     if (argc != 3) {
         fprintf(stderr, "Usage: test_target_profile <known-good-profile> <temp-file>\n");
@@ -170,6 +173,33 @@ int main(int argc, char** argv) {
         }
     }
     if (!expect_rejected(argv[2], incomplete_marker)) return 1;
+
+    (void)snprintf(too_wide, sizeof(too_wide), "%s", schema_21);
+    {
+        char* p = strstr(too_wide, "issue_width = 4");
+        if (!p) return 1;
+        memcpy(p, "issue_width = 65", strlen("issue_width = 65"));
+    }
+    if (!expect_rejected(argv[2], too_wide)) return 1;
+
+    (void)snprintf(too_capacity, sizeof(too_capacity), "%s", schema_21);
+    {
+        char* p = strstr(too_capacity, "fu_alu = 2");
+        if (!p) return 1;
+        memcpy(p, "fu_alu = 65", strlen("fu_alu = 65"));
+    }
+    if (!expect_rejected(argv[2], too_capacity)) return 1;
+
+    (void)snprintf(too_latency, sizeof(too_latency), "%s", schema_21);
+    {
+        char* p = strstr(too_latency, "opcode_16 = alu,1,1");
+        if (!p) return 1;
+        memcpy(p, "opcode_16 = alu,1000001,1", strlen("opcode_16 = alu,1000001,1"));
+        memmove(p + strlen("opcode_16 = alu,1000001,1"),
+            p + strlen("opcode_16 = alu,1,1"),
+            strlen(p + strlen("opcode_16 = alu,1,1")) + 1u);
+    }
+    if (!expect_rejected(argv[2], too_latency)) return 1;
 
     (void)snprintf(todo_placeholder, sizeof(todo_placeholder), "%s", valid_descriptor);
     {
