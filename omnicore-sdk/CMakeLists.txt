@@ -1329,6 +1329,17 @@ if(BUILD_TESTING)
         PASS_REGULAR_EXPRESSION "Tanımsız değişken"
     )
 
+    add_executable(test_target_profile_handoff "${C_SOURCE_DIR}/tests/test_target_profile_handoff.c")
+    target_link_libraries(test_target_profile_handoff PRIVATE occ_target_profile_handoff)
+    if(MSVC)
+        target_compile_options(test_target_profile_handoff PRIVATE /W4)
+    else()
+        target_compile_options(test_target_profile_handoff PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME target_profile_host_artifact_handoff
+        COMMAND test_target_profile_handoff
+            "${CMAKE_CURRENT_SOURCE_DIR}/targets/v2/Win64.target2")
+
     add_executable(test_target_profile "${C_SOURCE_DIR}/tests/test_target_profile.c")
     target_link_libraries(test_target_profile PRIVATE occ_target_profile)
     if(MSVC)
