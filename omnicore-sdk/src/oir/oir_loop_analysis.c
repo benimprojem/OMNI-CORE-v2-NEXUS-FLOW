@@ -7,6 +7,7 @@ typedef struct OirNaturalLoop {
     uint32_t function_id;
     uint32_t header_block_id;
     uint32_t latch_count;
+    uint8_t has_external_entry;
     uint32_t* latches;
     uint64_t* members;
 } OirNaturalLoop;
@@ -206,7 +207,11 @@ OirStatus oir_loop_analysis_create(const OirCfgAnalysis* cfg,
                         loop_slot_clear(&candidate);
                         goto fail;
                     }
-                    if (!dominates) continue;
+                    if (!dominates) {
+                        if (current != header)
+                            candidate.has_external_entry = 1u;
+                        continue;
+                    }
                     loop_bit_set(candidate.members, predecessor);
                     if (predecessor != header)
                         worklist[work_tail++] = predecessor;
@@ -283,6 +288,7 @@ OirStatus oir_loop_analysis_get_preheader(const OirLoopAnalysis* analysis,
         loop_index >= analysis->loop_count || cfg != analysis->cfg)
         return OIR_STATUS_INVALID_ARGUMENT;
     loop = &analysis->loops[loop_index];
+    if (loop->has_external_entry) return OIR_STATUS_OK;
     if (oir_cfg_analysis_get_block_count(cfg, &block_count) != OIR_STATUS_OK ||
         block_count != analysis->block_count)
         return OIR_STATUS_INVALID_ARGUMENT;
@@ -350,5 +356,16 @@ OirStatus oir_loop_analysis_get_preheader(const OirLoopAnalysis* analysis,
     }
     free(row);
     *out_preheader_block_id = preheader;
+    return OIR_STATUS_OK;
+}
+
+OirStatus oir_loop_analysis_has_external_entry(
+    const OirLoopAnalysis* analysis, uint32_t loop_index,
+    uint32_t* out_has_external_entry) {
+    if (!analysis || !out_has_external_entry ||
+        loop_index >= analysis->loop_count)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    *out_has_external_entry =
+        analysis->loops[loop_index].has_external_entry ? 1u : 0u;
     return OIR_STATUS_OK;
 }
