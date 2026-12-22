@@ -1625,6 +1625,28 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
                 ret_operand.kind != OIR_OPERAND_VALUE ||
                 ret_operand.reference_id != parameter.value_id)
                 goto cleanup;
+        } else if (arithmetic == 15) {
+            OirModuleBlockParameter parameter;
+            OirModuleEdgeArgument edge0, edge1;
+            OirModuleInstruction ret_instruction;
+            OirModuleOperand ret_operand;
+            if (module.block_count != 4u ||
+                module.block_parameter_count != 1u ||
+                module.parameter_type_count != 0u ||
+                module.edge_argument_count != 2u ||
+                oir_module_get_block_parameter(&module, 0u, &parameter) != OIR_STATUS_OK ||
+                parameter.block_id != 4u || parameter.parameter_index != 0u ||
+                oir_module_get_edge_argument(&module, 0u, &edge0) != OIR_STATUS_OK ||
+                oir_module_get_edge_argument(&module, 1u, &edge1) != OIR_STATUS_OK ||
+                edge0.argument_index != 0u || edge1.argument_index != 0u ||
+                edge0.value_id == edge1.value_id ||
+                oir_module_get_instruction(&module, return_index,
+                    &ret_instruction) != OIR_STATUS_OK ||
+                oir_module_get_operand(&module, ret_instruction.first_operand,
+                    &ret_operand) != OIR_STATUS_OK ||
+                ret_operand.kind != OIR_OPERAND_VALUE ||
+                ret_operand.reference_id == parameter.value_id)
+                goto cleanup;
         } else if (arithmetic == 13) {
             uint32_t add_count = 0u;
             if (module.block_count != 3u || module.block_parameter_count != 0u ||
@@ -1833,6 +1855,10 @@ int main(int argc, char** argv) {
         static const uint8_t if_join_source[] =
             "f:main() !i32 { v:x!i32 = 1; "
             "if (x < 10) { x = x + 1; } els { x = x + 2; } ret x; }";
+        static const uint8_t if_partial_join_source[] =
+            "f:main() !i32 { v:x!i32 = 1; v:y!i32 = 2; "
+            "if (x < 10) { y = y + 1; } els { y = y + 2; } "
+            "ret x + y; }";
         static const uint8_t bitwise_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a & b; }";
         static const uint8_t bit_shift_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a <<< b; }";
         static const uint8_t bit_shift_right_source[] = "f:main() !i32 { v:a!i32 = 5; v:b!i32 = 3; ret a >>> b; }";
@@ -1860,6 +1886,8 @@ int main(int argc, char** argv) {
         multi_statement_if_source, sizeof(multi_statement_if_source)-1u, 13));
     assert(test_real_frontend_to_module(&stage_module, &verifier_module,
         if_join_source, sizeof(if_join_source)-1u, 14));
+        assert(test_real_frontend_to_module(&stage_module, &verifier_module,
+            if_partial_join_source, sizeof(if_partial_join_source)-1u, 15));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bitwise_source, sizeof(bitwise_source)-1u, 7));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_source, sizeof(bit_shift_source)-1u, 8));
         assert(test_real_frontend_to_module(&stage_module, &verifier_module, bit_shift_right_source, sizeof(bit_shift_right_source)-1u, 9));
