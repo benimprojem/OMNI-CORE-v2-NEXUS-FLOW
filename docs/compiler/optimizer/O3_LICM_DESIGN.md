@@ -89,6 +89,12 @@ The first instruction-eligibility gate is implemented in `omnicore-sdk/src/oir/o
 
 This is only the opcode-effects gate. It does not establish scalar type eligibility, operand invariance, operand-definition dominance, runtime-check sidecar safety, or instruction-ID remapping. LICM transformation remains disabled until those checks and the host Verifier gate are implemented.
 
+### 2.3 Operand invariance and preheader dominance gate
+
+The first SSA operand gate is implemented in `omnicore-sdk/src/oir/oir_licm_operands.c`. A candidate must be inside the selected natural loop, have a valid result definition, and use only SSA values or integer/float immediates. Each SSA value must resolve to exactly one defining instruction or block parameter; its definition must be outside the loop, belong to the same function, and dominate the preheader. Unresolved definitions, unsupported operand kinds, cross-function definitions, loop-local values, and non-dominating values fail closed.
+
+The query is analysis-only: it does not move instructions, inspect result scalar types, or remap runtime-check/source-map/conversion-map references. Callers must pass the same validated module view from which the CFG and loop analyses were built. The dedicated regression target covers an outside-loop definition accepted, a loop-local definition rejected, and a candidate outside the loop rejected.
+
 ### Loop analysis
 
 - Single natural loop with one backedge.
