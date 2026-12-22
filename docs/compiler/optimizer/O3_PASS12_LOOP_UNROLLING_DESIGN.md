@@ -91,7 +91,7 @@ The direct fixture currently covers trip counts 1, 2, 8 and 9, zero-step rejecti
 
 ## 8. Exit criteria
 
-Pass 12 code completion requires exact trip-count proof, bounded cloning, complete SSA/CFG/metadata remapping, direct and stage fixtures, documentation and static review. Verification completion additionally requires the independent Verifier path and cross-platform/sanitizer/Valgrind results. The host `--o3` profile remains disabled until Passes 10–12 are code-complete and the host runs O1→O2→O3 cumulatively with independent verification after every pass.
+Pass 12 code completion requires exact trip-count proof, bounded cloning, complete SSA/CFG/metadata remapping, direct and stage fixtures, documentation and static review. Verification completion additionally requires the independent Verifier path and cross-platform/sanitizer/Valgrind results. The public host `--o3` profile is enabled and runs Pass 1→12 cumulatively with independent verification after every pass. Build/test/CI validation remains pending.
 
 
 ## Shared rewrite-construction increment
