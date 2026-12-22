@@ -18,7 +18,7 @@ The repository currently has two target-description paths:
 
 The structured profile is not currently an input to the host Optimizer pipeline. The host invokes the Optimizer with OIR_MODULE and a 16-byte Optimizer Config artifact. That config carries request version, optimization level, pass ID and flags only. The Optimizer DLL therefore has no trustworthy target latency, throughput, issue-width or functional-unit availability facts.
 
-The existing `OccTargetDevice` fields do not yet describe per-opcode or per-operation-class latency/throughput, issue width, or per-class functional-unit capacity. A nonzero `execution_unit_count` alone is insufficient to make scheduling decisions.
+Target Profile schema 2.1 now adds CPU `issue_width`, a bounded functional-unit table (`fu_<id> = capacity_per_cycle`), and a bounded opcode-cost table (`opcode_<wire_id> = <functional_unit_id>,<latency_cycles>,<initiation_interval_cycles>`). The explicit `scheduling_complete = true` marker is required for schema 2.1. The validator checks positive bounds, duplicate IDs/opcodes and every opcode-cost-to-functional-unit reference. Existing schema 2.0 profiles remain valid for O1–O3 but are not scheduling-ready; no missing latency or capacity is inferred.
 
 ## 3. Required handoff contract
 
@@ -38,10 +38,10 @@ The artifact kind is now append-only `OIR_KIND_TARGET_PROFILE = 13`. Its v2.0 en
 The first scheduling implementation needs explicit fields for:
 
 - Target profile identity and schema version.
-- CPU issue width / maximum instructions issued per scheduling cycle.
-- Functional-unit classes and bounded per-class capacities.
-- Operation-class mapping for every schedulable OIR opcode.
-- Operation latency and reciprocal throughput (or a precisely defined initiation interval).
+- CPU `issue_width` / maximum instructions issued per scheduling cycle.
+- Functional-unit classes and bounded per-class capacities (`fu_<id>` records).
+- Stable OIR opcode wire-ID mapping (`opcode_<id>` records).
+- Operation latency and initiation interval in cycles (not reciprocal throughput with ambiguous units).
 - Register-file capacities by class, including ABI-reserved registers where register-pressure scheduling is enabled.
 - A completeness marker: unknown operation cost or missing resource mapping means the affected block is not scheduled.
 
@@ -71,7 +71,7 @@ The pass must not perform register allocation, spilling, instruction selection, 
 
 Register-pressure-aware scheduling is a separate later pass. It requires verified liveness, register classes/counts, ABI reserved-register facts and a defined virtual-register model. The current OIR type/value model and target descriptor must be audited before this pass is specified. Do not treat a target's physical register count as proof that OIR values map one-to-one to physical registers.
 
-## 7. Implemented handoff increment\n\n- Append artifact kind 13 without changing IDs 1–12.\n- Add `oir_target_profile_artifact.h/.c`: bounded 1 MiB exact-text payload, explicit OIR envelope fields, one required payload section, strict producer/job/schema checks, and rejection of NUL/control/non-ASCII bytes. The codec does not claim to parse or semantically validate Target Profile fields.\n- Extend the stage ABI artifact-kind registry and Optimizer descriptor to accept an optional third target-profile input. The stage validates the envelope and keeps the existing two-input O1–O3 contract.\n- Add `occ_target_profile_parse_text`, sharing the existing parser grammar and validator through a bounded standard C temporary stream; path and in-memory parsing use the same parser implementation.\n- Add `occ_target_profile_artifact_load_file`: bounded 1 MiB read, parse/validate the exact read bytes, then create the job-bound artifact without a second file read.\n- Add CLI `--target-profile <path>` and forward the artifact as Optimizer input 3 when explicitly supplied. O1–O3 continue to work with the original two inputs when the option is absent.\n- Add direct artifact codec and host handoff fixtures with CTest registration. They are authored, not run.\n\nRemaining handoff work: issue width, functional-unit classes/capacities and opcode latency/throughput schema; corresponding parser/validator rules; negative/integration fixtures proving invalid profile data cannot reach O4 scheduling. The Optimizer parser is linked independently against the Target Profile parser library.\n\n## 8. Required tests
+## 7. Implemented handoff increment\n\n- Append artifact kind 13 without changing IDs 1–12.\n- Add `oir_target_profile_artifact.h/.c`: bounded 1 MiB exact-text payload, explicit OIR envelope fields, one required payload section, strict producer/job/schema checks, and rejection of NUL/control/non-ASCII bytes. The codec does not claim to parse or semantically validate Target Profile fields.\n- Extend the stage ABI artifact-kind registry and Optimizer descriptor to accept an optional third target-profile input. The stage validates the envelope and keeps the existing two-input O1–O3 contract.\n- Add `occ_target_profile_parse_text`, sharing the existing parser grammar and validator through a bounded standard C temporary stream; path and in-memory parsing use the same parser implementation.\n- Add `occ_target_profile_artifact_load_file`: bounded 1 MiB read, parse/validate the exact read bytes, then create the job-bound artifact without a second file read.\n- Add CLI `--target-profile <path>` and forward the artifact as Optimizer input 3 when explicitly supplied. O1–O3 continue to work with the original two inputs when the option is absent.\n- Add direct artifact codec and host handoff fixtures with CTest registration. They are authored, not run.\n\nRemaining handoff work: issue width, functional-unit classes/capacities and opcode latency/throughput schema; corresponding parser/validator rules; negative/integration fixtures proving invalid profile data cannot reach O4 scheduling. The Optimizer parser is linked independently against the Target Profile parser library. Schema 2.1 scheduling facts are represented by `issue_width`, `scheduling_complete`, `fu_<id>` and `opcode_<wire_id>` entries; schema 2.0 profiles remain parseable but are not eligible for Pass 13.\n\n## 8. Required tests
 
 - Missing target profile, wrong job ID, unsupported schema and malformed resource tables reject O4 scheduling.
 - Unknown opcode cost/resource mapping causes deterministic no-change.
