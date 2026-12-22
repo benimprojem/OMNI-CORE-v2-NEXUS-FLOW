@@ -13,16 +13,16 @@ Pass 12 runs after Pass 10 LICM and Pass 11 Loop Strength Reduction. It consumes
 
 ## 2. Initial supported loop form
 
-The first implementation supports only a canonical single-block counted loop:
+The first implementation supports only a canonical single-block **post-tested** counted loop (a do-while-shaped OIR loop). The header is also the latch, so the body executes before its terminating condition is evaluated. The comparison must consume the updated induction value, not the incoming header parameter; this distinction is mandatory for exact trip-count calculation:
 
 - One reachable header block and one existing preheader.
 - The header is also the sole latch; its only backedge is a self-edge.
 - Exactly one exit edge leaves the loop.
 - The loop has one unsigned integer induction block parameter with one preheader initial argument and one self-edge update argument.
 - The update is a canonical constant-step ADD.
-- The loop condition is an exact supported integer comparison between the induction value and a loop-invariant constant bound.
+- The loop condition is an exact supported unsigned integer comparison between the latch update value and a loop-invariant constant bound; the true successor is the self-backedge and the false successor is the sole exit.
 - The comparison predicate, initial value, step direction and bound yield one exact finite trip count without relying on signed overflow or host arithmetic.
-- The trip count is within the fixed implementation limit and the projected code-size budget.
+- The trip count accounts for post-tested execution (at least one body execution), is proven without wraparound, and is within the fixed implementation limit and projected code-size budget.
 
 Multi-block loops, multiple latches, early exits, nested loops, irreducible CFGs and unknown trip counts remain unchanged.
 
