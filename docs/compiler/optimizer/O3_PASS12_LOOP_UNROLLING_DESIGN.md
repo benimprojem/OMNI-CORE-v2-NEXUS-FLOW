@@ -72,7 +72,7 @@ The pass must remap all OIR_MODULE-owned instruction/value references and preser
 
 ## 7. Required tests
 
-- Trip count 0 is a mandatory no-change rejection: this pass accepts only post-tested loops, which execute the body at least once. Positive trip counts 1, 2 and 8 exercise the supported range; 9 must no-change.
+- A computed trip count of 0 is a mandatory no-change rejection. Valid post-tested loops execute at least once, so the direct fixture cannot produce zero from a valid canonical module. Positive trip counts 1, 2 and 8 exercise the supported range; 9 must no-change.
 - Positive canonical counted loop with exact body clone ordering.
 - Ascending and descending forms only if their OIR predicates/updates are explicitly supported.
 - Off-by-one boundaries for every supported comparison predicate.
@@ -87,7 +87,7 @@ The pass must remap all OIR_MODULE-owned instruction/value references and preser
 
 **Boundary interpretation:** a computed zero-trip result is not a valid post-tested loop execution count. It indicates a predicate/direction mismatch or an invalid canonical form and MUST be rejected before cloning; it must never be normalized to one iteration.
 
-Tests are authored before the implementation is declared complete. Test execution is deferred to the consolidated test window; no unrun test is reported as passed.
+The direct fixture currently covers trip counts 1, 2, 8 and 9, zero-step rejection, clone order/SSA remapping, input immutability and resulting CFG closure. The full negative matrix above (including nested/multi-latch/early-exit/body-effect/budget and malformed-form cases) remains to be expanded. Test execution is deferred to the consolidated test window; no unrun test is reported as passed.
 
 ## 8. Exit criteria
 
