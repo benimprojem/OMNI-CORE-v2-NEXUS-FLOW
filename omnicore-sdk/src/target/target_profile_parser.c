@@ -48,7 +48,7 @@ static int read_string(const char* src, char* dst, size_t cap) {
     while (*tail && isspace((unsigned char)*tail)) ++tail;
     if (*tail != '\0') return 0;
     n = (size_t)(end - src - 1);
-    if (n == 0u || n >= cap) return 0;
+    if (n == 0u || n >= cap || (n == 4u && memcmp(src + 1, "TODO", 4u) == 0)) return 0;
     memcpy(dst, src + 1, n);
     dst[n] = '\0';
     return 1;
