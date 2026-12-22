@@ -1369,6 +1369,12 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_SOURCE_DIR}/targets/v2/BareMetal64.target2"
             "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_baremetal.target2")
 
+    add_test(NAME occ_cli_target_profile_registry
+        COMMAND ${CMAKE_COMMAND}
+            "-DOCC_EXE=$<TARGET_FILE:occ>"
+            "-DPROFILE_DIR=${CMAKE_BINARY_DIR}/targets/v2"
+            -P "${C_SOURCE_DIR}/tests/verify_occ_target_profile_cli.cmake")
+
     add_executable(test_compilation "${C_SOURCE_DIR}/tests/test_compilation.c")
     target_link_libraries(test_compilation PRIVATE occ_compilation)
     if(MSVC)
