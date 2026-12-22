@@ -1129,14 +1129,16 @@ static int create_target_profile_scaffold(const char* dir, const char* legacy_di
     f=fopen(path,"wb"); if(!f)return 0;
     if(fprintf(f,
         "# OCC Target Profile v2 template. TODO alanlarini gercek hedefe gore doldurun.\n"
-        "[target_info]\nschema_major = 0 # Set to 2 after completing this template\nprofile_id = \"%s\"\nprofile_kind = \"family\"\n"
+        "[target_info]\nschema_major = 0 # Set to 2 after completing this template\nschema_minor = 1\nprofile_id = \"%s\"\nprofile_kind = \"family\"\n"
         "os = \"TODO\"\nruntime = \"TODO\"\npackage_format = \"TODO\"\nabi = \"TODO\"\n"
         "binary_format = \"TODO\"\nentry_point = \"_start\"\nstack_alignment_bytes = 16\npage_size_bytes = 4096\n\n"
         "[cpu]\nid = \"cpu0\"\nkind = \"cpu\"\nvendor = \"TODO\"\nmodel = \"TODO\"\n"
         "architecture = \"TODO\"\nisa_profile = \"TODO\"\ncore_count = 0\nword_size_bits = 64\n"
         "address_size_bits = 64\nendian = \"little\"\ngeneral_register_count = 1\n"
         "vector_register_count = 0\npredicate_register_count = 0\nvector_width_bits = 0\n"
-        "atomic_widths = 8\nfp_formats = fp32\nfeatures = hardware_float\nisa_extensions = baseline\n",name)<0) {
+        "atomic_widths = 8\nfp_formats = fp32\nfeatures = hardware_float\nisa_extensions = baseline\n"
+        "# Replace these placeholders with measured/documented scheduling data.\n"
+        "issue_width = 0\nscheduling_complete = false\nfu_integer = 0\nopcode_16 = integer,0,0\n",name)<0) {
         fclose(f); remove(path); return 0;
     }
     if(fclose(f)!=0){remove(path);return 0;}
