@@ -1508,6 +1508,7 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_oir_loop_induction PRIVATE
         occ_oir_loop_induction
+        occ_oir_optimizer_strength_reduction
     )
     if(MSVC)
         target_compile_options(test_oir_loop_induction PRIVATE /W4)
