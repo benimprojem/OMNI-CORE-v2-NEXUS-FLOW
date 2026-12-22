@@ -549,6 +549,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                                 "LICM could not remap SOURCE_MAP instruction IDs");
                         }
+                        remapped_source_map_length = (size_t)section_view.length;
                     } else if (section_view.type == OIR_SECTION_CONVERSION_MAP) {
                         remapped_conversion_map = (uint8_t*)malloc(
                             section_view.length ? (size_t)section_view.length : 1u);
@@ -570,6 +571,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                                 "LICM could not remap CONVERSION_MAP instruction IDs");
                         }
+                        remapped_conversion_map_length = (size_t)section_view.length;
                     }
                 }
                 folded_instruction_count = licm_moved_instruction_count;
