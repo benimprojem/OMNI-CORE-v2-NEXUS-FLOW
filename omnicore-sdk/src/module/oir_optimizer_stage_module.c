@@ -410,7 +410,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                             free(optimized_payload);
                             free(licm_instruction_id_map);
                             free(remapped_source_map);
+                            free(remapped_conversion_map);
                             remapped_source_map = NULL;
+                            remapped_conversion_map = NULL;
                             return optimizer_fail(invocation, result,
                                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                                 "LICM could not remap SOURCE_MAP instruction IDs");
