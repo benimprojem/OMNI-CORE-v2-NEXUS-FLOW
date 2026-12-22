@@ -12,10 +12,11 @@ extern "C" {
 /*
  * Deliberately narrow source-level lowering slice:
  * one non-extern, parameterless function; scalar primitive locals and
- * assignments; multi-block if/elsif/else trees whose branches terminate in
- * scalar returns. Multi-statement terminating branches are supported.
- * Branch joins, loop CFG, break/continue, calls and aggregate lowering remain
- * unsupported and fail closed.
+ * assignments; multi-block if/elsif/else trees with terminating branches and
+ * fallthrough joins for pre-existing locals. Differing incoming SSA values
+ * use typed block parameters and edge arguments; unchanged locals retain
+ * their existing SSA identity. Loop CFG, break/continue, calls and aggregate
+ * lowering remain unsupported and fail closed.
  *
  * All arrays and output storage are caller-owned. AST, TYPES and ANNOTATIONS
  * views must be validated and remain alive; production callers should obtain
@@ -72,10 +73,11 @@ typedef struct OirLoweringWorkspace {
  * Scalar lowering supports integer/float/bool literals, recursively nested
  * scalar expressions, initialized local variables and reassignment as new
  * SSA versions. Structured if/elsif/else control flow emits multiple blocks;
- * each branch must terminate in a return. Branch-local environments are
- * isolated; values do not flow out of a branch join yet. No memory loads/stores
- * are emitted. Unsupported AST nodes, operators and type combinations fail
- * closed.
+ * branch-local environments are isolated. Fallthrough paths merge changed
+ * pre-existing locals through OIR block parameters; locals unchanged on all
+ * incoming paths keep their prior SSA values. No memory loads/stores are
+ * emitted. Loop AST nodes, break/continue, calls and unsupported operators or
+ * type combinations fail closed.
  */
 OirStatus oir_lower_semantic_ast_return(
     const OirSemanticAstArtifactView* artifact,
