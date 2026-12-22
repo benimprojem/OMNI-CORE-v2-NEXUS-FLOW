@@ -390,22 +390,23 @@ OirStatus oir_loop_induction_analyze(
 
     maximum_value = induction_type.bit_width == 64u ? UINT64_MAX :
         (((uint64_t)1u << induction_type.bit_width) - 1u);
-    if (info.step_immediate == 0u ||
-        info.initial_immediate > maximum_value)
+    if (immediate.immediate == 0u ||
+        initial_immediate.immediate > maximum_value)
         return OIR_STATUS_OK;
-    if (info.initial_immediate >= bound_operand.immediate) {
+    if (initial_immediate.immediate >= bound_operand.immediate) {
         trip_count = 1u;
     } else {
-        uint64_t distance = bound_operand.immediate - info.initial_immediate;
-        trip_count = distance / info.step_immediate;
-        if (distance % info.step_immediate) ++trip_count;
+        uint64_t distance = bound_operand.immediate -
+            initial_immediate.immediate;
+        trip_count = distance / immediate.immediate;
+        if (distance % immediate.immediate) ++trip_count;
         if (trip_count == 0u) return OIR_STATUS_OK;
     }
-    if (trip_count > (maximum_value - info.initial_immediate) /
-            info.step_immediate)
+    if (trip_count > (maximum_value - initial_immediate.immediate) /
+            immediate.immediate)
         return OIR_STATUS_OK;
-    updated_value = info.initial_immediate +
-        trip_count * info.step_immediate;
+    updated_value = initial_immediate.immediate +
+        trip_count * immediate.immediate;
     (void)updated_value;
 
     info.header_block_id = loop.header_block_id;
