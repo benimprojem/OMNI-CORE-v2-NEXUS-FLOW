@@ -81,6 +81,22 @@ OirStatus oir_source_map_get_entity(
 );
 
 /*
+ * Remap instruction entity IDs using old_id -> new_id entries indexed by
+ * old_id - 1. The map must cover every referenced ID and contain no zero
+ * destination. Output may alias the input payload. Records are re-sorted
+ * canonically and the result is validated before success.
+ */
+OirStatus oir_source_map_remap_instruction_ids(
+    uint8_t* output,
+    size_t output_capacity,
+    const uint8_t* input,
+    size_t input_length,
+    const uint32_t* old_to_new_ids,
+    uint32_t id_map_count,
+    size_t* out_written
+);
+
+/*
  * Encode canonical SOURCE_MAP v1 records. Input arrays and output storage
  * must be disjoint. The completed payload is validated before success.
  */
