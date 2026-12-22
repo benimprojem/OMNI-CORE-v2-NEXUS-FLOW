@@ -380,6 +380,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                             &section_view) != OIR_STATUS_OK) {
                         free(optimized_payload);
                         free(licm_instruction_id_map);
+                        free(remapped_source_map);
+                        free(remapped_conversion_map);
                         return optimizer_fail(invocation, result,
                             OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                             "LICM could not inspect an artifact sidecar");
@@ -388,6 +390,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                     if (section_view.length > (uint64_t)SIZE_MAX) {
                         free(optimized_payload);
                         free(licm_instruction_id_map);
+                        free(remapped_source_map);
+                        free(remapped_conversion_map);
                         return optimizer_fail(invocation, result,
                             OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                             "LICM sidecar exceeds host addressable memory");
@@ -461,6 +465,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         (size_t)module_artifact.section_count, sizeof(*output_sections));
     if (!output_sections) {
         free(optimized_payload);
+        free(remapped_source_map);
+        free(remapped_conversion_map);
+        free(licm_instruction_id_map);
         return optimizer_fail(invocation, result,
             OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
             "optimizer could not allocate its section table");
@@ -472,6 +479,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             OIR_STATUS_OK) {
             free(output_sections);
             free(optimized_payload);
+            free(remapped_source_map);
+            free(remapped_conversion_map);
+            free(licm_instruction_id_map);
             return optimizer_fail(invocation, result,
                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                 "optimizer could not read a verified OIR section");
