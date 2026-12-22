@@ -178,7 +178,12 @@ int main(int argc, char** argv) {
     {
         char* p = strstr(too_wide, "issue_width = 4");
         if (!p) return 1;
-        memcpy(p, "issue_width = 65", strlen("issue_width = 65"));
+        {
+            size_t old_length = strlen("issue_width = 4");
+            size_t new_length = strlen("issue_width = 65");
+            memmove(p + new_length, p + old_length, strlen(p + old_length) + 1u);
+            memcpy(p, "issue_width = 65", new_length);
+        }
     }
     if (!expect_rejected(argv[2], too_wide)) return 1;
 
@@ -186,7 +191,12 @@ int main(int argc, char** argv) {
     {
         char* p = strstr(too_capacity, "fu_alu = 2");
         if (!p) return 1;
-        memcpy(p, "fu_alu = 65", strlen("fu_alu = 65"));
+        {
+            size_t old_length = strlen("fu_alu = 2");
+            size_t new_length = strlen("fu_alu = 65");
+            memmove(p + new_length, p + old_length, strlen(p + old_length) + 1u);
+            memcpy(p, "fu_alu = 65", new_length);
+        }
     }
     if (!expect_rejected(argv[2], too_capacity)) return 1;
 
