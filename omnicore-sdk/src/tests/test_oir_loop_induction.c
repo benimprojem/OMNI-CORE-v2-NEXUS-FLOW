@@ -151,7 +151,7 @@ static int build_multiply_module(uint8_t* output, size_t capacity,
     const OirModuleValue values[] = {
         { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
         { 3u, 1u, 3u, 0u }, { 4u, 1u, 0u, 0u },
-        { 5u, 1u, 7u, 0u }, { 6u, 2u, 8u, 0u },
+        { 5u, 1u, 8u, 0u }, { 6u, 2u, 9u, 0u },
         { 7u, 1u, 4u, 0u }, { 8u, 1u, 6u, 0u },
         { 9u, 1u, 7u, 0u }
     };
@@ -183,14 +183,16 @@ static int build_multiply_module(uint8_t* output, size_t capacity,
         { OIR_OPERAND_VALUE, 6u, 0u },
         { OIR_OPERAND_BLOCK, 2u, 0u },
         { OIR_OPERAND_BLOCK, 3u, 0u },
-        { OIR_OPERAND_VALUE, 1u, 0u }
+        { OIR_OPERAND_VALUE, 1u, 0u },
+        { OIR_OPERAND_VALUE, 8u, 0u },
+        { OIR_OPERAND_VALUE, 4u, 0u }
     };
     const OirModuleBlockParameter parameters[] = {
         { 2u, 0u, 4u, 0u }
     };
     const OirModuleEdgeArgument edge_arguments[] = {
         { 5u, 0u, 0u, 1u },
-        { 9u, 0u, 0u, 5u }
+        { 10u, 0u, 0u, 5u }
     };
     OirModuleInput input;
     memset(&input, 0, sizeof(input));
