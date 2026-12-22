@@ -739,3 +739,15 @@ Resume on `refactor/c-core-roadmap`; `main` remains untouched. AST/parser closur
 - [x] Enable host `--o2` only after cumulative Pass 1–9 orchestration and independent Verifier after every pass passed exact CI run `50515013428` (5/5). `--o3` and `--o4` remain disabled.
 
 Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_PASS9_BRANCH_SIMPLIFICATION_DESIGN.md), version 1.0.00.
+
+
+## 2026-12-22 — O3 shared OIR rewrite construction
+
+- [x] Extend `OirModuleOwnedInput` with append-only VALUE, OPERAND, INSTRUCTION, BLOCK_PARAMETER and EDGE_ARGUMENT helpers.
+- [x] Keep the public `OirModuleInput` pointers/counts synchronized after every successful append; failed appends leave the snapshot unchanged.
+- [x] Enforce dense one-based value/instruction IDs, bounded table growth, reference bounds and schema 1.5+ requirements for block parameters/edge arguments.
+- [x] Extend `test_oir_module_owned` for append synchronization, duplicate/non-dense value rejection and legacy schema CFG-table rejection. Test is authored, not run.
+- [ ] Implement Pass 11's complete SSA/CFG recurrence rewrite, instruction-ID remapping and supported provenance reconstruction.
+- [ ] Implement Pass 12's bounded loop cloning, one-to-many SSA/provenance remapping and transactional rewrite.
+- [ ] Register both passes in the Optimizer DLL and cumulative host pipeline only after independent Verifier integration.
+
