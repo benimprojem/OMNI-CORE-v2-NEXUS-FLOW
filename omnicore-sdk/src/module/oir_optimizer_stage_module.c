@@ -161,15 +161,18 @@ static OirStatus optimizer_unroll_remap_source_map(
     if (oir_source_map_open(input, input_length, &view) != OIR_STATUS_OK)
         return OIR_STATUS_INVALID_SECTION;
     if (clone_count > OIR_SOURCE_MAP_COUNT_MAX ||
-        view.entity_count > OIR_SOURCE_MAP_COUNT_MAX - clone_count)
+        view.entity_count > OIR_SOURCE_MAP_COUNT_MAX - clone_count ||
+        (clone_count != 0u &&
+         view.entity_count > UINT32_C(16777216) / clone_count))
         return OIR_STATUS_OVERFLOW;
     sources = (OirSourceMapSource*)calloc(view.source_count ? view.source_count : 1u,
         sizeof(*sources));
     spans = (OirSourceMapSpan*)calloc(view.span_count ? view.span_count : 1u,
         sizeof(*spans));
     entities = (OirSourceMapEntity*)calloc(
-        (size_t)view.entity_count + clone_count ? (size_t)view.entity_count +
-            clone_count : 1u, sizeof(*entities));
+        ((size_t)view.entity_count + clone_count) ?
+            (size_t)view.entity_count + clone_count : 1u,
+        sizeof(*entities));
     if (!sources || !spans || !entities) {
         status = OIR_STATUS_OUT_OF_MEMORY; goto cleanup;
     }
