@@ -1166,6 +1166,14 @@ if(BUILD_TESTING)
         WILL_FAIL TRUE
     )
 
+    # O3 host orchestration is prepared but remains unavailable until its
+    # consolidated pass/Verifier validation gate is accepted.
+    add_test(NAME occ_keeps_o3_profile_disabled COMMAND occ --o3)
+    set_tests_properties(occ_keeps_o3_profile_disabled PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        WILL_FAIL TRUE
+    )
+
     add_test(NAME occ_rejects_missing_source
         COMMAND occ "${C_RUNTIME_DIR}/tests/does_not_exist.nxf"
     )
