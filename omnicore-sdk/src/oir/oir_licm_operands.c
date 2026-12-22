@@ -167,3 +167,36 @@ OirStatus oir_licm_instruction_operands_dominate_preheader(
     *out_eligible = 1u;
     return OIR_STATUS_OK;
 }
+
+
+OirStatus oir_licm_instruction_has_runtime_check_reference(
+    const OirModuleView* module,
+    uint32_t instruction_id,
+    uint32_t* out_referenced
+) {
+    uint32_t i;
+    if (out_referenced) *out_referenced = 0u;
+    if (!module || !out_referenced || instruction_id == 0u)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    for (i = 0u; i < module->instruction_count; ++i) {
+        OirModuleInstruction instruction;
+        if (oir_module_get_instruction(module, i, &instruction) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_ARGUMENT;
+        if (instruction.id == instruction_id) break;
+    }
+    if (i == module->instruction_count) return OIR_STATUS_INVALID_ARGUMENT;
+    for (i = 0u; i < module->runtime_check_obligation_count; ++i) {
+        OirModuleRuntimeCheckObligation obligation;
+        if (oir_module_get_runtime_check_obligation(module, i, &obligation) !=
+            OIR_STATUS_OK) return OIR_STATUS_INVALID_ARGUMENT;
+        if (obligation.subject_instruction_id == instruction_id ||
+            obligation.check_instruction_id == instruction_id ||
+            obligation.branch_instruction_id == instruction_id ||
+            obligation.trap_instruction_id == instruction_id) {
+            *out_referenced = 1u;
+            return OIR_STATUS_OK;
+        }
+    }
+    return OIR_STATUS_OK;
+}
+
