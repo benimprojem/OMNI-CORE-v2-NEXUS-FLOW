@@ -71,7 +71,7 @@ static int parse_string(const char* value, char* out, size_t out_size) {
         if (!isspace((unsigned char)*p)) return 0;
     }
     size_t length = (size_t)(closing - (value + 1));
-    if (length >= out_size) return 0;
+    if (length >= out_size || (length == 4u && memcmp(value + 1, "TODO", 4u) == 0)) return 0;
     memcpy(out, value + 1, length);
     out[length] = '\0';
     return 1;
@@ -108,7 +108,8 @@ static int parse_boolean(const char* value) {
 static int validate_array(const char* value) {
     if (!value) return 0;
     size_t length = strlen(value);
-    if (length < 2 || value[0] != '[' || value[length - 1] != ']') return 0;
+    if (length < 2 || value[0] != '[' || value[length - 1] != ']' ||
+        strstr(value, "TODO") != NULL) return 0;
 
     int in_quotes = 0;
     int escaped = 0;
