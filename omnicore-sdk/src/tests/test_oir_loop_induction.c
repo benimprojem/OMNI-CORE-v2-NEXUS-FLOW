@@ -110,6 +110,8 @@ static int run_case(uint32_t signed_type, uint32_t expected_eligible) {
          info.initial_value_id != 1u || info.update_value_id != 5u ||
          info.update_instruction_id != 5u || info.step_value_id != 2u ||
          info.initial_immediate != 0u || info.step_immediate != 1u ||
+         info.bound_value_id != 3u || info.condition_instruction_id != 6u ||
+         info.bound_immediate != 10u || info.trip_count != 10u ||
          info.integer_bit_width != 32u))
         goto done;
     ok = 1;
