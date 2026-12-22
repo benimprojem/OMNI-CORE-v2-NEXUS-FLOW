@@ -1257,7 +1257,6 @@ int main(int argc, char **argv) {
 
     // CLI argümanlarını sıradan bağımsız ayrıştır.
     const char* target_name = NULL;
-    const char* target_profile_path = NULL;
     const char* source_file = NULL;
     int target_list_requested = 0;
     int target_new_requested = 0;
@@ -1385,7 +1384,7 @@ int main(int argc, char **argv) {
     uint8_t* target_profile_artifact = NULL;
     size_t target_profile_artifact_length = 0u;
     char target_profile_error[512] = {0};
-    if (target_profile_path && !occ_target_profile_artifact_load_file(
+    if (optimization_level != 0u && !occ_target_profile_artifact_load_file(
             target_profile_path, job.job_id, &target_profile_artifact,
             &target_profile_artifact_length, target_profile_error,
             sizeof(target_profile_error))) {
