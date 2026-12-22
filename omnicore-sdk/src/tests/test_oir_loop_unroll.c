@@ -115,10 +115,41 @@ static int run_unroll(uint64_t bound, uint32_t expected_iterations,
         goto done;
     for (i = 0u; i < clone_count; ++i) {
         OirModuleInstruction clone;
+        OirModuleOperand lhs, rhs;
+        OirModuleValue clone_value;
+        uint32_t expected_induction = i == 0u ? 1u : 6u + i;
         if (clone_ids[i] != 5u + i || clone_origins[i] != 5u ||
             oir_module_get_instruction(&module, clone_ids[i] - 1u,
                 &clone) != OIR_STATUS_OK ||
-            clone.opcode_id != OIR_OP_ADD)
+            clone.opcode_id != OIR_OP_ADD ||
+            clone.result_value_id != 7u + i ||
+            oir_module_get_operand(&module, clone.first_operand, &lhs) !=
+                OIR_STATUS_OK ||
+            oir_module_get_operand(&module, clone.first_operand + 1u, &rhs) !=
+                OIR_STATUS_OK ||
+            lhs.kind != OIR_OPERAND_VALUE ||
+            lhs.reference_id != expected_induction ||
+            rhs.kind != OIR_OPERAND_VALUE || rhs.reference_id != 2u ||
+            oir_module_get_value(&module, clone.result_value_id - 1u,
+                &clone_value) != OIR_STATUS_OK ||
+            clone_value.defining_instruction_id != clone.id)
+            goto done;
+    }
+    if (expected_iterations == 8u) {
+        OirModuleInstruction final_update, final_branch;
+        OirModuleOperand lhs, branch_target;
+        if (oir_module_get_instruction(&module, map[4] - 1u,
+                &final_update) != OIR_STATUS_OK ||
+            oir_module_get_operand(&module, final_update.first_operand,
+                &lhs) != OIR_STATUS_OK ||
+            lhs.kind != OIR_OPERAND_VALUE || lhs.reference_id != 13u ||
+            oir_module_get_instruction(&module, map[6] - 1u,
+                &final_branch) != OIR_STATUS_OK ||
+            final_branch.opcode_id != OIR_OP_BRANCH ||
+            oir_module_get_operand(&module, final_branch.first_operand,
+                &branch_target) != OIR_STATUS_OK ||
+            branch_target.kind != OIR_OPERAND_BLOCK ||
+            branch_target.reference_id != 3u)
             goto done;
     }
     for (i = 0u; i < module.instruction_count; ++i) {
