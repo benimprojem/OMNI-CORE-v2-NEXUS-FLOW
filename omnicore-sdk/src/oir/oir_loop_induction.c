@@ -178,6 +178,7 @@ OirStatus oir_loop_induction_analyze(
     uint32_t dominates = 0u;
     uint32_t bound_block = 0u, bound_in_loop = 0u;
     uint64_t maximum_value, trip_count;
+    uint32_t candidate_loop_count = 0u, other_index;
     OirStatus status;
 
     if (out_info) memset(out_info, 0, sizeof(*out_info));
@@ -187,6 +188,29 @@ OirStatus oir_loop_induction_analyze(
     status = oir_loop_analysis_get_loop(loops, loop_index, &loop);
     if (status != OIR_STATUS_OK) return status;
     if (loop.latch_count != 1u) return OIR_STATUS_OK;
+
+    /* Pass 11 deliberately excludes both an induction loop nested inside
+       another loop and a loop containing another natural loop. Strength
+       reduction is limited to a single isolated loop region. */
+    status = oir_loop_analysis_get_loop_count(loops, &candidate_loop_count);
+    if (status != OIR_STATUS_OK) return status;
+    for (other_index = 0u; other_index < candidate_loop_count; ++other_index) {
+        OirLoopInfo other_loop;
+        uint32_t current_contains_other = 0u;
+        uint32_t other_contains_current = 0u;
+        if (other_index == loop_index) continue;
+        status = oir_loop_analysis_get_loop(loops, other_index, &other_loop);
+        if (status != OIR_STATUS_OK) return status;
+        status = oir_loop_analysis_contains(loops, loop_index,
+            other_loop.header_block_id, &current_contains_other);
+        if (status != OIR_STATUS_OK) return status;
+        status = oir_loop_analysis_contains(loops, other_index,
+            loop.header_block_id, &other_contains_current);
+        if (status != OIR_STATUS_OK) return status;
+        if (current_contains_other || other_contains_current)
+            return OIR_STATUS_OK;
+    }
+
     status = oir_loop_analysis_get_latch(loops, loop_index, 0u, &latch);
     if (status != OIR_STATUS_OK) return status;
     status = oir_loop_analysis_get_preheader(loops, cfg, loop_index,
