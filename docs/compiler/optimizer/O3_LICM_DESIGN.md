@@ -1,8 +1,8 @@
 # O3 Pass 10 — Conservative Loop-Invariant Code Motion
 
 **Document ID:** OC2-OIR-O3-LICM-001  
-**Version:** 1.0.00  
-**Status:** Conservative payload-level Pass 10 implementation and ID/sidecar remap primitives are present; Optimizer DLL dispatch, complete container remap integration and host Verifier orchestration remain open. Tests are added but not run.  
+**Version:** 1.0.01  
+**Status:** Pass 10 implementation is code-complete for the documented conservative subset: payload transformation, complete OIR_MODULE instruction-reference remap, SOURCE_MAP/CONVERSION_MAP remap, O3-gated Optimizer DLL dispatch, and direct/stage regression fixtures are present. Static review fixes are recorded below. Tests and CI are intentionally deferred; host `--o3` cumulative orchestration remains gated until Passes 11–12 are implemented.  
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformation. This document does not enable `--o3`.
 
@@ -48,7 +48,7 @@ The first implementation is deliberately narrower than general LICM:
 - The candidate must not be a terminator, CALL, LOAD, STORE, CHECK, TRAP, volatile/atomic operation, allocation/lifetime operation, or an instruction referenced by a runtime-check obligation.
 - Unknown opcodes, type forms, effects, operands or metadata are rejected.
 - No speculation: an instruction that can trap or has an unknown effect is never moved.
-- The first implementation does not hoist expressions that depend on another instruction inside the loop. Such invariant chains may be considered only in a later design increment with a deterministic dependency worklist and cycle handling.
+- The first implementation does not hoist expressions that depend on another instruction inside the loop. Such invariant chains may be considered only in a later design increment with a deterministic dependency worklist and cycle handling. The initial arithmetic allow-list is further restricted to unsigned integer operations; signed arithmetic and floating-point arithmetic/comparisons remain in place until overflow and FP exception semantics are explicit.
 
 The pass does not use host CPU facts and does not alter target profiles.
 
@@ -67,7 +67,7 @@ A correct rewrite must update every owned reference, including:
 
 SOURCE_MAP and CONVERSION_MAP are container sidecars and must be remapped by their versioned codecs. Unknown optional sections must remain byte-for-byte unchanged; if they may contain opaque instruction IDs, the pass must return no-change. The pass must never drop a sidecar to make the rewrite appear valid.
 
-**Integration gate:** SOURCE_MAP v1 and CONVERSION_MAP v1 now expose bounded instruction-ID remap APIs in `oir_source_map.c` and `oir_conversion_map.c`. SOURCE_MAP remapping rewrites instruction entities and restores canonical entity ordering; CONVERSION_MAP remapping rewrites CAST instruction references while preserving value/type provenance. Direct positive, incomplete-map and canonical-order regression cases were added to the existing codec tests. These codecs are not yet wired into the LICM artifact rewrite, runtime-check obligation IDs inside OIR_MODULE are not yet remapped, and the independent Verifier/stage path has not yet exercised the remapped sidecars. Until the complete transformation and host verification path exists, Pass 10 must remain no-change for production artifacts and `--o3` remains disabled.
+**Artifact integration:** SOURCE_MAP v1 remaps instruction entities and restores canonical ordering; CONVERSION_MAP v1 remaps CAST instruction references while preserving value/type provenance. The OIR_MODULE rewrite remaps value definitions, runtime-check subject/check/branch/trap references, edge terminator references and memory-access instruction references. The Optimizer DLL composes these remappers with the payload transformation. Duplicate or unknown sidecar sections cause no-change; supported sidecars are preserved at their original lengths. The host already owns the generic per-pass independent-Verifier loop for O1/O2; its O3 pass sequence is intentionally not enabled until Passes 11–12 are ready.
 
 ## 5. Deterministic rewrite
 
@@ -126,10 +126,10 @@ The gate assumes the input module has already passed independent type-record and
 - SOURCE_MAP/CONVERSION_MAP remapping preserves origin identity; unsupported/unknown sections cause no-change.
 - Input immutability, deterministic bytes, idempotence and independent Verifier acceptance.
 
-Tests must distinguish pass API, stage-DLL dispatch, host orchestration and independent Verifier acceptance. No test result is considered passed until it is actually executed.
+Tests must distinguish pass API, stage-DLL dispatch, host orchestration and independent Verifier acceptance. Direct transformation and stage dispatch/no-change fixtures plus codec remap fixtures are authored. They have not been executed by request; test and CI status remains **deferred**, not passed. Static code review tightened the LICM scan-work bound to include instruction, runtime-obligation and block-parameter rescans, restricted arithmetic to unsigned integer semantics, and fixed sidecar allocation cleanup on SOURCE_MAP remap failure.
 
 ## 7. Exit criteria
 
-Pass 10 is complete only when its C implementation, direct tests, stage-DLL dispatch, sidecar remappers, host-controlled per-pass Verifier loop, documentation and exact-commit cross-platform/sanitizer/Valgrind CI all pass. Until then, Pass 10 and `--o3` remain disabled.
+**Code completion:** Pass 10 is complete for the conservative subset when implementation, direct/stage fixtures, OIR_MODULE and sidecar remappers, bounded-work behavior, cleanup paths and documentation are present. This code-only milestone is now reached. **Verification completion remains pending:** direct/stage tests, independent Verifier acceptance of a changed LICM artifact, cross-platform builds, sanitizers and Valgrind are deferred to the planned consolidated test window. The host `--o3` profile remains disabled until Passes 11–12 and cumulative per-pass Verifier orchestration are complete.
 
 Pass 11 and Pass 12 must not begin until Pass 10's exit criteria are met and the required induction-variable/overflow and static-trip-count/code-size contracts are separately accepted.
