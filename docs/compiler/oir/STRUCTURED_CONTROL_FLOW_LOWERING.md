@@ -18,7 +18,7 @@ This document defines the next OIR lowering increment. It does not change NEXUS 
 Implement in this order:
 
 1. [Complete] Multi-statement blocks and if/els with explicit terminating/non-terminating path tracking. The first increment supports branch-local declarations, assignments, nested if/elsif and returns; both arms must terminate. Branch local environments are snapshotted/restored so values cannot leak between arms. Test `multi_statement_if_source` passed exact CI `50516735297` (5/5).
-2. [Implemented initial subset] SSA joins for pre-existing locals using OIR block parameters and edge arguments. The current conservative implementation creates one join parameter per pre-existing local whenever a join is needed; eliminating parameters whose incoming SSA IDs are identical remains a follow-up canonicalization.
+2. [Implemented initial subset] SSA joins for pre-existing locals using OIR block parameters and edge arguments. The current conservative implementation creates join parameters only for pre-existing locals that the branch AST may assign; locals proven untouched retain their existing SSA IDs. Proving identical incoming IDs when assignments occur in multiple branches remains a follow-up canonicalization.
 3. Nested conditional branches and early-return paths.
 4. loop_type=1 while loops.
 5. loop_type=2 for loops, including correct init/condition/increment placement.
@@ -48,7 +48,7 @@ The workspace must own bounded arrays for block parameters, parameter type IDs, 
 
 Each branch starts from an independent copy of the pre-branch local environment. Branches are lowered in source order. A branch may fall through, return, break, continue or terminate through a nested control-flow construct.
 
-A join block is emitted only if at least one branch can fall through. Its current initial implementation creates typed block parameters for pre-existing locals and emits a complete edge-argument vector from each fallthrough predecessor. A branch that returns does not receive a synthetic edge to the join. Identical incoming SSA IDs should eventually bypass a parameter; this canonical reduction is not yet implemented. elsif is lowered as a deterministic nested condition chain; it must not duplicate evaluation of earlier conditions.
+A join block is emitted only if at least one branch can fall through. Its current initial implementation creates typed block parameters for pre-existing locals and emits a complete edge-argument vector from each fallthrough predecessor. A branch that returns does not receive a synthetic edge to the join. Locals statically proven untouched by every branch bypass a parameter. More general equivalence of independently produced incoming SSA values is not inferred. elsif is lowered as a deterministic nested condition chain; it must not duplicate evaluation of earlier conditions.
 
 ## 5. Loop CFG
 
