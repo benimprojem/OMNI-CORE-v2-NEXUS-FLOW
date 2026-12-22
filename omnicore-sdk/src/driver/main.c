@@ -19,6 +19,7 @@
 #include "oir/oir_optimizer_config.h"
 #include "oir/oir_optimizer_scalar.h"
 #include "target_parser.h"
+#include "../target/target_profile_handoff.h"
 #include "core/compilation.h"
 #include "core/failure_store.h"
 
@@ -324,12 +325,14 @@ static int occ_run_optimizer_pipeline(
     size_t verified_module_length,
     const uint8_t* semantic_artifact,
     size_t semantic_artifact_length,
+    const uint8_t* target_profile_artifact,
+    size_t target_profile_artifact_length,
     OccCompilationContext* job,
     uint8_t** out_verified_module,
     size_t* out_verified_module_length
 ) {
     OccLoadedStageModule optimizer_loaded, verifier_loaded;
-    OccModuleArtifactInputV1 optimizer_inputs[2], verifier_inputs[2];
+    OccModuleArtifactInputV1 optimizer_inputs[3], verifier_inputs[2];
     OirOptimizerConfig config;
     uint8_t config_artifact[OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE +
         OIR_OPTIMIZER_CONFIG_PAYLOAD_SIZE];
@@ -479,8 +482,13 @@ static int occ_run_optimizer_pipeline(
         optimizer_inputs[0].length = (uint64_t)current_verified_module_length;
         optimizer_inputs[1].bytes = config_artifact;
         optimizer_inputs[1].length = (uint64_t)config_artifact_length;
+        if (target_profile_artifact && target_profile_artifact_length) {
+            optimizer_inputs[2].bytes = target_profile_artifact;
+            optimizer_inputs[2].length = (uint64_t)target_profile_artifact_length;
+        }
         diagnostics_before = occ_diagnostics_count(&job->diagnostics);
-        if (occ_module_loader_invoke(&optimizer_loaded, optimizer_inputs, 2u,
+        if (occ_module_loader_invoke(&optimizer_loaded, optimizer_inputs,
+                (target_profile_artifact && target_profile_artifact_length) ? 3u : 2u,
                 job->job_id, &job->diagnostics, 4096u, OCC_MODULE_OUTPUT_MAX,
                 &optimizer_output, &optimizer_output_length) != OCC_MODULE_LOADER_OK) {
             if (occ_diagnostics_count(&job->diagnostics) == diagnostics_before) {
