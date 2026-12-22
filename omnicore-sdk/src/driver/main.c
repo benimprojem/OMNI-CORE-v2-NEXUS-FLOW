@@ -1070,6 +1070,17 @@ static void list_targets(const char* target_dir) {
 }
 
 
+static int valid_target_profile_name(const char* name) {
+    size_t i, n;
+    if (!name || !(n = strlen(name)) || n >= 64u) return 0;
+    for (i = 0u; i < n; ++i) {
+        unsigned char ch = (unsigned char)name[i];
+        if (!((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+              (ch >= '0' && ch <= '9') || ch == '_' || ch == '-')) return 0;
+    }
+    return 1;
+}
+
 static void list_target_profiles(const char* dir) {
     printf("\nKayitli Target Profile'lar (targets/v2):\n");
 #if defined(_WIN32)
@@ -1324,6 +1335,10 @@ int main(int argc, char **argv) {
                 return 1;
             }
             target_name = argv[++i];
+            if (!valid_target_profile_name(target_name)) {
+                fprintf(stderr, "Hata: Target adi yalnizca 1-63 harf, rakam, '_' veya '-' icerebilir.\\n");
+                return 1;
+            }
             if (strcmp(target_name, "list") == 0) target_list_requested = 1;
             else if (strcmp(target_name, "new") == 0) target_new_requested = 1;
         } else if (argv[i][0] == '-') {
