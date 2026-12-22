@@ -76,7 +76,6 @@ int main(void) {
     assert(oir_module_get_instruction(&rebuilt, 0u, &decoded) == OIR_STATUS_OK);
     assert(decoded.id == 1u && decoded.opcode_id == OIR_OP_CONST_INT);
 
-    oir_module_owned_destroy(&owned);
     /* Append helpers keep the public serialization view synchronized. */
     {
         OirModuleValue added_value = { 2u, 1u, 0u, 0u };
@@ -100,6 +99,16 @@ int main(void) {
         assert(owned.input.instructions == owned.instructions);
         assert(oir_module_owned_append_value(&owned, &added_value) ==
             OIR_STATUS_INVALID_ARGUMENT);
+        {
+            OirModuleBlockParameter parameter = { 1u, 1u, 2u, 0u };
+            OirModuleEdgeArgument edge = { 2u, 0u, 0u, 2u };
+            assert(oir_module_owned_append_block_parameter(&owned, &parameter) ==
+                OIR_STATUS_INVALID_ARGUMENT); /* schema 1.3 has no CFG tables */
+            assert(oir_module_owned_append_edge_argument(&owned, &edge) ==
+                OIR_STATUS_INVALID_ARGUMENT);
+            assert(owned.input.block_parameter_count == 0u);
+            assert(owned.input.edge_argument_count == 0u);
+        }
     }
 
     oir_module_owned_destroy(&owned); /* destruction is idempotent */
