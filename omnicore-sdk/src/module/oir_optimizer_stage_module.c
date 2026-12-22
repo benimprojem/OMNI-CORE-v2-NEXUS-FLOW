@@ -2,6 +2,8 @@
 #include "occ_stage_registry.h"
 #include "oir_optimizer_config.h"
 #include "oir_target_profile_artifact.h"
+#include "target_profile.h"
+#include "target_profile_parser.h"
 #include "oir_optimizer_scalar.h"
 #include "oir_optimizer_sccp.h"
 #include "oir_optimizer_licm.h"
@@ -363,10 +365,16 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             config_input = input;
         } else if (view.header.artifact_kind == OIR_KIND_TARGET_PROFILE) {
             OirTargetProfileArtifactView target_view;
+            OccTargetProfile parsed_profile;
+            char target_error[256];
             if (target_profile_input ||
                 oir_target_profile_artifact_open(input->bytes, (size_t)input->length,
                     OCC_STAGE_OCC_HOST, invocation->job_id, &target_view) !=
-                    OIR_TARGET_PROFILE_ARTIFACT_OK)
+                    OIR_TARGET_PROFILE_ARTIFACT_OK ||
+                !occ_target_profile_parse_text(target_view.text, target_view.text_length,
+                    &parsed_profile, target_error, sizeof(target_error)) ||
+                occ_target_profile_validate(&parsed_profile, target_error,
+                    sizeof(target_error)) != OCC_TARGET_PROFILE_OK)
                 return OCC_MODULE_STATUS_INVALID_INVOCATION;
             target_profile_input = input;
         } else {
