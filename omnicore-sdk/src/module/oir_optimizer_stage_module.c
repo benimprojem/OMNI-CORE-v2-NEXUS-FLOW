@@ -3,6 +3,9 @@
 #include "oir_optimizer_config.h"
 #include "oir_optimizer_scalar.h"
 #include "oir_optimizer_sccp.h"
+#include "oir_optimizer_licm.h"
+#include "oir_source_map.h"
+#include "oir_conversion_map.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -56,6 +59,11 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     OirSectionInput* output_sections = NULL;
     uint8_t* optimized_payload = NULL;
     size_t optimized_payload_length = 0u;
+    uint8_t* remapped_source_map = NULL;
+    uint8_t* remapped_conversion_map = NULL;
+    uint32_t* licm_instruction_id_map = NULL;
+    uint32_t licm_instruction_id_map_count = 0u;
+    uint32_t licm_moved_instruction_count = 0u;
     uint32_t folded_instruction_count = 0u;
     uint32_t sccp_rewritten_count = 0u;
     OirOptimizerSccpResult sccp_analysis;
@@ -117,6 +125,13 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         OCC_STAGE_OCC_HOST, invocation->job_id, &config_artifact);
     if (status != (uint32_t)OIR_OPTIMIZER_CONFIG_OK)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
+    if (config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION &&
+        config_artifact.config.optimization_level < 3u) {
+        return optimizer_fail(invocation, result,
+            OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
+            "loop-invariant code motion requires optimization level O3 or higher");
+    }
     if ((config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION ||
          config_artifact.config.pass_id ==
@@ -155,7 +170,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_SPARSE_CONDITIONAL_CONSTANT_PROPAGATION ||
         config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_REDUNDANT_BRANCH_SIMPLIFICATION) {
+            OIR_OPTIMIZER_PASS_REDUNDANT_BRANCH_SIMPLIFICATION ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION) {
         OirSectionView payload_section = {0};
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
@@ -176,6 +193,36 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             return optimizer_fail(invocation, result,
                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                 "verified OIR module does not contain exactly one payload");
+        }
+
+        if (config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION) {
+            uint32_t source_map_count = 0u, conversion_map_count = 0u;
+            pass_status = OIR_OPTIMIZER_PASS_CHANGED;
+            for (i = 0u; i < module_artifact.section_count; ++i) {
+                OirSectionView section_view;
+                if (oir_artifact_get_section(&module_artifact, i,
+                        &section_view) != OIR_STATUS_OK)
+                    return optimizer_fail(invocation, result,
+                        OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                        "LICM could not inspect artifact sidecar sections");
+                if (section_view.type == OIR_SECTION_PAYLOAD) continue;
+                if (section_view.type == OIR_SECTION_SOURCE_MAP) {
+                    if (++source_map_count > 1u) {
+                        pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+                        break;
+                    }
+                } else if (section_view.type == OIR_SECTION_CONVERSION_MAP) {
+                    if (++conversion_map_count > 1u) {
+                        pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+                        break;
+                    }
+                } else {
+                    /* Unknown sections may carry opaque OIR IDs. */
+                    pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+                    break;
+                }
+            }
         }
 
         /* DCE rewrites instruction/value IDs. Until section-specific remappers
@@ -310,6 +357,88 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             }
         }
+        } else if (config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION &&
+            pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+            OirOptimizerPassStatus licm_status = oir_optimizer_licm(
+                payload_section.data, (size_t)payload_section.length,
+                &optimized_payload, &optimized_payload_length,
+                &licm_instruction_id_map, &licm_instruction_id_map_count,
+                &licm_moved_instruction_count);
+            if (licm_status == OIR_OPTIMIZER_PASS_NO_CHANGE) {
+                pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+            } else if (licm_status != OIR_OPTIMIZER_PASS_CHANGED) {
+                free(optimized_payload);
+                free(licm_instruction_id_map);
+                return optimizer_fail(invocation, result,
+                    OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                    "LICM rejected the verified OIR payload");
+            } else {
+                for (i = 0u; i < module_artifact.section_count; ++i) {
+                    OirSectionView section_view;
+                    OirStatus remap_status;
+                    if (oir_artifact_get_section(&module_artifact, i,
+                            &section_view) != OIR_STATUS_OK) {
+                        free(optimized_payload);
+                        free(licm_instruction_id_map);
+                        return optimizer_fail(invocation, result,
+                            OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                            "LICM could not inspect an artifact sidecar");
+                    }
+#if SIZE_MAX < UINT64_MAX
+                    if (section_view.length > (uint64_t)SIZE_MAX) {
+                        free(optimized_payload);
+                        free(licm_instruction_id_map);
+                        return optimizer_fail(invocation, result,
+                            OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                            "LICM sidecar exceeds host addressable memory");
+                    }
+#endif
+                    if (section_view.type == OIR_SECTION_SOURCE_MAP) {
+                        remapped_source_map = (uint8_t*)malloc(
+                            section_view.length ? (size_t)section_view.length : 1u);
+                        if (!remapped_source_map) remap_status = OIR_STATUS_OUT_OF_MEMORY;
+                        else remap_status = oir_source_map_remap_instruction_ids(
+                            remapped_source_map, (size_t)section_view.length,
+                            section_view.data, (size_t)section_view.length,
+                            licm_instruction_id_map,
+                            licm_instruction_id_map_count, &output_length);
+                        if (remap_status != OIR_STATUS_OK) {
+                            free(optimized_payload);
+                            free(licm_instruction_id_map);
+                            free(remapped_source_map);
+                            remapped_source_map = NULL;
+                            return optimizer_fail(invocation, result,
+                                OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                                "LICM could not remap SOURCE_MAP instruction IDs");
+                        }
+                    } else if (section_view.type == OIR_SECTION_CONVERSION_MAP) {
+                        remapped_conversion_map = (uint8_t*)malloc(
+                            section_view.length ? (size_t)section_view.length : 1u);
+                        if (!remapped_conversion_map)
+                            remap_status = OIR_STATUS_OUT_OF_MEMORY;
+                        else remap_status = oir_conversion_map_remap_instruction_ids(
+                            remapped_conversion_map, (size_t)section_view.length,
+                            section_view.data, (size_t)section_view.length,
+                            licm_instruction_id_map,
+                            licm_instruction_id_map_count, &output_length);
+                        if (remap_status != OIR_STATUS_OK) {
+                            free(optimized_payload);
+                            free(licm_instruction_id_map);
+                            free(remapped_source_map);
+                            free(remapped_conversion_map);
+                            remapped_source_map = NULL;
+                            remapped_conversion_map = NULL;
+                            return optimizer_fail(invocation, result,
+                                OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                                "LICM could not remap CONVERSION_MAP instruction IDs");
+                        }
+                    }
+                }
+                folded_instruction_count = licm_moved_instruction_count;
+                pass_status = OIR_OPTIMIZER_PASS_CHANGED;
+            }
+        }
         if (pass_status != OIR_OPTIMIZER_PASS_CHANGED &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             free(optimized_payload);
@@ -356,6 +485,12 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         if (optimized_payload && section_view.type == OIR_SECTION_PAYLOAD) {
             output_sections[i].data = optimized_payload;
             output_sections[i].length = optimized_payload_length;
+        } else if (remapped_source_map &&
+            section_view.type == OIR_SECTION_SOURCE_MAP) {
+            output_sections[i].data = remapped_source_map;
+        } else if (remapped_conversion_map &&
+            section_view.type == OIR_SECTION_CONVERSION_MAP) {
+            output_sections[i].data = remapped_conversion_map;
         }
     }
 
@@ -368,6 +503,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         &output_length);
     free(output_sections);
     free(optimized_payload);
+    free(remapped_source_map);
+    free(remapped_conversion_map);
+    free(licm_instruction_id_map);
 
     if (write_status == OIR_STATUS_BUFFER_TOO_SMALL) {
         result->required_output_capacity = module_input->length;
