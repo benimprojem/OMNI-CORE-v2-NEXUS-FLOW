@@ -109,7 +109,8 @@ static int run_case(uint32_t signed_type, uint32_t expected_eligible) {
          info.latch_block_id != 2u || info.induction_value_id != 4u ||
          info.initial_value_id != 1u || info.update_value_id != 5u ||
          info.update_instruction_id != 5u || info.step_value_id != 2u ||
-         info.step_immediate != 1u || info.integer_bit_width != 32u))
+         info.initial_immediate != 0u || info.step_immediate != 1u ||
+         info.integer_bit_width != 32u))
         goto done;
     ok = 1;
 done:
