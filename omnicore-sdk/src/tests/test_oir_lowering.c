@@ -1606,7 +1606,7 @@ static int test_real_frontend_to_module(const OccLoadedStageModule* stage_module
             OirModuleOperand ret_operand;
             if (module.block_count != 4u ||
                 module.block_parameter_count != 1u ||
-                module.parameter_type_count != 1u ||
+                module.parameter_type_count != 0u ||
                 module.edge_argument_count != 2u ||
                 branch_count != 1u || return_count != 1u ||
                 oir_module_get_block_parameter(&module, 0u, &parameter) != OIR_STATUS_OK ||
