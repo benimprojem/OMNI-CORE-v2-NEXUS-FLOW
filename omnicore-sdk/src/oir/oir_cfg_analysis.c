@@ -6,6 +6,8 @@
 struct OirCfgAnalysis {
     uint32_t block_count;
     size_t words;
+    uint32_t* block_function;
+    uint64_t* predecessors;
     uint8_t* reachable;
     uint64_t* dominators;
 };
@@ -67,16 +69,25 @@ OirStatus oir_cfg_analysis_create(const OirCfgAnalysisInput* input,
     if (!result) return OIR_STATUS_OUT_OF_MEMORY;
     result->block_count = input->block_count;
     result->words = input->predecessor_words;
+    result->block_function = (uint32_t*)malloc(
+        matrix_rows * sizeof(uint32_t));
+    result->predecessors = (uint64_t*)malloc(
+        matrix_words * sizeof(uint64_t));
     result->reachable = (uint8_t*)calloc(matrix_rows, sizeof(uint8_t));
     result->dominators = (uint64_t*)calloc(matrix_words, sizeof(uint64_t));
     temp = (uint64_t*)malloc(result->words * sizeof(uint64_t));
     queue = (uint32_t*)malloc(matrix_rows * sizeof(uint32_t));
-    if (!result->reachable || !result->dominators || !temp || !queue) {
+    if (!result->block_function || !result->predecessors ||
+        !result->reachable || !result->dominators || !temp || !queue) {
         free(temp);
         free(queue);
         oir_cfg_analysis_destroy(result);
         return OIR_STATUS_OUT_OF_MEMORY;
     }
+    memcpy(result->block_function, input->block_function,
+        matrix_rows * sizeof(uint32_t));
+    memcpy(result->predecessors, input->predecessors,
+        matrix_words * sizeof(uint64_t));
 
     for (f = 1u; f <= input->function_count; ++f) {
         uint32_t entry = input->entry_block[f];
@@ -317,6 +328,8 @@ done:
 
 void oir_cfg_analysis_destroy(OirCfgAnalysis* analysis) {
     if (!analysis) return;
+    free(analysis->block_function);
+    free(analysis->predecessors);
     free(analysis->reachable);
     free(analysis->dominators);
     free(analysis);
@@ -340,4 +353,53 @@ OirStatus oir_cfg_analysis_block_dominates(const OirCfgAnalysis* analysis,
     row = analysis->dominators + (size_t)block_id * analysis->words;
     *out_dominates = cfg_bit_get(row, dominator_block_id) ? 1u : 0u;
     return OIR_STATUS_OK;
+}
+
+OirStatus oir_cfg_analysis_get_block_count(const OirCfgAnalysis* analysis,
+    uint32_t* out_block_count) {
+    if (!analysis || !out_block_count) return OIR_STATUS_INVALID_ARGUMENT;
+    *out_block_count = analysis->block_count;
+    return OIR_STATUS_OK;
+}
+
+OirStatus oir_cfg_analysis_get_block_function(const OirCfgAnalysis* analysis,
+    uint32_t block_id, uint32_t* out_function_id) {
+    if (!analysis || !out_function_id || block_id == 0u ||
+        block_id > analysis->block_count)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    *out_function_id = analysis->block_function[block_id];
+    return OIR_STATUS_OK;
+}
+
+OirStatus oir_cfg_analysis_get_predecessor_count(const OirCfgAnalysis* analysis,
+    uint32_t block_id, uint32_t* out_count) {
+    const uint64_t* row;
+    uint32_t predecessor, count = 0u;
+    if (!analysis || !out_count || block_id == 0u ||
+        block_id > analysis->block_count)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    row = analysis->predecessors + (size_t)block_id * analysis->words;
+    for (predecessor = 1u; predecessor <= analysis->block_count; ++predecessor)
+        if (cfg_bit_get(row, predecessor)) ++count;
+    *out_count = count;
+    return OIR_STATUS_OK;
+}
+
+OirStatus oir_cfg_analysis_get_predecessor(const OirCfgAnalysis* analysis,
+    uint32_t block_id, uint32_t predecessor_index, uint32_t* out_predecessor) {
+    const uint64_t* row;
+    uint32_t predecessor, index = 0u;
+    if (!analysis || !out_predecessor || block_id == 0u ||
+        block_id > analysis->block_count)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    row = analysis->predecessors + (size_t)block_id * analysis->words;
+    for (predecessor = 1u; predecessor <= analysis->block_count; ++predecessor) {
+        if (!cfg_bit_get(row, predecessor)) continue;
+        if (index == predecessor_index) {
+            *out_predecessor = predecessor;
+            return OIR_STATUS_OK;
+        }
+        ++index;
+    }
+    return OIR_STATUS_INVALID_ARGUMENT;
 }
