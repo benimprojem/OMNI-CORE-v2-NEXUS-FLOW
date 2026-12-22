@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include "oir_target_profile_artifact.h"
+#include "../module/occ_stage_registry.h"
 
 #include <assert.h>
 #include <stdint.h>
