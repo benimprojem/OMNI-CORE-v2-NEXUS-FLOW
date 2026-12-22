@@ -95,6 +95,12 @@ The first SSA operand gate is implemented in `omnicore-sdk/src/oir/oir_licm_oper
 
 The query is analysis-only: it does not move instructions, inspect result scalar types, or remap runtime-check/source-map/conversion-map references. Callers must pass the same validated module view from which the CFG and loop analyses were built. The dedicated regression target covers an outside-loop definition accepted, a loop-local definition rejected, and a candidate outside the loop rejected.
 
+### 2.4 Conservative scalar type eligibility
+
+The scalar type gate is implemented in `oir_licm_types.c`. It is a separate, optimizer-owned eligibility query and does not replace the independent Verifier. It accepts only the initial explicitly checked set: integer/float scalar ADD, SUB, MUL and NEG; integer/bit/byte scalar bitwise operations; scalar comparisons with a boolean result; and well-formed integer, float and boolean constants. Arithmetic operands must have the exact result type ID. Bitwise operands must have the exact result type ID and use integer, BIT or BYTE types; BIT_VECTOR and BYTE_BLOCK are rejected. Comparisons require identical operand type IDs and a boolean result; relational comparisons are limited to numeric scalars. CAST, shifts, pointers, function values, aggregate/vector forms and unknown opcodes are rejected.
+
+The gate assumes the input module has already passed independent type-record and opcode-type verification. It still resolves every referenced value/type through bounded module accessors and fails closed on missing IDs, inconsistent result ownership, unsupported type kinds, operand shape errors or mismatched types. Dedicated cases cover an accepted scalar arithmetic candidate and immediate constant, an aggregate/vector result rejection and an operand-type mismatch rejection. The gate performs no rewrite and does not enable `--o3`.
+
 ### Loop analysis
 
 - Single natural loop with one backedge.
