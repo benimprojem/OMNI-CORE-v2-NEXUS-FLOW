@@ -1452,7 +1452,7 @@ if(BUILD_TESTING)
     else()
         target_compile_options(test_oir_licm_operands PRIVATE -Wall -Wextra)
     endif()
-    add_test(NAME oir_licm_operand_invariance_and_dominance
+    add_test(NAME oir_licm_operand_and_scalar_type_eligibility
         COMMAND test_oir_licm_operands)
 
     add_executable(test_oir_optimizer_scalar
