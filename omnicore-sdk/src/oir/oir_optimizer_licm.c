@@ -10,6 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define OIR_OPTIMIZER_LICM_MAX_LOOP_SCAN_WORK UINT64_C(16777216)
+
 static int licm_preheader_has_unconditional_branch(
     const OirModuleView* module,
     uint32_t preheader_id,
@@ -58,6 +60,9 @@ OirOptimizerPassStatus oir_optimizer_licm(
     OirCfgAnalysis* cfg = NULL;
     OirLoopAnalysis* loops = NULL;
     uint32_t* moved_to_block = NULL;
+    uint32_t* moved_head = NULL;
+    uint32_t* moved_tail = NULL;
+    uint32_t* moved_next = NULL;
     uint32_t* new_to_old = NULL;
     uint32_t* old_to_new = NULL;
     uint32_t* new_blocks = NULL;
@@ -88,6 +93,12 @@ OirOptimizerPassStatus oir_optimizer_licm(
     if (status != OIR_STATUS_OK) goto cleanup;
     status = oir_loop_analysis_get_loop_count(loops, &loop_count);
     if (status != OIR_STATUS_OK) goto cleanup;
+    if (loop_count != 0u &&
+        (uint64_t)module.instruction_count >
+            OIR_OPTIMIZER_LICM_MAX_LOOP_SCAN_WORK / loop_count) {
+        result = OIR_OPTIMIZER_PASS_NO_CHANGE;
+        goto cleanup;
+    }
     status = oir_cfg_analysis_get_block_count(cfg, &block_count);
     if (status != OIR_STATUS_OK || block_count != module.block_count)
         goto cleanup;
@@ -151,6 +162,27 @@ OirOptimizerPassStatus oir_optimizer_licm(
         goto cleanup;
     }
 
+    moved_head = (uint32_t*)calloc((size_t)block_count + 1u,
+        sizeof(uint32_t));
+    moved_tail = (uint32_t*)calloc((size_t)block_count + 1u,
+        sizeof(uint32_t));
+    moved_next = (uint32_t*)calloc(
+        (size_t)module.instruction_count + 1u, sizeof(uint32_t));
+    if (!moved_head || !moved_tail || !moved_next) {
+        result = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY;
+        goto cleanup;
+    }
+    for (instruction_id = 1u;
+         instruction_id <= module.instruction_count; ++instruction_id) {
+        uint32_t destination = moved_to_block[instruction_id];
+        if (destination == 0u) continue;
+        if (moved_head[destination] == 0u)
+            moved_head[destination] = instruction_id;
+        else
+            moved_next[moved_tail[destination]] = instruction_id;
+        moved_tail[destination] = instruction_id;
+    }
+
     new_to_old = (uint32_t*)malloc(
         (size_t)module.instruction_count * sizeof(uint32_t));
     old_to_new = (uint32_t*)calloc(
@@ -166,14 +198,10 @@ OirOptimizerPassStatus oir_optimizer_licm(
 
     for (uint32_t block_id = 1u; block_id <= module.block_count; ++block_id) {
         OirModuleBlock block;
-        uint32_t moved_for_block = 0u, i;
+        uint32_t i;
         if (oir_module_get_block(&module, block_id - 1u, &block) != OIR_STATUS_OK)
             goto cleanup;
-        for (instruction_id = 1u;
-             instruction_id <= module.instruction_count; ++instruction_id)
-            if (moved_to_block[instruction_id] == block_id)
-                moved_for_block++;
-        if (moved_for_block == 0u) {
+        if (moved_head[block_id] == 0u) {
             for (i = 0u; i < block.instruction_count; ++i) {
                 OirModuleInstruction instruction;
                 if (oir_module_get_instruction(&module,
@@ -194,11 +222,11 @@ OirOptimizerPassStatus oir_optimizer_licm(
                 new_blocks, old_to_new, &cursor);
         }
         /* Insert moved expressions immediately before the existing branch. */
-        for (instruction_id = 1u;
-             instruction_id <= module.instruction_count; ++instruction_id)
-            if (moved_to_block[instruction_id] == block_id)
-                licm_append_instruction(instruction_id, block_id, new_to_old,
-                    new_blocks, old_to_new, &cursor);
+        for (instruction_id = moved_head[block_id];
+             instruction_id != 0u;
+             instruction_id = moved_next[instruction_id])
+            licm_append_instruction(instruction_id, block_id, new_to_old,
+                new_blocks, old_to_new, &cursor);
         {
             OirModuleInstruction terminator;
             if (oir_module_get_instruction(&module,
@@ -236,6 +264,9 @@ OirOptimizerPassStatus oir_optimizer_licm(
 
 cleanup:
     free(moved_to_block);
+    free(moved_head);
+    free(moved_tail);
+    free(moved_next);
     free(new_to_old);
     free(old_to_new);
     free(new_blocks);
