@@ -9,7 +9,7 @@
 
 Replace repeated loop-invariant multiplication of an induction variable by a constant stride with an equivalent additive recurrence. This pass follows Pass 10 LICM and consumes only independently verified OIR.
 
-The first implementation is deliberately narrower than general strength reduction. It does not rewrite pointer arithmetic, address calculations, floating-point expressions, signed arithmetic, or arbitrary multiply expressions.
+The first implementation is deliberately narrower than general strength reduction. It does not rewrite pointer arithmetic, address calculations, floating-point expressions, signed arithmetic, 128-bit immediates (the current OIR immediate record is 64-bit), or arbitrary multiply expressions.
 
 ## 2. Required loop form
 
@@ -111,7 +111,7 @@ Tests are authored before the implementation is declared complete. Test executio
 
 ## 8. Current implementation slice
 
-`oir_loop_induction.h/.c` implements the fail-closed canonical induction recognizer and is registered as `occ_oir_loop_induction`. The fixture `test_oir_loop_induction.c` covers one valid self-latch recurrence and signed-type rejection. The helper is analysis-only: it does not infer overflow behavior, locate/rewrite MUL candidates, append block parameters, rewrite edge arguments, or remap provenance. The tests are intentionally not executed until the consolidated test window.
+`oir_loop_induction.h/.c` implements the fail-closed canonical induction recognizer and is registered as `occ_oir_loop_induction`. It now requires both the initial value and nonzero step to be same-width representable `CONST_INT` values, exposes the exact initial immediate, and rejects 128-bit induction because the current OIR immediate encoding cannot represent its full range. The fixture `test_oir_loop_induction.c` covers one valid self-latch recurrence and signed-type rejection, including the initial-immediate fact. The helper remains analysis-only: it does not prove a finite trip count or per-iteration no-overflow range, locate/rewrite MUL candidates, append block parameters, rewrite edge arguments, or remap provenance. The tests are intentionally not executed until the consolidated test window.
 
 ## 9. Exit criteria
 
