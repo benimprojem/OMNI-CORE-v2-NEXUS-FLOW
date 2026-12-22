@@ -97,3 +97,22 @@ Pass 12 code completion requires exact trip-count proof, bounded cloning, comple
 ## Shared rewrite-construction increment
 
 The owned OIR snapshot now exposes append-only helpers for SSA values, operands, instructions, block parameters and edge arguments. Each successful append updates the corresponding `OirModuleInput` pointer/count; invalid dense IDs, out-of-range references, legacy schema block-parameter/edge-argument requests and allocation failures leave the table unchanged. These helpers are shared infrastructure only. Pass 12 still requires the multi-clone SSA/CFG remapper, provenance cloning and transactional artifact integration; no unrolling transformation is registered.
+
+
+## 10. C implementation and stage integration
+
+Implemented in omnicore-sdk/src/oir/oir_optimizer_loop_unroll.c/.h and registered as occ_oir_optimizer_loop_unroll. The first implementation is narrower than the full design contract:
+
+- Exactly one natural loop in the module; the loop header is also its sole latch.
+- One preheader, one header induction block parameter, exactly two incoming edge arguments (preheader and self-edge), one false/exit edge, and no exit block parameters or loop live-outs.
+- Exact unsigned post-tested trip count from the shared induction analysis; only 1–8 iterations are accepted.
+- Body instructions must have fixed operand shape, a result, PURE/non-trapping descriptor flags, and VALUE or integer-immediate operands. CAST, floating immediates, calls, memory, runtime checks, traps, unsupported CFG and function-effect records are rejected.
+- The first N-1 body iterations are cloned in order with per-iteration SSA value maps. The original body is retained as the final iteration; its induction input is rewritten to the previous clone's update result.
+- The final comparison remains, but the conditional terminator becomes an unconditional branch to the proven exit. The self-edge argument is removed; the preheader argument and induction parameter remain valid.
+- Instruction/value/operand tables and block ranges are rebuilt transactionally. The output is serialized and reopened before publication.
+- The stage remaps original SOURCE_MAP entities and appends synthetic entities for every clone. CONVERSION_MAP instruction IDs are remapped; CAST instructions in the loop body are rejected, so no one-to-many conversion record cloning is needed for this subset. Unknown/duplicate sidecars force no-change.
+- Budgets are enforced before allocation: at most 8 iterations, 256 added instructions, and 64 KiB OIR payload growth.
+
+Direct fixture: test_oir_loop_unroll.c covers 1, 2 and 8 iterations, rejects 9 iterations and zero step, checks clone order/IDs, removes the backedge, verifies input immutability and confirms the resulting CFG has no loop. Stage fixture: test_oir_optimizer_stage_module.c exercises the 8-iteration rewrite and synthetic SOURCE_MAP entities. Fixtures are registered but not executed.
+
+The current implementation processes one canonical loop per module and fails closed outside this subset. It is not yet a claim of general-purpose loop unrolling or host --o3 readiness.
