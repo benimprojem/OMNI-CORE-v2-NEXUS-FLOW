@@ -2,6 +2,7 @@
 #include "oir_optimizer_strength_reduction.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int build_induction_module(uint8_t* output, size_t capacity,
@@ -250,6 +251,55 @@ done:
     return ok;
 }
 
+
+static int run_strength_reduction_case(void) {
+    uint8_t input[2048];
+    size_t input_length = 0u, output_length = 0u;
+    uint8_t* output = NULL;
+    uint32_t* id_map = NULL;
+    uint32_t id_map_count = 0u, generated[3] = {0u, 0u, 0u};
+    uint32_t replaced = 0u, i, found_consumer = 0u;
+    OirModuleView module;
+    int ok = 0;
+    if (!build_multiply_module(input, sizeof(input), &input_length,
+            0u, 1u, 10u, 3u, 0u))
+        goto done;
+    if (oir_optimizer_loop_strength_reduction(input, input_length,
+            &output, &output_length, &id_map, &id_map_count,
+            generated, &replaced) != OIR_OPTIMIZER_PASS_CHANGED ||
+        !output || !id_map || id_map_count != 11u || replaced != 6u ||
+        generated[0] != 5u || generated[1] != 6u || generated[2] != 12u ||
+        id_map[5] != 8u ||
+        oir_module_open(output, output_length, &module) != OIR_STATUS_OK ||
+        module.instruction_count != 14u || module.value_count != 13u ||
+        module.operand_count != 21u || module.block_parameter_count != 2u ||
+        module.edge_argument_count != 4u)
+        goto done;
+    for (i = 0u; i < module.instruction_count; ++i) {
+        OirModuleInstruction inst;
+        if (oir_module_get_instruction(&module, i, &inst) != OIR_STATUS_OK)
+            goto done;
+        if (inst.result_value_id == 9u) {
+            OirModuleOperand lhs, rhs;
+            if (inst.opcode_id != OIR_OP_ADD || inst.operand_count != 2u ||
+                oir_module_get_operand(&module, inst.first_operand, &lhs) !=
+                    OIR_STATUS_OK ||
+                oir_module_get_operand(&module, inst.first_operand + 1u, &rhs) !=
+                    OIR_STATUS_OK ||
+                lhs.kind != OIR_OPERAND_VALUE || lhs.reference_id != 12u ||
+                rhs.kind != OIR_OPERAND_VALUE || rhs.reference_id != 4u)
+                goto done;
+            found_consumer = 1u;
+        }
+    }
+    if (!found_consumer) goto done;
+    ok = 1;
+done:
+    free(output);
+    free(id_map);
+    return ok;
+}
+
 int main(void) {
     if (!run_case(0u, 0u, 1u, 10u, 1u, 10u) ||
         !run_case(1u, 0u, 1u, 10u, 0u, 0u) ||
@@ -258,7 +308,8 @@ int main(void) {
         !run_case(0u, 0u, 0u, 10u, 0u, 0u) ||
         !run_multiply_case(0u, 1u, 10u, 3u, 0u, 1u, 0u, 3u, 30u) ||
         !run_multiply_case(2u, 1u, 10u, UINT32_MAX, 0u, 0u, 0u, 0u, 0u) ||
-        !run_multiply_case(0u, 1u, 10u, 3u, 1u, 0u, 0u, 0u, 0u)) {
+        !run_multiply_case(0u, 1u, 10u, 3u, 1u, 0u, 0u, 0u, 0u) ||
+        !run_strength_reduction_case()) {
         fprintf(stderr, "loop induction analysis test failed\n");
         return 1;
     }
