@@ -102,6 +102,14 @@ target_include_directories(occ_oir_module PUBLIC "${C_SOURCE_DIR}/oir")
 target_link_libraries(occ_oir_module PUBLIC occ_oir_module_opcode)
 set_target_properties(occ_oir_module PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Mutable, fully owned OIR_MODULE snapshots used by transactional O3 rewrites.
+add_library(occ_oir_module_owned STATIC
+    "${C_SOURCE_DIR}/oir/oir_module_owned.c"
+)
+target_include_directories(occ_oir_module_owned PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_module_owned PUBLIC occ_oir_module)
+set_target_properties(occ_oir_module_owned PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Explicit primitive type mapping from validated SEMANTIC_AST records to OIR types.
 add_library(occ_oir_type_map STATIC "${C_SOURCE_DIR}/oir/oir_type_map.c")
 target_include_directories(occ_oir_type_map PUBLIC "${C_SOURCE_DIR}/oir")
@@ -783,6 +791,7 @@ target_link_libraries(occ_oir_optimizer_stage PRIVATE
     occ_oir_cfg_analysis
     occ_oir_loop_analysis
     occ_oir_optimizer_licm
+    occ_oir_module_owned
     occ_oir
 )
 set_target_properties(occ_oir_optimizer_stage PROPERTIES
