@@ -1,6 +1,7 @@
 #include "oir_source_map.h"
 
 #include <string.h>
+#include <stdlib.h>
 
 static uint16_t read_u16(const uint8_t* p) {
     return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
@@ -21,6 +22,20 @@ static void write_u32(uint8_t* p, uint32_t v) {
 }
 static void write_u64(uint8_t* p, uint64_t v) {
     write_u32(p, (uint32_t)v); write_u32(p + 4, (uint32_t)(v >> 32));
+}
+
+static int compare_entity_records(const void* left, const void* right) {
+    const uint8_t* a = (const uint8_t*)left;
+    const uint8_t* b = (const uint8_t*)right;
+    uint16_t ak = read_u16(a), bk = read_u16(b);
+    uint32_t ai, bi;
+    if (ak < bk) return -1;
+    if (ak > bk) return 1;
+    ai = read_u32(a + 4u);
+    bi = read_u32(b + 4u);
+    if (ai < bi) return -1;
+    if (ai > bi) return 1;
+    return 0;
 }
 
 static int source_index(const OirSourceMapView* view, uint32_t source_id,
@@ -318,8 +333,7 @@ OirStatus oir_source_map_remap_instruction_ids(
     const uint32_t* old_to_new_ids, uint32_t id_map_count,
     size_t* out_written) {
     OirSourceMapView view, validated;
-    size_t i, j;
-    uint8_t temporary[OIR_SOURCE_MAP_ENTITY_RECORD_SIZE];
+    size_t i;
     OirStatus status;
     if (out_written) *out_written = 0u;
     if (!output || !input || !out_written ||
@@ -339,21 +353,8 @@ OirStatus oir_source_map_remap_instruction_ids(
         write_u32(record + 4u, old_to_new_ids[old_id - 1u]);
     }
     /* Canonical order is (entity kind, remapped entity ID). */
-    for (i = 1u; i < view.entity_count; ++i) {
-        j = i;
-        while (j > 0u) {
-            uint8_t* current = output + view.entities_offset +
-                j * OIR_SOURCE_MAP_ENTITY_RECORD_SIZE;
-            uint8_t* previous = current - OIR_SOURCE_MAP_ENTITY_RECORD_SIZE;
-            uint16_t ck = read_u16(current), pk = read_u16(previous);
-            uint32_t ci = read_u32(current + 4u), pi = read_u32(previous + 4u);
-            if (pk < ck || (pk == ck && pi < ci)) break;
-            memcpy(temporary, previous, sizeof(temporary));
-            memcpy(previous, current, sizeof(temporary));
-            memcpy(current, temporary, sizeof(temporary));
-            --j;
-        }
-    }
+    qsort(output + view.entities_offset, view.entity_count,
+        OIR_SOURCE_MAP_ENTITY_RECORD_SIZE, compare_entity_records);
     status = oir_source_map_open(output, input_length, &validated);
     if (status != OIR_STATUS_OK) return status;
     *out_written = input_length;
