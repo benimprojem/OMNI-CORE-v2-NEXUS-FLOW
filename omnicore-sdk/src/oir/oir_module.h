@@ -114,6 +114,22 @@ typedef struct OirModuleView {
  const uint8_t *block_parameters,*edge_arguments,*address_spaces,*pointer_descriptors,*memory_accesses,*function_effects;
 } OirModuleView;
 OirStatus oir_module_open(const uint8_t*,size_t,OirModuleView*);
+/* Rebuild the instruction table in canonical block order and remap every
+ * OIR_MODULE-owned instruction reference. new_to_old_ids and
+ * new_instruction_block_ids are indexed by new instruction position;
+ * old_to_new_ids is indexed by old instruction ID minus one. The three
+ * arrays must describe one complete permutation. Input is immutable and
+ * may alias output. The completed payload is reopened/validated before OK.
+ */
+OirStatus oir_module_rewrite_instruction_order(
+    uint8_t* output, size_t output_capacity,
+    const uint8_t* input, size_t input_length,
+    const uint32_t* new_to_old_ids,
+    const uint32_t* old_to_new_ids,
+    const uint32_t* new_instruction_block_ids,
+    uint32_t instruction_count,
+    size_t* out_written
+);
 OirStatus oir_module_write(uint8_t*,size_t,const OirModuleInput*,size_t*);
 OirStatus oir_module_get_type(const OirModuleView*,uint32_t,OirModuleType*);
 OirStatus oir_module_get_function(const OirModuleView*,uint32_t,OirModuleFunction*);
