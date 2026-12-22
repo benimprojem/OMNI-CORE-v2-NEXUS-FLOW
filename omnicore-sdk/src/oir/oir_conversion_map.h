@@ -51,6 +51,20 @@ OirStatus oir_conversion_map_get(
     OirConversionMapRecord* out_record
 );
 
+/* Remap non-identity CAST instruction IDs. Value and type IDs are unchanged.
+ * The map is indexed by old instruction ID minus one; every referenced ID
+ * must have a nonzero destination. Output may alias the input payload.
+ */
+OirStatus oir_conversion_map_remap_instruction_ids(
+    uint8_t* output,
+    size_t output_capacity,
+    const uint8_t* input,
+    size_t input_length,
+    const uint32_t* old_to_new_ids,
+    uint32_t id_map_count,
+    size_t* out_written
+);
+
 /* Encode canonical conversion provenance records into caller-owned storage. */
 OirStatus oir_conversion_map_write(
     uint8_t* output,
