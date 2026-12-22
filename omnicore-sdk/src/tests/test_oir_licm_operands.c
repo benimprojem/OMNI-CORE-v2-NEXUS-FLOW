@@ -195,6 +195,21 @@ int main(void) {
             goto done;
     }
 
+    {
+        uint8_t original[2048], rewritten_payload[2048];
+        const uint32_t duplicate_order[] = { 1u, 2u, 5u, 3u, 4u, 6u, 7u, 7u };
+        const uint32_t old_to_new[] = { 1u, 2u, 4u, 5u, 3u, 6u, 7u, 8u };
+        const uint32_t new_blocks[] = { 1u, 2u, 2u, 2u, 3u, 3u, 3u, 4u };
+        size_t rewritten_length = 0u;
+        memcpy(original, payload, payload_length);
+        if (oir_module_rewrite_instruction_order(rewritten_payload,
+                sizeof(rewritten_payload), payload, payload_length,
+                duplicate_order, old_to_new, new_blocks, 8u,
+                &rewritten_length) != OIR_STATUS_INVALID_SECTION ||
+            memcmp(original, payload, payload_length) != 0)
+            goto done;
+    }
+
     /* Aggregate/vector results and mismatched operand types fail closed. */
     if (!build_module(payload, sizeof(payload), &payload_length, 1u) ||
         oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
