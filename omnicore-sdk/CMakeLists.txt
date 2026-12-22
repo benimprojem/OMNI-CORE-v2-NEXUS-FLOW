@@ -663,6 +663,22 @@ else()
     target_compile_options(occ_oir_loop_analysis PRIVATE -Wall -Wextra)
 endif()
 
+# O3 Pass 11/12 share a conservative canonical induction-variable recognizer.
+add_library(occ_oir_loop_induction STATIC
+    "${C_SOURCE_DIR}/oir/oir_loop_induction.c"
+)
+target_include_directories(occ_oir_loop_induction PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_loop_induction PUBLIC
+    occ_oir_module
+    occ_oir_loop_analysis
+)
+set_target_properties(occ_oir_loop_induction PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(occ_oir_loop_induction PRIVATE /W4)
+else()
+    target_compile_options(occ_oir_loop_induction PRIVATE -Wall -Wextra)
+endif()
+
 # O3 LICM's first gate uses the canonical opcode effect descriptors.
 add_library(occ_oir_licm_eligibility STATIC
     "${C_SOURCE_DIR}/oir/oir_licm_eligibility.c"
@@ -1447,6 +1463,20 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME oir_natural_loop_membership_and_latches
         COMMAND test_oir_loop_analysis)
+
+    add_executable(test_oir_loop_induction
+        "${C_SOURCE_DIR}/tests/test_oir_loop_induction.c"
+    )
+    target_link_libraries(test_oir_loop_induction PRIVATE
+        occ_oir_loop_induction
+    )
+    if(MSVC)
+        target_compile_options(test_oir_loop_induction PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_loop_induction PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_canonical_unsigned_loop_induction_analysis
+        COMMAND test_oir_loop_induction)
 
     add_executable(test_oir_licm_eligibility
         "${C_SOURCE_DIR}/tests/test_oir_licm_eligibility.c"
