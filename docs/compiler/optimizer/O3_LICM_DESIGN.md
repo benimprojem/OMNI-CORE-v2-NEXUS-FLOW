@@ -87,7 +87,7 @@ SOURCE_MAP and CONVERSION_MAP are container sidecars and must be remapped by the
 
 The first instruction-eligibility gate is implemented in `omnicore-sdk/src/oir/oir_licm_eligibility.c`. It consumes the canonical OIR opcode descriptor and accepts an opcode only when it has `PURE`, has no `MAY_TRAP`, `READS_MEMORY`, `WRITES_MEMORY`, or `TERMINATOR` flag, and requires a result. This gate does not inspect the result's OIR type. Unknown opcodes are rejected. This deliberately excludes division/remainder, shifts, calls, memory operations, control-flow operations, and the CHECK/TRAP protocol.
 
-This is only the opcode-effects gate. It does not establish scalar type eligibility, operand invariance, operand-definition dominance, runtime-check sidecar safety, or instruction-ID remapping. LICM transformation remains disabled until those checks and the host Verifier gate are implemented.
+This is only the opcode-effects gate. It does not establish scalar type eligibility, operand invariance, operand-definition dominance, runtime-check sidecar safety, or instruction-ID remapping. The operand-analysis module now also exposes `oir_licm_instruction_has_runtime_check_reference`, which checks subject/check/branch/trap instruction references in every runtime-check obligation and rejects invalid instruction IDs; the direct fixture covers the no-reference and invalid-ID cases. Candidate selection must combine this query with the other gates. LICM transformation remains disabled until positive obligation fixtures, payload/runtime-obligation remapping, sidecar integration and the host Verifier gate are implemented.
 
 ### 2.3 Operand invariance and preheader dominance gate
 
