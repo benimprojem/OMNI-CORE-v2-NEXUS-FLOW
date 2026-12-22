@@ -462,6 +462,12 @@ OirStatus oir_loop_induction_analyze(
                 candidate.block_id, &in_loop);
             if (status != OIR_STATUS_OK) return status;
             if (!in_loop) continue;
+            /* The recurrence update is emitted once per latch execution.
+             * Restrict the source MUL to the loop header so it executes
+             * exactly once on every iteration; a MUL in a conditional or
+             * secondary loop block is not a valid recurrence candidate. */
+            if (candidate.block_id != loop.header_block_id)
+                return OIR_STATUS_OK;
             if (oir_module_get_operand(module, candidate.first_operand,
                     &lhs) != OIR_STATUS_OK ||
                 oir_module_get_operand(module, candidate.first_operand + 1u,
