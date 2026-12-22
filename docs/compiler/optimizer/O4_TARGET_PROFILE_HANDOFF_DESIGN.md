@@ -1,0 +1,89 @@
+# O4 prerequisite — Target Profile Handoff to Optimizer
+
+**Document ID:** OC2-OIR-O4-TARGET-001  
+**Version:** 1.0.00  
+**Status:** Architecture audit complete; implementation not started. This prerequisite must close before target-aware O4 scheduling is implemented.  
+**Branch:** `refactor/c-core-roadmap`
+
+## 1. Purpose
+
+O4 is target-aware. The Optimizer must consume explicit, validated target capabilities rather than infer the host CPU, assume a generic ISA, or derive scheduling costs from architecture names. This document defines the handoff required before the first O4 scheduling pass.
+
+## 2. Current architecture audit
+
+The repository currently has two target-description paths:
+
+- `TargetConfig` and `target_parser.c` provide the legacy target syntax used by the current driver/backend path. They identify architecture, bitness, endian, ABI, format and basic register arrays.
+- `OccTargetProfile` and `target_profile_parser.c` provide a structured Target Profile v2 model and validator. The profile includes CPU identity, ISA extensions, general/vector/predicate register counts, vector width, execution-unit count, memory and interconnect records. The initial text parser is explicitly bounded to `[target_info]` plus one `[cpu]` section.
+
+The structured profile is not currently an input to the host Optimizer pipeline. The host invokes the Optimizer with OIR_MODULE and a 16-byte Optimizer Config artifact. That config carries request version, optimization level, pass ID and flags only. The Optimizer DLL therefore has no trustworthy target latency, throughput, issue-width or functional-unit availability facts.
+
+The existing `OccTargetDevice` fields do not yet describe per-opcode or per-operation-class latency/throughput, issue width, or per-class functional-unit capacity. A nonzero `execution_unit_count` alone is insufficient to make scheduling decisions.
+
+## 3. Required handoff contract
+
+Before O4 scheduling:
+
+1. The driver loads one explicit target profile for the compilation job and validates it with `occ_target_profile_validate`.
+2. The profile is serialized into a versioned, bounded artifact. The artifact is immutable for the duration of the optimizer pipeline and bound to the compilation job ID.
+3. The host passes the target-profile artifact as a distinct Optimizer input. It must not be packed into reserved Optimizer Config flags or inferred from process hardware.
+4. O1–O3 remain target-independent and must continue to work without a target scheduling model. O4 requires the target artifact and fails closed when it is absent, unsupported, incomplete or mismatched.
+5. The Optimizer validates schema/version, producer, job identity, table counts, enum ranges, duplicate IDs and all resource references before using any target fact.
+6. Target profile identity and version are included in deterministic optimization provenance so the same OIR plus same target profile yields the same schedule.
+
+The exact artifact kind and module input index are to be finalized against the existing OIR artifact registry before implementation; do not overload the existing 16-byte config payload.
+
+## 4. Minimum scheduling facts
+
+The first scheduling implementation needs explicit fields for:
+
+- Target profile identity and schema version.
+- CPU issue width / maximum instructions issued per scheduling cycle.
+- Functional-unit classes and bounded per-class capacities.
+- Operation-class mapping for every schedulable OIR opcode.
+- Operation latency and reciprocal throughput (or a precisely defined initiation interval).
+- Register-file capacities by class, including ABI-reserved registers where register-pressure scheduling is enabled.
+- A completeness marker: unknown operation cost or missing resource mapping means the affected block is not scheduled.
+
+Values must be explicit in the profile. No default latency, throughput, issue width or register count may be guessed from vendor/model/architecture strings.
+
+## 5. Pass 13 initial scope
+
+**Pass ID 13 — deterministic target-aware basic-block scheduling.**
+
+Initial supported subset:
+
+- One basic block at a time; no cross-block motion.
+- Only PURE and non-trapping scalar instructions.
+- No LOAD/STORE/CALL/CHECK/TRAP, terminators, volatile/atomic operations or instructions with unknown effects.
+- Preserve all SSA producer-before-consumer constraints.
+- Preserve original relative order among instructions that may have observable effects (the initial subset excludes them entirely).
+- Never move an instruction across a block boundary.
+- Use a dependency DAG and deterministic list scheduling with target issue/resource limits.
+- Priority order is deterministic: critical-path contribution, resource availability, then original instruction order and instruction ID as final tie-breakers.
+- If any instruction lacks complete target cost/resource metadata, leave that block unchanged.
+- Rebuild instruction order and all instruction-indexed metadata transactionally; do not change instruction IDs in the initial scheduler unless the existing OIR contract requires it.
+- Serialize, reopen and publish only after structural validation; the host independently Verifies every changed output.
+
+The pass must not perform register allocation, spilling, instruction selection, machine-code emission or profile-guided transformation.
+
+## 6. Register-pressure-aware scheduling boundary
+
+Register-pressure-aware scheduling is a separate later pass. It requires verified liveness, register classes/counts, ABI reserved-register facts and a defined virtual-register model. The current OIR type/value model and target descriptor must be audited before this pass is specified. Do not treat a target's physical register count as proof that OIR values map one-to-one to physical registers.
+
+## 7. Required tests
+
+- Missing target profile, wrong job ID, unsupported schema and malformed resource tables reject O4 scheduling.
+- Unknown opcode cost/resource mapping causes deterministic no-change.
+- Dependency DAG preserves every SSA use-before-definition constraint.
+- Issue width and functional-unit capacities are never exceeded.
+- Independent pure instructions can be reordered only when target facts justify the choice.
+- Equal-cost choices are deterministic across repeated runs and platforms.
+- Side-effecting, trapping, terminator and memory instructions remain in original order and are not crossed.
+- SOURCE_MAP, CONVERSION_MAP and all OIR_MODULE instruction references remain valid.
+- Changed output is accepted by the independent Verifier after the pass.
+- O1/O2/O3 behavior remains unchanged when target scheduling metadata is absent.
+
+## 8. Exit criteria
+
+The prerequisite is complete only when the target-profile schema, parser, validator, artifact codec, host handoff, Optimizer input contract and their negative/round-trip tests are implemented and statically reviewed. Pass 13 starts only after those pieces exist. O4 remains unavailable until its complete cumulative pass sequence and independent-Verifier pipeline are integrated.
