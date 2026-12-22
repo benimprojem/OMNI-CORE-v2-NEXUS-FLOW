@@ -199,7 +199,7 @@ static int add_functional_unit(OccTargetDevice* cpu, const char* key, const char
     const char* id = key + 3u;
     uint32_t i, capacity;
     if (!cpu || strncmp(key, "fu_", 3u) != 0 || !valid_profile_key_id(id) ||
-        !read_u32(value, &capacity) || capacity == 0u ||
+        !read_u32(value, &capacity) || capacity == 0u || capacity > OCC_TARGET_MAX_FU_CAPACITY ||
         cpu->functional_unit_count >= OCC_TARGET_MAX_FUNCTIONAL_UNITS) return 0;
     for (i = 0u; i < cpu->functional_unit_count; ++i)
         if (!strcmp(cpu->functional_units[i].id, id)) return 0;
@@ -225,8 +225,8 @@ static int add_opcode_cost(OccTargetDevice* cpu, const char* key, const char* va
         !next_csv_token(&cursor, &latency_text) || !cursor ||
         !next_csv_token(&cursor, &ii_text) || cursor ||
         !valid_profile_key_id(unit) ||
-        !read_u32(latency_text, &latency) || latency == 0u ||
-        !read_u32(ii_text, &ii) || ii == 0u) return 0;
+        !read_u32(latency_text, &latency) || latency == 0u || latency > OCC_TARGET_MAX_OPCODE_CYCLES ||
+        !read_u32(ii_text, &ii) || ii == 0u || ii > OCC_TARGET_MAX_OPCODE_CYCLES) return 0;
     cpu->opcode_costs[cpu->opcode_cost_count].opcode_id = opcode_id;
     strcpy(cpu->opcode_costs[cpu->opcode_cost_count].functional_unit_id, unit);
     cpu->opcode_costs[cpu->opcode_cost_count].latency_cycles = latency;
@@ -333,7 +333,7 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
                 else if(!strcmp(key,"isa_profile")) { if(!read_string(value,cpu->isa_profile,sizeof(cpu->isa_profile))) ok=0; else required_cpu|=C_ISA; }
                 else if(!strcmp(key,"core_count")) { if(!read_u32(value,&cpu->core_count)) ok=0; }
                 else if(!strcmp(key,"execution_unit_count")) { if(!read_u32(value,&cpu->execution_unit_count)) ok=0; }
-                else if(!strcmp(key,"issue_width")) { if(!read_u32(value,&cpu->issue_width) || cpu->issue_width == 0u) ok=0; }
+                else if(!strcmp(key,"issue_width")) { if(!read_u32(value,&cpu->issue_width) || cpu->issue_width == 0u || cpu->issue_width > OCC_TARGET_MAX_ISSUE_WIDTH) ok=0; }
                 else if(!strcmp(key,"scheduling_complete")) { if(!parse_bool(value,&cpu->scheduling_complete)) ok=0; }
                 else if(!strncmp(key,"fu_",3u)) { if(!add_functional_unit(cpu,key,value)) ok=0; }
                 else if(!strncmp(key,"opcode_",7u)) { if(!add_opcode_cost(cpu,key,value)) ok=0; }
