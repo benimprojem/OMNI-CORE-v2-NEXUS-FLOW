@@ -52,7 +52,7 @@ OirOptimizerPassStatus oir_optimizer_loop_strength_reduction(
     uint32_t eligible = 0u, loop_count = 0u, loop_index;
     uint32_t preheader_term, latch_term, old_instruction_count;
     uint32_t generated_temp_ids[3], generated_final_ids[3];
-    uint32_t new_value_ids[4], old_to_new_count = 0u;
+    uint32_t new_value_ids[4];
     uint32_t* old_to_new = NULL;
     uint32_t* temp_to_new = NULL;
     OirModuleInstruction* ordered = NULL;
