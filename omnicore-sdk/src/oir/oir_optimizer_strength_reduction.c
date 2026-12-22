@@ -115,9 +115,6 @@ OirOptimizerPassStatus oir_optimizer_loop_strength_reduction(
 
     old_instruction_count = module.instruction_count;
     candidate_id = selected.multiply_instruction_id;
-    preheader_term = strength_last_instruction(
-        &(OirModuleOwnedInput){0}, 0u);
-    (void)preheader_term;
     status = oir_module_owned_copy(&module, &owned);
     if (status != OIR_STATUS_OK) { result = strength_status(status); goto cleanup; }
 
@@ -243,12 +240,18 @@ OirOptimizerPassStatus oir_optimizer_loop_strength_reduction(
     }
 
     /* Redirect only the candidate result's already-proven loop-local uses. */
+    owned.values[new_value_ids[0] - 1u].defining_instruction_id =
+        generated_temp_ids[0];
+    owned.values[new_value_ids[1] - 1u].defining_instruction_id =
+        generated_temp_ids[1];
+    owned.values[new_value_ids[3] - 1u].defining_instruction_id =
+        generated_temp_ids[2];
     for (i = 0u; i < module.operand_count; ++i) {
         if (owned.operands[i].kind == OIR_OPERAND_VALUE &&
             owned.operands[i].reference_id == selected.multiply_result_value_id)
             owned.operands[i].reference_id = new_value_ids[2];
     }
-    for (i = module.edge_argument_count; i < owned.input.edge_argument_count; ++i) {
+    for (i = 0u; i < owned.input.edge_argument_count; ++i) {
         if (owned.edge_arguments[i].value_id == selected.multiply_result_value_id)
             owned.edge_arguments[i].value_id = new_value_ids[2];
     }
@@ -275,11 +278,11 @@ OirOptimizerPassStatus oir_optimizer_loop_strength_reduction(
                     preheader_term : 0u)) {
                 ordered[cursor] = owned.instructions[generated_temp_ids[0] - 1u];
                 temp_to_new[generated_temp_ids[0]] = cursor + 1u;
-                ordered[cursor].id = ++cursor;
+                ordered[cursor].id = cursor + 1u; ++cursor;
                 blocks[block_index].instruction_count++;
                 ordered[cursor] = owned.instructions[generated_temp_ids[1] - 1u];
                 temp_to_new[generated_temp_ids[1]] = cursor + 1u;
-                ordered[cursor].id = ++cursor;
+                ordered[cursor].id = cursor + 1u; ++cursor;
                 blocks[block_index].instruction_count++;
             }
             if (inst.id == (block.id == selected.latch_block_id ?
@@ -323,6 +326,20 @@ OirOptimizerPassStatus oir_optimizer_loop_strength_reduction(
     }
     qsort(owned.edge_arguments, owned.input.edge_argument_count,
         sizeof(*owned.edge_arguments), strength_edge_compare);
+    /* Block-parameter records are canonical by block ID then parameter index. */
+    for (i = 1u; i < owned.input.block_parameter_count; ++i) {
+        OirModuleBlockParameter item = owned.block_parameters[i];
+        uint32_t j = i;
+        while (j > 0u &&
+            (owned.block_parameters[j - 1u].block_id > item.block_id ||
+             (owned.block_parameters[j - 1u].block_id == item.block_id &&
+              owned.block_parameters[j - 1u].parameter_index >
+                  item.parameter_index))) {
+            owned.block_parameters[j] = owned.block_parameters[j - 1u];
+            --j;
+        }
+        owned.block_parameters[j] = item;
+    }
 
     free(owned.instructions);
     free(owned.blocks);
