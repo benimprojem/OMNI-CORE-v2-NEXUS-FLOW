@@ -49,7 +49,7 @@ construct:
 `m_delta = step * stride`  
 `m_next = m + m_delta`
 
-The header receives a new block parameter for `m`. The preheader edge supplies `m_initial`; the latch edge supplies `m_next`. The original multiplication's loop-local VALUE uses are redirected to the new product parameter. The original multiply is left for the later DCE pass.
+Because the accepted initial value, step and stride are compile-time constants and both products have already passed exact-width range proofs, materialize `m_initial` and `m_delta` as two new `CONST_INT` instructions in the preheader; do not emit runtime MUL instructions. Emit one new `ADD(m_parameter, m_delta)` in the latch. Append a new header block parameter for `m`; the preheader edge supplies the initial-product constant and the latch edge supplies the recurrence ADD result. Rewrite candidate-result VALUE operands and internal edge arguments to the new header parameter. Keep the original MUL and its result/value ID intact for later DCE. This yields exactly three generated instructions and four generated SSA values (two constants, the header parameter, and the latch ADD result).
 
 **Overflow is not defined as modular wraparound by the current NEXUS Flow language contract.** The Semantic completion record explicitly leaves runtime arithmetic overflow undefined, and the OIR module contract says the promotion/overflow lattice is not frozen. Therefore Pass 11 MUST NOT infer unsigned modulo-2^w behavior from the type's unsigned flag, the host C implementation, or the opcode's PURE descriptor.
 
@@ -69,14 +69,14 @@ The initial product and delta may be materialized as preheader constants only af
 
 The transformation introduces a block parameter, one or more SSA values and a latch update instruction. It therefore requires a transactional OIR_MODULE and artifact-sidecar builder capable of:
 
-- Appending values/instructions and extending the relevant block instruction range.
-- Extending the header block-parameter table and all incoming edge-argument lists.
-- Rewriting candidate VALUE uses without changing unrelated provenance.
+- Copying every OIR_MODULE table into bounded temporary arrays, then appending the two preheader constants, latch ADD, four SSA values, one header block parameter and the two corresponding incoming edge arguments. Insert generated instructions before the preheader/latch terminators and rebuild every block's contiguous instruction range.
+- Extending the header block-parameter table and both incoming edge-argument lists using the next canonical parameter index.
+- Rewriting candidate VALUE operands and loop-internal edge arguments to the new header parameter without changing unrelated references. Candidate references in runtime-check obligations are rejected.
 - Reassigning dense instruction/value IDs and updating every OIR_MODULE-owned reference, including runtime-check instruction references, memory-access instruction IDs and edge-argument terminator IDs.
 - Rebuilding SOURCE_MAP rather than using its existing ID-only remapper: each generated instruction receives a distinct instruction entity marked `OIR_SOURCE_MAP_ENTITY_FLAG_SYNTHETIC`, associated with the original multiplication's source/span. SOURCE_MAP requires unique entity IDs but permits multiple instruction entities to refer to the same source node.
-- Remapping existing CONVERSION_MAP cast-instruction IDs. Generated ADD/MUL recurrence instructions do not receive conversion records; all original conversion records and value IDs remain intact.
+- Remapping existing CONVERSION_MAP CAST instruction IDs. Before rewriting, reject the candidate if any conversion record's `source_value_id` or `result_value_id` references the candidate result: the sidecar's semantic source/result identity must not silently diverge from the rewritten CAST operand. Generated CONST_INT/ADD instructions receive no conversion records; all original conversion records and value IDs remain intact.
 - Preserving runtime-check obligations and all unknown sections; any opaque section forces no-change. Reject candidate values referenced by any runtime-check obligation field whose semantics would be altered.
-- Reopening the complete payload and validating every rebuilt sidecar before returning it.
+- Reopening the complete payload and validating every rebuilt sidecar before returning it. The OIR_MODULE writer validates the rebuilt module; SOURCE_MAP and CONVERSION_MAP writers/openers validate their respective sidecars. The stage must reject opaque or unknown sidecars because it cannot prove their reference semantics.
 
 Do not mutate the input buffer. On allocation, bounds, arithmetic, CFG or serialization failure, discard all temporary output and return no-change or a distinct error status as appropriate.
 
@@ -117,3 +117,12 @@ Tests are authored before the implementation is declared complete. Test executio
 ## 9. Exit criteria
 
 Pass 11 code completion requires the recurrence transformation, transactional SSA/CFG rewrite, metadata handling, direct and stage fixtures, documentation and static review. Verification completion additionally requires the independent Verifier path and cross-platform/sanitizer/Valgrind results. `--o3` remains disabled until Passes 10–12 are code-complete and the host executes them cumulatively with independent verification after every pass.
+
+
+## 10. Transactional construction strategy
+
+The implementation must use `OirModuleInput` plus `oir_module_write()` as the canonical serializer, not patch the original payload in place. Allocate owned copies for all tables exposed by `OirModuleView` (types, functions, blocks, values, instructions, operands, strings, function signatures, parameter types, runtime-check obligations/payload, block parameters, edge arguments, address spaces, pointer descriptors, memory accesses and function effects). Preserve schema minor and registry revisions exactly. The writer's completed output is reopened by `oir_module_open()` before it can be published.
+
+The only supported source arithmetic is compile-time constant arithmetic already range-proven by the analysis. Therefore the generated instructions are two `CONST_INT` definitions in the preheader and one `ADD` in the latch; no new runtime multiplication or speculative arithmetic is introduced. Allocate new value IDs and instruction IDs monotonically after the old maxima, then serialize instructions in canonical block order and update each block's `first_instruction`/`instruction_count`. The new block parameter is appended at the next parameter index for the header, and matching preheader/latch edge arguments are added for that index. The original candidate MUL remains in the module and its source entity remains valid.
+
+For SOURCE_MAP, copy source and span registries and all existing entities, then append one synthetic instruction entity for each generated instruction, each with a unique new instruction ID and the original candidate's source/span identity. Sort entities by the codec's canonical `(entity_kind, entity_id)` order and validate. For CONVERSION_MAP, preserve records and remap only existing CAST instruction IDs through the new instruction ID map; reject if the candidate result participates as a conversion source/result. Unknown sidecars or unsupported container sections force no-change. All allocations and writes occur in temporary storage; output pointers are assigned only after OIR_MODULE and every supported sidecar validate successfully. On every failure, free all temporary buffers and leave caller output empty.
