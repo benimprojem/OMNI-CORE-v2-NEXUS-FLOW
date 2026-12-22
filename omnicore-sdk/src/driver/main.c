@@ -456,8 +456,8 @@ static int occ_run_optimizer_pipeline(
 
     /* Profiles are cumulative host-owned ordered sequences:
        O2 runs Pass 1-9; O3 runs Pass 1-12. Every pass consumes only the
-       previous pass's independently verified output. The CLI keeps --o3
-       disabled until the consolidated O3 verification gate is accepted. */
+       previous pass's independently verified output. O3 is exposed as a public
+       profile; its conservative pass subsets remain independently verified. */
     for (pass_index = 0u;
          pass_index < pass_count;
          ++pass_index) {
@@ -1179,6 +1179,7 @@ int main(int argc, char **argv) {
         printf("%s\n", msg_get(MSG_USAGE));
         printf("  --o1 : guvenli OIR scalar optimizasyon profili\n");
         printf("  --o2 : O1 + SCCP ve CFG optimizasyon profili\n");
+        printf("  --o3 : O1 + O2 + dongu optimizasyon profili\n");
         list_targets(target_dir);
         return 1;
     }
