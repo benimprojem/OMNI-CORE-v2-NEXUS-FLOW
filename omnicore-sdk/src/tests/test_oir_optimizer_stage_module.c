@@ -1111,6 +1111,101 @@ int main(void) {
         &output_view) == OIR_STATUS_OK);
     assert(output_view.header.producer_stage_id == OCC_STAGE_OIR_OPTIMIZER);
 
+
+    /* Pass 11 rewrites a proven induction multiplication and adds synthetic
+       SOURCE_MAP entities for its two constants and recurrence ADD. */
+    assert(write_o3_loop_artifact(module_bytes, sizeof(module_bytes),
+        55u, 0u, &module_length));
+    inputs[1].bytes = module_bytes;
+    inputs[1].length = module_length;
+    config.optimization_level = 3u;
+    config.pass_id = OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION;
+    assert(oir_optimizer_config_artifact_write(config_bytes,
+        sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
+        &config_length) == OIR_OPTIMIZER_CONFIG_OK);
+    inputs[0].bytes = config_bytes;
+    inputs[0].length = config_length;
+    invocation.output_capacity = sizeof(output_bytes);
+    memset(&result, 0, sizeof(result));
+    result.struct_size = (uint32_t)sizeof(result);
+    assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
+    assert(result.output_validity == OIR_VALIDITY_VALID);
+    assert(oir_artifact_open(output_bytes, (size_t)result.bytes_written,
+        &output_view) == OIR_STATUS_OK);
+    assert(oir_artifact_get_section(&output_view, 0u, &output_payload) ==
+        OIR_STATUS_OK);
+    {
+        OirModuleView optimized;
+        OirSourceMapView source_view;
+        OirSectionView source_section;
+        uint32_t synthetic_count = 0u, i;
+        assert(oir_module_open(output_payload.data,
+            (size_t)output_payload.length, &optimized) == OIR_STATUS_OK);
+        assert(optimized.instruction_count == 14u &&
+            optimized.value_count == 13u && optimized.edge_argument_count == 4u);
+        assert(oir_artifact_get_section(&output_view, 1u,
+            &source_section) == OIR_STATUS_OK);
+        assert(source_section.type == OIR_SECTION_SOURCE_MAP);
+        assert(oir_source_map_open(source_section.data,
+            (size_t)source_section.length, &source_view) == OIR_STATUS_OK);
+        assert(source_view.entity_count == 14u);
+        for (i = 0u; i < source_view.entity_count; ++i) {
+            OirSourceMapEntity entity;
+            assert(oir_source_map_get_entity(&source_view, i, &entity) ==
+                OIR_STATUS_OK);
+            if ((entity.flags & OIR_SOURCE_MAP_ENTITY_FLAG_SYNTHETIC) != 0u)
+                ++synthetic_count;
+        }
+        assert(synthetic_count == 3u);
+    }
+
+    /* Pass 12 unrolls eight exact iterations, removes the backedge, and
+       clones source provenance for each of the seven added body instructions. */
+    assert(write_o3_loop_artifact(module_bytes, sizeof(module_bytes),
+        55u, 1u, &module_length));
+    inputs[1].bytes = module_bytes;
+    inputs[1].length = module_length;
+    config.optimization_level = 3u;
+    config.pass_id = OIR_OPTIMIZER_PASS_LOOP_UNROLLING;
+    assert(oir_optimizer_config_artifact_write(config_bytes,
+        sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
+        &config_length) == OIR_OPTIMIZER_CONFIG_OK);
+    inputs[0].bytes = config_bytes;
+    inputs[0].length = config_length;
+    invocation.output_capacity = sizeof(output_bytes);
+    memset(&result, 0, sizeof(result));
+    result.struct_size = (uint32_t)sizeof(result);
+    assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
+    assert(result.output_validity == OIR_VALIDITY_VALID);
+    assert(oir_artifact_open(output_bytes, (size_t)result.bytes_written,
+        &output_view) == OIR_STATUS_OK);
+    assert(oir_artifact_get_section(&output_view, 0u, &output_payload) ==
+        OIR_STATUS_OK);
+    {
+        OirModuleView optimized;
+        OirSourceMapView source_view;
+        OirSectionView source_section;
+        uint32_t synthetic_count = 0u, i;
+        assert(oir_module_open(output_payload.data,
+            (size_t)output_payload.length, &optimized) == OIR_STATUS_OK);
+        assert(optimized.instruction_count == 15u &&
+            optimized.value_count == 13u && optimized.edge_argument_count == 1u);
+        assert(oir_artifact_get_section(&output_view, 1u,
+            &source_section) == OIR_STATUS_OK);
+        assert(source_section.type == OIR_SECTION_SOURCE_MAP);
+        assert(oir_source_map_open(source_section.data,
+            (size_t)source_section.length, &source_view) == OIR_STATUS_OK);
+        assert(source_view.entity_count == 15u);
+        for (i = 0u; i < source_view.entity_count; ++i) {
+            OirSourceMapEntity entity;
+            assert(oir_source_map_get_entity(&source_view, i, &entity) ==
+                OIR_STATUS_OK);
+            if ((entity.flags & OIR_SOURCE_MAP_ENTITY_FLAG_SYNTHETIC) != 0u)
+                ++synthetic_count;
+        }
+        assert(synthetic_count == 7u);
+    }
+
     /* Pass ID 9 is O2-gated and must be rejected at O1. */
     config.optimization_level = 1u;
     config.pass_id = 9u;
