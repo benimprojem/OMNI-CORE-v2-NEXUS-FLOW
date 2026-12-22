@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O3-LSR-001  
 **Version:** 1.0.00  
-**Status:** Normative implementation contract; C transformation not yet implemented.  
+**Status:** Normative implementation contract. A shared C analysis helper now recognizes the canonical single-latch unsigned induction parameter and exposes its initial/update/step facts. The strength-reduction rewrite itself is not implemented. Direct positive/signed-rejection fixtures are added but not run.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -96,6 +96,10 @@ Do not mutate the input buffer. On allocation, bounds, arithmetic, CFG or serial
 
 Tests are authored before the implementation is declared complete. Test execution is deferred to the consolidated test window; no unrun test is reported as passed.
 
-## 8. Exit criteria
+## 8. Current implementation slice
+
+`oir_loop_induction.h/.c` implements the fail-closed canonical induction recognizer and is registered as `occ_oir_loop_induction`. The fixture `test_oir_loop_induction.c` covers one valid self-latch recurrence and signed-type rejection. The helper is analysis-only: it does not infer overflow behavior, locate/rewrite MUL candidates, append block parameters, rewrite edge arguments, or remap provenance. The tests are intentionally not executed until the consolidated test window.
+
+## 9. Exit criteria
 
 Pass 11 code completion requires the recurrence transformation, transactional SSA/CFG rewrite, metadata handling, direct and stage fixtures, documentation and static review. Verification completion additionally requires the independent Verifier path and cross-platform/sanitizer/Valgrind results. `--o3` remains disabled until Passes 10–12 are code-complete and the host executes them cumulatively with independent verification after every pass.
