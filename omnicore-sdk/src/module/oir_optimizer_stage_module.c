@@ -356,7 +356,6 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 folded_instruction_count = sccp_rewritten_count;
                 pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             }
-        }
         } else if (config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
