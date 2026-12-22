@@ -121,6 +121,31 @@ int main(void) {
             loops, 0u, 2u, preheader, &eligible) != OIR_STATUS_OK ||
         eligible != 0u)
         goto done;
+    {
+        uint8_t rewritten_payload[2048];
+        const uint32_t new_to_old[] = { 1u, 2u, 5u, 3u, 4u, 6u, 7u, 8u };
+        const uint32_t old_to_new[] = { 1u, 2u, 4u, 5u, 3u, 6u, 7u, 8u };
+        const uint32_t new_blocks[] = { 1u, 2u, 2u, 2u, 3u, 3u, 3u, 4u };
+        OirModuleBlock block;
+        OirModuleInstruction instruction;
+        OirModuleValue value;
+        size_t rewritten_length = 0u;
+        if (oir_module_rewrite_instruction_order(rewritten_payload,
+                sizeof(rewritten_payload), payload, payload_length,
+                new_to_old, old_to_new, new_blocks, 8u,
+                &rewritten_length) != OIR_STATUS_OK ||
+            oir_module_open(rewritten_payload, rewritten_length, &module) !=
+                OIR_STATUS_OK ||
+            oir_module_get_instruction(&module, 2u, &instruction) !=
+                OIR_STATUS_OK || instruction.id != 3u ||
+            instruction.opcode_id != OIR_OP_ADD || instruction.block_id != 2u ||
+            oir_module_get_value(&module, 2u, &value) != OIR_STATUS_OK ||
+            value.defining_instruction_id != 3u ||
+            oir_module_get_block(&module, 1u, &block) != OIR_STATUS_OK ||
+            block.first_instruction != 1u || block.instruction_count != 3u)
+            goto done;
+    }
+
     /* Aggregate/vector results and mismatched operand types fail closed. */
     if (!build_module(payload, sizeof(payload), &payload_length, 1u) ||
         oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
