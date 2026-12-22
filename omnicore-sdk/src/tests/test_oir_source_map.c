@@ -56,6 +56,29 @@ int main(void) {
         entity.flags == OIR_SOURCE_MAP_ENTITY_FLAG_SYNTHETIC,
         "synthetic instruction mapping should round-trip");
 
+
+    {
+        uint8_t remapped[256];
+        uint32_t id_map[] = { 2u, 1u };
+        OirSourceMapView remapped_view;
+        OirSourceMapEntity first, second;
+        size_t remapped_length = 0u;
+        CHECK(oir_source_map_remap_instruction_ids(remapped, sizeof(remapped),
+            bytes, written, id_map, 2u, &remapped_length) == OIR_STATUS_OK,
+            "source map remapper should rewrite instruction IDs");
+        CHECK(remapped_length == written &&
+            oir_source_map_open(remapped, remapped_length, &remapped_view) == OIR_STATUS_OK,
+            "remapped source map should remain valid");
+        CHECK(oir_source_map_get_entity(&remapped_view, 0u, &first) == OIR_STATUS_OK &&
+            oir_source_map_get_entity(&remapped_view, 1u, &second) == OIR_STATUS_OK &&
+            first.entity_id == 1u && first.ast_node_id == 2u &&
+            second.entity_id == 2u && second.ast_node_id == 1u,
+            "source entities should be canonically reordered after ID remapping");
+        CHECK(oir_source_map_remap_instruction_ids(remapped, sizeof(remapped),
+            bytes, written, id_map, 1u, &remapped_length) == OIR_STATUS_INVALID_SECTION,
+            "source map remapper should reject an incomplete ID map");
+    }
+
     memcpy(damaged, bytes, written);
     damaged[OIR_SOURCE_MAP_HEADER_SIZE + OIR_SOURCE_MAP_SOURCE_RECORD_SIZE + 8u] = 21u;
     CHECK(oir_source_map_open(damaged, written, &view) == OIR_STATUS_INVALID_SECTION,
