@@ -120,6 +120,32 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
         module.operand_count > OIR_MODULE_TABLE_COUNT_MAX)
         return OIR_OPTIMIZER_PASS_NO_CHANGE;
 
+    /* Require canonical contiguous block ranges before cloning or remapping. */
+    {
+        uint32_t expected_first = 0u, block_id;
+        for (block_id = 1u; block_id <= module.block_count; ++block_id) {
+            OirModuleBlock block;
+            uint32_t j;
+            if (oir_module_get_block(&module, block_id - 1u, &block) !=
+                    OIR_STATUS_OK ||
+                block.id != block_id || block.first_instruction != expected_first ||
+                block.instruction_count == 0u ||
+                block.instruction_count > module.instruction_count - expected_first)
+                return OIR_OPTIMIZER_PASS_NO_CHANGE;
+            for (j = 0u; j < block.instruction_count; ++j) {
+                OirModuleInstruction instruction;
+                if (oir_module_get_instruction(&module,
+                        block.first_instruction + j, &instruction) != OIR_STATUS_OK ||
+                    instruction.id != block.first_instruction + j + 1u ||
+                    instruction.block_id != block_id)
+                    return OIR_OPTIMIZER_PASS_NO_CHANGE;
+            }
+            expected_first += block.instruction_count;
+        }
+        if (expected_first != module.instruction_count)
+            return OIR_OPTIMIZER_PASS_NO_CHANGE;
+    }
+
     status = oir_cfg_analysis_create_from_module(&module, &cfg);
     if (status != OIR_STATUS_OK) goto cleanup;
     status = oir_loop_analysis_create(cfg, &loops);
