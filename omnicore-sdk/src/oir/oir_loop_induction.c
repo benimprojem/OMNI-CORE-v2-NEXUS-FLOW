@@ -2,6 +2,13 @@
 
 #include <string.h>
 
+static int induction_immediate_fits(uint16_t width, uint64_t value) {
+    if (width == 64u) return 1;
+    if (width == 8u || width == 16u || width == 32u)
+        return (value >> width) == 0u;
+    return 0;
+}
+
 static OirStatus induction_find_instruction(
     const OirModuleView* module, uint32_t id,
     OirModuleInstruction* out_instruction) {
@@ -161,8 +168,8 @@ OirStatus oir_loop_induction_analyze(
     OirModuleBlockParameter parameter;
     OirModuleValue induction_value, initial_value, update_value, step_value;
     OirModuleType induction_type;
-    OirModuleInstruction update, step_definition;
-    OirModuleOperand left, right, immediate;
+    OirModuleInstruction update, step_definition, initial_definition;
+    OirModuleOperand left, right, immediate, initial_immediate;
     uint32_t initial_block = 0u, step_block = 0u;
     uint32_t initial_in_loop = 0u, step_in_loop = 0u;
     uint32_t dominates = 0u;
@@ -259,6 +266,18 @@ OirStatus oir_loop_induction_analyze(
     if (status != OIR_STATUS_OK || !dominates) return OIR_STATUS_OK;
 
     status = induction_find_instruction(module,
+        initial_value.defining_instruction_id, &initial_definition);
+    if (status != OIR_STATUS_OK ||
+        initial_definition.opcode_id != OIR_OP_CONST_INT ||
+        initial_definition.operand_count != 1u ||
+        oir_module_get_operand(module, initial_definition.first_operand,
+            &initial_immediate) != OIR_STATUS_OK ||
+        initial_immediate.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
+        !induction_immediate_fits(induction_type.bit_width,
+            initial_immediate.immediate))
+        return OIR_STATUS_OK;
+
+    status = induction_find_instruction(module,
         update_value.defining_instruction_id, &update);
     if (status != OIR_STATUS_OK || update.block_id != latch ||
         update.opcode_id != OIR_OP_ADD || update.result_value_id != latch_value ||
@@ -299,7 +318,9 @@ OirStatus oir_loop_induction_analyze(
         oir_module_get_operand(module, step_definition.first_operand,
             &immediate) != OIR_STATUS_OK ||
         immediate.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
-        immediate.immediate == 0u)
+        immediate.immediate == 0u ||
+        !induction_immediate_fits(induction_type.bit_width,
+            immediate.immediate))
         return OIR_STATUS_OK;
 
     info.header_block_id = loop.header_block_id;
@@ -309,6 +330,7 @@ OirStatus oir_loop_induction_analyze(
     info.initial_value_id = preheader_value;
     info.update_value_id = latch_value;
     info.update_instruction_id = update.id;
+    info.initial_immediate = initial_immediate.immediate;
     info.step_immediate = immediate.immediate;
     info.integer_bit_width = induction_type.bit_width;
     info.reserved = 0u;
