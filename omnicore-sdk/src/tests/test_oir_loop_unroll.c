@@ -1,5 +1,7 @@
 #include "oir_optimizer_loop_unroll.h"
 #include "oir_module.h"
+#include "oir_cfg_analysis.h"
+#include "oir_loop_analysis.h"
 
 #include <stdint.h>
 #include <stdio.h>
