@@ -1245,6 +1245,16 @@ if(BUILD_TESTING)
             "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/occ_optimizer_o2_pipeline_test"
             -P "${C_SOURCE_DIR}/tests/verify_occ_optimizer_o2_pipeline.cmake"
     )
+
+    # Test-only entry point exercises the complete O3 host sequence while
+    # the public --o3 CLI option remains disabled.
+    add_test(NAME occ_cli_o3_test_pipeline_reverifies_every_pass
+        COMMAND ${CMAKE_COMMAND}
+            "-DOCC_EXE=$<TARGET_FILE:occ>"
+            "-DSOURCE_FILE=${C_SOURCE_DIR}/tests/test_oir_optimizer_cli.nxf"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/occ_optimizer_o3_pipeline_test"
+            -P "${C_SOURCE_DIR}/tests/verify_occ_optimizer_o3_pipeline.cmake"
+    )
     # Exercise the host's mandatory verifier gate with a deliberately rejecting
     # verifier DLL in an isolated runtime package. Codegen outputs must stay absent.
     add_library(occ_test_rejecting_verifier SHARED
