@@ -229,3 +229,11 @@ The initial same-basic-block CSE subset is implemented and registered as Pass ID
 The shared bounded C11 CFG/reachability/dominator API is implemented and consumed by both Verifier and Optimizer. Its direct tests and Verifier integration passed CI run `50495927386` (5/5). Pass 7's initial block-parameter alias subset is implemented and independently verified; CI run `50496777834` passed all five jobs. Pass 7 rewrites instruction VALUE operands only and deliberately preserves edge-argument records and all IDs.
 
 O2 is enabled: Passes 6–9, cumulative host Pass 1–9 ordering and independent Verifier acceptance after every changed pass passed exact CI run `50515013428`. Cross-block CSE remains a separate future implementation; the existence of shared CFG analysis does not itself enable it. Memory/alias transformations remain prohibited until Semantic ownership/lifetime provenance is complete. O3 and O4 remain disabled.
+
+
+## O3 shared rewrite infrastructure status — 2026-12-22
+
+- `oir_module_owned_copy()` provides a deep owned snapshot of all OIR_MODULE tables.
+- Append-only helpers now support VALUE, OPERAND, INSTRUCTION, BLOCK_PARAMETER and EDGE_ARGUMENT records, keeping `OirModuleInput` pointers/counts synchronized and rejecting invalid dense IDs/references and unsupported legacy schema use.
+- `test_oir_module_owned` now covers append synchronization and legacy CFG-table rejection. The fixture is authored but has not been run.
+- This does not close Pass 11 or Pass 12. Their transformations, instruction-ID remapping, source/conversion-map reconstruction, stage dispatch and independent-Verifier integration remain open. `--o3`/`--o4` remain disabled.
