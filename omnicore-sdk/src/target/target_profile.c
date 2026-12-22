@@ -47,6 +47,27 @@ static int duplicate_memory_id(const OccTargetProfile* profile, uint32_t at) {
     return 0;
 }
 
+static int functional_unit_index(const OccTargetDevice* device, const char* id) {
+    uint32_t i;
+    for (i = 0u; i < device->functional_unit_count; ++i)
+        if (strcmp(device->functional_units[i].id, id) == 0) return (int)i;
+    return -1;
+}
+
+static int duplicate_opcode_cost(const OccTargetDevice* device, uint32_t at) {
+    uint32_t i;
+    for (i = 0u; i < at; ++i)
+        if (device->opcode_costs[i].opcode_id == device->opcode_costs[at].opcode_id) return 1;
+    return 0;
+}
+
+static int duplicate_functional_unit(const OccTargetDevice* device, uint32_t at) {
+    uint32_t i;
+    for (i = 0u; i < at; ++i)
+        if (strcmp(device->functional_units[i].id, device->functional_units[at].id) == 0) return 1;
+    return 0;
+}
+
 static int duplicate_link_id(const OccTargetProfile* profile, uint32_t at) {
     uint32_t i;
     for (i = 0u; i < at; ++i) {
@@ -105,7 +126,10 @@ OccTargetProfileStatus occ_target_profile_validate(
              device->kind != OCC_TARGET_DEVICE_OTHER) ||
             !valid_id(device->architecture, sizeof(device->architecture)) ||
             device->capability_count > OCC_TARGET_MAX_DEVICE_CAPABILITIES ||
-            device->isa_extension_count > OCC_TARGET_MAX_ISA_EXTENSIONS) {
+            device->isa_extension_count > OCC_TARGET_MAX_ISA_EXTENSIONS ||
+            device->functional_unit_count > OCC_TARGET_MAX_FUNCTIONAL_UNITS ||
+            device->opcode_cost_count > OCC_TARGET_MAX_OPCODE_COSTS ||
+            device->scheduling_complete > 1u) {
             set_error(error_message, error_message_size, "Target device record is invalid.");
             return OCC_TARGET_PROFILE_INVALID_DEVICE;
         }
@@ -137,6 +161,33 @@ OccTargetProfileStatus occ_target_profile_validate(
             if (!valid_id(device->capabilities[j], sizeof(device->capabilities[j]))) {
                 set_error(error_message, error_message_size, "Target device contains an invalid capability name.");
                 return OCC_TARGET_PROFILE_INVALID_DEVICE;
+            }
+        }
+        if (profile->schema_minor >= 1u) {
+            if (device->issue_width == 0u || device->scheduling_complete != 1u ||
+                device->functional_unit_count == 0u || device->opcode_cost_count == 0u) {
+                set_error(error_message, error_message_size, "Target Profile 2.1 scheduling metadata is incomplete.");
+                return OCC_TARGET_PROFILE_INVALID_DEVICE;
+            }
+            for (j = 0u; j < device->functional_unit_count; ++j) {
+                const OccTargetFunctionalUnit* unit = &device->functional_units[j];
+                if (!valid_id(unit->id, sizeof(unit->id)) ||
+                    unit->capacity_per_cycle == 0u || duplicate_functional_unit(device, j)) {
+                    set_error(error_message, error_message_size, "Target functional-unit record is invalid or duplicated.");
+                    return OCC_TARGET_PROFILE_INVALID_DEVICE;
+                }
+            }
+            for (j = 0u; j < device->opcode_cost_count; ++j) {
+                const OccTargetOpcodeCost* cost = &device->opcode_costs[j];
+                if (cost->opcode_id == 0u ||
+                    !valid_id(cost->functional_unit_id, sizeof(cost->functional_unit_id)) ||
+                    cost->latency_cycles == 0u ||
+                    cost->initiation_interval_cycles == 0u ||
+                    functional_unit_index(device, cost->functional_unit_id) < 0 ||
+                    duplicate_opcode_cost(device, j)) {
+                    set_error(error_message, error_message_size, "Target opcode cost is invalid, duplicated or references an unknown functional unit.");
+                    return OCC_TARGET_PROFILE_INVALID_DEVICE;
+                }
             }
         }
     }
