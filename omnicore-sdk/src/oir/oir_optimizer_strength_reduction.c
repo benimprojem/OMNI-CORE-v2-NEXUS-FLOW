@@ -289,7 +289,7 @@ OirOptimizerPassStatus oir_optimizer_loop_strength_reduction(
                     latch_term : 0u)) {
                 ordered[cursor] = owned.instructions[generated_temp_ids[2] - 1u];
                 temp_to_new[generated_temp_ids[2]] = cursor + 1u;
-                ordered[cursor].id = ++cursor;
+                ordered[cursor].id = cursor + 1u; ++cursor;
                 blocks[block_index].instruction_count++;
             }
             if (inst.id == 0u || inst.id > old_instruction_count) {
@@ -297,7 +297,7 @@ OirOptimizerPassStatus oir_optimizer_loop_strength_reduction(
             }
             old_to_new[inst.id - 1u] = cursor + 1u;
             ordered[cursor] = inst;
-            ordered[cursor].id = ++cursor;
+            ordered[cursor].id = cursor + 1u; ++cursor;
             blocks[block_index].instruction_count++;
         }
     }
