@@ -509,7 +509,7 @@ static int write_o3_loop_artifact(uint8_t* output, size_t capacity,
         { 2u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
         { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
     };
-    const OirModuleFunction functions[] = { { 1u, 0u, 2u, 3u, 1u } };
+    const OirModuleFunction functions[] = { { 1u, 0u, 1u, 3u, 1u } };
     const OirModuleFunctionSignature signature[] = {
         { 3u, 1u, 0u, 0u,
           OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
