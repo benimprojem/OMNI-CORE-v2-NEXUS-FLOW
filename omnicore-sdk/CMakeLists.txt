@@ -79,6 +79,14 @@ target_include_directories(occ_oir_optimizer_config PUBLIC "${C_SOURCE_DIR}/oir"
 target_link_libraries(occ_oir_optimizer_config PUBLIC occ_oir)
 set_target_properties(occ_oir_optimizer_config PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Job-bound Target Profile v2 artifact envelope.
+add_library(occ_oir_target_profile_artifact STATIC
+    "${C_SOURCE_DIR}/oir/oir_target_profile_artifact.c"
+)
+target_include_directories(occ_oir_target_profile_artifact PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_target_profile_artifact PUBLIC occ_oir)
+set_target_properties(occ_oir_target_profile_artifact PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Conservative O1 scalar transformations; kept separate from the stage DLL.
 add_library(occ_oir_optimizer_scalar STATIC
     "${C_SOURCE_DIR}/oir/oir_optimizer_scalar.c"
@@ -819,7 +827,7 @@ target_include_directories(occ_oir_optimizer_stage PRIVATE
     "${C_SOURCE_DIR}/oir"
     "${C_SOURCE_DIR}/core"
 )
-target_link_libraries(occ_oir_optimizer_stage PRIVATE
+target_link_libraries(occ_oir_optimizer_stage PRIVATE occ_oir_target_profile_artifact
     occ_module_abi
     occ_oir_optimizer_config
     occ_oir_optimizer_scalar
