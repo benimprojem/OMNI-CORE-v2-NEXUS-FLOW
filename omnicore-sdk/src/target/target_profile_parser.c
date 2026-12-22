@@ -8,6 +8,7 @@
 #include <string.h>
 
 #define TARGET_V2_LINE_SIZE 512u
+#define TARGET_V2_TEXT_MAX_SIZE (1024u * 1024u)
 #define TARGET_V2_SEEN_MAX 64u
 #define TARGET_V2_SEEN_SIZE 96u
 
@@ -176,7 +177,7 @@ static int add_cpu_flags(const char* s, uint32_t* flags) {
     return *flags != 0u;
 }
 
-int occ_target_profile_load(const char* path, OccTargetProfile* profile,
+static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile,
                             char* error, size_t error_size) {
     FILE* file;
     char line[TARGET_V2_LINE_SIZE], section[32]="";
@@ -193,9 +194,7 @@ int occ_target_profile_load(const char* path, OccTargetProfile* profile,
            C_FLAGS=1u<<10,C_EXT=1u<<11 };
 
     if (error && error_size) error[0]='\0';
-    if (!path || !profile) { fail(error,error_size,"Target path or profile is null."); return 0; }
-    file=fopen(path,"r");
-    if (!file) { fail(error,error_size,"Could not open Target v2 file: %s",path); return 0; }
+    if (!file || !profile) { fail(error,error_size,"Target stream or profile is null."); return 0; }
     memset(profile,0,sizeof(*profile));
     profile->schema_major=OCC_TARGET_PROFILE_SCHEMA_MAJOR;
     profile->schema_minor=OCC_TARGET_PROFILE_SCHEMA_MINOR;
@@ -294,7 +293,6 @@ int occ_target_profile_load(const char* path, OccTargetProfile* profile,
         }
     }
     if(ferror(file)) { fail(error,error_size,"Error reading Target v2 file."); ok=0; }
-    fclose(file);
     if(ok && (required_target & (T_SCHEMA|T_ID|T_KIND|T_OS|T_RUNTIME|T_PACKAGE|T_ABI|T_BINARY|T_ENTRY|T_STACK)) !=
        (T_SCHEMA|T_ID|T_KIND|T_OS|T_RUNTIME|T_PACKAGE|T_ABI|T_BINARY|T_ENTRY|T_STACK)) {
         fail(error,error_size,"Target v2 descriptor is missing required target_info fields."); ok=0;
@@ -312,6 +310,67 @@ int occ_target_profile_load(const char* path, OccTargetProfile* profile,
             fail(error,error_size,"Unsupported Target schema version."); ok=0;
         }
         else if(occ_target_profile_validate(profile,error,error_size)!=OCC_TARGET_PROFILE_OK) ok=0;
+    }
+    return ok;
+}
+
+int occ_target_profile_load(const char* path, OccTargetProfile* profile,
+                            char* error, size_t error_size) {
+    FILE* file;
+    int ok;
+    if (error && error_size) error[0] = '\0';
+    if (!path || !profile) {
+        fail(error, error_size, "Target path or profile is null.");
+        return 0;
+    }
+    file = fopen(path, "r");
+    if (!file) {
+        fail(error, error_size, "Could not open Target v2 file.");
+        return 0;
+    }
+    ok = occ_target_profile_parse_stream(file, profile, error, error_size);
+    if (fclose(file) != 0 && ok) {
+        fail(error, error_size, "Error closing Target v2 file.");
+        ok = 0;
+    }
+    return ok;
+}
+
+int occ_target_profile_parse_text(const uint8_t* text, size_t text_length,
+                                  OccTargetProfile* profile,
+                                  char* error, size_t error_size) {
+    FILE* file;
+    size_t i;
+    int ok;
+    if (error && error_size) error[0] = '\0';
+    if (!text || !profile || text_length == 0u ||
+        text_length > TARGET_V2_TEXT_MAX_SIZE) {
+        fail(error, error_size, "Target v2 text is null, empty or exceeds 1 MiB.");
+        return 0;
+    }
+    for (i = 0u; i < text_length; ++i) {
+        uint8_t ch = text[i];
+        if (ch == 0u || (ch < 0x20u && ch != '\n' && ch != '\r' && ch != '\t') ||
+            ch > 0x7eu) {
+            fail(error, error_size, "Target v2 text contains unsupported bytes.");
+            return 0;
+        }
+    }
+    file = tmpfile();
+    if (!file) {
+        fail(error, error_size, "Could not create a temporary stream for Target v2 parsing.");
+        return 0;
+    }
+    if (fwrite(text, 1u, text_length, file) != text_length ||
+        fflush(file) != 0 || fseek(file, 0L, SEEK_SET) != 0) {
+        fail(error, error_size, "Could not stage Target v2 text for parsing.");
+        fclose(file);
+        return 0;
+    }
+    ok = occ_target_profile_parse_stream(file, profile, error, error_size);
+    if (fclose(file) != 0 && ok) {
+        fail(error, error_size, "Could not close Target v2 temporary stream.");
+        ok = 0;
     }
     return ok;
 }
