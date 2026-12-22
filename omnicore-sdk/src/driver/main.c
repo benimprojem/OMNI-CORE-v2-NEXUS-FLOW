@@ -1247,10 +1247,9 @@ int main(int argc, char **argv) {
     if (argc < 2) {
         printf("%s\n", msg_get(MSG_USAGE));
         printf("  --target <profile_name> : hedef sec\\n");
-            printf("  --target list : kayitli profilleri listele\\n");
-            printf("  --target new : profil taslagi olustur\\n");
-            list_targets(target_dir);
-            list_target_profiles(target_profile_dir);
+        printf("  --target list : kayitli profilleri listele\\n");
+        printf("  --target new : profil taslagi olustur\\n");
+        list_targets(target_dir);
         list_target_profiles(target_profile_dir);
         return 1;
     }
@@ -1349,6 +1348,7 @@ int main(int argc, char **argv) {
     // Target descriptor path is anchored to the executable's runtime layout.
     char target_filename[512];
     char target_path[OCC_PATH_BUFFER];
+    char target_profile_path[OCC_PATH_BUFFER];
     char target_profile_filename[512];
     int target_filename_length = snprintf(target_filename, sizeof(target_filename), "%s.target", target_name);
     int target_profile_filename_length = snprintf(target_profile_filename, sizeof(target_profile_filename), "%s.target2", target_name);
