@@ -1246,9 +1246,9 @@ int main(int argc, char **argv) {
 
     if (argc < 2) {
         printf("%s\n", msg_get(MSG_USAGE));
-        printf("  --target <profile_name> : hedef sec\\n");
-        printf("  --target list : kayitli profilleri listele\\n");
-        printf("  --target new : profil taslagi olustur\\n");
+        printf("  --target <profile_name> : hedef sec\n");
+        printf("  --target list : kayitli profilleri listele\n");
+        printf("  --target new : profil taslagi olustur\n");
         list_targets(target_dir);
         list_target_profiles(target_profile_dir);
         return 1;
@@ -1266,8 +1266,11 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             printf("%s\n", msg_get(MSG_USAGE));
-        printf("  --o1 : guvenli OIR scalar optimizasyon profili\n");
+            printf("  --target <profile_name> : hedef sec\n");
+            printf("  --target list : kayitli profilleri listele\n");
+            printf("  --target new : profil taslagi olustur\n");
             list_targets(target_dir);
+            list_target_profiles(target_profile_dir);
             return 0;
         } else if (strcmp(argv[i], "--stop-after-verify") == 0) {
             stop_after_verify = 1;
