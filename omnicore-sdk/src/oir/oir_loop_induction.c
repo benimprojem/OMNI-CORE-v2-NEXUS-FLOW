@@ -485,7 +485,8 @@ OirStatus oir_loop_induction_analyze(
                 candidate.result_value_id > module->value_count ||
                 oir_module_get_value(module, candidate.result_value_id - 1u,
                     &result_value) != OIR_STATUS_OK ||
-                result_value.type_id != induction_value.type_id)
+                result_value.type_id != induction_value.type_id ||
+                result_value.defining_instruction_id != candidate.id)
                 return OIR_STATUS_OK;
             status = induction_value_definition_block(module, &stride_value,
                 &stride_block);
@@ -499,6 +500,7 @@ OirStatus oir_loop_induction_analyze(
                 induction_find_instruction(module,
                     stride_value.defining_instruction_id,
                     &stride_definition) != OIR_STATUS_OK ||
+                stride_definition.result_value_id != stride_value.id ||
                 stride_definition.opcode_id != OIR_OP_CONST_INT ||
                 stride_definition.operand_count != 1u ||
                 oir_module_get_operand(module, stride_definition.first_operand,
