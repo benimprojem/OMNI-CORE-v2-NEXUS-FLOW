@@ -206,7 +206,8 @@ static int build_multiply_module(uint8_t* output, size_t capacity,
 }
 
 static int run_multiply_case(uint64_t initial, uint64_t step,
-    uint64_t bound, uint64_t stride, uint32_t export_candidate,\n    uint32_t expected_eligible,
+    uint64_t bound, uint64_t stride, uint32_t export_candidate,
+    uint32_t expected_eligible,
     uint64_t expected_initial_product, uint64_t expected_delta,
     uint64_t expected_final_product) {
     uint8_t payload[2048];
@@ -246,8 +247,12 @@ int main(void) {
         !run_case(1u, 0u, 1u, 10u, 0u, 0u) ||
         !run_case(0u, UINT32_MAX - 1u, 1u, UINT32_MAX, 1u, 1u) ||
         !run_case(0u, UINT32_MAX, 1u, 0u, 0u, 0u) ||
-        !run_case(0u, 0u, 0u, 10u, 0u, 0u) ||\n        !run_multiply_case(0u, 1u, 10u, 3u, 0u, 1u, 0u, 3u, 30u) ||\n        !run_multiply_case(2u, 1u, 10u, UINT32_MAX, 0u, 0u, 0u, 0u, 0u) ||\n        !run_multiply_case(0u, 1u, 10u, 3u, 1u, 0u, 0u, 0u, 0u)) {
-        fprintf(stderr, "loop induction analysis test failed\n");
+        !run_case(0u, 0u, 0u, 10u, 0u, 0u) ||
+        !run_multiply_case(0u, 1u, 10u, 3u, 0u, 1u, 0u, 3u, 30u) ||
+        !run_multiply_case(2u, 1u, 10u, UINT32_MAX, 0u, 0u, 0u, 0u, 0u) ||
+        !run_multiply_case(0u, 1u, 10u, 3u, 1u, 0u, 0u, 0u, 0u)) {
+        fprintf(stderr, "loop induction analysis test failed
+");
         return 1;
     }
     return 0;
