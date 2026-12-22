@@ -130,6 +130,6 @@ int main(void) {
 done:
     oir_loop_analysis_destroy(loops);
     oir_cfg_analysis_destroy(cfg);
-    if (!ok) fprintf(stderr, "LICM operand dominance test failed\n");
+    if (!ok) fprintf(stderr, "LICM operand/type eligibility test failed\n");
     return ok ? 0 : 1;
 }
