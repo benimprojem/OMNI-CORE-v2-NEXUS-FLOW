@@ -389,59 +389,24 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
     }
 
     current_induction = induction.initial_value_id;
-    for (i = 0u; i < iterations - 1u; ++i) {
-        uint32_t j, next_induction = 0u;
-        memset(value_map, 0, ((size_t)old_value_count + 1u) * sizeof(uint32_t));
-        for (j = 0u; j < body_count; ++j) {
-            OirModuleInstruction original;
-            OirModuleInstruction clone;
-            if (oir_module_get_instruction(&module,
-                    header.first_instruction + j, &original) != OIR_STATUS_OK)
-                goto cleanup;
-            clone = original;
-            clone.id = old_instruction_count + clone_index + 1u;
-            clone.block_id = header_id;
-            clone.result_value_id = old_value_count + clone_index + 1u;
-            /* The operand start is assigned in the following operand pass. */
-            clones[clone_index] = clone;
-            clone_origins[clone_index] = original.id;
-            {
-                OirModuleValue original_value;
-                if (oir_module_get_value(&module,
-                        original.result_value_id - 1u, &original_value) !=
-                        OIR_STATUS_OK) goto cleanup;
-                original_value.id = clone.result_value_id;
-                original_value.defining_instruction_id = clone.id;
-                new_values[old_value_count + clone_index] = original_value;
-            }
-            value_map[original.result_value_id] = clone.result_value_id;
-            if (original.id == induction.update_instruction_id)
-                next_induction = clone.result_value_id;
-            ++clone_index;
-        }
-        if (next_induction == 0u) {
-            result = OIR_OPTIMIZER_PASS_NO_CHANGE; goto cleanup;
-        }
-        current_induction = next_induction;
-    }
-
-    /* Build iteration-specific clone operands in a second deterministic walk. */
     clone_index = 0u;
     {
         size_t clone_operand_cursor = 0u;
-        current_induction = induction.initial_value_id;
         for (i = 0u; i < iterations - 1u; ++i) {
             uint32_t j, next_induction = 0u;
             memset(value_map, 0, ((size_t)old_value_count + 1u) * sizeof(uint32_t));
             for (j = 0u; j < body_count; ++j) {
-                OirModuleInstruction original;
-                OirModuleInstruction* clone;
+                OirModuleInstruction original, clone;
+                OirModuleValue original_value;
                 uint32_t k;
                 if (oir_module_get_instruction(&module,
                         header.first_instruction + j, &original) != OIR_STATUS_OK)
                     goto cleanup;
-                clone = &clones[clone_index];
-                clone->first_operand = (uint32_t)(module.operand_count +
+                clone = original;
+                clone.id = old_instruction_count + clone_index + 1u;
+                clone.block_id = header_id;
+                clone.result_value_id = old_value_count + clone_index + 1u;
+                clone.first_operand = (uint32_t)(module.operand_count +
                     clone_operand_cursor);
                 for (k = 0u; k < original.operand_count; ++k) {
                     OirModuleOperand operand;
@@ -460,9 +425,18 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
                     }
                     clone_operands[clone_operand_cursor++] = operand;
                 }
-                value_map[original.result_value_id] = clone->result_value_id;
+                if (oir_module_get_value(&module,
+                        original.result_value_id - 1u, &original_value) !=
+                        OIR_STATUS_OK)
+                    goto cleanup;
+                original_value.id = clone.result_value_id;
+                original_value.defining_instruction_id = clone.id;
+                new_values[old_value_count + clone_index] = original_value;
+                value_map[original.result_value_id] = clone.result_value_id;
+                clone_origins[clone_index] = original.id;
                 if (original.id == induction.update_instruction_id)
-                    next_induction = clone->result_value_id;
+                    next_induction = clone.result_value_id;
+                clones[clone_index] = clone;
                 ++clone_index;
             }
             if (next_induction == 0u) {
@@ -470,7 +444,8 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
             }
             current_induction = next_induction;
         }
-        if (clone_operand_cursor != clone_operand_count) {
+        if (clone_index != clone_count ||
+            clone_operand_cursor != clone_operand_count) {
             result = OIR_OPTIMIZER_PASS_INVALID_MODULE; goto cleanup;
         }
     }
