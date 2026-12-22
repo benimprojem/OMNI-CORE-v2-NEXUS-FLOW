@@ -177,7 +177,7 @@ OirStatus oir_loop_induction_analyze(
     uint32_t initial_in_loop = 0u, step_in_loop = 0u;
     uint32_t dominates = 0u;
     uint32_t bound_block = 0u, bound_in_loop = 0u;
-    uint64_t maximum_value, trip_count;
+    uint64_t maximum_value, trip_count, step_amount;
     uint32_t candidate_loop_count = 0u, other_index;
     uint32_t multiply_matches = 0u;
     uint32_t multiply_instruction_id = 0u, multiply_result_value_id = 0u;
@@ -418,7 +418,8 @@ OirStatus oir_loop_induction_analyze(
 
     maximum_value = induction_type.bit_width == 64u ? UINT64_MAX :
         (((uint64_t)1u << induction_type.bit_width) - 1u);
-    if (immediate.immediate == 0u ||
+    step_amount = immediate.immediate;
+    if (step_amount == 0u ||
         initial_immediate.immediate > maximum_value)
         return OIR_STATUS_OK;
     if (initial_immediate.immediate >= bound_operand.immediate) {
@@ -426,12 +427,12 @@ OirStatus oir_loop_induction_analyze(
     } else {
         uint64_t distance = bound_operand.immediate -
             initial_immediate.immediate;
-        trip_count = distance / immediate.immediate;
-        if (distance % immediate.immediate) ++trip_count;
+        trip_count = distance / step_amount;
+        if (distance % step_amount) ++trip_count;
         if (trip_count == 0u) return OIR_STATUS_OK;
     }
     if (trip_count > (maximum_value - initial_immediate.immediate) /
-            immediate.immediate)
+            step_amount)
         return OIR_STATUS_OK;
     /*
      * Find exactly one loop-local MUL(induction, invariant-constant-stride).
@@ -508,24 +509,19 @@ OirStatus oir_loop_induction_analyze(
                     immediate.immediate))
                 return OIR_STATUS_OK;
             candidate_stride = immediate.immediate;
-            if (candidate_stride != 0u &&
-                (initial_immediate.immediate > maximum_value / candidate_stride ||
-                 step_value.type_id != induction_value.type_id ||
-                 immediate.immediate > maximum_value / immediate.immediate))
-                return OIR_STATUS_OK;
-            if (step_value.type_id != induction_value.type_id ||
-                immediate.immediate == 0u ||
-                immediate.immediate > maximum_value / candidate_stride)
+            if (candidate_stride == 0u ||
+                initial_immediate.immediate > maximum_value / candidate_stride ||
+                step_amount > maximum_value / candidate_stride)
                 return OIR_STATUS_OK;
             if (trip_count > (maximum_value - initial_immediate.immediate) /
-                    immediate.immediate)
+                    step_amount)
                 return OIR_STATUS_OK;
             final_induction = initial_immediate.immediate +
-                trip_count * immediate.immediate;
+                trip_count * step_amount;
             if (final_induction > maximum_value / candidate_stride)
                 return OIR_STATUS_OK;
             initial_product = initial_immediate.immediate * candidate_stride;
-            recurrence_delta = immediate.immediate * candidate_stride;
+            recurrence_delta = step_amount * candidate_stride;
             final_product = final_induction * candidate_stride;
             multiply_instruction_id = candidate.id;
             multiply_result_value_id = candidate.result_value_id;
