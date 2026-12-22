@@ -130,7 +130,7 @@ done:
 
 static int build_multiply_module(uint8_t* output, size_t capacity,
     size_t* out_length, uint64_t initial, uint64_t step,
-    uint64_t bound, uint64_t stride, uint32_t export_candidate) {
+    uint64_t bound, uint64_t stride) {
     static const uint8_t name[] = { 'f' };
     const OirModuleType types[] = {
         { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
@@ -209,14 +209,12 @@ static int build_multiply_module(uint8_t* output, size_t capacity,
     input.function_signature_count = 1u;
     input.block_parameters = parameters; input.block_parameter_count = 1u;
     input.edge_arguments = edge_arguments; input.edge_argument_count = 2u;
-    (void)export_candidate;
     return oir_module_write(output, capacity, &input, out_length) ==
         OIR_STATUS_OK;
 }
 
 static int run_multiply_case(uint64_t initial, uint64_t step,
-    uint64_t bound, uint64_t stride, uint32_t export_candidate,
-    uint32_t expected_eligible,
+    uint64_t bound, uint64_t stride, uint32_t expected_eligible,
     uint64_t expected_initial_product, uint64_t expected_delta,
     uint64_t expected_final_product) {
     uint8_t payload[2048];
@@ -228,7 +226,7 @@ static int run_multiply_case(uint64_t initial, uint64_t step,
     uint32_t eligible = 0u;
     int ok = 0;
     if (!build_multiply_module(payload, sizeof(payload), &payload_length,
-            initial, step, bound, stride, export_candidate) ||
+            initial, step, bound, stride) ||
         oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
         oir_cfg_analysis_create_from_module(&module, &cfg) != OIR_STATUS_OK ||
         oir_loop_analysis_create(cfg, &loops) != OIR_STATUS_OK ||
@@ -306,8 +304,8 @@ int main(void) {
         !run_case(0u, UINT32_MAX - 1u, 1u, UINT32_MAX, 1u, 1u) ||
         !run_case(0u, UINT32_MAX, 1u, 0u, 0u, 0u) ||
         !run_case(0u, 0u, 0u, 10u, 0u, 0u) ||
-        !run_multiply_case(0u, 1u, 10u, 3u, 0u, 1u, 0u, 3u, 30u) ||
-        !run_multiply_case(2u, 1u, 10u, UINT32_MAX, 0u, 0u, 0u, 0u, 0u) ||
+        !run_multiply_case(0u, 1u, 10u, 3u, 1u, 0u, 3u, 30u) ||
+        !run_multiply_case(2u, 1u, 10u, UINT32_MAX, 0u, 0u, 0u, 0u) ||
         !run_strength_reduction_case()) {
         fprintf(stderr, "loop induction analysis test failed\n");
         return 1;
