@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O3-UNROLL-001  
 **Version:** 1.0.00  
-**Status:** C transformation and O3 Optimizer DLL dispatch are implemented for the bounded single-block subset documented below. Direct and stage/provenance fixtures are authored and registered; no build or test has been run. Host --o3 remains disabled pending cumulative host ordering and independent-Verifier integration.  
+**Status:** C transformation and O3 Optimizer DLL dispatch are implemented for the bounded single-block subset documented below. The public host `--o3` profile now runs Pass 1→12 cumulatively and independently verifies every pass output. Direct and stage/provenance fixtures are registered but not run; consolidated build/test/CI remains pending.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
