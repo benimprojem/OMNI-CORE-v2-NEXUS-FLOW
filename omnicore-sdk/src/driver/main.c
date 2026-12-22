@@ -1098,8 +1098,8 @@ static void list_target_profiles(const char* dir) {
 #endif
 }
 
-static int create_target_profile_scaffold(const char* dir) {
-    char name[64], filename[96], path[OCC_PATH_BUFFER]; FILE* f; size_t n, i;
+static int create_target_profile_scaffold(const char* dir, const char* legacy_dir) {
+    char name[64], filename[96], legacy_filename[96];\n    char path[OCC_PATH_BUFFER], legacy_path[OCC_PATH_BUFFER]; FILE* f; size_t n, i;
     printf("Yeni profil adi: ");
     if (!fgets(name, sizeof(name), stdin)) return 0;
     n = strcspn(name, "\r\n"); name[n] = '\0';
@@ -1109,8 +1109,11 @@ static int create_target_profile_scaffold(const char* dir) {
         if (!((ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch=='_'||ch=='-')) return 0;
     }
     if (snprintf(filename,sizeof(filename),"%s.target2",name)<0 ||
-        !path_join(path,sizeof(path),dir,filename)) return 0;
-    f=fopen(path,"rb"); if(f){fclose(f);fprintf(stderr,"Hata: Profil zaten mevcut.\n");return 0;}
+        snprintf(legacy_filename,sizeof(legacy_filename),"%s.target",name)<0 ||
+        !path_join(path,sizeof(path),dir,filename) ||
+        !path_join(legacy_path,sizeof(legacy_path),legacy_dir,legacy_filename)) return 0;
+    f=fopen(path,"rb"); if(f){fclose(f);fprintf(stderr,"Hata: Target Profile zaten mevcut.\n");return 0;}
+    f=fopen(legacy_path,"rb"); if(f){fclose(f);fprintf(stderr,"Hata: Backend Target zaten mevcut.\n");return 0;}
     f=fopen(path,"wb"); if(!f)return 0;
     if(fprintf(f,
         "# OCC Target Profile v2 template. TODO alanlarini gercek hedefe gore doldurun.\n"
@@ -1125,7 +1128,22 @@ static int create_target_profile_scaffold(const char* dir) {
         fclose(f); remove(path); return 0;
     }
     if(fclose(f)!=0){remove(path);return 0;}
-    printf("Profil taslagi olusturuldu: %s\nTODO alanlarini tamamlamadan kullanmayin.\n",path);
+    f=fopen(legacy_path,"wb");
+    if(!f){remove(path);return 0;}
+    if(fprintf(f,
+        "# OCC legacy backend Target scaffold; set spec_version=1.0 only after completing it.\n"
+        "[target_info]\nspec_version = 0.0\nidentifier = \"%s\"\nos = \"TODO\"\nauthor = \"TODO\"\n\n"
+        "[cpu_arch]\nfamily = \"TODO\"\nbits = 64\nendian = \"little\"\n"
+        "registers = [\"TODO\"]\nscratch_regs = [\"TODO\"]\nreserved_regs = [\"TODO\"]\n\n"
+        "[instruction_set]\nsimd = \"none\"\natomic = false\nfastexec_support = false\n\n"
+        "[memory_model]\npage_size = 4096\nstack_alignment = 16\ndefault_area_size = 2M\nzone_sync_mode = \"TODO\"\n\n"
+        "[abi_convention]\nname = \"none\"\nshadow_space = 0\nreturn_reg = \"TODO\"\nparam_regs = [\"TODO\"]\n\n"
+        "[output_format]\nbinary_type = \"raw\"\nobject_ext = \".o\"\nshared_lib_ext = \".so\"\nentry_point = \"_start\"\n",name)<0) {
+        fclose(f); remove(path); remove(legacy_path); return 0;
+    }
+    if(fclose(f)!=0){remove(path);remove(legacy_path);return 0;}
+    printf("Target Profile ve legacy backend taslaklari olusturuldu: %s, %s\n",path,legacy_path);
+    printf("Iki dosyadaki TODO alanlarini tamamlayin; schema_major/spec_version kilitleri tamamlanmadan kullanilamaz.\n");
     return 1;
 }
 
@@ -1325,7 +1343,7 @@ int main(int argc, char **argv) {
     }
     if (target_new_requested) {
         if (source_file) { fprintf(stderr, "Hata: --target new kaynak dosyayla kullanilamaz.\n"); return 1; }
-        return create_target_profile_scaffold(target_profile_dir) ? 0 : 1;
+        return create_target_profile_scaffold(target_profile_dir, target_dir) ? 0 : 1;
     }
 
     if (!source_file) {
