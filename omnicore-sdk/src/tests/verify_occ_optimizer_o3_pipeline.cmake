@@ -17,7 +17,7 @@ set(stage_assembly "${WORK_DIR}/${source_stem}.stage.s")
 set(legacy_assembly "${WORK_DIR}/${source_stem}.s")
 
 execute_process(
-    COMMAND "${OCC_EXE}" --o3-test-only --stop-after-verify
+    COMMAND "${OCC_EXE}" --o3 --stop-after-verify
         "${local_source}" --target BareMetal64
     WORKING_DIRECTORY "${WORK_DIR}"
     RESULT_VARIABLE occ_result
