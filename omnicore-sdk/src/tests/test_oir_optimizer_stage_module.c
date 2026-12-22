@@ -576,9 +576,6 @@ static int write_o3_loop_artifact(uint8_t* output, size_t capacity,
         memcpy(instructions, instruction_data, sizeof(instruction_data));
         memcpy(operands, operand_data, sizeof(operand_data));
         memcpy(edges, edge_data, sizeof(edge_data));
-        input.block_count = 3u; input.value_count = 6u;
-        input.instruction_count = 8u; input.operand_count = 12u;
-        input.edge_argument_count = 2u;
     } else {
         const OirModuleBlock block_data[] = {
             { 1u, 1u, 0u, 5u }, { 2u, 1u, 5u, 5u }, { 3u, 1u, 10u, 1u }
@@ -630,9 +627,6 @@ static int write_o3_loop_artifact(uint8_t* output, size_t capacity,
         memcpy(instructions, instruction_data, sizeof(instruction_data));
         memcpy(operands, operand_data, sizeof(operand_data));
         memcpy(edges, edge_data, sizeof(edge_data));
-        input.block_count = 3u; input.value_count = 9u;
-        input.instruction_count = 11u; input.operand_count = 17u;
-        input.edge_argument_count = 2u;
     }
     memset(&input, 0, sizeof(input));
     /* Reapply the selected table counts after clearing the input record. */
