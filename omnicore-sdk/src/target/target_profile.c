@@ -11,6 +11,7 @@ static void set_error(char* out, size_t size, const char* message) {
 
 static int valid_id(const char* id, size_t capacity) {
     return id && capacity > 1u && id[0] != '\0' &&
+        strcmp(id, "TODO") != 0 &&
         memchr(id, '\0', capacity) != NULL;
 }
 
