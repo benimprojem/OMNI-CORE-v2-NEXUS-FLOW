@@ -162,7 +162,12 @@ int main(int argc, char** argv) {
     {
         char* p = strstr(incomplete_marker, "scheduling_complete = true");
         if (!p) return 1;
-        memcpy(p, "scheduling_complete = false", strlen("scheduling_complete = false"));
+        {
+            size_t old_length = strlen("scheduling_complete = true");
+            size_t new_length = strlen("scheduling_complete = false");
+            memmove(p + new_length, p + old_length, strlen(p + old_length) + 1u);
+            memcpy(p, "scheduling_complete = false", new_length);
+        }
     }
     if (!expect_rejected(argv[2], incomplete_marker)) return 1;
 
