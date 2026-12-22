@@ -1099,7 +1099,8 @@ static void list_target_profiles(const char* dir) {
 }
 
 static int create_target_profile_scaffold(const char* dir, const char* legacy_dir) {
-    char name[64], filename[96], legacy_filename[96];\n    char path[OCC_PATH_BUFFER], legacy_path[OCC_PATH_BUFFER]; FILE* f; size_t n, i;
+    char name[64], filename[96], legacy_filename[96];
+    char path[OCC_PATH_BUFFER], legacy_path[OCC_PATH_BUFFER]; FILE* f; size_t n, i;
     printf("Yeni profil adi: ");
     if (!fgets(name, sizeof(name), stdin)) return 0;
     n = strcspn(name, "\r\n"); name[n] = '\0';
