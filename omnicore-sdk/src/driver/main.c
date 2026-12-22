@@ -1188,6 +1188,7 @@ int main(int argc, char **argv) {
         printf("  --o1 : guvenli OIR scalar optimizasyon profili\n");
         printf("  --o2 : O1 + SCCP ve CFG optimizasyon profili\n");
         printf("  --o3 : O1 + O2 + dongu optimizasyon profili\n");
+        printf("  --target-profile <path> : Optimizer icin acik Target Profile v2\n");
         list_targets(target_dir);
         return 1;
     }
@@ -1253,6 +1254,11 @@ int main(int argc, char **argv) {
             fprintf(stderr, "Hata: Birden fazla kaynak dosyası belirtildi: %s\n", argv[i]);
             return 1;
         }
+    }
+
+    if (target_profile_path && optimization_level == 0u) {
+        fprintf(stderr, "Hata: --target-profile kullanimi bir --o1/--o2/--o3 profili gerektirir.\n");
+        return 1;
     }
 
     if (!source_file) {
