@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-The source-level lowerer now supports straight-line scalar expressions/locals and multi-statement if/elsif/else branch bodies when every branch terminates in return or a nested terminating conditional. Exact CI run `50516735297` passed Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). It does not yet lower branch values merged after joins, loop AST nodes, break/continue, or foreach.
+The source-level lowerer supports straight-line scalar expressions/locals, multi-statement if/elsif/else bodies, and fallthrough joins for pre-existing locals. Differing SSA values are merged through typed OIR block parameters and one edge argument per reachable fallthrough predecessor. The first terminating-branch increment passed CI run `50516735297`; the join implementation and independent Verifier integration passed exact CI run `50937716274` on Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5). Loop AST nodes, break/continue, and foreach remain pending.
 
 This document defines the next OIR lowering increment. It does not change NEXUS FLOW syntax or Semantic rules. Semantic remains the authority for type, ownership, borrow, lifetime and control-flow legality. Lowering converts the validated Semantic AST into explicit OIR CFG and SSA values.
 
@@ -18,7 +18,7 @@ This document defines the next OIR lowering increment. It does not change NEXUS 
 Implement in this order:
 
 1. [Complete] Multi-statement blocks and if/els with explicit terminating/non-terminating path tracking. The first increment supports branch-local declarations, assignments, nested if/elsif and returns; both arms must terminate. Branch local environments are snapshotted/restored so values cannot leak between arms. Test `multi_statement_if_source` passed exact CI `50516735297` (5/5).
-2. SSA joins for locals using OIR block parameters and edge arguments.
+2. [Implemented initial subset] SSA joins for pre-existing locals using OIR block parameters and edge arguments. The current conservative implementation creates one join parameter per pre-existing local whenever a join is needed; eliminating parameters whose incoming SSA IDs are identical remains a follow-up canonicalization.
 3. Nested conditional branches and early-return paths.
 4. loop_type=1 while loops.
 5. loop_type=2 for loops, including correct init/condition/increment placement.
@@ -48,7 +48,7 @@ The workspace must own bounded arrays for block parameters, parameter type IDs, 
 
 Each branch starts from an independent copy of the pre-branch local environment. Branches are lowered in source order. A branch may fall through, return, break, continue or terminate through a nested control-flow construct.
 
-A join block is emitted only if at least one branch can fall through. Its block parameters are derived from the reachable fallthrough predecessor environments. A branch that returns does not receive a synthetic edge to the join. elsif is lowered as a deterministic nested condition chain; it must not duplicate evaluation of earlier conditions.
+A join block is emitted only if at least one branch can fall through. Its current initial implementation creates typed block parameters for pre-existing locals and emits a complete edge-argument vector from each fallthrough predecessor. A branch that returns does not receive a synthetic edge to the join. Identical incoming SSA IDs should eventually bypass a parameter; this canonical reduction is not yet implemented. elsif is lowered as a deterministic nested condition chain; it must not duplicate evaluation of earlier conditions.
 
 ## 5. Loop CFG
 
@@ -97,7 +97,7 @@ loop_type=3 accepts arrays, maps, ranges and strings in Semantic. The current so
 
 ## 8. Required tests
 
-- Multi-statement branch with local assignment and post-join return.
+- [Implemented/tested] Multi-statement branch with local assignment and post-join return; differing incoming SSA values produce a typed block parameter and complete edge arguments. Exact CI `50937716274` passed 5/5.
 - Different values from both arms produce one typed block parameter and complete edge arguments.
 - Same value on both arms avoids an unnecessary parameter.
 - One arm returns; only the fallthrough arm reaches the join.
