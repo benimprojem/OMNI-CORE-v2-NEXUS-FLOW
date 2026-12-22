@@ -447,7 +447,7 @@ OirStatus oir_loop_induction_analyze(
              ++instruction_index) {
             OirModuleInstruction candidate;
             OirModuleOperand lhs, rhs;
-            OirModuleValue lhs_value, rhs_value, stride_value, result_value;
+            OirModuleValue stride_value, result_value;
             OirModuleInstruction stride_definition;
             uint32_t in_loop = 0u, stride_block = 0u, stride_in_loop = 0u;
             uint32_t candidate_stride_id = 0u;
@@ -529,7 +529,8 @@ OirStatus oir_loop_induction_analyze(
             stride_immediate = candidate_stride;
         }
     }
-    if (multiply_matches != 1u) return OIR_STATUS_OK;
+    /* No candidate is a valid induction-only analysis result; the caller
+       must not perform strength reduction unless multiply_instruction_id is set. */
 
     info.header_block_id = loop.header_block_id;
     info.preheader_block_id = preheader;
@@ -539,7 +540,7 @@ OirStatus oir_loop_induction_analyze(
     info.update_value_id = latch_value;
     info.update_instruction_id = update.id;
     info.initial_immediate = initial_immediate.immediate;
-    info.step_immediate = immediate.immediate;
+    info.step_immediate = step_amount;
     info.integer_bit_width = induction_type.bit_width;
     info.bound_value_id = right.reference_id;
     info.condition_instruction_id = condition.id;
