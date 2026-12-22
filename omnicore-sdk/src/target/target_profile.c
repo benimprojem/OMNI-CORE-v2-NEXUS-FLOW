@@ -164,7 +164,8 @@ OccTargetProfileStatus occ_target_profile_validate(
             }
         }
         if (profile->schema_minor >= 1u && device->kind == OCC_TARGET_DEVICE_CPU) {
-            if (device->issue_width == 0u || device->scheduling_complete != 1u ||
+            if (device->issue_width == 0u || device->issue_width > OCC_TARGET_MAX_ISSUE_WIDTH ||
+                device->scheduling_complete != 1u ||
                 device->functional_unit_count == 0u || device->opcode_cost_count == 0u) {
                 set_error(error_message, error_message_size, "Target Profile 2.1 scheduling metadata is incomplete.");
                 return OCC_TARGET_PROFILE_INVALID_DEVICE;
@@ -172,7 +173,9 @@ OccTargetProfileStatus occ_target_profile_validate(
             for (j = 0u; j < device->functional_unit_count; ++j) {
                 const OccTargetFunctionalUnit* unit = &device->functional_units[j];
                 if (!valid_id(unit->id, sizeof(unit->id)) ||
-                    unit->capacity_per_cycle == 0u || duplicate_functional_unit(device, j)) {
+                    unit->capacity_per_cycle == 0u ||
+                    unit->capacity_per_cycle > OCC_TARGET_MAX_FU_CAPACITY ||
+                    duplicate_functional_unit(device, j)) {
                     set_error(error_message, error_message_size, "Target functional-unit record is invalid or duplicated.");
                     return OCC_TARGET_PROFILE_INVALID_DEVICE;
                 }
@@ -182,7 +185,9 @@ OccTargetProfileStatus occ_target_profile_validate(
                 if (cost->opcode_id == 0u ||
                     !valid_id(cost->functional_unit_id, sizeof(cost->functional_unit_id)) ||
                     cost->latency_cycles == 0u ||
+                    cost->latency_cycles > OCC_TARGET_MAX_OPCODE_CYCLES ||
                     cost->initiation_interval_cycles == 0u ||
+                    cost->initiation_interval_cycles > OCC_TARGET_MAX_OPCODE_CYCLES ||
                     functional_unit_index(device, cost->functional_unit_id) < 0 ||
                     duplicate_opcode_cost(device, j)) {
                     set_error(error_message, error_message_size, "Target opcode cost is invalid, duplicated or references an unknown functional unit.");
