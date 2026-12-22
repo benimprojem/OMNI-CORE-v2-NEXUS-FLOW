@@ -1195,8 +1195,9 @@ int main(int argc, char **argv) {
 
     // CLI argümanlarını sıradan bağımsız ayrıştır.
     const char* target_name = NULL;
-    const char* target_profile_path = NULL;
     const char* source_file = NULL;
+    int target_list_requested = 0;
+    int target_new_requested = 0;
     uint8_t optimization_level = 0u;
     int optimization_option_seen = 0;
     int stop_after_verify = 0;
@@ -1233,18 +1234,15 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--o4") == 0) {
             fprintf(stderr, "Hata: Bu derleyici surumunde --o4 profili desteklenmiyor.\n");
             return 1;
-        } else if (strcmp(argv[i], "--target-profile") == 0) {
-            if (i + 1 >= argc || argv[i + 1][0] == '-' || target_profile_path) {
-                fprintf(stderr, "Hata: --target-profile tek bir dosya yolu gerektirir.\n");
-                return 1;
-            }
-            target_profile_path = argv[++i];
         } else if (strcmp(argv[i], "--target") == 0) {
-            if (i + 1 >= argc || argv[i + 1][0] == '-') {
-                fprintf(stderr, "Hata: --target bir hedef adı gerektirir.\n");
+            if (i + 1 >= argc || argv[i + 1][0] == '-' || target_name ||
+                target_list_requested || target_new_requested) {
+                fprintf(stderr, "Hata: --target tek bir profil adı, list veya new gerektirir.\n");
                 return 1;
             }
             target_name = argv[++i];
+            if (strcmp(target_name, "list") == 0) target_list_requested = 1;
+            else if (strcmp(target_name, "new") == 0) target_new_requested = 1;
         } else if (argv[i][0] == '-') {
             fprintf(stderr, "Hata: Bilinmeyen seçenek: %s\n", argv[i]);
             return 1;
