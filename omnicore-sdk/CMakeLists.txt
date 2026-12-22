@@ -1449,6 +1449,18 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME oir_module_payload_roundtrip_and_validation COMMAND test_oir_module)
 
+    add_executable(test_oir_module_owned
+        "${C_SOURCE_DIR}/tests/test_oir_module_owned.c"
+    )
+    target_link_libraries(test_oir_module_owned PRIVATE occ_oir_module_owned)
+    if(MSVC)
+        target_compile_options(test_oir_module_owned PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_module_owned PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_module_owned_snapshot_and_rebuild
+        COMMAND test_oir_module_owned)
+
     add_executable(test_oir_cfg_analysis
         "${C_SOURCE_DIR}/tests/test_oir_cfg_analysis.c"
     )
