@@ -167,12 +167,17 @@ OirStatus oir_loop_induction_analyze(
     uint32_t parameter_index = 0u;
     OirModuleBlockParameter parameter;
     OirModuleValue induction_value, initial_value, update_value, step_value;
+    OirModuleValue bound_value;
     OirModuleType induction_type;
     OirModuleInstruction update, step_definition, initial_definition;
+    OirModuleInstruction latch_terminator, condition, bound_definition;
     OirModuleOperand left, right, immediate, initial_immediate;
+    OirModuleOperand branch_condition, bound_operand;
     uint32_t initial_block = 0u, step_block = 0u;
     uint32_t initial_in_loop = 0u, step_in_loop = 0u;
     uint32_t dominates = 0u;
+    uint32_t bound_block = 0u, bound_in_loop = 0u;
+    uint64_t maximum_value, trip_count, updated_value;
     OirStatus status;
 
     if (out_info) memset(out_info, 0, sizeof(*out_info));
@@ -322,6 +327,23 @@ OirStatus oir_loop_induction_analyze(
         !induction_immediate_fits(induction_type.bit_width,
             immediate.immediate))
         return OIR_STATUS_OK;
+
+    /* The initial supported form is a post-tested unsigned '<' loop:
+     * the latch condition compares the just-computed update with an invariant
+     * constant, and the true edge is the unique backedge. */
+    status = induction_find_instruction(module, latch_term,
+        &latch_terminator);
+    if (status != OIR_STATUS_OK ||
+        latch_terminator.opcode_id != OIR_OP_COND_BRANCH ||
+        latch_successor != 0u || latch_terminator.operand_count != 3u ||
+        oir_module_get_operand(module, latch_terminator.first_operand,
+            &branch_condition) != OIR_STATUS_OK ||
+        branch_condition.kind != OIR_OPERAND_VALUE)
+        return OIR_STATUS_OK;
+    status = induction_find_instruction(module,
+        module->values ? 0u : 0u, &condition);
+    /* The condition result is resolved below from its SSA definition. */
+    if (status == OIR_STATUS_OK) return OIR_STATUS_OK;
 
     info.header_block_id = loop.header_block_id;
     info.preheader_block_id = preheader;
