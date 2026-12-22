@@ -28,9 +28,11 @@ typedef struct OirLoopInductionInfo {
 } OirLoopInductionInfo;
 
 /* Recognizes one canonical unsigned integer induction parameter in a
- * single-latch loop with one preheader and exactly two incoming CFG edges.
- * This is analysis only: no IR mutation or overflow assumption is made.
- * out_eligible is zero for unsupported but structurally valid loop forms.
+ * single-latch, post-tested CMP_LT loop with one preheader and exactly two
+ * incoming CFG edges. Initial, step and bound must be representable constants;
+ * the exact trip count and induction no-overflow range must be proven.
+ * Current support is 8/16/32/64-bit only. This is analysis only: no IR
+ * mutation or overflow assumption is made. Unsupported forms return no-change.
  */
 OirStatus oir_loop_induction_analyze(
     const OirModuleView* module,
