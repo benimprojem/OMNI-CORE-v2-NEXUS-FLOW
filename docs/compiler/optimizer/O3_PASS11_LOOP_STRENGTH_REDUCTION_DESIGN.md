@@ -1,0 +1,101 @@
+# O3 Pass 11 — Loop Strength Reduction
+
+**Document ID:** OC2-OIR-O3-LSR-001  
+**Version:** 1.0.00  
+**Status:** Normative implementation contract; C transformation not yet implemented.  
+**Branch:** `refactor/c-core-roadmap`
+
+## 1. Purpose
+
+Replace repeated loop-invariant multiplication of an induction variable by a constant stride with an equivalent additive recurrence. This pass follows Pass 10 LICM and consumes only independently verified OIR.
+
+The first implementation is deliberately narrower than general strength reduction. It does not rewrite pointer arithmetic, address calculations, floating-point expressions, signed arithmetic, or arbitrary multiply expressions.
+
+## 2. Required loop form
+
+A candidate loop must have all of the following:
+
+- One reachable natural-loop header, one existing preheader and exactly one latch.
+- The preheader has one unconditional edge to the header; the latch has one backedge to the header.
+- The induction value is a header block parameter with exactly two incoming edge arguments: one from the preheader and one from the latch.
+- The latch incoming value is defined by one canonical unsigned integer `ADD(induction, step)` or `ADD(step, induction)`.
+- `step` and the preheader initial value are loop-invariant and have the exact same OIR type as the induction parameter.
+- The induction update dominates the latch backedge and no other incoming edge writes the induction parameter.
+- No irreducible, nested, multi-latch, multi-entry or unreachable loop is transformed.
+
+If any condition is not proven from the verified CFG, block-parameter and edge-argument tables, the candidate is rejected.
+
+## 3. Strength-reduction candidate
+
+The first supported candidate is a scalar unsigned integer multiplication:
+
+`MUL(induction, stride)` or `MUL(stride, induction)`
+
+where `stride` is a loop-invariant constant SSA value and has the exact same unsigned integer type. The candidate's uses must be dominated by the loop header and remain within the natural loop. Uses in exit blocks, external sidecars with unsupported clone/remap semantics, or unsupported edge-argument positions reject the candidate.
+
+## 4. Recurrence construction
+
+For induction recurrence
+
+`i_next = i + step`
+
+and multiplication
+
+`m = i * stride`
+
+construct:
+
+`m_initial = i_initial * stride`  
+`m_delta = step * stride`  
+`m_next = m + m_delta`
+
+The header receives a new block parameter for `m`. The preheader edge supplies `m_initial`; the latch edge supplies `m_next`. The original multiplication's loop-local VALUE uses are redirected to the new product parameter. The original multiply is left for the later DCE pass.
+
+The recurrence is valid only if the OIR arithmetic contract proves the same unsigned modular behavior for the original multiplication and the replacement addition, including the exact bit width. Do not infer wraparound from the host C implementation. If OIR does not provide that semantic guarantee for the relevant opcode/type pair, Pass 11 returns no-change.
+
+The initial product and delta may be materialized as preheader constants only after exact-width evaluation. A runtime preheader multiply is allowed only when it is itself proven non-trapping and dominates the header. No arithmetic is speculated across a trap or effect boundary.
+
+## 5. SSA and artifact rewrite requirements
+
+The transformation introduces a block parameter, one or more SSA values and a latch update instruction. It therefore requires a transactional OIR_MODULE builder capable of:
+
+- Appending values/instructions and extending the relevant block instruction range.
+- Extending the header block-parameter table and all incoming edge-argument lists.
+- Rewriting candidate VALUE uses without changing unrelated provenance.
+- Reassigning dense instruction/value IDs and updating every OIR_MODULE-owned reference.
+- Rewriting SOURCE_MAP and CONVERSION_MAP records with one-to-many origin handling where necessary.
+- Preserving runtime-check obligations and all unknown sections; unsupported sections force no-change.
+- Reopening the complete payload before returning it.
+
+Do not mutate the input buffer. On allocation, bounds, arithmetic, CFG or serialization failure, discard all temporary output and return no-change or a distinct error status as appropriate.
+
+## 6. Explicit exclusions
+
+- Signed integer arithmetic until overflow/promotion semantics are explicit.
+- Floating-point arithmetic, reassociation and reciprocal multiplication.
+- Pointer/index address arithmetic and memory operations.
+- Multiple latches, multiple induction variables, nested-loop recurrence fusion.
+- Non-constant or zero/unknown stride.
+- Loop-carried candidate uses outside the loop.
+- Runtime-check-associated instructions or unsupported sidecar provenance.
+- Any case where the transformed recurrence changes overflow, trap, exception or source-obligation behavior.
+
+## 7. Required tests
+
+- Canonical single-latch unsigned induction loop, positive recurrence rewrite.
+- Both operand orders for MUL.
+- Exact-width initial product and delta boundaries.
+- Signed, float, pointer and mismatched-type rejection.
+- Multiple latches, multiple outside entries, nested loops and irreducible CFG rejection.
+- Missing/duplicate edge arguments and malformed block parameters rejection.
+- Candidate use outside the loop rejection.
+- Runtime-check and unsupported-sidecar no-change.
+- Instruction/value/block-parameter/edge-argument remap integrity.
+- Deterministic output, input immutability and second-run no-change.
+- Optimizer DLL dispatch and independent Verifier acceptance of changed artifacts.
+
+Tests are authored before the implementation is declared complete. Test execution is deferred to the consolidated test window; no unrun test is reported as passed.
+
+## 8. Exit criteria
+
+Pass 11 code completion requires the recurrence transformation, transactional SSA/CFG rewrite, metadata handling, direct and stage fixtures, documentation and static review. Verification completion additionally requires the independent Verifier path and cross-platform/sanitizer/Valgrind results. `--o3` remains disabled until Passes 10–12 are code-complete and the host executes them cumulatively with independent verification after every pass.
