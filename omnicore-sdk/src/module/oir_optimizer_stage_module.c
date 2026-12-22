@@ -817,8 +817,6 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                     pass_status = OIR_OPTIMIZER_PASS_CHANGED;
                 }
             }
-        }
-
         } else if (config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_LOOP_UNROLLING &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
@@ -896,6 +894,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                     pass_status = OIR_OPTIMIZER_PASS_CHANGED;
                 }
             }
+        }
         if (pass_status != OIR_OPTIMIZER_PASS_CHANGED &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             free(optimized_payload);
