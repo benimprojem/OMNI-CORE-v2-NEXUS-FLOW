@@ -51,9 +51,19 @@ construct:
 
 The header receives a new block parameter for `m`. The preheader edge supplies `m_initial`; the latch edge supplies `m_next`. The original multiplication's loop-local VALUE uses are redirected to the new product parameter. The original multiply is left for the later DCE pass.
 
-The recurrence is valid only if the OIR arithmetic contract proves the same unsigned modular behavior for the original multiplication and the replacement addition, including the exact bit width. Do not infer wraparound from the host C implementation. If OIR does not provide that semantic guarantee for the relevant opcode/type pair, Pass 11 returns no-change.
+**Overflow is not defined as modular wraparound by the current NEXUS Flow language contract.** The Semantic completion record explicitly leaves runtime arithmetic overflow undefined, and the OIR module contract says the promotion/overflow lattice is not frozen. Therefore Pass 11 MUST NOT infer unsigned modulo-2^w behavior from the type's unsigned flag, the host C implementation, or the opcode's PURE descriptor.
 
-The initial product and delta may be materialized as preheader constants only after exact-width evaluation. A runtime preheader multiply is allowed only when it is itself proven non-trapping and dominates the header. No arithmetic is speculated across a trap or effect boundary.
+For the initial implementation, the recurrence is eligible only when a static range proof establishes that every original and replacement arithmetic operation is representable in the exact OIR result type for every executed iteration. In particular, prove all of the following with checked, width-aware arithmetic:
+
+- the induction initial value, every induction update, and the final compared value are in range;
+- the original per-iteration product `i * stride` is in range;
+- `m_initial = i_initial * stride` and `m_delta = step * stride` are in range;
+- every recurrence update `m + m_delta` is in range and equals the corresponding original product;
+- the loop's exact finite trip count and comparison direction are known, with no induction wraparound before loop exit.
+
+If the loop bound, comparison, trip count, or any range endpoint cannot be proven from verified OIR facts, return no-change. A future versioned OIR arithmetic contract may explicitly define wrapping or checked arithmetic; this pass must not pre-empt that decision.
+
+The initial product and delta may be materialized as preheader constants only after exact-width evaluation. A runtime preheader multiply is allowed only when it is itself proven non-trapping, representable and dominating the header. No arithmetic is speculated across a trap or effect boundary.
 
 ## 5. SSA and artifact rewrite requirements
 
@@ -70,6 +80,9 @@ The transformation introduces a block parameter, one or more SSA values and a la
 Do not mutate the input buffer. On allocation, bounds, arithmetic, CFG or serialization failure, discard all temporary output and return no-change or a distinct error status as appropriate.
 
 ## 6. Explicit exclusions
+
+- Any recurrence that relies on unsigned modular wraparound; runtime arithmetic overflow is undefined by the current language contract, not specified as wrapping.
+- Any loop for which a complete finite trip-count and per-iteration no-overflow range proof cannot be established.
 
 - Signed integer arithmetic until overflow/promotion semantics are explicit.
 - Floating-point arithmetic, reassociation and reciprocal multiplication.
