@@ -68,6 +68,7 @@ int main(int argc, char** argv) {
     char schema_21[4096];
     char incomplete_schedule[4096];
     char unknown_functional_unit[4096];
+    char todo_placeholder[2048];
 
     if (argc != 3) {
         fprintf(stderr, "Usage: test_target_profile <known-good-profile> <temp-file>\n");
@@ -128,6 +129,14 @@ int main(int argc, char** argv) {
         memcpy(p, "opcode_1 = bad,1,1", strlen("opcode_1 = bad,1,1"));
     }
     if (!expect_rejected(argv[2], unknown_functional_unit)) return 1;
+
+    (void)snprintf(todo_placeholder, sizeof(todo_placeholder), "%s", valid_descriptor);
+    {
+        char* p = strstr(todo_placeholder, "profile_id = \"Test64\"");
+        if (!p) return 1;
+        memcpy(p, "profile_id = \"TODO\"", strlen("profile_id = \"TODO\""));
+    }
+    if (!expect_rejected(argv[2], todo_placeholder)) return 1;
 
     (void)snprintf(duplicate_list, sizeof(duplicate_list), "%s",
         valid_descriptor);
