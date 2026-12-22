@@ -1305,6 +1305,17 @@ int main(int argc, char **argv) {
     size_t module_artifact_length = 0u;
     uint8_t* semantic_artifact = NULL;
     size_t semantic_artifact_length = 0u;
+    uint8_t* target_profile_artifact = NULL;
+    size_t target_profile_artifact_length = 0u;
+    char target_profile_error[512] = {0};
+    if (target_profile_path && !occ_target_profile_artifact_load_file(
+            target_profile_path, job.job_id, &target_profile_artifact,
+            &target_profile_artifact_length, target_profile_error,
+            sizeof(target_profile_error))) {
+        fprintf(stderr, "Hata: Target Profile: %s\n",
+            target_profile_error[0] ? target_profile_error : "profil yuklenemedi");
+        exit_code = 1;
+    }
     if (!occ_build_and_run_parser_module(source_file, executable_dir, &job, &ctx,
             &module_artifact, &module_artifact_length,
             &semantic_artifact, &semantic_artifact_length) ||
@@ -1318,7 +1329,8 @@ int main(int argc, char **argv) {
         size_t optimized_verified_module_length = 0u;
         if (!occ_run_optimizer_pipeline(executable_dir,
                 module_artifact, module_artifact_length,
-                semantic_artifact, semantic_artifact_length, &job,
+                semantic_artifact, semantic_artifact_length,
+                target_profile_artifact, target_profile_artifact_length, &job,
                 &optimized_verified_module, &optimized_verified_module_length)) {
             exit_code = 1;
         } else {
@@ -1464,6 +1476,7 @@ int main(int argc, char **argv) {
 
     free(module_artifact);
     free(semantic_artifact);
+    free(target_profile_artifact);
     if (ctx) parser_destroy(ctx);
     occ_compilation_destroy(&job);
     return exit_code;
