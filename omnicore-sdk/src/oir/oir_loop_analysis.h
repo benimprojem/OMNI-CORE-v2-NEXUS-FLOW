@@ -44,6 +44,9 @@ OirStatus oir_loop_analysis_contains(const OirLoopAnalysis* analysis,
 OirStatus oir_loop_analysis_get_preheader(const OirLoopAnalysis* analysis,
     const OirCfgAnalysis* cfg, uint32_t loop_index,
     uint32_t* out_preheader_block_id);
+OirStatus oir_loop_analysis_has_external_entry(
+    const OirLoopAnalysis* analysis, uint32_t loop_index,
+    uint32_t* out_has_external_entry);
 
 #ifdef __cplusplus
 }
