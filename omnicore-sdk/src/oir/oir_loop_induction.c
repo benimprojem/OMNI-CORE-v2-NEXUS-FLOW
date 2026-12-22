@@ -210,7 +210,8 @@ OirStatus oir_loop_induction_analyze(
             return OIR_STATUS_INVALID_SECTION;
         if (parameter.block_id == loop.header_block_id) break;
     }
-    if (parameter_index == module->block_parameter_count)
+    if (parameter_index == module->block_parameter_count ||
+        parameter.value_id == 0u || parameter.value_id > module->value_count)
         return OIR_STATUS_OK;
     status = induction_find_edge_argument(module, preheader_term,
         preheader_successor, parameter.parameter_index, &preheader_value);
