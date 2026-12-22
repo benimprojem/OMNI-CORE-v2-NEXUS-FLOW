@@ -5,6 +5,7 @@
 #include "oir_optimizer_sccp.h"
 #include "oir_optimizer_licm.h"
 #include "oir_optimizer_strength_reduction.h"
+#include "oir_optimizer_strength_reduction.h"
 #include "oir_source_map.h"
 #include "oir_conversion_map.h"
 
@@ -185,6 +186,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     uint32_t* licm_instruction_id_map = NULL;
     uint32_t licm_instruction_id_map_count = 0u;
     uint32_t licm_moved_instruction_count = 0u;
+    uint32_t strength_generated_instruction_ids[3] = {0u, 0u, 0u};
+    uint32_t strength_replaced_instruction_id = 0u;
     uint32_t folded_instruction_count = 0u;
     uint32_t sccp_rewritten_count = 0u;
     OirOptimizerSccpResult sccp_analysis;
@@ -246,12 +249,14 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         OCC_STAGE_OCC_HOST, invocation->job_id, &config_artifact);
     if (status != (uint32_t)OIR_OPTIMIZER_CONFIG_OK)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
-    if (config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION &&
+    if ((config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION ||
+         config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION) &&
         config_artifact.config.optimization_level < 3u) {
         return optimizer_fail(invocation, result,
             OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
-            "loop-invariant code motion requires optimization level O3 or higher");
+            "O3 loop passes require optimization level O3 or higher");
     }
     if ((config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION ||
@@ -293,7 +298,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_REDUNDANT_BRANCH_SIMPLIFICATION ||
         config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION) {
+            OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION) {
         OirSectionView payload_section = {0};
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
@@ -317,7 +324,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         }
 
         if (config_artifact.config.pass_id ==
-                OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION) {
+                OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION ||
+            config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION) {
             uint32_t source_map_count = 0u, conversion_map_count = 0u;
             pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             for (i = 0u; i < module_artifact.section_count; ++i) {
@@ -565,6 +574,111 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             }
         }
+
+        } else if (config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION &&
+            pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+            OirOptimizerPassStatus strength_pass_status =
+                oir_optimizer_loop_strength_reduction(
+                    payload_section.data, (size_t)payload_section.length,
+                    &optimized_payload, &optimized_payload_length,
+                    &licm_instruction_id_map, &licm_instruction_id_map_count,
+                    strength_generated_instruction_ids,
+                    &strength_replaced_instruction_id);
+            if (strength_pass_status == OIR_OPTIMIZER_PASS_NO_CHANGE) {
+                pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+            } else if (strength_pass_status != OIR_OPTIMIZER_PASS_CHANGED) {
+                free(optimized_payload);
+                free(licm_instruction_id_map);
+                return optimizer_fail(invocation, result,
+                    OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                    "loop strength reduction rejected the verified OIR payload");
+            } else {
+                OirModuleView original_view;
+                OirModuleInstruction replaced_instruction;
+                if (oir_module_open(payload_section.data,
+                        (size_t)payload_section.length, &original_view) != OIR_STATUS_OK ||
+                    oir_module_get_instruction(&original_view,
+                        strength_replaced_instruction_id - 1u,
+                        &replaced_instruction) != OIR_STATUS_OK) {
+                    free(optimized_payload); free(licm_instruction_id_map);
+                    return optimizer_fail(invocation, result,
+                        OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                        "strength reduction could not recover replaced instruction provenance");
+                }
+                for (i = 0u; i < module_artifact.section_count; ++i) {
+                    OirSectionView section_view;
+                    OirStatus remap_status = OIR_STATUS_OK;
+                    if (oir_artifact_get_section(&module_artifact, i,
+                            &section_view) != OIR_STATUS_OK) {
+                        free(optimized_payload); free(licm_instruction_id_map);
+                        free(remapped_source_map); free(remapped_conversion_map);
+                        return optimizer_fail(invocation, result,
+                            OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                            "strength reduction could not inspect an artifact sidecar");
+                    }
+                    if (section_view.type == OIR_SECTION_SOURCE_MAP) {
+#if SIZE_MAX < UINT64_MAX
+                        if (section_view.length > (uint64_t)SIZE_MAX)
+                            remap_status = OIR_STATUS_OVERFLOW;
+                        else
+#endif
+                            remap_status = optimizer_strength_remap_source_map(
+                                section_view.data, (size_t)section_view.length,
+                                licm_instruction_id_map, licm_instruction_id_map_count,
+                                strength_generated_instruction_ids,
+                                strength_replaced_instruction_id,
+                                &remapped_source_map, &output_length);
+                    } else if (section_view.type == OIR_SECTION_CONVERSION_MAP) {
+                        OirConversionMapView conversion_view;
+                        uint32_t record_index;
+                        if (oir_conversion_map_open(section_view.data,
+                                (size_t)section_view.length, &conversion_view) != OIR_STATUS_OK) {
+                            remap_status = OIR_STATUS_INVALID_SECTION;
+                        } else {
+                            for (record_index = 0u;
+                                 record_index < conversion_view.record_count;
+                                 ++record_index) {
+                                OirConversionMapRecord record;
+                                if (oir_conversion_map_get(&conversion_view,
+                                        record_index, &record) != OIR_STATUS_OK ||
+                                    record.source_value_id == replaced_instruction.result_value_id ||
+                                    record.result_value_id == replaced_instruction.result_value_id) {
+                                    remap_status = OIR_STATUS_INVALID_SECTION;
+                                    break;
+                                }
+                            }
+                        }
+                        if (remap_status == OIR_STATUS_OK) {
+                            remapped_conversion_map = (uint8_t*)malloc(
+                                section_view.length ? (size_t)section_view.length : 1u);
+                            if (!remapped_conversion_map)
+                                remap_status = OIR_STATUS_OUT_OF_MEMORY;
+                            else remap_status = oir_conversion_map_remap_instruction_ids(
+                                remapped_conversion_map, (size_t)section_view.length,
+                                section_view.data, (size_t)section_view.length,
+                                licm_instruction_id_map,
+                                licm_instruction_id_map_count, &output_length);
+                        }
+                    }
+                    if (remap_status != OIR_STATUS_OK) {
+                        free(optimized_payload); optimized_payload = NULL;
+                        free(licm_instruction_id_map); licm_instruction_id_map = NULL;
+                        free(remapped_source_map); remapped_source_map = NULL;
+                        free(remapped_conversion_map); remapped_conversion_map = NULL;
+                        if (remap_status == OIR_STATUS_OUT_OF_MEMORY)
+                            return optimizer_fail(invocation, result,
+                                OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                                "strength reduction could not allocate provenance output");
+                        pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+                        break;
+                    }
+                }
+                if (pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+                    licm_moved_instruction_count = 3u;
+                    pass_status = OIR_OPTIMIZER_PASS_CHANGED;
+                }
+            }
         if (pass_status != OIR_OPTIMIZER_PASS_CHANGED &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             free(optimized_payload);
