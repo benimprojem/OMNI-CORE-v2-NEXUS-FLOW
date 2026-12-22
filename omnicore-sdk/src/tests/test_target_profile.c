@@ -175,7 +175,12 @@ int main(int argc, char** argv) {
     {
         char* p = strstr(todo_placeholder, "profile_id = \"Test64\"");
         if (!p) return 1;
-        memcpy(p, "profile_id = \"TODO\"", strlen("profile_id = \"TODO\""));
+        {
+            size_t old_length = strlen("profile_id = \"Test64\"");
+            size_t new_length = strlen("profile_id = \"TODO\"");
+            memmove(p + new_length, p + old_length, strlen(p + old_length) + 1u);
+            memcpy(p, "profile_id = \"TODO\"", new_length);
+        }
     }
     if (!expect_rejected(argv[2], todo_placeholder)) return 1;
 
