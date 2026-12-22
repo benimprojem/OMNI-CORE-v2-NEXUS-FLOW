@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
 **Version:** 1.0.00  
-**Status:** Partial implementation. The append-only artifact, bounded codec, host loader and independent Optimizer-side Target Profile parser/validator are implemented. CLI selection now uses the fixed `targets/v2/` registry (`--target <profile_name>`, `--target list`, `--target new`); path-based `--target-profile` is removed. Scheduling capability schema and tests remain open.  
+**Status:** Partial implementation. The append-only artifact, bounded codec, host loader and independent Optimizer-side Target Profile parser/validator are implemented. CLI selection now uses the fixed `targets/v2/` registry (`--target <profile_name>`, `--target list`, `--target new`); path-based `--target-profile` is removed. The schema 2.1 scheduling model and parser/validator are now implemented; checked-in architecture profiles still need evidence-backed values and complete opcode maps. Tests are authored but not run.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -61,7 +61,7 @@ opcode_18 = multiply,3,1
 opcode_22 = integer,1,1
 ```
 
-Each `fu_<id>` value is a positive issue capacity per cycle. Each `opcode_<wire_id>` value is `functional_unit_id,latency_cycles,initiation_interval_cycles`. The parser rejects zero values, duplicate IDs/opcodes, malformed tuples, unresolved functional-unit references, missing tables and a false/missing completeness marker. Omitted `schema_minor` remains schema 2.0 for backward compatibility; O4 scheduling requires explicit schema 2.1. The example values above illustrate syntax only and are not hardware claims.
+Each `fu_<id>` value is a positive issue capacity per cycle. Each `opcode_<wire_id>` value is `functional_unit_id,latency_cycles,initiation_interval_cycles`. The parser rejects zero values, duplicate IDs/opcodes, malformed tuples, unresolved functional-unit references, missing tables and a false/missing completeness marker. Omitted `schema_minor` remains schema 2.0 for backward compatibility; O4 scheduling requires explicit schema 2.1. This is a fragment illustrating syntax only, not a complete profile or hardware claim; a usable profile must map every schedulable opcode before setting `scheduling_complete = true`.
 
 
 ## 5. Pass 13 initial scope
