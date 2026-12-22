@@ -5,7 +5,7 @@
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
-## 1. Purpose and stage boundary
+## O4 prerequisite — Target Profile handoff\n\nO4 remains unavailable. OIR artifact kind 13 (`OIR_KIND_TARGET_PROFILE`) and its bounded job-bound v2.0 text-envelope codec are implemented. The Optimizer stage ABI accepts an optional third input and validates its artifact envelope while retaining the existing two-input O1–O3 path. The host driver does not yet load/forward a target profile, and the stage does not yet parse/normalize the profile payload. Issue width, functional-unit capacities and operation latency/throughput are also absent from `OccTargetProfile`; Pass 13 must remain blocked until those facts and the complete host handoff are implemented. See [O4 Target Profile Handoff](O4_TARGET_PROFILE_HANDOFF_DESIGN.md).\n\n## 1. Purpose and stage boundary
 
 The Optimizer consumes only an OIR artifact accepted by the independent OIR Verifier. It emits a new OIR artifact and never emits machine code. The host must run the independent Verifier again after every pass that changes the artifact. A failed pass or failed post-pass verification prevents the artifact from reaching Codegen.
 
