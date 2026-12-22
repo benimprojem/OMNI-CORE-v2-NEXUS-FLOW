@@ -272,18 +272,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             "local CSE requires optimization level O2 or higher");
     }
 
-    {
-        uint64_t required_capacity = module_input->length;
-        if (config_artifact.config.pass_id ==
-                OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION) {
-            if (required_capacity > UINT64_MAX - UINT64_C(1024))
-                return OCC_MODULE_STATUS_INVALID_INVOCATION;
-            required_capacity += UINT64_C(1024);
-        }
-        if (invocation->output_capacity < required_capacity) {
-            result->required_output_capacity = required_capacity;
-            return OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER;
-        }
+    if (invocation->output_capacity < module_input->length) {
+        result->required_output_capacity = module_input->length;
+        return OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER;
     }
     if (!invocation->output_buffer)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
@@ -762,6 +753,10 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     free(licm_instruction_id_map);
 
     if (write_status == OIR_STATUS_BUFFER_TOO_SMALL) {
+        if (config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION &&
+            module_input->length > UINT64_MAX - UINT64_C(1024))
+            return OCC_MODULE_STATUS_INVALID_INVOCATION;
         result->required_output_capacity = module_input->length +
             (config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION ?
