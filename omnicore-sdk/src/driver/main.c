@@ -1115,7 +1115,7 @@ static int create_target_profile_scaffold(const char* dir, const char* legacy_di
     printf("Yeni profil adi: ");
     if (!fgets(name, sizeof(name), stdin)) return 0;
     n = strcspn(name, "\r\n"); name[n] = '\0';
-    if (!n || n >= sizeof(name)-1u) return 0;
+    if (!n || n >= sizeof(name)) return 0;
     for (i=0;i<n;i++) {
         unsigned char ch=(unsigned char)name[i];
         if (!((ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch=='_'||ch=='-')) return 0;
