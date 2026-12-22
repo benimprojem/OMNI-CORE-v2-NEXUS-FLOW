@@ -921,6 +921,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         free(remapped_source_map);
         free(remapped_conversion_map);
         free(licm_instruction_id_map);
+        free(unroll_clone_instruction_ids);
+        free(unroll_clone_origin_ids);
         return optimizer_fail(invocation, result,
             OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
             "optimizer could not allocate its section table");
@@ -935,6 +937,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             free(remapped_source_map);
             free(remapped_conversion_map);
             free(licm_instruction_id_map);
+            free(unroll_clone_instruction_ids);
+            free(unroll_clone_origin_ids);
             return optimizer_fail(invocation, result,
                 OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                 "optimizer could not read a verified OIR section");
