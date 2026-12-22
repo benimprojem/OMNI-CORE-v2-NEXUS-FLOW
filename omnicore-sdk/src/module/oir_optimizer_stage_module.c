@@ -677,6 +677,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                     pass_status = OIR_OPTIMIZER_PASS_CHANGED;
                 }
             }
+        }
         if (pass_status != OIR_OPTIMIZER_PASS_CHANGED &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             free(optimized_payload);
