@@ -136,9 +136,9 @@ int main(int argc, char** argv) {
 
     (void)snprintf(zero_latency, sizeof(zero_latency), "%s", schema_21);
     {
-        char* p = strstr(zero_latency, "opcode_18 = alu,1,1");
+        char* p = strstr(zero_latency, "opcode_16 = alu,1,1");
         if (!p) return 1;
-        memcpy(p, "opcode_18 = alu,0,1", strlen("opcode_18 = alu,0,1"));
+        memcpy(p, "opcode_16 = alu,0,1", strlen("opcode_16 = alu,0,1"));
     }
     if (!expect_rejected(argv[2], zero_latency)) return 1;
 
