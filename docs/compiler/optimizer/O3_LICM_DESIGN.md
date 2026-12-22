@@ -1,0 +1,108 @@
+# O3 Pass 10 — Conservative Loop-Invariant Code Motion
+
+**Document ID:** OC2-OIR-O3-LICM-001  
+**Version:** 1.0.00  
+**Status:** Design accepted for implementation; pass ID 10 is reserved, not implemented.  
+**Branch:** `refactor/c-core-roadmap`  
+**Scope:** Architecture-independent OIR transformation. This document does not enable `--o3`.
+
+## 1. Purpose and order
+
+O3 is cumulative. The host runs the eligible O1 and O2 sequence first, with the independent Verifier after every changed pass. O3 then runs:
+
+1. O1/O2 passes in their established dependency order.
+2. **Pass 10 — conservative Loop-Invariant Code Motion (LICM).**
+3. Pass 11 — Loop Strength Reduction.
+4. Pass 12 — conservative Loop Unrolling.
+
+Pass IDs are append-only. IDs 10–12 are reserved for this O3 sequence; no existing pass ID or O1/O2 ordering is changed.
+
+## 2. Existing analysis reuse
+
+The implementation must reuse the existing `oir_cfg_analysis` reachability and block-dominance API. It must not add a second dominator implementation or move verification logic into the Optimizer.
+
+A separate optimizer-owned loop analysis may derive natural loops from the verified module's CFG:
+
+- A backedge is an edge `latch -> header` for which `header` dominates `latch`.
+- A natural loop is the header plus the reverse-predecessor closure of its latch/latches, restricted to blocks dominated by the header and belonging to the same function.
+- Multiple latches for one header are merged deterministically.
+- Unreachable blocks are not loop members.
+- Malformed CFG facts, cross-function edges, unsupported terminators or analysis allocation failure disable the pass; they are never repaired by LICM.
+
+The loop analysis is invocation-local and bound to the exact immutable input module. Any CFG change invalidates it.
+
+## 3. Initial transformation boundary
+
+The first implementation is deliberately narrower than general LICM:
+
+- Only a loop with an already-existing **single preheader** is eligible. The preheader must be outside the natural loop, have the same function owner, be the only outside predecessor of the header, and have the header as its sole successor.
+- Do not create, split, merge or delete blocks.
+- A candidate must produce one scalar SSA value and have a registered opcode descriptor proving it is PURE and non-trapping.
+- All VALUE operands must be defined outside the loop and their definitions must dominate the preheader. Immediate operands are allowed only when the opcode descriptor defines their exact interpretation.
+- The candidate must not be a terminator, CALL, LOAD, STORE, CHECK, TRAP, volatile/atomic operation, allocation/lifetime operation, or an instruction referenced by a runtime-check obligation.
+- Unknown opcodes, type forms, effects, operands or metadata are rejected.
+- No speculation: an instruction that can trap or has an unknown effect is never moved.
+- The first implementation does not hoist expressions that depend on another instruction inside the loop. Such invariant chains may be considered only in a later design increment with a deterministic dependency worklist and cycle handling.
+
+The pass does not use host CPU facts and does not alter target profiles.
+
+## 4. Instruction identity and artifact layout constraint
+
+OIR_MODULE stores instructions in block-contiguous ranges, and the validated analysis path requires instruction IDs to match their canonical table positions. Moving an instruction between blocks therefore cannot be implemented by changing only `block_id`: the instruction table must be rebuilt in canonical block order and instruction IDs remapped.
+
+A correct rewrite must update every owned reference, including:
+
+- value `defining_instruction_id`;
+- instruction VALUE operands;
+- memory-access instruction references;
+- runtime-check obligation instruction references;
+- block instruction ranges;
+- any additional schema-owned instruction-ID references.
+
+SOURCE_MAP and CONVERSION_MAP are container sidecars and must be remapped by their versioned codecs. Unknown optional sections must remain byte-for-byte unchanged; if they may contain opaque instruction IDs, the pass must return no-change. The pass must never drop a sidecar to make the rewrite appear valid.
+
+**Integration gate:** until complete SOURCE_MAP/CONVERSION_MAP remappers are registered and independently verified, Pass 10 may be exercised only by payload-only fixtures and must return no-change for production artifacts carrying those sidecars. The `--o3` CLI profile remains disabled until the host can run and verify the complete real artifact path.
+
+## 5. Deterministic rewrite
+
+- The input artifact is immutable.
+- Loops are visited by ascending function ID, header block ID and latch block ID.
+- Candidates are considered in ascending original instruction ID.
+- The pass moves only candidates satisfying every prerequisite; it does not reorder candidates based on hash/container iteration.
+- Existing block IDs remain stable. No block is created or deleted.
+- Instruction IDs are rebuilt densely in canonical block order; all references are remapped through one checked old-to-new table.
+- New or rewritten output is published only after bounded serialization succeeds.
+- A no-change result returns the original artifact identity; it must not fabricate a new Optimizer producer artifact.
+
+## 6. Required tests
+
+### Loop analysis
+
+- Single natural loop with one backedge.
+- Natural loop with multiple latches.
+- Nested loops and deterministic innermost/outermost membership.
+- Header-dominates-latch positive and non-dominating edge negative.
+- Unreachable backedge ignored.
+- Multiple outside predecessors / missing preheader rejected.
+- Cross-function edge and malformed terminator rejected.
+- Maximum block count, allocation failure and cleanup.
+
+### LICM
+
+- Pure non-trapping invariant scalar expression hoisted to an existing preheader.
+- Loop-defined operand is not hoisted.
+- Operand not dominating the preheader is not hoisted.
+- MAY_TRAP, CALL, LOAD/STORE, CHECK/TRAP, volatile/atomic and unknown opcode remain in place.
+- Runtime-check-referenced instruction remains in place.
+- No-preheader and multi-entry loop return no-change.
+- Instruction/value IDs and all internal references remain valid after remapping.
+- SOURCE_MAP/CONVERSION_MAP remapping preserves origin identity; unsupported/unknown sections cause no-change.
+- Input immutability, deterministic bytes, idempotence and independent Verifier acceptance.
+
+Tests must distinguish pass API, stage-DLL dispatch, host orchestration and independent Verifier acceptance. No test result is considered passed until it is actually executed.
+
+## 7. Exit criteria
+
+Pass 10 is complete only when its C implementation, direct tests, stage-DLL dispatch, sidecar remappers, host-controlled per-pass Verifier loop, documentation and exact-commit cross-platform/sanitizer/Valgrind CI all pass. Until then, Pass 10 and `--o3` remain disabled.
+
+Pass 11 and Pass 12 must not begin until Pass 10's exit criteria are met and the required induction-variable/overflow and static-trip-count/code-size contracts are separately accepted.
