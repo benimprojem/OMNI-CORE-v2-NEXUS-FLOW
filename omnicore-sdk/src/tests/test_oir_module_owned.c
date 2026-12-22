@@ -77,6 +77,31 @@ int main(void) {
     assert(decoded.id == 1u && decoded.opcode_id == OIR_OP_CONST_INT);
 
     oir_module_owned_destroy(&owned);
+    /* Append helpers keep the public serialization view synchronized. */
+    {
+        OirModuleValue added_value = { 2u, 1u, 0u, 0u };
+        OirModuleOperand added_operand = {
+            OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 23u
+        };
+        OirModuleInstruction added_instruction = {
+            3u, 1u, OIR_OP_CONST_INT, 0u, 2u, 2u, 1u
+        };
+        assert(oir_module_owned_append_value(&owned, &added_value) ==
+            OIR_STATUS_OK);
+        assert(oir_module_owned_append_operand(&owned, &added_operand) ==
+            OIR_STATUS_OK);
+        assert(oir_module_owned_append_instruction(&owned, &added_instruction) ==
+            OIR_STATUS_OK);
+        assert(owned.input.value_count == 2u);
+        assert(owned.input.operand_count == 3u);
+        assert(owned.input.instruction_count == 3u);
+        assert(owned.input.values == owned.values);
+        assert(owned.input.operands == owned.operands);
+        assert(owned.input.instructions == owned.instructions);
+        assert(oir_module_owned_append_value(&owned, &added_value) ==
+            OIR_STATUS_INVALID_ARGUMENT);
+    }
+
     oir_module_owned_destroy(&owned); /* destruction is idempotent */
     assert(owned.input.types == NULL && owned.input.instructions == NULL);
     return 0;
