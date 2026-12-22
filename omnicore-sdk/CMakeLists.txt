@@ -650,6 +650,14 @@ target_link_libraries(occ_oir_cfg_analysis PUBLIC occ_oir_module)
 set_target_properties(occ_oir_cfg_analysis PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(occ_oir_optimizer_scalar PUBLIC occ_oir_cfg_analysis)
 
+# Optimizer-owned natural-loop discovery reuses the shared immutable CFG facts.
+add_library(occ_oir_loop_analysis STATIC
+    "${C_SOURCE_DIR}/oir/oir_loop_analysis.c"
+)
+target_include_directories(occ_oir_loop_analysis PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_loop_analysis PUBLIC occ_oir_cfg_analysis)
+set_target_properties(occ_oir_loop_analysis PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
 add_library(occ_oir_verify_stage SHARED
     "${C_SOURCE_DIR}/module/oir_verify_stage_module.c"
@@ -692,6 +700,7 @@ target_link_libraries(occ_oir_optimizer_stage PRIVATE
     occ_oir_optimizer_config
     occ_oir_optimizer_scalar
     occ_oir_cfg_analysis
+    occ_oir_loop_analysis
     occ_oir
 )
 set_target_properties(occ_oir_optimizer_stage PROPERTIES
@@ -1360,6 +1369,18 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME oir_cfg_shared_reachability_and_dominator_analysis
         COMMAND test_oir_cfg_analysis)
+
+    add_executable(test_oir_loop_analysis
+        "${C_SOURCE_DIR}/tests/test_oir_loop_analysis.c"
+    )
+    target_link_libraries(test_oir_loop_analysis PRIVATE occ_oir_loop_analysis)
+    if(MSVC)
+        target_compile_options(test_oir_loop_analysis PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_loop_analysis PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_natural_loop_membership_and_latches
+        COMMAND test_oir_loop_analysis)
 
     add_executable(test_oir_optimizer_scalar
         "${C_SOURCE_DIR}/tests/test_oir_optimizer_scalar.c"
