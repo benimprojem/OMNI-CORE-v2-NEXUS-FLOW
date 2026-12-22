@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O3-LSR-001  
 **Version:** 1.0.00  
-**Status:** Normative implementation contract. The C analysis helper recognizes the restricted post-tested unsigned induction form, validates one header MUL candidate and proves conservative no-overflow bounds. The SSA/CFG rewrite is not implemented. A shared `OirModuleOwnedInput` utility now provides an owned mutable snapshot of every OIR_MODULE table and validates the input view before copying; the rewrite must use this snapshot and `oir_module_write()` for transactional payload reconstruction. Analysis fixtures are authored but not run.  
+**Status:** Normative implementation contract. The C analysis helper recognizes the restricted post-tested unsigned induction form, validates one header MUL candidate and proves conservative no-overflow bounds. The SSA/CFG rewrite is not implemented. A shared `OirModuleOwnedInput` utility now provides an owned mutable snapshot of every OIR_MODULE table and validates the input view before copying; the rewrite must use this snapshot and `oir_module_write()` for transactional payload reconstruction. Append-only owned-table APIs now grow VALUE, OPERAND, INSTRUCTION, BLOCK_PARAMETER and EDGE_ARGUMENT tables while synchronizing the public `OirModuleInput` view; dense IDs, schema gates and fail-closed allocation behavior are enforced. The APIs are construction primitives only: no strength-reduction rewrite is registered yet. Analysis fixtures are authored but not run.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
