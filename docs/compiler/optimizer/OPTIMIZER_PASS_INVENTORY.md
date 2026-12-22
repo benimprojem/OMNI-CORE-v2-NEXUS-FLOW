@@ -84,7 +84,7 @@ Passes 1 and 2 preserve instruction IDs, result SSA IDs and sidecar sections; on
 | Order | Pass | Required facts | Scope | Exclusions |
 |---:|---|---|---|---|
 | 1 | All eligible O1/O2 passes | Prior-level prerequisites | As above | As above |
-| 2 (reserved pass ID 10) | Loop-invariant code motion | Natural-loop/dominance analysis, side-effect and trap model | Initially only pure, non-trapping scalar expressions whose operands dominate the loop preheader | No memory operations, calls, MAY_TRAP operations, allocation/lifetime changes or speculation |
+| 2 (reserved pass ID 10) | Loop-invariant code motion | Natural-loop/dominance analysis, side-effect and trap model | Initially only pure, non-trapping scalar expressions whose operands dominate the loop preheader | No memory operations, calls, MAY_TRAP operations, allocation/lifetime changes or speculation | Opcode effect eligibility now uses the shared descriptor flags and a focused regression target; operand/dominance analysis and transformation remain open.
 | 3 (reserved pass ID 11) | Loop strength reduction | Canonical induction-variable and exact integer overflow semantics | Only when the language's wrap/trap behavior is explicit and preserved | No assumed wraparound; no floating-point reassociation |
 | 4 (reserved pass ID 12) | Conservative loop unrolling | Static trip count, side-effect-free body proof, code-size budget | Small bounded loops only | No unknown trip count, volatile/atomic/memory/call/trap behavior or code-size blowup |
 
