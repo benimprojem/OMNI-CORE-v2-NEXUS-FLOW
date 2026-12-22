@@ -177,7 +177,7 @@ OirStatus oir_loop_induction_analyze(
     uint32_t initial_in_loop = 0u, step_in_loop = 0u;
     uint32_t dominates = 0u;
     uint32_t bound_block = 0u, bound_in_loop = 0u;
-    uint64_t maximum_value, trip_count, updated_value;
+    uint64_t maximum_value, trip_count;
     OirStatus status;
 
     if (out_info) memset(out_info, 0, sizeof(*out_info));
@@ -245,8 +245,7 @@ OirStatus oir_loop_induction_analyze(
         (induction_type.flags & (OIR_MODULE_TYPE_FLAG_SIGNED |
             OIR_MODULE_TYPE_FLAG_CHAR | OIR_MODULE_TYPE_FLAG_RUNE)) != 0u ||
         (induction_type.bit_width != 8u && induction_type.bit_width != 16u &&
-         induction_type.bit_width != 32u && induction_type.bit_width != 64u &&
-         induction_type.bit_width != 128u))
+         induction_type.bit_width != 32u && induction_type.bit_width != 64u))
         return OIR_STATUS_OK;
 
     if (preheader_value > module->value_count ||
@@ -405,10 +404,6 @@ OirStatus oir_loop_induction_analyze(
     if (trip_count > (maximum_value - initial_immediate.immediate) /
             immediate.immediate)
         return OIR_STATUS_OK;
-    updated_value = initial_immediate.immediate +
-        trip_count * immediate.immediate;
-    (void)updated_value;
-
     info.header_block_id = loop.header_block_id;
     info.preheader_block_id = preheader;
     info.latch_block_id = latch;
