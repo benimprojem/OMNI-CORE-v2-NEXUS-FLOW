@@ -991,11 +991,6 @@ target_include_directories(occ PRIVATE
 )
 
 target_compile_definitions(occ PRIVATE OCC_STATIC)
-if(BUILD_TESTING)
-    # Hidden test-only switch exercises the cumulative O3 host pipeline
-    # without exposing --o3 in release CLI builds.
-    target_compile_definitions(occ PRIVATE OCC_ENABLE_O3_TEST_HOOK=1)
-endif()
 if(NOT MSVC)
     target_compile_definitions(occ PRIVATE _POSIX_C_SOURCE=200809L)
 endif()
@@ -1171,13 +1166,12 @@ if(BUILD_TESTING)
         WILL_FAIL TRUE
     )
 
-    # O3 host orchestration is prepared but remains unavailable until its
-    # consolidated pass/Verifier validation gate is accepted.
-    add_test(NAME occ_keeps_o3_profile_disabled COMMAND occ --o3)
-    set_tests_properties(occ_keeps_o3_profile_disabled PROPERTIES
+    # O3 is a supported public profile; O4 remains unavailable.
+    add_test(NAME occ_keeps_o4_profile_disabled COMMAND occ --o4)
+    set_tests_properties(occ_keeps_o4_profile_disabled PROPERTIES
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
         WILL_FAIL TRUE
-        PASS_REGULAR_EXPRESSION "Bu derleyici surumunde"
+        PASS_REGULAR_EXPRESSION "O4 profili desteklenmiyor"
     )
 
     add_test(NAME occ_rejects_missing_source
@@ -1246,8 +1240,7 @@ if(BUILD_TESTING)
             -P "${C_SOURCE_DIR}/tests/verify_occ_optimizer_o2_pipeline.cmake"
     )
 
-    # Test-only entry point exercises the complete O3 host sequence while
-    # the public --o3 CLI option remains disabled.
+    # Exercise the public cumulative O3 host sequence and verify every pass.
     add_test(NAME occ_cli_o3_test_pipeline_reverifies_every_pass
         COMMAND ${CMAKE_COMMAND}
             "-DOCC_EXE=$<TARGET_FILE:occ>"
