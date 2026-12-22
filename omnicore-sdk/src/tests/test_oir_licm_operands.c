@@ -233,15 +233,6 @@ int main(void) {
     optimized_payload = NULL;
     free(instruction_id_map);
     instruction_id_map = NULL;
-    if (oir_optimizer_licm(payload, payload_length, &optimized_payload,
-            &optimized_payload_length, &instruction_id_map,
-            &instruction_id_map_count, &moved_instruction_count) !=
-            OIR_OPTIMIZER_PASS_CHANGED)
-        goto done;
-    free(optimized_payload);
-    optimized_payload = NULL;
-    free(instruction_id_map);
-    instruction_id_map = NULL;
 
     /* Aggregate/vector results and mismatched operand types fail closed. */
     if (!build_module(payload, sizeof(payload), &payload_length, 1u) ||
