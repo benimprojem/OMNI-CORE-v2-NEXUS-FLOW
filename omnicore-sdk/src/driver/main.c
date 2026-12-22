@@ -1114,7 +1114,7 @@ static int create_target_profile_scaffold(const char* dir) {
     f=fopen(path,"wb"); if(!f)return 0;
     if(fprintf(f,
         "# OCC Target Profile v2 template. TODO alanlarini gercek hedefe gore doldurun.\n"
-        "[target_info]\nschema_major = 2\nprofile_id = \"%s\"\nprofile_kind = \"family\"\n"
+        "[target_info]\nschema_major = 0 # Set to 2 after completing this template\nprofile_id = \"%s\"\nprofile_kind = \"family\"\n"
         "os = \"TODO\"\nruntime = \"TODO\"\npackage_format = \"TODO\"\nabi = \"TODO\"\n"
         "binary_format = \"TODO\"\nentry_point = \"_start\"\nstack_alignment_bytes = 16\npage_size_bytes = 4096\n\n"
         "[cpu]\nid = \"cpu0\"\nkind = \"cpu\"\nvendor = \"TODO\"\nmodel = \"TODO\"\n"
@@ -1246,11 +1246,11 @@ int main(int argc, char **argv) {
 
     if (argc < 2) {
         printf("%s\n", msg_get(MSG_USAGE));
-        printf("  --o1 : guvenli OIR scalar optimizasyon profili\n");
-        printf("  --o2 : O1 + SCCP ve CFG optimizasyon profili\n");
-        printf("  --o3 : O1 + O2 + dongu optimizasyon profili\n");
-        printf("  --target <profile_name> : Hedef sec\n  --target list : profilleri listele\n  --target new : yeni profil taslagi\n");
-        list_targets(target_dir);
+        printf("  --target <profile_name> : hedef sec\\n");
+            printf("  --target list : kayitli profilleri listele\\n");
+            printf("  --target new : profil taslagi olustur\\n");
+            list_targets(target_dir);
+            list_target_profiles(target_profile_dir);
         list_target_profiles(target_profile_dir);
         return 1;
     }
