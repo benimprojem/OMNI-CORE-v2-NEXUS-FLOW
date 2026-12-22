@@ -4,7 +4,8 @@
 #include <string.h>
 
 static int build_induction_module(uint8_t* output, size_t capacity,
-    size_t* out_length, uint32_t signed_type) {
+    size_t* out_length, uint32_t signed_type,
+    uint64_t initial, uint64_t step, uint64_t bound) {
     static const uint8_t name[] = { 'f' };
     OirModuleType types[] = {
         { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
@@ -42,9 +43,9 @@ static int build_induction_module(uint8_t* output, size_t capacity,
         { 8u, 3u, OIR_OP_RETURN, 0u, 0u, 11u, 1u }
     };
     const OirModuleOperand operands[] = {
-        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
-        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
-        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 10u },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, initial },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, step },
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, bound },
         { OIR_OPERAND_BLOCK, 2u, 0u },
         { OIR_OPERAND_VALUE, 4u, 0u },
         { OIR_OPERAND_VALUE, 2u, 0u },
@@ -84,7 +85,8 @@ static int build_induction_module(uint8_t* output, size_t capacity,
         OIR_STATUS_OK;
 }
 
-static int run_case(uint32_t signed_type, uint32_t expected_eligible) {
+static int run_case(uint32_t signed_type, uint64_t initial, uint64_t step,
+    uint64_t bound, uint32_t expected_eligible, uint64_t expected_trip_count) {
     uint8_t payload[2048];
     size_t payload_length = 0u;
     OirModuleView module;
@@ -94,7 +96,7 @@ static int run_case(uint32_t signed_type, uint32_t expected_eligible) {
     uint32_t loop_count = 0u, eligible = 0u;
     int ok = 0;
     if (!build_induction_module(payload, sizeof(payload), &payload_length,
-            signed_type) ||
+            signed_type, initial, step, bound) ||
         oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
         oir_cfg_analysis_create_from_module(&module, &cfg) != OIR_STATUS_OK ||
         oir_loop_analysis_create(cfg, &loops) != OIR_STATUS_OK ||
@@ -109,9 +111,9 @@ static int run_case(uint32_t signed_type, uint32_t expected_eligible) {
          info.latch_block_id != 2u || info.induction_value_id != 4u ||
          info.initial_value_id != 1u || info.update_value_id != 5u ||
          info.update_instruction_id != 5u || info.step_value_id != 2u ||
-         info.initial_immediate != 0u || info.step_immediate != 1u ||
+         info.initial_immediate != initial || info.step_immediate != step ||
          info.bound_value_id != 3u || info.condition_instruction_id != 6u ||
-         info.bound_immediate != 10u || info.trip_count != 10u ||
+         info.bound_immediate != bound || info.trip_count != expected_trip_count ||
          info.integer_bit_width != 32u))
         goto done;
     ok = 1;
@@ -122,7 +124,11 @@ done:
 }
 
 int main(void) {
-    if (!run_case(0u, 1u) || !run_case(1u, 0u)) {
+    if (!run_case(0u, 0u, 1u, 10u, 1u, 10u) ||
+        !run_case(1u, 0u, 1u, 10u, 0u, 0u) ||
+        !run_case(0u, UINT32_MAX - 1u, 1u, UINT32_MAX, 1u, 1u) ||
+        !run_case(0u, UINT32_MAX, 1u, 0u, 0u, 0u) ||
+        !run_case(0u, 0u, 0u, 10u, 0u, 0u)) {
         fprintf(stderr, "loop induction analysis test failed\n");
         return 1;
     }
