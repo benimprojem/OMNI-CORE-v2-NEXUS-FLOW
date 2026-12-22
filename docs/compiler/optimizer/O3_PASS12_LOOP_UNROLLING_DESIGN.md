@@ -106,7 +106,7 @@ Implemented in omnicore-sdk/src/oir/oir_optimizer_loop_unroll.c/.h and registere
 - Exactly one natural loop in the module; the loop header is also its sole latch.
 - One preheader, one header induction block parameter, exactly two incoming edge arguments (preheader and self-edge), one false/exit edge, and no exit block parameters or loop live-outs.
 - Exact unsigned post-tested trip count from the shared induction analysis; only 1–8 iterations are accepted.
-- Body instructions must have fixed operand shape, a result, PURE/non-trapping descriptor flags, and VALUE or integer-immediate operands. CAST, floating immediates, calls, memory, runtime checks, traps, unsupported CFG and function-effect records are rejected.
+- Body instructions must have fixed operand shape, a result, PURE/non-trapping descriptor flags, and VALUE or integer-immediate operands. CAST, floating immediates, calls, memory, runtime checks, traps, unsupported CFG, runtime-check obligations and memory-access records are rejected; function-level effect metadata is preserved because the rewrite does not move or introduce effectful operations.
 - The first N-1 body iterations are cloned in order with per-iteration SSA value maps. The original body is retained as the final iteration; its induction input is rewritten to the previous clone's update result.
 - The final comparison remains, but the conditional terminator becomes an unconditional branch to the proven exit. The self-edge argument is removed; the preheader argument and induction parameter remain valid.
 - Instruction/value/operand tables and block ranges are rebuilt transactionally. The output is serialized and reopened before publication.
