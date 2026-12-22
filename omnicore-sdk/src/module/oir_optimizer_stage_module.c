@@ -311,6 +311,10 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     uint32_t licm_moved_instruction_count = 0u;
     uint32_t strength_generated_instruction_ids[3] = {0u, 0u, 0u};
     uint32_t strength_replaced_instruction_id = 0u;
+    uint32_t* unroll_clone_instruction_ids = NULL;
+    uint32_t* unroll_clone_origin_ids = NULL;
+    uint32_t unroll_clone_count = 0u;
+    uint32_t unroll_iteration_count = 0u;
     uint32_t folded_instruction_count = 0u;
     uint32_t sccp_rewritten_count = 0u;
     OirOptimizerSccpResult sccp_analysis;
@@ -375,7 +379,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     if ((config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION ||
          config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION) &&
+            OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION ||
+         config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOOP_UNROLLING) &&
         config_artifact.config.optimization_level < 3u) {
         return optimizer_fail(invocation, result,
             OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
@@ -423,7 +429,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION ||
         config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION) {
+            OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_LOOP_UNROLLING) {
         OirSectionView payload_section = {0};
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
@@ -449,7 +457,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         if (config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION ||
             config_artifact.config.pass_id ==
-                OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION) {
+                OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION ||
+            config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOOP_UNROLLING) {
             uint32_t source_map_count = 0u, conversion_map_count = 0u;
             pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             for (i = 0u; i < module_artifact.section_count; ++i) {
@@ -808,6 +818,84 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 }
             }
         }
+
+        } else if (config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOOP_UNROLLING &&
+            pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+            OirOptimizerPassStatus unroll_pass_status =
+                oir_optimizer_loop_unroll(
+                    payload_section.data, (size_t)payload_section.length,
+                    &optimized_payload, &optimized_payload_length,
+                    &licm_instruction_id_map, &licm_instruction_id_map_count,
+                    &unroll_clone_instruction_ids, &unroll_clone_origin_ids,
+                    &unroll_clone_count, &unroll_iteration_count);
+            if (unroll_pass_status == OIR_OPTIMIZER_PASS_NO_CHANGE) {
+                pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+            } else if (unroll_pass_status != OIR_OPTIMIZER_PASS_CHANGED) {
+                free(optimized_payload); free(licm_instruction_id_map);
+                free(unroll_clone_instruction_ids); free(unroll_clone_origin_ids);
+                return optimizer_fail(invocation, result,
+                    OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                    "loop unrolling rejected the verified OIR payload");
+            } else {
+                for (i = 0u; i < module_artifact.section_count; ++i) {
+                    OirSectionView section_view;
+                    OirStatus remap_status = OIR_STATUS_OK;
+                    if (oir_artifact_get_section(&module_artifact, i,
+                            &section_view) != OIR_STATUS_OK) {
+                        free(optimized_payload); free(licm_instruction_id_map);
+                        free(unroll_clone_instruction_ids); free(unroll_clone_origin_ids);
+                        free(remapped_source_map); free(remapped_conversion_map);
+                        return optimizer_fail(invocation, result,
+                            OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                            "loop unrolling could not inspect an artifact sidecar");
+                    }
+                    if (section_view.type == OIR_SECTION_SOURCE_MAP) {
+                        if (section_view.length > (uint64_t)SIZE_MAX) {
+                            remap_status = OIR_STATUS_OVERFLOW;
+                        } else {
+                            remap_status = optimizer_unroll_remap_source_map(
+                                section_view.data, (size_t)section_view.length,
+                                licm_instruction_id_map, licm_instruction_id_map_count,
+                                unroll_clone_instruction_ids, unroll_clone_origin_ids,
+                                unroll_clone_count, &remapped_source_map,
+                                &remapped_source_map_length);
+                        }
+                    } else if (section_view.type == OIR_SECTION_CONVERSION_MAP) {
+                        if (section_view.length > (uint64_t)SIZE_MAX) {
+                            remap_status = OIR_STATUS_OVERFLOW;
+                        } else {
+                            remapped_conversion_map = (uint8_t*)malloc(
+                                section_view.length ? (size_t)section_view.length : 1u);
+                            if (!remapped_conversion_map)
+                                remap_status = OIR_STATUS_OUT_OF_MEMORY;
+                            else remap_status = oir_conversion_map_remap_instruction_ids(
+                                remapped_conversion_map, (size_t)section_view.length,
+                                section_view.data, (size_t)section_view.length,
+                                licm_instruction_id_map, licm_instruction_id_map_count,
+                                &remapped_conversion_map_length);
+                        }
+                    }
+                    if (remap_status != OIR_STATUS_OK) {
+                        free(optimized_payload); optimized_payload = NULL;
+                        free(licm_instruction_id_map); licm_instruction_id_map = NULL;
+                        free(unroll_clone_instruction_ids); unroll_clone_instruction_ids = NULL;
+                        free(unroll_clone_origin_ids); unroll_clone_origin_ids = NULL;
+                        free(remapped_source_map); remapped_source_map = NULL;
+                        free(remapped_conversion_map); remapped_conversion_map = NULL;
+                        if (remap_status == OIR_STATUS_OUT_OF_MEMORY)
+                            return optimizer_fail(invocation, result,
+                                OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                                "loop unrolling could not allocate provenance output");
+                        pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+                        break;
+                    }
+                }
+                if (pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+                    licm_moved_instruction_count = unroll_clone_count;
+                    pass_status = OIR_OPTIMIZER_PASS_CHANGED;
+                }
+            }
         if (pass_status != OIR_OPTIMIZER_PASS_CHANGED &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             free(optimized_payload);
@@ -883,16 +971,20 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     free(remapped_source_map);
     free(remapped_conversion_map);
     free(licm_instruction_id_map);
+    free(unroll_clone_instruction_ids);
+    free(unroll_clone_origin_ids);
 
     if (write_status == OIR_STATUS_BUFFER_TOO_SMALL) {
+        uint64_t extra_capacity = UINT64_C(0);
         if (config_artifact.config.pass_id ==
-                OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION &&
-            module_input->length > UINT64_MAX - UINT64_C(1024))
+                OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION)
+            extra_capacity = UINT64_C(1024);
+        else if (config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_LOOP_UNROLLING)
+            extra_capacity = UINT64_C(73728);
+        if (module_input->length > UINT64_MAX - extra_capacity)
             return OCC_MODULE_STATUS_INVALID_INVOCATION;
-        result->required_output_capacity = module_input->length +
-            (config_artifact.config.pass_id ==
-                OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION ?
-                UINT64_C(1024) : UINT64_C(0));
+        result->required_output_capacity = module_input->length + extra_capacity;
         return OCC_MODULE_STATUS_NEED_OUTPUT_BUFFER;
     }
     if (write_status != OIR_STATUS_OK) {
