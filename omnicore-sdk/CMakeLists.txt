@@ -764,6 +764,24 @@ else()
     target_compile_options(occ_oir_optimizer_strength_reduction PRIVATE -Wall -Wextra)
 endif()
 
+# O3 Pass 12: bounded single-block post-tested loop unrolling.
+add_library(occ_oir_optimizer_loop_unroll STATIC
+    "${C_SOURCE_DIR}/oir/oir_optimizer_loop_unroll.c"
+)
+target_include_directories(occ_oir_optimizer_loop_unroll PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_optimizer_loop_unroll PUBLIC
+    occ_oir_module
+    occ_oir_module_owned
+    occ_oir_loop_induction
+    occ_oir_module_opcode
+)
+set_target_properties(occ_oir_optimizer_loop_unroll PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(occ_oir_optimizer_loop_unroll PRIVATE /W4)
+else()
+    target_compile_options(occ_oir_optimizer_loop_unroll PRIVATE -Wall -Wextra)
+endif()
+
 # Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
 add_library(occ_oir_verify_stage SHARED
     "${C_SOURCE_DIR}/module/oir_verify_stage_module.c"
@@ -809,6 +827,7 @@ target_link_libraries(occ_oir_optimizer_stage PRIVATE
     occ_oir_loop_analysis
     occ_oir_optimizer_licm
     occ_oir_optimizer_strength_reduction
+    occ_oir_optimizer_loop_unroll
     occ_oir_module_owned
     occ_oir
 )
@@ -1502,6 +1521,20 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME oir_natural_loop_membership_and_latches
         COMMAND test_oir_loop_analysis)
+
+    add_executable(test_oir_loop_unroll
+        "${C_SOURCE_DIR}/tests/test_oir_loop_unroll.c"
+    )
+    target_link_libraries(test_oir_loop_unroll PRIVATE
+        occ_oir_optimizer_loop_unroll
+    )
+    if(MSVC)
+        target_compile_options(test_oir_loop_unroll PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_loop_unroll PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_bounded_post_tested_loop_unrolling
+        COMMAND test_oir_loop_unroll)
 
     add_executable(test_oir_loop_induction
         "${C_SOURCE_DIR}/tests/test_oir_loop_induction.c"
