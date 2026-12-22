@@ -72,7 +72,7 @@ The pass must remap all OIR_MODULE-owned instruction/value references and preser
 
 ## 7. Required tests
 
-- Trip counts 0, 1, 2, 8 and 9 (the last must no-change).
+- Trip count 0 is a mandatory no-change rejection: this pass accepts only post-tested loops, which execute the body at least once. Positive trip counts 1, 2 and 8 exercise the supported range; 9 must no-change.
 - Positive canonical counted loop with exact body clone ordering.
 - Ascending and descending forms only if their OIR predicates/updates are explicitly supported.
 - Off-by-one boundaries for every supported comparison predicate.
@@ -84,6 +84,8 @@ The pass must remap all OIR_MODULE-owned instruction/value references and preser
 - Code-size/payload budget boundaries.
 - Deterministic output, input immutability and second-run no-change.
 - Optimizer DLL dispatch and independent Verifier acceptance of changed artifacts.
+
+**Boundary interpretation:** a computed zero-trip result is not a valid post-tested loop execution count. It indicates a predicate/direction mismatch or an invalid canonical form and MUST be rejected before cloning; it must never be normalized to one iteration.
 
 Tests are authored before the implementation is declared complete. Test execution is deferred to the consolidated test window; no unrun test is reported as passed.
 
