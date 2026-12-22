@@ -1,6 +1,7 @@
 #include "occ_module_api.h"
 #include "occ_stage_registry.h"
 #include "oir_optimizer_config.h"
+#include "oir_target_profile_artifact.h"
 #include "oir_optimizer_scalar.h"
 #include "oir_optimizer_sccp.h"
 #include "oir_optimizer_licm.h"
@@ -299,6 +300,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
 ) {
     const OccModuleArtifactInputV1* module_input = NULL;
     const OccModuleArtifactInputV1* config_input = NULL;
+    const OccModuleArtifactInputV1* target_profile_input = NULL;
     OirArtifactView module_artifact;
     OirOptimizerConfigArtifactView config_artifact;
     OirArtifactHeader output_header;
@@ -336,7 +338,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     result->output_validity = OIR_VALIDITY_NONE;
     result->failure_code = 0u;
 
-    if (invocation->input_count != 2u || invocation->job_id == 0u)
+    if ((invocation->input_count != 2u && invocation->input_count != 3u) || invocation->job_id == 0u)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
     memset(&module_artifact, 0, sizeof(module_artifact));
     memset(&sccp_analysis, 0, sizeof(sccp_analysis));
@@ -359,6 +361,14 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         } else if (view.header.artifact_kind == OIR_KIND_OPTIMIZER_CONFIG) {
             if (config_input) return OCC_MODULE_STATUS_INVALID_INVOCATION;
             config_input = input;
+        } else if (view.header.artifact_kind == OIR_KIND_TARGET_PROFILE) {
+            OirTargetProfileArtifactView target_view;
+            if (target_profile_input ||
+                oir_target_profile_artifact_open(input->bytes, (size_t)input->length,
+                    OCC_STAGE_OCC_HOST, invocation->job_id, &target_view) !=
+                    OIR_TARGET_PROFILE_ARTIFACT_OK)
+                return OCC_MODULE_STATUS_INVALID_INVOCATION;
+            target_profile_input = input;
         } else {
             return OCC_MODULE_STATUS_INVALID_INVOCATION;
         }
@@ -1017,11 +1027,12 @@ static const OccStageModuleV1 g_oir_optimizer_module = {
         OCC_STAGE_OIR_OPTIMIZER,
         1u, 0u, 0u, 0u,
         OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_MODULE) |
-            OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_OPTIMIZER_CONFIG),
+            OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_OPTIMIZER_CONFIG) |
+            OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_TARGET_PROFILE),
         OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_MODULE) |
             OCC_MODULE_ARTIFACT_KIND_MASK(OIR_KIND_OPTIMIZER_CONFIG),
         OIR_KIND_MODULE,
-        2u, 2u, 0u,
+        2u, 3u, 0u,
         (uint64_t)OCC_MODULE_CAP_REENTRANT |
             (uint64_t)OCC_MODULE_CAP_DETERMINISTIC |
             (uint64_t)OCC_MODULE_CAP_STATELESS |
