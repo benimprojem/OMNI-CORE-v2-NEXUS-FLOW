@@ -692,6 +692,19 @@ else()
     target_compile_options(occ_oir_licm_operands PRIVATE -Wall -Wextra)
 endif()
 
+# Conservative scalar result/operand type eligibility for O3 LICM.
+add_library(occ_oir_licm_types STATIC
+    "${C_SOURCE_DIR}/oir/oir_licm_types.c"
+)
+target_include_directories(occ_oir_licm_types PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_licm_types PUBLIC occ_oir_module)
+set_target_properties(occ_oir_licm_types PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(occ_oir_licm_types PRIVATE /W4)
+else()
+    target_compile_options(occ_oir_licm_types PRIVATE -Wall -Wextra)
+endif()
+
 # Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
 add_library(occ_oir_verify_stage SHARED
     "${C_SOURCE_DIR}/module/oir_verify_stage_module.c"
@@ -1431,7 +1444,9 @@ if(BUILD_TESTING)
     add_executable(test_oir_licm_operands
         "${C_SOURCE_DIR}/tests/test_oir_licm_operands.c"
     )
-    target_link_libraries(test_oir_licm_operands PRIVATE occ_oir_licm_operands)
+    target_link_libraries(test_oir_licm_operands PRIVATE
+        occ_oir_licm_operands occ_oir_licm_types
+    )
     if(MSVC)
         target_compile_options(test_oir_licm_operands PRIVATE /W4)
     else()
