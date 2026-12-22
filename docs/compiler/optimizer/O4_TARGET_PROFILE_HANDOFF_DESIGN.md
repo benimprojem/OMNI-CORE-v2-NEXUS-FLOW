@@ -47,6 +47,23 @@ The first scheduling implementation needs explicit fields for:
 
 Values must be explicit in the profile. No default latency, throughput, issue width or register count may be guessed from vendor/model/architecture strings.
 
+Target Profile schema 2.1 expresses the CPU scheduling table in the existing `[cpu]` section:
+
+```ini
+schema_minor = 1
+issue_width = 4
+scheduling_complete = true
+fu_integer = 2
+fu_multiply = 1
+fu_vector = 2
+opcode_16 = integer,1,1
+opcode_18 = multiply,3,1
+opcode_22 = integer,1,1
+```
+
+Each `fu_<id>` value is a positive issue capacity per cycle. Each `opcode_<wire_id>` value is `functional_unit_id,latency_cycles,initiation_interval_cycles`. The parser rejects zero values, duplicate IDs/opcodes, malformed tuples, unresolved functional-unit references, missing tables and a false/missing completeness marker. Omitted `schema_minor` remains schema 2.0 for backward compatibility; O4 scheduling requires explicit schema 2.1. The example values above illustrate syntax only and are not hardware claims.
+
+
 ## 5. Pass 13 initial scope
 
 **Pass ID 13 — deterministic target-aware basic-block scheduling.**
