@@ -179,7 +179,6 @@ static int add_cpu_flags(const char* s, uint32_t* flags) {
 
 static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile,
                             char* error, size_t error_size) {
-    FILE* file;
     char line[TARGET_V2_LINE_SIZE], section[32]="";
     char seen[TARGET_V2_SEEN_MAX][TARGET_V2_SEEN_SIZE];
     size_t seen_count=0u;
