@@ -23,7 +23,7 @@ Semantic AST -> OIR Lowering -> Independent Verifier
                                Codegen
 ```
 
-No optimization is requested by default; the Optimizer is skipped. `--o1` and `--o2` are supported. The host contains a cumulative O3 Pass 1→12 sequence with per-pass independent verification. The public `--o3` option invokes the sequence directly. The CMake fixture exercises it and verifies each pass in order; build/test/CI remains pending. `--o4` is rejected. The optimizer stage is optional, but its verification boundary is not.
+No optimization is requested by default; the Optimizer is skipped. `--o1`, `--o2` and `--o3` are supported. The host runs O3 Pass 1→12 cumulatively with per-pass independent verification. The CMake fixture exercises it and verifies each pass in order; build/test/CI remains pending. `--o4` is rejected. The optimizer stage is optional, but its verification boundary is not.
 
 ## 2. Non-negotiable safety rules
 
@@ -230,6 +230,10 @@ The shared bounded C11 CFG/reachability/dominator API is implemented and consume
 
 O2 is enabled: Passes 6–9, cumulative host Pass 1–9 ordering and independent Verifier acceptance after every changed pass passed exact CI run `50515013428`. Cross-block CSE remains a separate future implementation; the existence of shared CFG analysis does not itself enable it. Memory/alias transformations remain prohibited until Semantic ownership/lifetime provenance is complete. O3 is enabled; O4 remains unavailable.
 
+
+## O4 target-aware scheduling prerequisite
+
+Before Pass 13, the Optimizer must receive an explicit, validated Target Profile artifact. The current host Optimizer request contains only OIR_MODULE plus a 16-byte config; the structured Target Profile v2 model is not yet handed to the Optimizer and does not yet define opcode latency/throughput or issue/resource capacities. See [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md). O4 remains unavailable until this prerequisite and its tests are implemented.
 
 ## O3 shared rewrite infrastructure status — 2026-12-22
 
