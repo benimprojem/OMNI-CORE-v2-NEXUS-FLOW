@@ -1,7 +1,7 @@
 # OCC OIR Optimizer — Pass Inventory and Safety Contract
 
 **Document ID:** OC2-OIR-OPTIMIZER-001  
-**Status:** O1 and O2 are implemented and enabled. O1 executes Pass 1–5; cumulative O2 executes Pass 1–9. The host verifies every changed artifact with the independent Verifier after each pass. O3 Pass 10 (LICM) has an accepted conservative design contract and analysis-only opcode-effect, SSA operand-dominance and scalar-type gates; the transformation is not implemented. O3 and O4 CLI profiles remain disabled pending pass implementation, complete ID/sidecar remapping and verification. O2 profile integration passed exact CI run `50515013428` with 89 CTests and Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
+**Status:** O1 and O2 are implemented and enabled. O1 executes Pass 1–5; cumulative O2 executes Pass 1–9. The host verifies every changed artifact with the independent Verifier after each pass. O3 Pass 10 has a conservative payload-level LICM implementation plus instruction-ID and SOURCE_MAP/CONVERSION_MAP remap primitives; Optimizer DLL dispatch, complete artifact-sidecar integration and host Verifier orchestration remain open. O3 and O4 CLI profiles remain disabled. O2 profile integration passed exact CI run `50515013428` with 89 CTests and Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
