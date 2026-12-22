@@ -5,7 +5,7 @@
 #include "oir_optimizer_sccp.h"
 #include "oir_optimizer_licm.h"
 #include "oir_optimizer_strength_reduction.h"
-#include "oir_optimizer_strength_reduction.h"
+#include "oir_module.h"
 #include "oir_source_map.h"
 #include "oir_conversion_map.h"
 
