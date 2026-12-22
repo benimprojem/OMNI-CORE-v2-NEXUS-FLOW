@@ -9,18 +9,21 @@ extern "C" {
 #endif
 
 #define OCC_TARGET_PROFILE_SCHEMA_MAJOR 2u
-#define OCC_TARGET_PROFILE_SCHEMA_MINOR 0u
+#define OCC_TARGET_PROFILE_SCHEMA_MINOR 1u
 
 #define OCC_TARGET_MAX_DEVICES 32u
 #define OCC_TARGET_MAX_MEMORIES 64u
 #define OCC_TARGET_MAX_INTERCONNECTS 64u
 #define OCC_TARGET_MAX_DEVICE_CAPABILITIES 24u
 #define OCC_TARGET_MAX_ISA_EXTENSIONS 32u
+#define OCC_TARGET_MAX_FUNCTIONAL_UNITS 32u
+#define OCC_TARGET_MAX_OPCODE_COSTS 128u
 #define OCC_TARGET_ISA_EXTENSION_SIZE 32u
 #define OCC_TARGET_ID_SIZE 32u
 #define OCC_TARGET_NAME_SIZE 64u
 #define OCC_TARGET_ARCH_SIZE 64u
 #define OCC_TARGET_PROTOCOL_SIZE 48u
+#define OCC_TARGET_OPERATION_ID_SIZE 32u
 
 typedef enum OccTargetProfileKind {
     OCC_TARGET_PROFILE_FAMILY = 1,
@@ -85,6 +88,18 @@ typedef enum OccTargetBindingMode {
     OCC_TARGET_BINDING_TPM_KEY = 2
 } OccTargetBindingMode;
 
+typedef struct OccTargetFunctionalUnit {
+    char id[OCC_TARGET_OPERATION_ID_SIZE];
+    uint32_t capacity_per_cycle;
+} OccTargetFunctionalUnit;
+
+typedef struct OccTargetOpcodeCost {
+    uint32_t opcode_id; /* Stable OIR_OPCODE registry wire ID. */
+    char functional_unit_id[OCC_TARGET_OPERATION_ID_SIZE];
+    uint32_t latency_cycles;
+    uint32_t initiation_interval_cycles;
+} OccTargetOpcodeCost;
+
 typedef struct OccTargetDevice {
     char id[OCC_TARGET_ID_SIZE];
     OccTargetDeviceKind kind;
@@ -95,6 +110,7 @@ typedef struct OccTargetDevice {
     char isa_profile[OCC_TARGET_NAME_SIZE];
     uint32_t core_count;
     uint32_t execution_unit_count;
+    uint32_t issue_width; /* Maximum instructions issued per cycle; schema 2.1. */
     uint32_t lane_count;
     uint32_t group_width;
     uint64_t local_memory_bytes;
@@ -113,6 +129,11 @@ typedef struct OccTargetDevice {
     uint32_t cpu_feature_flags; /* OccTargetCpuFeatureFlags bitmask. */
     char isa_extensions[OCC_TARGET_MAX_ISA_EXTENSIONS][OCC_TARGET_ISA_EXTENSION_SIZE];
     uint32_t isa_extension_count;
+    OccTargetFunctionalUnit functional_units[OCC_TARGET_MAX_FUNCTIONAL_UNITS];
+    uint32_t functional_unit_count;
+    OccTargetOpcodeCost opcode_costs[OCC_TARGET_MAX_OPCODE_COSTS];
+    uint32_t opcode_cost_count;
+    uint8_t scheduling_complete; /* Explicit profile assertion; validated by the O4 scheduler. */
     char capabilities[OCC_TARGET_MAX_DEVICE_CAPABILITIES][OCC_TARGET_NAME_SIZE];
     uint32_t capability_count;
 } OccTargetDevice;
