@@ -1645,6 +1645,19 @@ if(BUILD_TESTING)
     add_test(NAME oir_optimizer_config_payload_roundtrip_and_validation
         COMMAND test_oir_optimizer_config)
 
+    add_executable(test_oir_target_profile_artifact
+        "${C_SOURCE_DIR}/tests/test_oir_target_profile_artifact.c"
+    )
+    target_include_directories(test_oir_target_profile_artifact PRIVATE "${C_SOURCE_DIR}/core")
+    target_link_libraries(test_oir_target_profile_artifact PRIVATE occ_oir_target_profile_artifact)
+    if(MSVC)
+        target_compile_options(test_oir_target_profile_artifact PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_target_profile_artifact PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_target_profile_artifact_roundtrip_and_job_binding
+        COMMAND test_oir_target_profile_artifact)
+
     add_executable(test_oir_runtime_check_registry
         "${C_SOURCE_DIR}/tests/test_oir_runtime_check_registry.c"
     )
