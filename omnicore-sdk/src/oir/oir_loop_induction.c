@@ -213,7 +213,8 @@ static OirStatus induction_candidate_uses_are_loop_local(
         if (oir_module_get_runtime_check_obligation(module, i,
                 &obligation) != OIR_STATUS_OK)
             return OIR_STATUS_INVALID_SECTION;
-        if (obligation.checked_value_id == candidate_value_id)
+        if (obligation.checked_value_id == candidate_value_id ||
+            obligation.subject_instruction_id == candidate_instruction_id)
             return OIR_STATUS_OK;
     }
     *out_safe = 1u;
@@ -533,12 +534,6 @@ OirStatus oir_loop_induction_analyze(
                 candidate.block_id, &in_loop);
             if (status != OIR_STATUS_OK) return status;
             if (!in_loop) continue;
-            /* The recurrence update is emitted once per latch execution.
-             * Restrict the source MUL to the loop header so it executes
-             * exactly once on every iteration; a MUL in a conditional or
-             * secondary loop block is not a valid recurrence candidate. */
-            if (candidate.block_id != loop.header_block_id)
-                return OIR_STATUS_OK;
             if (oir_module_get_operand(module, candidate.first_operand,
                     &lhs) != OIR_STATUS_OK ||
                 oir_module_get_operand(module, candidate.first_operand + 1u,
@@ -552,6 +547,10 @@ OirStatus oir_loop_induction_analyze(
                 candidate_stride_id = lhs.reference_id;
             else
                 continue;
+            /* Only the induction-dependent MUL must execute once per
+             * iteration. Unrelated MULs in other loop blocks are harmless. */
+            if (candidate.block_id != loop.header_block_id)
+                return OIR_STATUS_OK;
             if (++multiply_matches != 1u) return OIR_STATUS_OK;
             if (candidate_stride_id == 0u ||
                 candidate_stride_id > module->value_count ||
