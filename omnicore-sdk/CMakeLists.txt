@@ -1172,6 +1172,7 @@ if(BUILD_TESTING)
     set_tests_properties(occ_keeps_o3_profile_disabled PROPERTIES
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
         WILL_FAIL TRUE
+        PASS_REGULAR_EXPRESSION "Bu derleyici surumunde"
     )
 
     add_test(NAME occ_rejects_missing_source
