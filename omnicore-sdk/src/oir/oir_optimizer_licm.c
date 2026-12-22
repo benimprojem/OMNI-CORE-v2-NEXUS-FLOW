@@ -93,9 +93,10 @@ OirOptimizerPassStatus oir_optimizer_licm(
     if (status != OIR_STATUS_OK) goto cleanup;
     status = oir_loop_analysis_get_loop_count(loops, &loop_count);
     if (status != OIR_STATUS_OK) goto cleanup;
-    if (loop_count != 0u &&
+    if (loop_count != 0u && module.instruction_count != 0u &&
         (uint64_t)module.instruction_count >
-            OIR_OPTIMIZER_LICM_MAX_LOOP_SCAN_WORK / loop_count) {
+            OIR_OPTIMIZER_LICM_MAX_LOOP_SCAN_WORK / loop_count /
+                (uint64_t)module.instruction_count) {
         result = OIR_OPTIMIZER_PASS_NO_CHANGE;
         goto cleanup;
     }
