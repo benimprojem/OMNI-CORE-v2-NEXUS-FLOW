@@ -17,8 +17,12 @@ typedef struct OirLoopInductionInfo {
     uint32_t update_value_id;
     uint32_t update_instruction_id;
     uint32_t step_value_id;
+    uint32_t bound_value_id;
+    uint32_t condition_instruction_id;
     uint64_t initial_immediate;
     uint64_t step_immediate;
+    uint64_t bound_immediate;
+    uint64_t trip_count;
     uint16_t integer_bit_width;
     uint16_t reserved;
 } OirLoopInductionInfo;
