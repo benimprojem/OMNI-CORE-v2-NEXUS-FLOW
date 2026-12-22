@@ -1259,6 +1259,8 @@ int main(int argc, char **argv) {
     const char* target_name = NULL;
     const char* target_profile_path = NULL;
     const char* source_file = NULL;
+    int target_list_requested = 0;
+    int target_new_requested = 0;
     uint8_t optimization_level = 0u;
     int optimization_option_seen = 0;
     int stop_after_verify = 0;
@@ -1295,18 +1297,15 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--o4") == 0) {
             fprintf(stderr, "Hata: Bu derleyici surumunde --o4 profili desteklenmiyor.\n");
             return 1;
-        } else if (strcmp(argv[i], "--target-profile") == 0) {
-            if (i + 1 >= argc || argv[i + 1][0] == '-' || target_profile_path) {
-                fprintf(stderr, "Hata: --target-profile tek bir dosya yolu gerektirir.\n");
-                return 1;
-            }
-            target_profile_path = argv[++i];
         } else if (strcmp(argv[i], "--target") == 0) {
-            if (i + 1 >= argc || argv[i + 1][0] == '-') {
-                fprintf(stderr, "Hata: --target bir hedef adı gerektirir.\n");
+            if (i + 1 >= argc || argv[i + 1][0] == '-' || target_name ||
+                target_list_requested || target_new_requested) {
+                fprintf(stderr, "Hata: --target tek bir profil adi, list veya new gerektirir.\n");
                 return 1;
             }
             target_name = argv[++i];
+            if (strcmp(target_name, "list") == 0) target_list_requested = 1;
+            else if (strcmp(target_name, "new") == 0) target_new_requested = 1;
         } else if (argv[i][0] == '-') {
             fprintf(stderr, "Hata: Bilinmeyen seçenek: %s\n", argv[i]);
             return 1;
@@ -1318,9 +1317,14 @@ int main(int argc, char **argv) {
         }
     }
 
-    if (target_profile_path && optimization_level == 0u) {
-        fprintf(stderr, "Hata: --target-profile kullanimi bir --o1/--o2/--o3 profili gerektirir.\n");
-        return 1;
+    if (target_list_requested) {
+        if (source_file) { fprintf(stderr, "Hata: --target list kaynak dosyayla kullanilamaz.\n"); return 1; }
+        list_target_profiles(target_profile_dir);
+        return 0;
+    }
+    if (target_new_requested) {
+        if (source_file) { fprintf(stderr, "Hata: --target new kaynak dosyayla kullanilamaz.\n"); return 1; }
+        return create_target_profile_scaffold(target_profile_dir) ? 0 : 1;
     }
 
     if (!source_file) {
@@ -1346,11 +1350,16 @@ int main(int argc, char **argv) {
     // Target descriptor path is anchored to the executable's runtime layout.
     char target_filename[512];
     char target_path[OCC_PATH_BUFFER];
+    char target_profile_filename[512];
     int target_filename_length = snprintf(target_filename, sizeof(target_filename), "%s.target", target_name);
+    int target_profile_filename_length = snprintf(target_profile_filename, sizeof(target_profile_filename), "%s.target2", target_name);
     if (target_filename_length < 0 ||
         (size_t)target_filename_length >= sizeof(target_filename) ||
-        !path_join(target_path, sizeof(target_path), target_dir, target_filename)) {
-        fprintf(stderr, "Hata: Target dosyasi yolu olusturulamadi.\n");
+        !path_join(target_path, sizeof(target_path), target_dir, target_filename) ||
+        target_profile_filename_length < 0 ||
+        (size_t)target_profile_filename_length >= sizeof(target_profile_filename) ||
+        !path_join(target_profile_path, sizeof(target_profile_path), target_profile_dir, target_profile_filename)) {
+        fprintf(stderr, "Hata: Target/Target Profile yolu olusturulamadi.\n");
         return 1;
     }
 
