@@ -13,7 +13,7 @@
 
 - `omnicore-sdk/src/driver/main.c`: host pipeline için Pass 1→12 numeric O3 dizisi eklendi; her pass sonrasında bağımsız Verifier çağrısı O1/O2 ile aynı akışta kalır.
 - `--o3` ve `--o4` CLI reddi korunur. O3 host yolu yalnızca iç pipeline kapasitesi olarak hazırlanmıştır; kullanıcı profili etkin değildir.
-- Build, test, Verifier fixture ve CI çalıştırılmadı. O3 çıkış kapısı açık kalır.
+- `omnicore-sdk/CMakeLists.txt`: `occ_keeps_o3_profile_disabled` regresyon testi eklendi; O3'ün CLI'da reddedilmesini ve beklenen tanı mesajını kontrol eder. Build, test, Verifier fixture ve CI çalıştırılmadı. O3 çıkış kapısı açık kalır.
 
 ### Aktif görev sırası
 
