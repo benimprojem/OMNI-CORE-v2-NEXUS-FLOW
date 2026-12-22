@@ -1,0 +1,75 @@
+#include "oir_module.h"
+#include "oir_module_owned.h"
+#include "oir_module_opcode.h"
+
+#include <assert.h>
+#include <stdint.h>
+#include <string.h>
+
+int main(void) {
+    static const uint8_t name[] = { 'f' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = { { 1u, 0u, 1u, 2u, 1u } };
+    const OirModuleBlock blocks[] = { { 1u, 1u, 0u, 2u } };
+    const OirModuleValue values[] = { { 1u, 1u, 1u, 0u } };
+    const OirModuleInstruction instructions[] = {
+        { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+        { 2u, 1u, OIR_OP_RETURN, 0u, 0u, 1u, 1u }
+    };
+    const OirModuleOperand operands[] = {
+        { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 7u },
+        { OIR_OPERAND_VALUE, 1u, 0u }
+    };
+    const OirModuleFunctionSignature signatures[] = {
+        { 2u, 1u, 0u, 0u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    OirModuleInput input;
+    OirModuleView view, rebuilt;
+    OirModuleOwnedInput owned;
+    uint8_t original[1024], output[1024];
+    size_t original_length = 0u, output_length = 0u;
+    OirModuleInstruction decoded;
+
+    memset(&input, 0, sizeof(input));
+    input.types = types; input.type_count = 2u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks; input.block_count = 1u;
+    input.values = values; input.value_count = 1u;
+    input.instructions = instructions; input.instruction_count = 2u;
+    input.operands = operands; input.operand_count = 2u;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.schema_minor = 3u;
+    input.function_signatures = signatures;
+    input.function_signature_count = 1u;
+
+    assert(oir_module_write(original, sizeof(original), &input,
+        &original_length) == OIR_STATUS_OK);
+    assert(oir_module_open(original, original_length, &view) == OIR_STATUS_OK);
+    assert(oir_module_owned_copy(&view, &owned) == OIR_STATUS_OK);
+
+    assert(owned.input.type_count == input.type_count);
+    assert(owned.input.function_count == input.function_count);
+    assert(owned.input.block_count == input.block_count);
+    assert(owned.input.value_count == input.value_count);
+    assert(owned.input.instruction_count == input.instruction_count);
+    assert(owned.input.operand_count == input.operand_count);
+    assert(owned.input.strings != view.strings);
+    assert(owned.input.instructions != (const void*)view.instructions);
+
+    /* The snapshot is independent and can be safely edited before serialization. */
+    owned.instructions[0].opcode_id = OIR_OP_CONST_INT;
+    owned.operands[0].immediate = 19u;
+    assert(oir_module_write(output, sizeof(output), &owned.input,
+        &output_length) == OIR_STATUS_OK);
+    assert(oir_module_open(output, output_length, &rebuilt) == OIR_STATUS_OK);
+    assert(oir_module_get_instruction(&rebuilt, 0u, &decoded) == OIR_STATUS_OK);
+    assert(decoded.id == 1u && decoded.opcode_id == OIR_OP_CONST_INT);
+
+    oir_module_owned_destroy(&owned);
+    oir_module_owned_destroy(&owned); /* destruction is idempotent */
+    assert(owned.input.types == NULL && owned.input.instructions == NULL);
+    return 0;
+}
