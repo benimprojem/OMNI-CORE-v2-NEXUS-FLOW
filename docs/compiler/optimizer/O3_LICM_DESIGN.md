@@ -31,6 +31,12 @@ A separate optimizer-owned loop analysis may derive natural loops from the verif
 
 The loop analysis is invocation-local and bound to the exact immutable input module. Any CFG change invalidates it.
 
+### 2.1 Preheader analysis implementation
+
+The optimizer-owned loop analysis exposes a preheader query bound to the exact CFG-analysis object used to build the loops. It accepts a preheader only when there is exactly one outside predecessor of the header, that predecessor is reachable and dominates the header, and its only distinct CFG successor is the header. The query returns block ID zero for an ineligible loop. The transformation must additionally confirm that the preheader terminator is an unconditional branch; the CFG-only query does not infer terminator semantics.
+
+The CFG predecessor matrix is scanned through bounded row-copy queries rather than repeated per-edge enumeration. This keeps successor validation proportional to the graph matrix size and avoids an avoidable cubic scan.
+
 ## 3. Initial transformation boundary
 
 The first implementation is deliberately narrower than general LICM:
