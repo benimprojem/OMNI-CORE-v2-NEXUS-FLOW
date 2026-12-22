@@ -42,7 +42,9 @@ void oir_module_owned_destroy(OirModuleOwnedInput* owned);
 /* Append-only mutation helpers used by transactional OIR rewrites. IDs must
  * be the next dense one-based ID. Each successful append refreshes the
  * matching OirModuleInput pointer/count. A failed append leaves the snapshot
- * unchanged. Block-parameter/edge-argument appends require schema >= 5.
+ * unchanged. Appending instructions does not rebuild block instruction ranges;
+ * the caller must finish canonical block ordering/ranges before serialization.
+ * Block-parameter/edge-argument appends require schema >= 5.
  */
 OirStatus oir_module_owned_append_value(
     OirModuleOwnedInput* owned, const OirModuleValue* value);
