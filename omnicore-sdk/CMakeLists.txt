@@ -747,6 +747,23 @@ else()
     target_compile_options(occ_oir_optimizer_licm PRIVATE -Wall -Wextra)
 endif()
 
+# O3 Pass 11: transactional induction-multiply recurrence construction.
+add_library(occ_oir_optimizer_strength_reduction STATIC
+    "${C_SOURCE_DIR}/oir/oir_optimizer_strength_reduction.c"
+)
+target_include_directories(occ_oir_optimizer_strength_reduction PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_optimizer_strength_reduction PUBLIC
+    occ_oir_module
+    occ_oir_module_owned
+    occ_oir_loop_induction
+)
+set_target_properties(occ_oir_optimizer_strength_reduction PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(occ_oir_optimizer_strength_reduction PRIVATE /W4)
+else()
+    target_compile_options(occ_oir_optimizer_strength_reduction PRIVATE -Wall -Wextra)
+endif()
+
 # Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
 add_library(occ_oir_verify_stage SHARED
     "${C_SOURCE_DIR}/module/oir_verify_stage_module.c"
@@ -791,6 +808,7 @@ target_link_libraries(occ_oir_optimizer_stage PRIVATE
     occ_oir_cfg_analysis
     occ_oir_loop_analysis
     occ_oir_optimizer_licm
+    occ_oir_optimizer_strength_reduction
     occ_oir_module_owned
     occ_oir
 )
