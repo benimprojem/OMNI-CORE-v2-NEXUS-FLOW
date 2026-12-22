@@ -893,6 +893,27 @@ int main(void) {
         assert(first_constant.immediate == 3u && second_constant.immediate == 3u);
     }
 
+    /* Pass 10 is registered only at O3; a verified loop-free module is
+       returned unchanged through the independent optimizer stage. */
+    assert(write_constant_fold_module_artifact(module_bytes,
+        sizeof(module_bytes), 55u, &module_length));
+    inputs[1].bytes = module_bytes;
+    inputs[1].length = module_length;
+    config.optimization_level = 3u;
+    config.pass_id = OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION;
+    assert(oir_optimizer_config_artifact_write(config_bytes,
+        sizeof(config_bytes), OCC_STAGE_OCC_HOST, 55u, &config,
+        &config_length) == OIR_OPTIMIZER_CONFIG_OK);
+    inputs[0].length = config_length;
+    invocation.output_capacity = sizeof(output_bytes);
+    memset(&result, 0, sizeof(result));
+    result.struct_size = (uint32_t)sizeof(result);
+    assert(module->process(&invocation, &result) == OCC_MODULE_STATUS_OK);
+    assert(result.output_validity == OIR_VALIDITY_VALID);
+    assert(oir_artifact_open(output_bytes, (size_t)result.bytes_written,
+        &output_view) == OIR_STATUS_OK);
+    assert(output_view.header.producer_stage_id == OCC_STAGE_OIR_OPTIMIZER);
+
     /* Pass ID 9 is O2-gated and must be rejected at O1. */
     config.optimization_level = 1u;
     config.pass_id = 9u;
