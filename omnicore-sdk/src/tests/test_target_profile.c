@@ -65,6 +65,9 @@ int main(int argc, char** argv) {
     char numeric_overflow[2048];
     char malformed_string[2048];
     char unsupported_cpu_kind[2048];
+    char schema_21[4096];
+    char incomplete_schedule[4096];
+    char unknown_functional_unit[4096];
 
     if (argc != 3) {
         fprintf(stderr, "Usage: test_target_profile <known-good-profile> <temp-file>\n");
@@ -87,6 +90,44 @@ int main(int argc, char** argv) {
         fprintf(stderr, "Explicit schema_minor=0 descriptor failed: %s\n", error);
         return 1;
     }
+
+    (void)snprintf(schema_21, sizeof(schema_21), "%s", valid_descriptor);
+    {
+        char* p = strstr(schema_21, "schema_minor = 0");
+        if (!p) return 1;
+        memcpy(p, "schema_minor = 1", strlen("schema_minor = 1"));
+        (void)strcat(schema_21,
+            "issue_width = 4\n"
+            "scheduling_complete = true\n"
+            "fu_alu = 2\n"
+            "fu_mul = 1\n"
+            "opcode_1 = alu,1,1\n"
+            "opcode_16 = alu,1,1\n");
+    }
+    if (!write_text(argv[2], schema_21) ||
+        !occ_target_profile_load(argv[2], &profile, error, sizeof(error)) ||
+        profile.schema_minor != 1u || profile.devices[0].issue_width != 4u ||
+        profile.devices[0].functional_unit_count != 2u ||
+        profile.devices[0].opcode_cost_count != 2u) {
+        fprintf(stderr, "Target Profile 2.1 scheduling descriptor failed: %s\n", error);
+        return 1;
+    }
+
+    (void)snprintf(incomplete_schedule, sizeof(incomplete_schedule), "%s", valid_descriptor);
+    {
+        char* p = strstr(incomplete_schedule, "schema_minor = 0");
+        if (!p) return 1;
+        memcpy(p, "schema_minor = 1", strlen("schema_minor = 1"));
+    }
+    if (!expect_rejected(argv[2], incomplete_schedule)) return 1;
+
+    (void)snprintf(unknown_functional_unit, sizeof(unknown_functional_unit), "%s", schema_21);
+    {
+        char* p = strstr(unknown_functional_unit, "opcode_1 = alu,1,1");
+        if (!p) return 1;
+        memcpy(p, "opcode_1 = bad,1,1", strlen("opcode_1 = bad,1,1"));
+    }
+    if (!expect_rejected(argv[2], unknown_functional_unit)) return 1;
 
     (void)snprintf(duplicate_list, sizeof(duplicate_list), "%s",
         valid_descriptor);
@@ -123,7 +164,7 @@ int main(int argc, char** argv) {
     {
         char* p = strstr(unsupported_minor, "schema_minor = 0");
         if (!p) return 1;
-        (void)strcpy(p, "schema_minor = 1\n");
+        (void)strcpy(p, "schema_minor = 2\n");
     }
     if (!expect_rejected(argv[2], unsupported_minor)) return 1;
 
