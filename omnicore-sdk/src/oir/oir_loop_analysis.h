@@ -37,6 +37,14 @@ OirStatus oir_loop_analysis_get_latch(const OirLoopAnalysis* analysis,
 OirStatus oir_loop_analysis_contains(const OirLoopAnalysis* analysis,
     uint32_t loop_index, uint32_t block_id, uint32_t* out_contains);
 
+/* Returns OIR_STATUS_OK with preheader_block_id=0 when the loop does not
+ * have exactly one reachable outside predecessor that dominates the header
+ * and has the header as its sole CFG successor. This is a CFG prerequisite;
+ * callers must still validate the actual terminator opcode before moving code. */
+OirStatus oir_loop_analysis_get_preheader(const OirLoopAnalysis* analysis,
+    const OirCfgAnalysis* cfg, uint32_t loop_index,
+    uint32_t* out_preheader_block_id);
+
 #ifdef __cplusplus
 }
 #endif
