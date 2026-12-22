@@ -57,8 +57,12 @@ static int test_nested_loops_and_multiple_latches(void) {
     input.entry_block = entry_block;
     input.predecessors = predecessors;
 
-    if (oir_cfg_analysis_create(&input, &cfg) != OIR_STATUS_OK ||
-        oir_loop_analysis_create(cfg, &loops) != OIR_STATUS_OK ||
+    if (oir_cfg_analysis_create(&input, &cfg) != OIR_STATUS_OK)
+        goto done;
+    /* The analysis owns an immutable graph snapshot after creation. */
+    memset(predecessors, 0, sizeof(predecessors));
+    memset(block_function, 0, sizeof(block_function));
+    if (oir_loop_analysis_create(cfg, &loops) != OIR_STATUS_OK ||
         oir_loop_analysis_get_loop_count(loops, &count) != OIR_STATUS_OK ||
         count != 2u)
         goto done;
