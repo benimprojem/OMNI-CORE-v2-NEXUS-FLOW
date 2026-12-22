@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
 **Version:** 1.0.00  
-**Status:** Architecture audit complete; implementation not started. This prerequisite must close before target-aware O4 scheduling is implemented.  
+**Status:** Partial implementation. The OIR artifact kind, bounded text-envelope codec, and optional Optimizer ABI input are implemented; host CLI loading and normalized profile validation inside the handoff remain open. This prerequisite must close before target-aware O4 scheduling is implemented.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -31,7 +31,7 @@ Before O4 scheduling:
 5. The Optimizer validates schema/version, producer, job identity, table counts, enum ranges, duplicate IDs and all resource references before using any target fact.
 6. Target profile identity and version are included in deterministic optimization provenance so the same OIR plus same target profile yields the same schedule.
 
-The exact artifact kind and module input index are to be finalized against the existing OIR artifact registry before implementation; do not overload the existing 16-byte config payload.
+The artifact kind is now append-only `OIR_KIND_TARGET_PROFILE = 13`. Its v2.0 envelope carries the exact bounded Target Profile v2 descriptor text as the required payload; it does not dump a host C struct. The Optimizer accepts it as an optional third input after OIR_MODULE and Optimizer Config, validates producer/job/schema/section/ASCII bounds, and leaves the existing two-input O1–O3 invocation valid. The host driver does not yet load or pass this artifact. The stage currently validates the envelope only; full descriptor parsing and `occ_target_profile_validate` at the handoff boundary remain required. Do not overload the 16-byte config payload.
 
 ## 4. Minimum scheduling facts
 
@@ -71,7 +71,7 @@ The pass must not perform register allocation, spilling, instruction selection, 
 
 Register-pressure-aware scheduling is a separate later pass. It requires verified liveness, register classes/counts, ABI reserved-register facts and a defined virtual-register model. The current OIR type/value model and target descriptor must be audited before this pass is specified. Do not treat a target's physical register count as proof that OIR values map one-to-one to physical registers.
 
-## 7. Required tests
+## 7. Implemented handoff increment\n\n- Append artifact kind 13 without changing IDs 1–12.\n- Add `oir_target_profile_artifact.h/.c`: bounded 1 MiB exact-text payload, explicit OIR envelope fields, one required payload section, strict producer/job/schema checks, and rejection of NUL/control/non-ASCII bytes. The codec does not claim to parse or semantically validate Target Profile fields.\n- Extend the stage ABI artifact-kind registry and Optimizer descriptor to accept an optional third target-profile input. The stage validates the envelope and keeps the existing two-input O1–O3 contract.\n- Add a direct codec regression fixture and CTest registration. It is authored, not run.\n\nRemaining handoff work: host `--target-profile` selection/loading, bounded file read and job-bound artifact creation, passing the third input from the driver, parser/validator execution over the artifact payload (without temporary-file races), and negative/integration fixtures.\n\n## 8. Required tests
 
 - Missing target profile, wrong job ID, unsupported schema and malformed resource tables reject O4 scheduling.
 - Unknown opcode cost/resource mapping causes deterministic no-change.
@@ -84,6 +84,6 @@ Register-pressure-aware scheduling is a separate later pass. It requires verifie
 - Changed output is accepted by the independent Verifier after the pass.
 - O1/O2/O3 behavior remains unchanged when target scheduling metadata is absent.
 
-## 8. Exit criteria
+## 9. Exit criteria
 
 The prerequisite is complete only when the target-profile schema, parser, validator, artifact codec, host handoff, Optimizer input contract and their negative/round-trip tests are implemented and statically reviewed. Pass 13 starts only after those pieces exist. O4 remains unavailable until its complete cumulative pass sequence and independent-Verifier pipeline are integrated.
