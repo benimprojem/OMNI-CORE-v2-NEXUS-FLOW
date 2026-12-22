@@ -222,14 +222,14 @@ int main(void) {
             &optimized_payload_length, &instruction_id_map,
             &instruction_id_map_count, &moved_instruction_count) !=
             OIR_OPTIMIZER_PASS_CHANGED ||
-        moved_instruction_count != 1u || instruction_id_map_count != 8u ||
-        instruction_id_map[4] != 3u ||
+        moved_instruction_count != 2u || instruction_id_map_count != 8u ||
+        instruction_id_map[4] != 4u ||
         oir_module_open(optimized_payload, optimized_payload_length, &module) !=
             OIR_STATUS_OK ||
-        oir_module_get_instruction(&module, 2u, &instruction) != OIR_STATUS_OK ||
+        oir_module_get_instruction(&module, 3u, &instruction) != OIR_STATUS_OK ||
         instruction.opcode_id != OIR_OP_ADD || instruction.block_id != 2u ||
         oir_module_get_value(&module, 2u, &value) != OIR_STATUS_OK ||
-        value.defining_instruction_id != 3u)
+        value.defining_instruction_id != 4u)
         goto done;
     free(optimized_payload);
     optimized_payload = NULL;
