@@ -29,8 +29,10 @@ if(NOT new_result EQUAL 0 OR NOT EXISTS "${profile_file}" OR NOT EXISTS "${legac
     message(FATAL_ERROR "--target new failed: ${new_error}\n${new_output}")
 endif()
 file(READ "${profile_file}" profile_text)
-if(NOT profile_text MATCHES "schema_major = 0")
-    message(FATAL_ERROR "New profile scaffold must remain invalid until completed")
+if(NOT profile_text MATCHES "schema_major = 0" OR
+   NOT profile_text MATCHES "schema_minor = 1" OR
+   NOT profile_text MATCHES "scheduling_complete = false")
+    message(FATAL_ERROR "New profile scaffold must remain invalid and expose schema 2.1 scheduling fields")
 endif()
 file(READ "${legacy_file}" legacy_text)
 if(NOT legacy_text MATCHES "spec_version = 0.0")
