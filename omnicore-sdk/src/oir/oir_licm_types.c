@@ -37,9 +37,6 @@ static int licm_numeric_scalar(const OirModuleType* type) {
             (type->bit_width == 8u || type->bit_width == 16u ||
              type->bit_width == 32u || type->bit_width == 64u ||
              type->bit_width == 128u);
-    if (type->kind == OIR_MODULE_TYPE_FLOAT)
-        return type->bit_width == 32u || type->bit_width == 64u ||
-            type->bit_width == 128u;
     return 0;
 }
 
@@ -126,6 +123,8 @@ OirStatus oir_licm_instruction_has_safe_types(
     case OIR_OP_MUL:
         if (instruction.operand_count != 2u ||
             !licm_numeric_scalar(&result_type) ||
+            result_type.kind != OIR_MODULE_TYPE_INTEGER ||
+            (result_type.flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u ||
             !licm_operand_value_type(module, &instruction, 0u,
                 &a_value, &a_type) ||
             !licm_operand_value_type(module, &instruction, 1u,
@@ -137,6 +136,8 @@ OirStatus oir_licm_instruction_has_safe_types(
     case OIR_OP_NEG:
         if (instruction.operand_count != 1u ||
             !licm_numeric_scalar(&result_type) ||
+            result_type.kind != OIR_MODULE_TYPE_INTEGER ||
+            (result_type.flags & OIR_MODULE_TYPE_FLAG_SIGNED) != 0u ||
             !licm_operand_value_type(module, &instruction, 0u,
                 &a_value, &a_type) ||
             a_value.type_id != result_value.type_id)
