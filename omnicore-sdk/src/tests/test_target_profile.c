@@ -214,7 +214,7 @@ int main(int argc, char** argv) {
     {
         char* p = strstr(unsupported_minor, "schema_minor = 0");
         if (!p) return 1;
-        (void)strcpy(p, "schema_minor = 2\n");
+        (void)memcpy(p, "schema_minor = 2", strlen("schema_minor = 2"));
     }
     if (!expect_rejected(argv[2], unsupported_minor)) return 1;
 
