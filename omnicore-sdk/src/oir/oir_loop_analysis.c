@@ -265,3 +265,68 @@ OirStatus oir_loop_analysis_contains(const OirLoopAnalysis* analysis,
         block_id) ? 1u : 0u;
     return OIR_STATUS_OK;
 }
+
+OirStatus oir_loop_analysis_get_preheader(const OirLoopAnalysis* analysis,
+    const OirCfgAnalysis* cfg, uint32_t loop_index,
+    uint32_t* out_preheader_block_id) {
+    const OirNaturalLoop* loop;
+    uint32_t block_count, predecessor_count, i;
+    uint32_t preheader = 0u, outside_count = 0u;
+    uint32_t function_id = 0u, dominates = 0u, reachable = 0u;
+    if (out_preheader_block_id) *out_preheader_block_id = 0u;
+    if (!analysis || !cfg || !out_preheader_block_id ||
+        loop_index >= analysis->loop_count)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    loop = &analysis->loops[loop_index];
+    if (oir_cfg_analysis_get_block_count(cfg, &block_count) != OIR_STATUS_OK ||
+        block_count != analysis->block_count ||
+        oir_cfg_analysis_get_predecessor_count(cfg, loop->header_block_id,
+            &predecessor_count) != OIR_STATUS_OK)
+        return OIR_STATUS_INVALID_ARGUMENT;
+
+    for (i = 0u; i < predecessor_count; ++i) {
+        uint32_t predecessor, member = 0u;
+        if (oir_cfg_analysis_get_predecessor(cfg, loop->header_block_id, i,
+                &predecessor) != OIR_STATUS_OK ||
+            oir_loop_analysis_contains(analysis, loop_index, predecessor,
+                &member) != OIR_STATUS_OK)
+            return OIR_STATUS_INVALID_ARGUMENT;
+        if (member) continue;
+        ++outside_count;
+        preheader = predecessor;
+    }
+    if (outside_count != 1u) return OIR_STATUS_OK;
+
+    if (oir_cfg_analysis_get_block_function(cfg, preheader, &function_id) !=
+            OIR_STATUS_OK || function_id != loop->function_id ||
+        oir_cfg_analysis_is_reachable(cfg, preheader, &reachable) !=
+            OIR_STATUS_OK || !reachable ||
+        oir_cfg_analysis_block_dominates(cfg, preheader,
+            loop->header_block_id, &dominates) != OIR_STATUS_OK || !dominates)
+        return OIR_STATUS_OK;
+
+    /* Count outgoing edges using the immutable predecessor matrix. */
+    {
+        uint32_t successor, successor_count = 0u;
+        for (successor = 1u; successor <= block_count; ++successor) {
+            uint32_t count, j;
+            if (oir_cfg_analysis_get_predecessor_count(cfg, successor,
+                    &count) != OIR_STATUS_OK)
+                return OIR_STATUS_INVALID_ARGUMENT;
+            for (j = 0u; j < count; ++j) {
+                uint32_t candidate;
+                if (oir_cfg_analysis_get_predecessor(cfg, successor, j,
+                        &candidate) != OIR_STATUS_OK)
+                    return OIR_STATUS_INVALID_ARGUMENT;
+                if (candidate == preheader) {
+                    ++successor_count;
+                    if (successor != loop->header_block_id)
+                        return OIR_STATUS_OK;
+                }
+            }
+        }
+        if (successor_count != 1u) return OIR_STATUS_OK;
+    }
+    *out_preheader_block_id = preheader;
+    return OIR_STATUS_OK;
+}
