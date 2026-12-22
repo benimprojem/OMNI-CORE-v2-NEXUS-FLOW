@@ -93,10 +93,21 @@ OirOptimizerPassStatus oir_optimizer_licm(
     if (status != OIR_STATUS_OK) goto cleanup;
     status = oir_loop_analysis_get_loop_count(loops, &loop_count);
     if (status != OIR_STATUS_OK) goto cleanup;
-    if (loop_count != 0u && module.instruction_count != 0u &&
-        (uint64_t)module.instruction_count >
-            OIR_OPTIMIZER_LICM_MAX_LOOP_SCAN_WORK / loop_count /
-                (uint64_t)module.instruction_count) {
+    if (loop_count != 0u && module.instruction_count != 0u) {
+        uint64_t scan_items = (uint64_t)module.instruction_count +
+            (uint64_t)module.runtime_check_obligation_count +
+            (uint64_t)module.block_parameter_count;
+        if (scan_items == 0u ||
+            (uint64_t)module.instruction_count >
+                OIR_OPTIMIZER_LICM_MAX_LOOP_SCAN_WORK / 4u /
+                    loop_count / scan_items) {
+            result = OIR_OPTIMIZER_PASS_NO_CHANGE;
+            goto cleanup;
+        }
+    }
+    /* The lookup-heavy eligibility helpers rescan instruction, obligation
+       and block-parameter tables. Bound their combined worst-case work. */
+    if (module.instruction_count == 0u && loop_count != 0u) {
         result = OIR_OPTIMIZER_PASS_NO_CHANGE;
         goto cleanup;
     }
