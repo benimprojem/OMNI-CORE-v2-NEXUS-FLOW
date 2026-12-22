@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O3-LSR-001  
 **Version:** 1.0.00  
-**Status:** Normative implementation contract. A shared C analysis helper now recognizes the canonical single-latch unsigned induction parameter and exposes its initial/update/step facts. The strength-reduction rewrite itself is not implemented. Direct positive/signed-rejection fixtures are added but not run.  
+**Status:** Normative implementation contract. A shared C analysis helper now recognizes the restricted post-tested unsigned induction form and exposes its initial/update/step/bound/trip-count facts. The strength-reduction rewrite itself is not implemented. Direct positive/signed-rejection fixtures are added but not run.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -111,7 +111,7 @@ Tests are authored before the implementation is declared complete. Test executio
 
 ## 8. Current implementation slice
 
-`oir_loop_induction.h/.c` implements the fail-closed canonical induction recognizer and is registered as `occ_oir_loop_induction`. It now requires same-width representable `CONST_INT` initial, nonzero step and loop-bound values; recognizes only a post-tested `CMP_LT(update, bound)` whose true edge is the unique backedge; computes an exact finite trip count; and proves that every induction update through the final exit check remains within the unsigned type range. It exposes initial, step, bound and trip-count facts, and rejects 128-bit induction because the current OIR immediate encoding cannot represent its full range. The fixture `test_oir_loop_induction.c` covers one valid self-latch recurrence and signed-type rejection, including the initial-immediate fact. The helper remains analysis-only: it does not yet prove candidate-product/recurrence no-overflow, locate/rewrite MUL candidates, append block parameters, rewrite edge arguments, or remap provenance. The tests are intentionally not executed until the consolidated test window.
+`oir_loop_induction.h/.c` implements the fail-closed canonical induction recognizer and is registered as `occ_oir_loop_induction`. It now requires same-width representable `CONST_INT` initial, nonzero step and loop-bound values; recognizes only a post-tested `CMP_LT(update, bound)` whose true edge is the unique backedge; computes an exact finite trip count; and proves that every induction update through the final exit check remains within the unsigned type range. It exposes initial, step, bound and trip-count facts, and rejects 128-bit induction because the current OIR immediate encoding cannot represent its full range. The fixture `test_oir_loop_induction.c` covers a valid self-latch loop, signed-type rejection, exact-boundary acceptance, induction-overflow rejection and zero-step rejection. Tests are added but not run. The helper remains analysis-only: it does not yet prove candidate-product/recurrence no-overflow, locate/rewrite MUL candidates, append block parameters, rewrite edge arguments, or remap provenance. The tests are intentionally not executed until the consolidated test window.
 
 ## 9. Exit criteria
 
