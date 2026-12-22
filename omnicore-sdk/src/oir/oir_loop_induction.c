@@ -340,10 +340,73 @@ OirStatus oir_loop_induction_analyze(
             &branch_condition) != OIR_STATUS_OK ||
         branch_condition.kind != OIR_OPERAND_VALUE)
         return OIR_STATUS_OK;
+    if (branch_condition.reference_id == 0u ||
+        branch_condition.reference_id > module->value_count ||
+        oir_module_get_value(module, branch_condition.reference_id - 1u,
+            &bound_value) != OIR_STATUS_OK ||
+        bound_value.defining_instruction_id == 0u)
+        return OIR_STATUS_OK;
     status = induction_find_instruction(module,
-        module->values ? 0u : 0u, &condition);
-    /* The condition result is resolved below from its SSA definition. */
-    if (status == OIR_STATUS_OK) return OIR_STATUS_OK;
+        bound_value.defining_instruction_id, &condition);
+    if (status != OIR_STATUS_OK || condition.block_id != latch ||
+        condition.opcode_id != OIR_OP_CMP_LT ||
+        condition.result_value_id != branch_condition.reference_id ||
+        condition.operand_count != 2u ||
+        oir_module_get_operand(module, condition.first_operand, &left) !=
+            OIR_STATUS_OK ||
+        oir_module_get_operand(module, condition.first_operand + 1u,
+            &right) != OIR_STATUS_OK ||
+        left.kind != OIR_OPERAND_VALUE ||
+        left.reference_id != latch_value ||
+        right.kind != OIR_OPERAND_VALUE ||
+        right.reference_id == 0u ||
+        right.reference_id > module->value_count ||
+        oir_module_get_value(module, right.reference_id - 1u,
+            &bound_value) != OIR_STATUS_OK ||
+        bound_value.type_id != induction_value.type_id ||
+        bound_value.defining_instruction_id == 0u)
+        return OIR_STATUS_OK;
+    status = induction_value_definition_block(module, &bound_value,
+        &bound_block);
+    if (status != OIR_STATUS_OK) return OIR_STATUS_OK;
+    status = oir_loop_analysis_contains(loops, loop_index,
+        bound_block, &bound_in_loop);
+    if (status != OIR_STATUS_OK) return status;
+    if (bound_in_loop) return OIR_STATUS_OK;
+    status = oir_cfg_analysis_block_dominates(cfg, bound_block, preheader,
+        &dominates);
+    if (status != OIR_STATUS_OK || !dominates) return OIR_STATUS_OK;
+    status = induction_find_instruction(module,
+        bound_value.defining_instruction_id, &bound_definition);
+    if (status != OIR_STATUS_OK ||
+        bound_definition.opcode_id != OIR_OP_CONST_INT ||
+        bound_definition.operand_count != 1u ||
+        oir_module_get_operand(module, bound_definition.first_operand,
+            &bound_operand) != OIR_STATUS_OK ||
+        bound_operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
+        !induction_immediate_fits(induction_type.bit_width,
+            bound_operand.immediate))
+        return OIR_STATUS_OK;
+
+    maximum_value = induction_type.bit_width == 64u ? UINT64_MAX :
+        (((uint64_t)1u << induction_type.bit_width) - 1u);
+    if (info.step_immediate == 0u ||
+        info.initial_immediate > maximum_value)
+        return OIR_STATUS_OK;
+    if (info.initial_immediate >= bound_operand.immediate) {
+        trip_count = 1u;
+    } else {
+        uint64_t distance = bound_operand.immediate - info.initial_immediate;
+        trip_count = distance / info.step_immediate;
+        if (distance % info.step_immediate) ++trip_count;
+        if (trip_count == 0u) return OIR_STATUS_OK;
+    }
+    if (trip_count > (maximum_value - info.initial_immediate) /
+            info.step_immediate)
+        return OIR_STATUS_OK;
+    updated_value = info.initial_immediate +
+        trip_count * info.step_immediate;
+    (void)updated_value;
 
     info.header_block_id = loop.header_block_id;
     info.preheader_block_id = preheader;
@@ -355,6 +418,10 @@ OirStatus oir_loop_induction_analyze(
     info.initial_immediate = initial_immediate.immediate;
     info.step_immediate = immediate.immediate;
     info.integer_bit_width = induction_type.bit_width;
+    info.bound_value_id = right.reference_id;
+    info.condition_instruction_id = condition.id;
+    info.bound_immediate = bound_operand.immediate;
+    info.trip_count = trip_count;
     info.reserved = 0u;
     *out_info = info;
     *out_eligible = 1u;
