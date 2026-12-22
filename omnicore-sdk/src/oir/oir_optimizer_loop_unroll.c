@@ -115,7 +115,7 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
     if (module.schema_minor < 5u || module.block_count > OIR_CFG_ANALYSIS_MAX_BLOCKS ||
         module.block_parameter_count != 1u || module.edge_argument_count != 2u ||
         module.runtime_check_obligation_count != 0u ||
-        module.memory_access_count != 0u || module.function_effect_count != 0u ||
+        module.memory_access_count != 0u ||
         module.instruction_count < 3u || module.instruction_count > OIR_MODULE_TABLE_COUNT_MAX ||
         module.value_count > OIR_MODULE_TABLE_COUNT_MAX ||
         module.operand_count > OIR_MODULE_TABLE_COUNT_MAX)
