@@ -363,7 +363,6 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
         for (j = 0u; j < body_count; ++j) {
             OirModuleInstruction original;
             OirModuleInstruction clone;
-            uint32_t operand_index;
             if (oir_module_get_instruction(&module,
                     header.first_instruction + j, &original) != OIR_STATUS_OK)
                 goto cleanup;
@@ -371,14 +370,7 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
             clone.id = old_instruction_count + clone_index + 1u;
             clone.block_id = header_id;
             clone.result_value_id = old_value_count + clone_index + 1u;
-            clone.first_operand = (uint32_t)(clone_operand_count == 0u ? 0u :
-                0u);
-            clone.first_operand = (uint32_t)(clone_index == 0u ? 0u :
-                clone_operands[0].reference_id);
-            /* The actual operand start is assigned from the running cursor. */
-            clone.first_operand = (uint32_t)(clone_index == 0u ? 0u :
-                clone_operand_count);
-            (void)operand_index;
+            /* The operand start is assigned in the following operand pass. */
             clones[clone_index] = clone;
             clone_origins[clone_index] = original.id;
             {
@@ -463,13 +455,14 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
         if (original_block.id == header_id) {
             for (i = 0u; i < clone_count; ++i) {
                 OirModuleInstruction clone = clones[i];
-                clone.first_operand = (uint32_t)operand_cursor;
+                uint32_t clone_operand_start =
+                    clone.first_operand - module.operand_count;
                 {
                     uint32_t k;
+                    clone.first_operand = (uint32_t)operand_cursor;
                     for (k = 0u; k < clone.operand_count; ++k)
                         new_operands[operand_cursor++] =
-                            clone_operands[(size_t)(clone.first_operand -
-                                module.operand_count) + k];
+                            clone_operands[(size_t)clone_operand_start + k];
                 }
                 clone_temp_to_new[clone.id] = instruction_cursor + 1u;
                 clone.id = instruction_cursor + 1u;
