@@ -48,6 +48,9 @@ OirStatus oir_cfg_analysis_get_predecessor_count(const OirCfgAnalysis* analysis,
     uint32_t block_id, uint32_t* out_count);
 OirStatus oir_cfg_analysis_get_predecessor(const OirCfgAnalysis* analysis,
     uint32_t block_id, uint32_t predecessor_index, uint32_t* out_predecessor);
+OirStatus oir_cfg_analysis_copy_predecessor_row(
+    const OirCfgAnalysis* analysis, uint32_t block_id,
+    uint64_t* out_words, size_t out_word_count);
 
 #ifdef __cplusplus
 }
