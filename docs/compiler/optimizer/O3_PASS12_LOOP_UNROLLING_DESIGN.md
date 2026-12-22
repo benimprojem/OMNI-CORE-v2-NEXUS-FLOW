@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O3-UNROLL-001  
 **Version:** 1.0.00  
-**Status:** Normative implementation contract; C transformation not yet implemented.  
+**Status:** Normative implementation contract; C transformation not yet implemented. The shared `OirModuleOwnedInput` snapshot/rebuild utility is available for safe table cloning; Pass 12 still needs its bounded CFG/SSA clone builder and one-to-many provenance reconstruction.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
