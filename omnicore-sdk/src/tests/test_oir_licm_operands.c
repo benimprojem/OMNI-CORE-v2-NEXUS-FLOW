@@ -56,6 +56,7 @@ static int build_module(uint8_t* payload, size_t capacity,
     OirModuleRuntimeCheckObligation obligation;
     OirModuleInput input;
     if (variant == 1u) values[2].type_id = 4u;
+    if (variant == 4u) types[0].flags |= OIR_MODULE_TYPE_FLAG_SIGNED;
     if (variant == 2u) {
         values[1].type_id = 3u;
         operands[5].reference_id = 2u;
@@ -243,6 +244,11 @@ int main(void) {
             OIR_STATUS_OK || eligible != 0u)
         goto done;
     if (!build_module(payload, sizeof(payload), &payload_length, 2u) ||
+        oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
+        oir_licm_instruction_has_safe_types(&module, 5u, &eligible) !=
+            OIR_STATUS_OK || eligible != 0u)
+        goto done;
+    if (!build_module(payload, sizeof(payload), &payload_length, 4u) ||
         oir_module_open(payload, payload_length, &module) != OIR_STATUS_OK ||
         oir_licm_instruction_has_safe_types(&module, 5u, &eligible) !=
             OIR_STATUS_OK || eligible != 0u)
