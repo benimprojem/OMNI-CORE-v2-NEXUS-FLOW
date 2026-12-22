@@ -663,6 +663,19 @@ else()
     target_compile_options(occ_oir_loop_analysis PRIVATE -Wall -Wextra)
 endif()
 
+# O3 LICM's first gate uses the canonical opcode effect descriptors.
+add_library(occ_oir_licm_eligibility STATIC
+    "${C_SOURCE_DIR}/oir/oir_licm_eligibility.c"
+)
+target_include_directories(occ_oir_licm_eligibility PUBLIC "${C_SOURCE_DIR}/oir")
+target_link_libraries(occ_oir_licm_eligibility PUBLIC occ_oir_module_opcode)
+set_target_properties(occ_oir_licm_eligibility PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(occ_oir_licm_eligibility PRIVATE /W4)
+else()
+    target_compile_options(occ_oir_licm_eligibility PRIVATE -Wall -Wextra)
+endif()
+
 # Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
 add_library(occ_oir_verify_stage SHARED
     "${C_SOURCE_DIR}/module/oir_verify_stage_module.c"
@@ -1386,6 +1399,18 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME oir_natural_loop_membership_and_latches
         COMMAND test_oir_loop_analysis)
+
+    add_executable(test_oir_licm_eligibility
+        "${C_SOURCE_DIR}/tests/test_oir_licm_eligibility.c"
+    )
+    target_link_libraries(test_oir_licm_eligibility PRIVATE occ_oir_licm_eligibility)
+    if(MSVC)
+        target_compile_options(test_oir_licm_eligibility PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_licm_eligibility PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME oir_licm_opcode_effect_eligibility
+        COMMAND test_oir_licm_eligibility)
 
     add_executable(test_oir_optimizer_scalar
         "${C_SOURCE_DIR}/tests/test_oir_optimizer_scalar.c"
