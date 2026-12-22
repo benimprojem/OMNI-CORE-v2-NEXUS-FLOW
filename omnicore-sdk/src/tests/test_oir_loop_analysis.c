@@ -215,11 +215,88 @@ done:
     return ok;
 }
 
+
+static int test_preheader_rejected_for_extra_successor(void) {
+    uint32_t block_function[6] = {0u, 1u, 1u, 1u, 1u, 1u};
+    uint32_t entry_block[2] = {0u, 1u};
+    uint64_t predecessors[6] = {0u};
+    OirCfgAnalysisInput input;
+    OirCfgAnalysis* cfg = NULL;
+    OirLoopAnalysis* loops = NULL;
+    uint32_t preheader = 99u, count = 0u;
+    int ok = 0;
+
+    add_edge(predecessors, 1u, 1u, 2u);
+    add_edge(predecessors, 1u, 2u, 3u);
+    add_edge(predecessors, 1u, 2u, 5u); /* second preheader successor */
+    add_edge(predecessors, 1u, 3u, 4u);
+    add_edge(predecessors, 1u, 4u, 3u);
+
+    memset(&input, 0, sizeof(input));
+    input.block_count = 5u;
+    input.function_count = 1u;
+    input.predecessor_words = 1u;
+    input.block_function = block_function;
+    input.entry_block = entry_block;
+    input.predecessors = predecessors;
+    if (oir_cfg_analysis_create(&input, &cfg) != OIR_STATUS_OK ||
+        oir_loop_analysis_create(cfg, &loops) != OIR_STATUS_OK ||
+        oir_loop_analysis_get_loop_count(loops, &count) != OIR_STATUS_OK ||
+        count != 1u ||
+        oir_loop_analysis_get_preheader(loops, cfg, 0u, &preheader) !=
+            OIR_STATUS_OK || preheader != 0u)
+        goto done;
+    ok = 1;
+done:
+    oir_loop_analysis_destroy(loops);
+    oir_cfg_analysis_destroy(cfg);
+    return ok;
+}
+
+static int test_preheader_rejected_for_second_outside_predecessor(void) {
+    uint32_t block_function[7] = {0u, 1u, 1u, 1u, 1u, 1u, 1u};
+    uint32_t entry_block[2] = {0u, 1u};
+    uint64_t predecessors[7] = {0u};
+    OirCfgAnalysisInput input;
+    OirCfgAnalysis* cfg = NULL;
+    OirLoopAnalysis* loops = NULL;
+    uint32_t preheader = 99u, count = 0u;
+    int ok = 0;
+
+    add_edge(predecessors, 1u, 1u, 2u);
+    add_edge(predecessors, 1u, 2u, 3u);
+    add_edge(predecessors, 1u, 3u, 4u);
+    add_edge(predecessors, 1u, 4u, 3u);
+    add_edge(predecessors, 1u, 1u, 5u);
+    add_edge(predecessors, 1u, 5u, 3u); /* second outside predecessor */
+
+    memset(&input, 0, sizeof(input));
+    input.block_count = 6u;
+    input.function_count = 1u;
+    input.predecessor_words = 1u;
+    input.block_function = block_function;
+    input.entry_block = entry_block;
+    input.predecessors = predecessors;
+    if (oir_cfg_analysis_create(&input, &cfg) != OIR_STATUS_OK ||
+        oir_loop_analysis_create(cfg, &loops) != OIR_STATUS_OK ||
+        oir_loop_analysis_get_loop_count(loops, &count) != OIR_STATUS_OK ||
+        count != 1u ||
+        oir_loop_analysis_get_preheader(loops, cfg, 0u, &preheader) !=
+            OIR_STATUS_OK || preheader != 0u)
+        goto done;
+    ok = 1;
+done:
+    oir_loop_analysis_destroy(loops);
+    oir_cfg_analysis_destroy(cfg);
+    return ok;
+}
 int main(void) {
     if (!test_nested_loops_and_multiple_latches()) return 1;
     if (!test_irreducible_cycle_is_not_a_natural_loop()) return 1;
     if (!test_single_preheader_detection()) return 1;
     if (!test_preheader_rejected_for_extra_successor_or_entry()) return 1;
+    if (!test_preheader_rejected_for_extra_successor()) return 1;
+    if (!test_preheader_rejected_for_second_outside_predecessor()) return 1;
     puts("OIR natural-loop analysis tests passed.");
     return 0;
 }
