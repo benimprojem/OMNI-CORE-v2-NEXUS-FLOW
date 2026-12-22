@@ -96,6 +96,12 @@ int main(void) {
             OIR_STATUS_OK || preheader != 2u)
         goto done;
 
+    if (oir_licm_instruction_has_runtime_check_reference(
+            &module, 5u, &eligible) != OIR_STATUS_OK || eligible != 0u ||
+        oir_licm_instruction_has_runtime_check_reference(
+            &module, 99u, &eligible) != OIR_STATUS_INVALID_ARGUMENT)
+        goto done;
+
     if (oir_licm_instruction_has_safe_types(&module, 5u, &eligible) !=
             OIR_STATUS_OK || eligible != 1u ||
         oir_licm_instruction_has_safe_types(&module, 2u, &eligible) !=
