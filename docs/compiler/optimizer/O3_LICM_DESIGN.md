@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O3-LICM-001  
 **Version:** 1.0.00  
-**Status:** Design accepted for implementation; pass ID 10 is reserved, not implemented.  
+**Status:** Conservative payload-level Pass 10 implementation and ID/sidecar remap primitives are present; Optimizer DLL dispatch, complete container remap integration and host Verifier orchestration remain open. Tests are added but not run.  
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformation. This document does not enable `--o3`.
 
