@@ -5,6 +5,7 @@
 #include "oir_optimizer_sccp.h"
 #include "oir_optimizer_licm.h"
 #include "oir_optimizer_strength_reduction.h"
+#include "oir_optimizer_loop_unroll.h"
 #include "oir_module.h"
 #include "oir_source_map.h"
 #include "oir_conversion_map.h"
@@ -129,6 +130,126 @@ static OirStatus optimizer_strength_remap_source_map(
     status = oir_source_map_write(*out_payload, capacity,
         sources, view.source_count, spans, view.span_count,
         entities, view.entity_count + 3u, out_length);
+    if (status != OIR_STATUS_OK) {
+        free(*out_payload); *out_payload = NULL; *out_length = 0u;
+    }
+cleanup:
+    free(sources); free(spans); free(entities);
+    return status;
+}
+
+
+/* Clone SOURCE_MAP entities for every unrolled instruction while preserving
+ * original instruction entities at their final-iteration IDs. */
+static OirStatus optimizer_unroll_remap_source_map(
+    const uint8_t* input, size_t input_length,
+    const uint32_t* old_to_new, uint32_t id_map_count,
+    const uint32_t* clone_ids, const uint32_t* clone_origins,
+    uint32_t clone_count, uint8_t** out_payload, size_t* out_length) {
+    OirSourceMapView view;
+    OirSourceMapSource* sources = NULL;
+    OirSourceMapSpan* spans = NULL;
+    OirSourceMapEntity* entities = NULL;
+    uint32_t i, j;
+    size_t capacity;
+    OirStatus status = OIR_STATUS_INVALID_SECTION;
+    if (out_payload) *out_payload = NULL;
+    if (out_length) *out_length = 0u;
+    if (!input || !old_to_new || (!clone_ids && clone_count != 0u) ||
+        (!clone_origins && clone_count != 0u) || !out_payload || !out_length)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    if (oir_source_map_open(input, input_length, &view) != OIR_STATUS_OK)
+        return OIR_STATUS_INVALID_SECTION;
+    if (clone_count > OIR_SOURCE_MAP_COUNT_MAX ||
+        view.entity_count > OIR_SOURCE_MAP_COUNT_MAX - clone_count)
+        return OIR_STATUS_OVERFLOW;
+    sources = (OirSourceMapSource*)calloc(view.source_count ? view.source_count : 1u,
+        sizeof(*sources));
+    spans = (OirSourceMapSpan*)calloc(view.span_count ? view.span_count : 1u,
+        sizeof(*spans));
+    entities = (OirSourceMapEntity*)calloc(
+        (size_t)view.entity_count + clone_count ? (size_t)view.entity_count +
+            clone_count : 1u, sizeof(*entities));
+    if (!sources || !spans || !entities) {
+        status = OIR_STATUS_OUT_OF_MEMORY; goto cleanup;
+    }
+    for (i = 0u; i < view.source_count; ++i) {
+        status = oir_source_map_get_source(&view, i, &sources[i]);
+        if (status != OIR_STATUS_OK) goto cleanup;
+    }
+    for (i = 0u; i < view.span_count; ++i) {
+        status = oir_source_map_get_span(&view, i, &spans[i]);
+        if (status != OIR_STATUS_OK) goto cleanup;
+    }
+    for (i = 0u; i < view.entity_count; ++i) {
+        status = oir_source_map_get_entity(&view, i, &entities[i]);
+        if (status != OIR_STATUS_OK) goto cleanup;
+        if (entities[i].entity_kind == OIR_SOURCE_MAP_ENTITY_INSTRUCTION) {
+            if (entities[i].entity_id == 0u ||
+                entities[i].entity_id > id_map_count ||
+                old_to_new[entities[i].entity_id - 1u] == 0u) {
+                status = OIR_STATUS_INVALID_SECTION; goto cleanup;
+            }
+            entities[i].entity_id = old_to_new[entities[i].entity_id - 1u];
+        }
+    }
+    for (i = 0u; i < clone_count; ++i) {
+        OirSourceMapEntity origin;
+        uint32_t matches = 0u;
+        memset(&origin, 0, sizeof(origin));
+        if (clone_ids[i] == 0u || clone_origins[i] == 0u ||
+            clone_origins[i] > id_map_count) {
+            status = OIR_STATUS_INVALID_SECTION; goto cleanup;
+        }
+        for (j = 0u; j < view.entity_count; ++j) {
+            OirSourceMapEntity original;
+            if (oir_source_map_get_entity(&view, j, &original) != OIR_STATUS_OK) {
+                status = OIR_STATUS_INVALID_SECTION; goto cleanup;
+            }
+            if (original.entity_kind == OIR_SOURCE_MAP_ENTITY_INSTRUCTION &&
+                original.entity_id == clone_origins[i]) {
+                origin = original;
+                ++matches;
+            }
+        }
+        if (matches != 1u) { status = OIR_STATUS_INVALID_SECTION; goto cleanup; }
+        entities[view.entity_count + i].entity_kind =
+            OIR_SOURCE_MAP_ENTITY_INSTRUCTION;
+        entities[view.entity_count + i].flags =
+            OIR_SOURCE_MAP_ENTITY_FLAG_SYNTHETIC;
+        entities[view.entity_count + i].entity_id = clone_ids[i];
+        entities[view.entity_count + i].source_id = origin.source_id;
+        entities[view.entity_count + i].ast_node_id = origin.ast_node_id;
+    }
+    qsort(entities, (size_t)view.entity_count + clone_count,
+        sizeof(*entities), optimizer_source_entity_compare);
+    for (i = 1u; i < view.entity_count + clone_count; ++i) {
+        if (entities[i - 1u].entity_kind == entities[i].entity_kind &&
+            entities[i - 1u].entity_id == entities[i].entity_id) {
+            status = OIR_STATUS_INVALID_SECTION; goto cleanup;
+        }
+    }
+    if (view.source_count > (SIZE_MAX - OIR_SOURCE_MAP_HEADER_SIZE) /
+            OIR_SOURCE_MAP_SOURCE_RECORD_SIZE ||
+        view.span_count > (SIZE_MAX - OIR_SOURCE_MAP_HEADER_SIZE -
+            (size_t)view.source_count * OIR_SOURCE_MAP_SOURCE_RECORD_SIZE) /
+            OIR_SOURCE_MAP_SPAN_RECORD_SIZE) {
+        status = OIR_STATUS_OVERFLOW; goto cleanup;
+    }
+    capacity = OIR_SOURCE_MAP_HEADER_SIZE +
+        (size_t)view.source_count * OIR_SOURCE_MAP_SOURCE_RECORD_SIZE +
+        (size_t)view.span_count * OIR_SOURCE_MAP_SPAN_RECORD_SIZE;
+    if ((size_t)view.entity_count + clone_count >
+        (SIZE_MAX - capacity) / OIR_SOURCE_MAP_ENTITY_RECORD_SIZE) {
+        status = OIR_STATUS_OVERFLOW; goto cleanup;
+    }
+    capacity += ((size_t)view.entity_count + clone_count) *
+        OIR_SOURCE_MAP_ENTITY_RECORD_SIZE;
+    *out_payload = (uint8_t*)malloc(capacity ? capacity : 1u);
+    if (!*out_payload) { status = OIR_STATUS_OUT_OF_MEMORY; goto cleanup; }
+    status = oir_source_map_write(*out_payload, capacity,
+        sources, view.source_count, spans, view.span_count,
+        entities, view.entity_count + clone_count, out_length);
     if (status != OIR_STATUS_OK) {
         free(*out_payload); *out_payload = NULL; *out_length = 0u;
     }
