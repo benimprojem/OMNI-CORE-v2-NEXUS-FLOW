@@ -179,6 +179,11 @@ OirStatus oir_loop_induction_analyze(
     uint32_t bound_block = 0u, bound_in_loop = 0u;
     uint64_t maximum_value, trip_count;
     uint32_t candidate_loop_count = 0u, other_index;
+    uint32_t multiply_matches = 0u;
+    uint32_t multiply_instruction_id = 0u, multiply_result_value_id = 0u;
+    uint32_t stride_value_id = 0u;
+    uint64_t stride_immediate = 0u, initial_product = 0u;
+    uint64_t recurrence_delta = 0u, final_product = 0u;
     OirStatus status;
 
     if (out_info) memset(out_info, 0, sizeof(*out_info));
@@ -428,6 +433,108 @@ OirStatus oir_loop_induction_analyze(
     if (trip_count > (maximum_value - initial_immediate.immediate) /
             immediate.immediate)
         return OIR_STATUS_OK;
+    /*
+     * Find exactly one loop-local MUL(induction, invariant-constant-stride).
+     * Since the language does not define modular integer wrap, prove the
+     * entire monotonic recurrence range using division-based overflow checks.
+     */
+    {
+        uint32_t instruction_index;
+        uint64_t final_induction;
+        for (instruction_index = 0u;
+             instruction_index < module->instruction_count;
+             ++instruction_index) {
+            OirModuleInstruction candidate;
+            OirModuleOperand lhs, rhs;
+            OirModuleValue lhs_value, rhs_value, stride_value, result_value;
+            OirModuleInstruction stride_definition;
+            uint32_t in_loop = 0u, stride_block = 0u, stride_in_loop = 0u;
+            uint32_t candidate_stride_id = 0u;
+            uint64_t candidate_stride = 0u;
+            if (oir_module_get_instruction(module, instruction_index,
+                    &candidate) != OIR_STATUS_OK)
+                return OIR_STATUS_INVALID_SECTION;
+            if (candidate.opcode_id != OIR_OP_MUL ||
+                candidate.operand_count != 2u)
+                continue;
+            status = oir_loop_analysis_contains(loops, loop_index,
+                candidate.block_id, &in_loop);
+            if (status != OIR_STATUS_OK) return status;
+            if (!in_loop) continue;
+            if (oir_module_get_operand(module, candidate.first_operand,
+                    &lhs) != OIR_STATUS_OK ||
+                oir_module_get_operand(module, candidate.first_operand + 1u,
+                    &rhs) != OIR_STATUS_OK ||
+                lhs.kind != OIR_OPERAND_VALUE ||
+                rhs.kind != OIR_OPERAND_VALUE)
+                continue;
+            if (lhs.reference_id == parameter.value_id)
+                candidate_stride_id = rhs.reference_id;
+            else if (rhs.reference_id == parameter.value_id)
+                candidate_stride_id = lhs.reference_id;
+            else
+                continue;
+            if (++multiply_matches != 1u) return OIR_STATUS_OK;
+            if (candidate_stride_id == 0u ||
+                candidate_stride_id > module->value_count ||
+                oir_module_get_value(module, candidate_stride_id - 1u,
+                    &stride_value) != OIR_STATUS_OK ||
+                stride_value.type_id != induction_value.type_id ||
+                candidate.result_value_id == 0u ||
+                candidate.result_value_id > module->value_count ||
+                oir_module_get_value(module, candidate.result_value_id - 1u,
+                    &result_value) != OIR_STATUS_OK ||
+                result_value.type_id != induction_value.type_id)
+                return OIR_STATUS_OK;
+            status = induction_value_definition_block(module, &stride_value,
+                &stride_block);
+            if (status != OIR_STATUS_OK) return OIR_STATUS_OK;
+            status = oir_loop_analysis_contains(loops, loop_index,
+                stride_block, &stride_in_loop);
+            if (status != OIR_STATUS_OK) return status;
+            if (stride_in_loop ||
+                oir_cfg_analysis_block_dominates(cfg, stride_block, preheader,
+                    &dominates) != OIR_STATUS_OK || !dominates ||
+                induction_find_instruction(module,
+                    stride_value.defining_instruction_id,
+                    &stride_definition) != OIR_STATUS_OK ||
+                stride_definition.opcode_id != OIR_OP_CONST_INT ||
+                stride_definition.operand_count != 1u ||
+                oir_module_get_operand(module, stride_definition.first_operand,
+                    &immediate) != OIR_STATUS_OK ||
+                immediate.kind != OIR_OPERAND_INTEGER_IMMEDIATE ||
+                immediate.immediate == 0u ||
+                !induction_immediate_fits(induction_type.bit_width,
+                    immediate.immediate))
+                return OIR_STATUS_OK;
+            candidate_stride = immediate.immediate;
+            if (candidate_stride != 0u &&
+                (initial_immediate.immediate > maximum_value / candidate_stride ||
+                 step_value.type_id != induction_value.type_id ||
+                 immediate.immediate > maximum_value / immediate.immediate))
+                return OIR_STATUS_OK;
+            if (step_value.type_id != induction_value.type_id ||
+                immediate.immediate == 0u ||
+                immediate.immediate > maximum_value / candidate_stride)
+                return OIR_STATUS_OK;
+            if (trip_count > (maximum_value - initial_immediate.immediate) /
+                    immediate.immediate)
+                return OIR_STATUS_OK;
+            final_induction = initial_immediate.immediate +
+                trip_count * immediate.immediate;
+            if (final_induction > maximum_value / candidate_stride)
+                return OIR_STATUS_OK;
+            initial_product = initial_immediate.immediate * candidate_stride;
+            recurrence_delta = immediate.immediate * candidate_stride;
+            final_product = final_induction * candidate_stride;
+            multiply_instruction_id = candidate.id;
+            multiply_result_value_id = candidate.result_value_id;
+            stride_value_id = candidate_stride_id;
+            stride_immediate = candidate_stride;
+        }
+    }
+    if (multiply_matches != 1u) return OIR_STATUS_OK;
+
     info.header_block_id = loop.header_block_id;
     info.preheader_block_id = preheader;
     info.latch_block_id = latch;
@@ -442,6 +549,13 @@ OirStatus oir_loop_induction_analyze(
     info.condition_instruction_id = condition.id;
     info.bound_immediate = bound_operand.immediate;
     info.trip_count = trip_count;
+    info.multiply_instruction_id = multiply_instruction_id;
+    info.multiply_result_value_id = multiply_result_value_id;
+    info.stride_value_id = stride_value_id;
+    info.stride_immediate = stride_immediate;
+    info.initial_product = initial_product;
+    info.recurrence_delta = recurrence_delta;
+    info.final_product = final_product;
     info.reserved = 0u;
     *out_info = info;
     *out_eligible = 1u;
