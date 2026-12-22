@@ -6,6 +6,7 @@
 #include "diagnostics.h"
 #include "oir_module.h"
 #include "oir_optimizer_scalar.h"
+#include "oir_source_map.h"
 
 #include <assert.h>
 #include <stdint.h>
@@ -499,11 +500,207 @@ static int write_block_parameter_module_artifact(
         out_length) == OIR_STATUS_OK;
 }
 
+
+static int write_o3_loop_artifact(uint8_t* output, size_t capacity,
+    uint64_t job_id, uint32_t unroll_form, size_t* out_length) {
+    static const uint8_t name[] = { 'o', '3' };
+    const OirModuleType types[] = {
+        { 1u, OIR_MODULE_TYPE_INTEGER, 32u, 0u },
+        { 2u, OIR_MODULE_TYPE_BOOLEAN, 1u, 0u },
+        { 3u, OIR_MODULE_TYPE_FUNCTION, 0u, 0u }
+    };
+    const OirModuleFunction functions[] = { { 1u, 0u, 2u, 3u, 1u } };
+    const OirModuleFunctionSignature signature[] = {
+        { 3u, 1u, 0u, 0u,
+          OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
+    };
+    OirModuleBlock blocks[3];
+    OirModuleValue values[9];
+    OirModuleInstruction instructions[11];
+    OirModuleOperand operands[17];
+    OirModuleBlockParameter parameters[] = { { 2u, 0u, 4u, 0u } };
+    OirModuleEdgeArgument edges[2];
+    OirModuleInput input;
+    OirArtifactHeader header;
+    OirSectionInput sections[2];
+    OirSourceMapSource source = { 1u, 0u, 2u, 1u };
+    OirSourceMapSpan span = { 1u, 1u, 0u, 2u, 1u, 1u, 1u, 3u };
+    OirSourceMapEntity entities[11];
+    uint8_t payload[2048], source_map[1024];
+    size_t payload_length = 0u, source_map_length = 0u;
+    uint32_t i;
+
+    memset(blocks, 0, sizeof(blocks));
+    memset(values, 0, sizeof(values));
+    memset(instructions, 0, sizeof(instructions));
+    memset(operands, 0, sizeof(operands));
+    memset(edges, 0, sizeof(edges));
+    if (unroll_form) {
+        const OirModuleBlock block_data[] = {
+            { 1u, 1u, 0u, 4u }, { 2u, 1u, 4u, 3u }, { 3u, 1u, 7u, 1u }
+        };
+        const OirModuleValue value_data[] = {
+            { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
+            { 3u, 1u, 3u, 0u }, { 4u, 1u, 0u, 0u },
+            { 5u, 1u, 5u, 0u }, { 6u, 2u, 6u, 0u }
+        };
+        const OirModuleInstruction instruction_data[] = {
+            { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+            { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+            { 3u, 1u, OIR_OP_CONST_INT, 0u, 3u, 2u, 1u },
+            { 4u, 1u, OIR_OP_BRANCH, 0u, 0u, 3u, 1u },
+            { 5u, 2u, OIR_OP_ADD, 0u, 5u, 4u, 2u },
+            { 6u, 2u, OIR_OP_CMP_LT, 0u, 6u, 6u, 2u },
+            { 7u, 2u, OIR_OP_COND_BRANCH, 0u, 0u, 8u, 3u },
+            { 8u, 3u, OIR_OP_RETURN, 0u, 0u, 11u, 1u }
+        };
+        const OirModuleOperand operand_data[] = {
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 8u },
+            { OIR_OPERAND_BLOCK, 2u, 0u },
+            { OIR_OPERAND_VALUE, 4u, 0u },
+            { OIR_OPERAND_VALUE, 2u, 0u },
+            { OIR_OPERAND_VALUE, 5u, 0u },
+            { OIR_OPERAND_VALUE, 3u, 0u },
+            { OIR_OPERAND_VALUE, 6u, 0u },
+            { OIR_OPERAND_BLOCK, 2u, 0u },
+            { OIR_OPERAND_BLOCK, 3u, 0u },
+            { OIR_OPERAND_VALUE, 1u, 0u }
+        };
+        const OirModuleEdgeArgument edge_data[] = {
+            { 4u, 0u, 0u, 1u }, { 7u, 0u, 0u, 5u }
+        };
+        memcpy(blocks, block_data, sizeof(block_data));
+        memcpy(values, value_data, sizeof(value_data));
+        memcpy(instructions, instruction_data, sizeof(instruction_data));
+        memcpy(operands, operand_data, sizeof(operand_data));
+        memcpy(edges, edge_data, sizeof(edge_data));
+        input.block_count = 3u; input.value_count = 6u;
+        input.instruction_count = 8u; input.operand_count = 12u;
+        input.edge_argument_count = 2u;
+    } else {
+        const OirModuleBlock block_data[] = {
+            { 1u, 1u, 0u, 5u }, { 2u, 1u, 5u, 5u }, { 3u, 1u, 10u, 1u }
+        };
+        const OirModuleValue value_data[] = {
+            { 1u, 1u, 1u, 0u }, { 2u, 1u, 2u, 0u },
+            { 3u, 1u, 3u, 0u }, { 4u, 1u, 0u, 0u },
+            { 5u, 1u, 8u, 0u }, { 6u, 2u, 9u, 0u },
+            { 7u, 1u, 4u, 0u }, { 8u, 1u, 6u, 0u },
+            { 9u, 1u, 7u, 0u }
+        };
+        const OirModuleInstruction instruction_data[] = {
+            { 1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u },
+            { 2u, 1u, OIR_OP_CONST_INT, 0u, 2u, 1u, 1u },
+            { 3u, 1u, OIR_OP_CONST_INT, 0u, 3u, 2u, 1u },
+            { 4u, 1u, OIR_OP_CONST_INT, 0u, 7u, 3u, 1u },
+            { 5u, 1u, OIR_OP_BRANCH, 0u, 0u, 4u, 1u },
+            { 6u, 2u, OIR_OP_MUL, 0u, 8u, 5u, 2u },
+            { 7u, 2u, OIR_OP_ADD, 0u, 9u, 15u, 2u },
+            { 8u, 2u, OIR_OP_ADD, 0u, 5u, 7u, 2u },
+            { 9u, 2u, OIR_OP_CMP_LT, 0u, 6u, 9u, 2u },
+            { 10u, 2u, OIR_OP_COND_BRANCH, 0u, 0u, 11u, 3u },
+            { 11u, 3u, OIR_OP_RETURN, 0u, 0u, 17u, 1u }
+        };
+        const OirModuleOperand operand_data[] = {
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 0u },
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 1u },
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 10u },
+            { OIR_OPERAND_INTEGER_IMMEDIATE, 0u, 3u },
+            { OIR_OPERAND_BLOCK, 2u, 0u },
+            { OIR_OPERAND_VALUE, 4u, 0u },
+            { OIR_OPERAND_VALUE, 7u, 0u },
+            { OIR_OPERAND_VALUE, 4u, 0u },
+            { OIR_OPERAND_VALUE, 2u, 0u },
+            { OIR_OPERAND_VALUE, 5u, 0u },
+            { OIR_OPERAND_VALUE, 3u, 0u },
+            { OIR_OPERAND_VALUE, 6u, 0u },
+            { OIR_OPERAND_BLOCK, 2u, 0u },
+            { OIR_OPERAND_BLOCK, 3u, 0u },
+            { OIR_OPERAND_VALUE, 1u, 0u },
+            { OIR_OPERAND_VALUE, 8u, 0u },
+            { OIR_OPERAND_VALUE, 4u, 0u }
+        };
+        const OirModuleEdgeArgument edge_data[] = {
+            { 5u, 0u, 0u, 1u }, { 10u, 0u, 0u, 5u }
+        };
+        memcpy(blocks, block_data, sizeof(block_data));
+        memcpy(values, value_data, sizeof(value_data));
+        memcpy(instructions, instruction_data, sizeof(instruction_data));
+        memcpy(operands, operand_data, sizeof(operand_data));
+        memcpy(edges, edge_data, sizeof(edge_data));
+        input.block_count = 3u; input.value_count = 9u;
+        input.instruction_count = 11u; input.operand_count = 17u;
+        input.edge_argument_count = 2u;
+    }
+    memset(&input, 0, sizeof(input));
+    /* Reapply the selected table counts after clearing the input record. */
+    if (unroll_form) {
+        input.block_count = 3u; input.value_count = 6u;
+        input.instruction_count = 8u; input.operand_count = 12u;
+        input.edge_argument_count = 2u;
+    } else {
+        input.block_count = 3u; input.value_count = 9u;
+        input.instruction_count = 11u; input.operand_count = 17u;
+        input.edge_argument_count = 2u;
+    }
+    input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    input.types = types; input.type_count = 3u;
+    input.functions = functions; input.function_count = 1u;
+    input.blocks = blocks;
+    input.values = values;
+    input.instructions = instructions;
+    input.operands = operands;
+    input.strings = name; input.strings_length = sizeof(name);
+    input.function_signatures = signature; input.function_signature_count = 1u;
+    input.block_parameters = parameters; input.block_parameter_count = 1u;
+    input.edge_arguments = edges;
+
+    if (oir_module_write(payload, sizeof(payload), &input,
+            &payload_length) != OIR_STATUS_OK)
+        return 0;
+    for (i = 0u; i < input.instruction_count; ++i) {
+        entities[i].entity_kind = OIR_SOURCE_MAP_ENTITY_INSTRUCTION;
+        entities[i].flags = 0u;
+        entities[i].entity_id = i + 1u;
+        entities[i].source_id = 1u;
+        entities[i].ast_node_id = 1u;
+    }
+    if (oir_source_map_write(source_map, sizeof(source_map), &source, 1u,
+            &span, 1u, entities, input.instruction_count,
+            &source_map_length) != OIR_STATUS_OK)
+        return 0;
+
+    memset(&header, 0, sizeof(header));
+    header.container_major = OIR_CONTAINER_MAJOR;
+    header.container_minor = OIR_CONTAINER_MINOR;
+    header.artifact_kind = OIR_KIND_MODULE;
+    header.payload_schema_major = OIR_MODULE_SCHEMA_MAJOR;
+    header.payload_schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    header.producer_stage_id = OCC_STAGE_OIR_VERIFY;
+    header.validity = OIR_VALIDITY_VALID;
+    header.job_id = job_id;
+    memset(sections, 0, sizeof(sections));
+    sections[0].type = OIR_SECTION_PAYLOAD;
+    sections[0].version = 1u;
+    sections[0].flags = OIR_SECTION_FLAG_REQUIRED;
+    sections[0].data = payload;
+    sections[0].length = payload_length;
+    sections[1].type = OIR_SECTION_SOURCE_MAP;
+    sections[1].version = OIR_SOURCE_MAP_VERSION;
+    sections[1].flags = 0u;
+    sections[1].data = source_map;
+    sections[1].length = source_map_length;
+    return oir_artifact_write(output, capacity, &header, sections, 2u,
+        out_length) == OIR_STATUS_OK;
+}
+
 int main(void) {
     const OccStageModuleV1* module = occ_get_stage_module_v1();
-    uint8_t module_bytes[1024];
+    uint8_t module_bytes[4096];
     uint8_t config_bytes[128];
-    uint8_t output_bytes[2048];
+    uint8_t output_bytes[8192];
     size_t module_length = 0u;
     size_t config_length = 0u;
     OirOptimizerConfig config;
