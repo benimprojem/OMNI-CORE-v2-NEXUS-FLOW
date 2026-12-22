@@ -69,6 +69,10 @@ int main(int argc, char** argv) {
     char incomplete_schedule[4096];
     char unknown_functional_unit[4096];
     char todo_placeholder[2048];
+    char zero_latency[4096];
+    char zero_capacity[4096];
+    char zero_issue_width[4096];
+    char incomplete_marker[4096];
 
     if (argc != 3) {
         fprintf(stderr, "Usage: test_target_profile <known-good-profile> <temp-file>\n");
@@ -129,6 +133,38 @@ int main(int argc, char** argv) {
         memcpy(p, "opcode_1 = bad,1,1", strlen("opcode_1 = bad,1,1"));
     }
     if (!expect_rejected(argv[2], unknown_functional_unit)) return 1;
+
+    (void)snprintf(zero_latency, sizeof(zero_latency), "%s", schema_21);
+    {
+        char* p = strstr(zero_latency, "opcode_18 = alu,1,1");
+        if (!p) return 1;
+        memcpy(p, "opcode_18 = alu,0,1", strlen("opcode_18 = alu,0,1"));
+    }
+    if (!expect_rejected(argv[2], zero_latency)) return 1;
+
+    (void)snprintf(zero_capacity, sizeof(zero_capacity), "%s", schema_21);
+    {
+        char* p = strstr(zero_capacity, "fu_alu = 2");
+        if (!p) return 1;
+        memcpy(p, "fu_alu = 0", strlen("fu_alu = 0"));
+    }
+    if (!expect_rejected(argv[2], zero_capacity)) return 1;
+
+    (void)snprintf(zero_issue_width, sizeof(zero_issue_width), "%s", schema_21);
+    {
+        char* p = strstr(zero_issue_width, "issue_width = 4");
+        if (!p) return 1;
+        memcpy(p, "issue_width = 0", strlen("issue_width = 0"));
+    }
+    if (!expect_rejected(argv[2], zero_issue_width)) return 1;
+
+    (void)snprintf(incomplete_marker, sizeof(incomplete_marker), "%s", schema_21);
+    {
+        char* p = strstr(incomplete_marker, "scheduling_complete = true");
+        if (!p) return 1;
+        memcpy(p, "scheduling_complete = false", strlen("scheduling_complete = false"));
+    }
+    if (!expect_rejected(argv[2], incomplete_marker)) return 1;
 
     (void)snprintf(todo_placeholder, sizeof(todo_placeholder), "%s", valid_descriptor);
     {
