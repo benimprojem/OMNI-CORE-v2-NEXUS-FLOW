@@ -1,7 +1,7 @@
 # OCC OIR Optimizer — Pass Inventory and Safety Contract
 
 **Document ID:** OC2-OIR-OPTIMIZER-001  
-**Status:** O1 and O2 are implemented and enabled. O1 executes Pass 1–5; cumulative O2 executes Pass 1–9. The host verifies every changed artifact with the independent Verifier after each pass. O3 and O4 are designed at inventory level but are not implemented; their CLI profiles remain disabled pending loop/target analysis, stable-ID rewrite and semantic prerequisites. O2 profile integration passed exact CI run `50515013428` with 89 CTests and Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
+**Status:** O1 and O2 are implemented and enabled. O1 executes Pass 1–5; cumulative O2 executes Pass 1–9. The host verifies every changed artifact with the independent Verifier after each pass. O3 Pass 10 (LICM) now has an accepted conservative design contract; it is not implemented. O3 and O4 CLI profiles remain disabled pending pass implementation, complete ID/sidecar remapping and verification. O2 profile integration passed exact CI run `50515013428` with 89 CTests and Windows, Ubuntu, macOS, ASan/UBSan and Valgrind (5/5).
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
@@ -84,9 +84,11 @@ Passes 1 and 2 preserve instruction IDs, result SSA IDs and sidecar sections; on
 | Order | Pass | Required facts | Scope | Exclusions |
 |---:|---|---|---|---|
 | 1 | All eligible O1/O2 passes | Prior-level prerequisites | As above | As above |
-| 2 | Loop-invariant code motion | Natural-loop/dominance analysis, side-effect and trap model | Initially only pure, non-trapping scalar expressions whose operands dominate the loop preheader | No memory operations, calls, MAY_TRAP operations, allocation/lifetime changes or speculation |
-| 3 | Loop strength reduction | Canonical induction-variable and exact integer overflow semantics | Only when the language's wrap/trap behavior is explicit and preserved | No assumed wraparound; no floating-point reassociation |
-| 4 | Conservative loop unrolling | Static trip count, side-effect-free body proof, code-size budget | Small bounded loops only | No unknown trip count, volatile/atomic/memory/call/trap behavior or code-size blowup |
+| 2 (reserved pass ID 10) | Loop-invariant code motion | Natural-loop/dominance analysis, side-effect and trap model | Initially only pure, non-trapping scalar expressions whose operands dominate the loop preheader | No memory operations, calls, MAY_TRAP operations, allocation/lifetime changes or speculation |
+| 3 (reserved pass ID 11) | Loop strength reduction | Canonical induction-variable and exact integer overflow semantics | Only when the language's wrap/trap behavior is explicit and preserved | No assumed wraparound; no floating-point reassociation |
+| 4 (reserved pass ID 12) | Conservative loop unrolling | Static trip count, side-effect-free body proof, code-size budget | Small bounded loops only | No unknown trip count, volatile/atomic/memory/call/trap behavior or code-size blowup |
+
+**O3 implementation gate:** [O3 LICM Design](O3_LICM_DESIGN.md) defines natural-loop derivation using the existing shared CFG/dominator API, the single-preheader conservative subset, instruction-ID remapping and the sidecar/Verifier gate. Pass 10 may not enable `--o3`; production artifacts with SOURCE_MAP/CONVERSION_MAP remain no-change until their versioned remappers are implemented and verified.
 
 ### `--o4` — aggressive, target-aware optimization
 
