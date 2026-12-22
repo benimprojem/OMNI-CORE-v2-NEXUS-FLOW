@@ -842,6 +842,7 @@ target_include_directories(occ_oir_optimizer_stage PRIVATE
     "${C_SOURCE_DIR}/core"
 )
 target_link_libraries(occ_oir_optimizer_stage PRIVATE occ_oir_target_profile_artifact
+    occ_target_profile
     occ_module_abi
     occ_oir_optimizer_config
     occ_oir_optimizer_scalar
