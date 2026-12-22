@@ -356,7 +356,8 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
     }
     new_operand_count = (size_t)module.operand_count + clone_operand_count - 2u;
     if (new_operand_count > OIR_MODULE_TABLE_COUNT_MAX ||
-        module_payload_length > SIZE_MAX - positive_growth) {
+        positive_growth > SIZE_MAX - 256u ||
+        module_payload_length > SIZE_MAX - positive_growth - 256u) {
         result = OIR_OPTIMIZER_PASS_NO_CHANGE; goto cleanup;
     }
 
@@ -581,7 +582,7 @@ OirOptimizerPassStatus oir_optimizer_loop_unroll(
     owned.input.edge_arguments = owned.edge_arguments;
     owned.input.edge_argument_count = 1u;
 
-    output_capacity = module_payload_length + positive_growth;
+    output_capacity = module_payload_length + positive_growth + 256u;
     payload = (uint8_t*)malloc(output_capacity ? output_capacity : 1u);
     if (!payload) { result = OIR_OPTIMIZER_PASS_OUT_OF_MEMORY; goto cleanup; }
     status = oir_module_write(payload, output_capacity, &owned.input, &written);
