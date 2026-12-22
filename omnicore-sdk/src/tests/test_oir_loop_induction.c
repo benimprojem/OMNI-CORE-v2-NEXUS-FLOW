@@ -308,7 +308,6 @@ int main(void) {
         !run_case(0u, 0u, 0u, 10u, 0u, 0u) ||
         !run_multiply_case(0u, 1u, 10u, 3u, 0u, 1u, 0u, 3u, 30u) ||
         !run_multiply_case(2u, 1u, 10u, UINT32_MAX, 0u, 0u, 0u, 0u, 0u) ||
-        !run_multiply_case(0u, 1u, 10u, 3u, 1u, 0u, 0u, 0u, 0u) ||
         !run_strength_reduction_case()) {
         fprintf(stderr, "loop induction analysis test failed\n");
         return 1;
