@@ -634,7 +634,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                     } else if (section_view.type == OIR_SECTION_CONVERSION_MAP) {
                         OirConversionMapView conversion_view;
                         uint32_t record_index;
-                        if (oir_conversion_map_open(section_view.data,
+                        if (section_view.length > (uint64_t)SIZE_MAX) {
+                            remap_status = OIR_STATUS_OVERFLOW;
+                        } else if (oir_conversion_map_open(section_view.data,
                                 (size_t)section_view.length, &conversion_view) != OIR_STATUS_OK) {
                             remap_status = OIR_STATUS_INVALID_SECTION;
                         } else {
