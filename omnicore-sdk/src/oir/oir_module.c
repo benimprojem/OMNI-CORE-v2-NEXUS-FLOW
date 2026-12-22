@@ -248,3 +248,163 @@ OirStatus oir_module_write(uint8_t*out,size_t cap,const OirModuleInput*in,size_t
 #undef DEC16
 #undef DEC32
 #undef DEC64
+
+
+static int remap_instruction_reference(uint8_t* field,
+    const uint32_t* old_to_new_ids, uint32_t instruction_count,
+    int allow_zero) {
+    uint32_t old_id = g32(field);
+    if (old_id == 0u) return allow_zero;
+    if (old_id > instruction_count || old_to_new_ids[old_id - 1u] == 0u)
+        return 0;
+    p32(field, old_to_new_ids[old_id - 1u]);
+    return 1;
+}
+
+OirStatus oir_module_rewrite_instruction_order(
+    uint8_t* output, size_t output_capacity,
+    const uint8_t* input, size_t input_length,
+    const uint32_t* new_to_old_ids,
+    const uint32_t* old_to_new_ids,
+    const uint32_t* new_instruction_block_ids,
+    uint32_t instruction_count,
+    size_t* out_written) {
+    OirModuleView source, rewritten;
+    uint8_t* snapshot = NULL;
+    uint8_t* seen = NULL;
+    uint32_t* block_first = NULL;
+    uint32_t* block_counts = NULL;
+    uint32_t i, previous_block = 0u;
+    OirStatus status = OIR_STATUS_INVALID_ARGUMENT;
+    if (out_written) *out_written = 0u;
+    if (!output || !input || !out_written ||
+        (instruction_count != 0u &&
+         (!new_to_old_ids || !old_to_new_ids || !new_instruction_block_ids)))
+        return OIR_STATUS_INVALID_ARGUMENT;
+    if (output_capacity < input_length) return OIR_STATUS_BUFFER_TOO_SMALL;
+    snapshot = (uint8_t*)malloc(input_length ? input_length : 1u);
+    if (!snapshot) return OIR_STATUS_OUT_OF_MEMORY;
+    memcpy(snapshot, input, input_length);
+    status = oir_module_open(snapshot, input_length, &source);
+    if (status != OIR_STATUS_OK) goto cleanup;
+    if (source.instruction_count != instruction_count) {
+        status = OIR_STATUS_INVALID_ARGUMENT;
+        goto cleanup;
+    }
+    if ((size_t)instruction_count + 1u > SIZE_MAX) {
+        status = OIR_STATUS_OVERFLOW;
+        goto cleanup;
+    }
+    seen = (uint8_t*)calloc((size_t)instruction_count + 1u, 1u);
+    block_first = (uint32_t*)malloc(
+        (source.block_count ? (size_t)source.block_count : 1u) * sizeof(uint32_t));
+    block_counts = (uint32_t*)calloc(
+        source.block_count ? (size_t)source.block_count : 1u, sizeof(uint32_t));
+    if (!seen || !block_first || !block_counts) {
+        status = OIR_STATUS_OUT_OF_MEMORY;
+        goto cleanup;
+    }
+    for (i = 0u; i < source.block_count; ++i)
+        block_first[i] = UINT32_MAX;
+    for (i = 0u; i < instruction_count; ++i) {
+        uint32_t old_id = new_to_old_ids[i];
+        uint32_t new_block = new_instruction_block_ids[i];
+        if (old_id == 0u || old_id > instruction_count ||
+            seen[old_id] != 0u ||
+            old_to_new_ids[old_id - 1u] != i + 1u ||
+            new_block == 0u || new_block > source.block_count ||
+            new_block < previous_block) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto cleanup;
+        }
+        seen[old_id] = 1u;
+        previous_block = new_block;
+        if (block_first[new_block - 1u] == UINT32_MAX)
+            block_first[new_block - 1u] = i;
+        block_counts[new_block - 1u]++;
+    }
+    for (i = 1u; i <= instruction_count; ++i) {
+        if (seen[i] == 0u || old_to_new_ids[i - 1u] == 0u ||
+            old_to_new_ids[i - 1u] > instruction_count) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto cleanup;
+        }
+    }
+    for (i = 0u; i < source.block_count; ++i) {
+        if (block_first[i] == UINT32_MAX) {
+            uint32_t j;
+            block_first[i] = instruction_count;
+            for (j = 0u; j < instruction_count; ++j) {
+                if (new_instruction_block_ids[j] > i + 1u) {
+                    block_first[i] = j;
+                    break;
+                }
+            }
+        }
+    }
+    memmove(output, snapshot, input_length);
+    status = oir_module_open(output, input_length, &rewritten);
+    if (status != OIR_STATUS_OK) goto cleanup;
+    for (i = 0u; i < instruction_count; ++i) {
+        const uint8_t* old_record = source.instructions +
+            (size_t)(new_to_old_ids[i] - 1u) * 24u;
+        uint8_t* new_record = (uint8_t*)rewritten.instructions +
+            (size_t)i * 24u;
+        memcpy(new_record, old_record, 24u);
+        p32(new_record, i + 1u);
+        p32(new_record + 4u, new_instruction_block_ids[i]);
+    }
+    for (i = 0u; i < rewritten.block_count; ++i) {
+        uint8_t* block = (uint8_t*)rewritten.blocks + (size_t)i * 16u;
+        p32(block + 8u, block_first[i]);
+        p32(block + 12u, block_counts[i]);
+    }
+    for (i = 0u; i < rewritten.value_count; ++i) {
+        uint8_t* value = (uint8_t*)rewritten.values + (size_t)i * 16u;
+        if (!remap_instruction_reference(value + 8u, old_to_new_ids,
+                instruction_count, 1)) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto cleanup;
+        }
+    }
+    for (i = 0u; i < rewritten.runtime_check_obligation_count; ++i) {
+        uint8_t* obligation = (uint8_t*)rewritten.runtime_check_obligations +
+            (size_t)i * 52u;
+        if (!remap_instruction_reference(obligation + 16u, old_to_new_ids,
+                instruction_count, 1) ||
+            !remap_instruction_reference(obligation + 32u, old_to_new_ids,
+                instruction_count, 1) ||
+            !remap_instruction_reference(obligation + 36u, old_to_new_ids,
+                instruction_count, 1) ||
+            !remap_instruction_reference(obligation + 40u, old_to_new_ids,
+                instruction_count, 1)) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto cleanup;
+        }
+    }
+    for (i = 0u; i < rewritten.edge_argument_count; ++i) {
+        uint8_t* edge = (uint8_t*)rewritten.edge_arguments + (size_t)i * 16u;
+        if (!remap_instruction_reference(edge, old_to_new_ids,
+                instruction_count, 0)) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto cleanup;
+        }
+    }
+    for (i = 0u; i < rewritten.memory_access_count; ++i) {
+        uint8_t* access = (uint8_t*)rewritten.memory_accesses + (size_t)i * 24u;
+        if (!remap_instruction_reference(access, old_to_new_ids,
+                instruction_count, 0)) {
+            status = OIR_STATUS_INVALID_SECTION;
+            goto cleanup;
+        }
+    }
+    status = oir_module_open(output, input_length, &rewritten);
+    if (status == OIR_STATUS_OK) *out_written = input_length;
+cleanup:
+    free(snapshot);
+    free(seen);
+    free(block_first);
+    free(block_counts);
+    return status;
+}
+
