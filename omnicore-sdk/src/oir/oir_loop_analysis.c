@@ -93,7 +93,11 @@ OirStatus oir_loop_analysis_create(const OirCfgAnalysis* cfg,
         if (!header_reachable) continue;
         status = oir_cfg_analysis_get_block_function(cfg, header,
             &function_id);
-        if (status != OIR_STATUS_OK || function_id == 0u) goto fail;
+        if (status != OIR_STATUS_OK) goto fail;
+        if (function_id == 0u) {
+            status = OIR_STATUS_INVALID_ARGUMENT;
+            goto fail;
+        }
         status = oir_cfg_analysis_copy_predecessor_row(cfg, header,
             predecessor_row, result->words);
         if (status != OIR_STATUS_OK) goto fail;
