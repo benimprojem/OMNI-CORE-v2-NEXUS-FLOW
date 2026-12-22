@@ -4,6 +4,7 @@
 #include "oir_optimizer_scalar.h"
 #include "oir_optimizer_sccp.h"
 #include "oir_optimizer_licm.h"
+#include "oir_optimizer_strength_reduction.h"
 #include "oir_source_map.h"
 #include "oir_conversion_map.h"
 
@@ -14,6 +15,126 @@ enum {
     OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS = 9701u,
     OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE = 9702u
 };
+
+
+static int optimizer_source_entity_compare(const void* left, const void* right) {
+    const OirSourceMapEntity* a = (const OirSourceMapEntity*)left;
+    const OirSourceMapEntity* b = (const OirSourceMapEntity*)right;
+    if (a->entity_kind != b->entity_kind)
+        return a->entity_kind < b->entity_kind ? -1 : 1;
+    if (a->entity_id != b->entity_id)
+        return a->entity_id < b->entity_id ? -1 : 1;
+    return 0;
+}
+
+/* Strength reduction creates three instructions. Rebuild SOURCE_MAP with
+ * synthetic provenance inherited from the replaced multiplication. */
+static OirStatus optimizer_strength_remap_source_map(
+    const uint8_t* input, size_t input_length,
+    const uint32_t* old_to_new, uint32_t id_map_count,
+    const uint32_t generated_ids[3], uint32_t replaced_instruction_id,
+    uint8_t** out_payload, size_t* out_length) {
+    OirSourceMapView view;
+    OirSourceMapSource* sources = NULL;
+    OirSourceMapSpan* spans = NULL;
+    OirSourceMapEntity* entities = NULL;
+    OirSourceMapEntity origin;
+    uint32_t i, origin_count = 0u;
+    size_t capacity;
+    OirStatus status = OIR_STATUS_INVALID_SECTION;
+    if (out_payload) *out_payload = NULL;
+    if (out_length) *out_length = 0u;
+    if (!input || !old_to_new || !generated_ids || !out_payload || !out_length ||
+        replaced_instruction_id == 0u ||
+        replaced_instruction_id > id_map_count)
+        return OIR_STATUS_INVALID_ARGUMENT;
+    if (oir_source_map_open(input, input_length, &view) != OIR_STATUS_OK)
+        return OIR_STATUS_INVALID_SECTION;
+    if (view.entity_count > OIR_SOURCE_MAP_COUNT_MAX - 3u ||
+        view.source_count > OIR_SOURCE_MAP_COUNT_MAX ||
+        view.span_count > OIR_SOURCE_MAP_COUNT_MAX)
+        return OIR_STATUS_OVERFLOW;
+    sources = (OirSourceMapSource*)calloc(view.source_count ? view.source_count : 1u,
+        sizeof(*sources));
+    spans = (OirSourceMapSpan*)calloc(view.span_count ? view.span_count : 1u,
+        sizeof(*spans));
+    entities = (OirSourceMapEntity*)calloc((size_t)view.entity_count + 3u,
+        sizeof(*entities));
+    if (!sources || !spans || !entities) {
+        status = OIR_STATUS_OUT_OF_MEMORY; goto cleanup;
+    }
+    for (i = 0u; i < view.source_count; ++i) {
+        status = oir_source_map_get_source(&view, i, &sources[i]);
+        if (status != OIR_STATUS_OK) goto cleanup;
+    }
+    for (i = 0u; i < view.span_count; ++i) {
+        status = oir_source_map_get_span(&view, i, &spans[i]);
+        if (status != OIR_STATUS_OK) goto cleanup;
+    }
+    memset(&origin, 0, sizeof(origin));
+    for (i = 0u; i < view.entity_count; ++i) {
+        status = oir_source_map_get_entity(&view, i, &entities[i]);
+        if (status != OIR_STATUS_OK) goto cleanup;
+        if (entities[i].entity_kind == OIR_SOURCE_MAP_ENTITY_INSTRUCTION &&
+            entities[i].entity_id == replaced_instruction_id) {
+            origin = entities[i];
+            ++origin_count;
+        }
+        if (entities[i].entity_kind == OIR_SOURCE_MAP_ENTITY_INSTRUCTION) {
+            if (entities[i].entity_id == 0u ||
+                entities[i].entity_id > id_map_count ||
+                old_to_new[entities[i].entity_id - 1u] == 0u) {
+                status = OIR_STATUS_INVALID_SECTION; goto cleanup;
+            }
+            entities[i].entity_id = old_to_new[entities[i].entity_id - 1u];
+        }
+    }
+    if (origin_count != 1u) { status = OIR_STATUS_INVALID_SECTION; goto cleanup; }
+    for (i = 0u; i < 3u; ++i) {
+        OirSourceMapEntity* entity = &entities[view.entity_count + i];
+        if (generated_ids[i] == 0u) { status = OIR_STATUS_INVALID_SECTION; goto cleanup; }
+        entity->entity_kind = OIR_SOURCE_MAP_ENTITY_INSTRUCTION;
+        entity->flags = OIR_SOURCE_MAP_ENTITY_FLAG_SYNTHETIC;
+        entity->entity_id = generated_ids[i];
+        entity->source_id = origin.source_id;
+        entity->ast_node_id = origin.ast_node_id;
+    }
+    qsort(entities, (size_t)view.entity_count + 3u,
+        sizeof(*entities), optimizer_source_entity_compare);
+    for (i = 1u; i < view.entity_count + 3u; ++i) {
+        if (entities[i - 1u].entity_kind == entities[i].entity_kind &&
+            entities[i - 1u].entity_id == entities[i].entity_id) {
+            status = OIR_STATUS_INVALID_SECTION; goto cleanup;
+        }
+    }
+    if (view.source_count > (SIZE_MAX - OIR_SOURCE_MAP_HEADER_SIZE) /
+            OIR_SOURCE_MAP_SOURCE_RECORD_SIZE ||
+        view.span_count > (SIZE_MAX - OIR_SOURCE_MAP_HEADER_SIZE -
+            (size_t)view.source_count * OIR_SOURCE_MAP_SOURCE_RECORD_SIZE) /
+            OIR_SOURCE_MAP_SPAN_RECORD_SIZE) {
+        status = OIR_STATUS_OVERFLOW; goto cleanup;
+    }
+    capacity = OIR_SOURCE_MAP_HEADER_SIZE +
+        (size_t)view.source_count * OIR_SOURCE_MAP_SOURCE_RECORD_SIZE +
+        (size_t)view.span_count * OIR_SOURCE_MAP_SPAN_RECORD_SIZE;
+    if ((size_t)view.entity_count + 3u >
+        (SIZE_MAX - capacity) / OIR_SOURCE_MAP_ENTITY_RECORD_SIZE) {
+        status = OIR_STATUS_OVERFLOW; goto cleanup;
+    }
+    capacity += ((size_t)view.entity_count + 3u) *
+        OIR_SOURCE_MAP_ENTITY_RECORD_SIZE;
+    *out_payload = (uint8_t*)malloc(capacity);
+    if (!*out_payload) { status = OIR_STATUS_OUT_OF_MEMORY; goto cleanup; }
+    status = oir_source_map_write(*out_payload, capacity,
+        sources, view.source_count, spans, view.span_count,
+        entities, view.entity_count + 3u, out_length);
+    if (status != OIR_STATUS_OK) {
+        free(*out_payload); *out_payload = NULL; *out_length = 0u;
+    }
+cleanup:
+    free(sources); free(spans); free(entities);
+    return status;
+}
 
 static const OccStageModuleV1 g_oir_optimizer_module;
 
