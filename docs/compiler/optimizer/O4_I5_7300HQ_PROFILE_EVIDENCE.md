@@ -47,6 +47,19 @@ This dataset is useful as Kaby Lake microarchitecture evidence, but it is not an
 
 No per-opcode latency, initiation interval, issue-width or resource-capacity value is approved by this document. Values must be extracted from a traceable measurement/document locator, mapped through the canonical OIR-to-machine lowering contract, and reviewed against the schema 2.2 metric definitions before inclusion.
 
+### Source-reviewed Kaby Lake instruction forms
+
+Two exact register-register forms have now been checked against the Kaby Lake sections of uops.info:
+
+| Canonical form | Latency | Executed µops | Kaby Lake port usage | Throughput observation |
+|---|---:|---:|---|---|
+| `ADD_01 (R64, R64)` | 1 cycle from either input to result | 1 | `1*p0156` | port-derived 0.25 cycles/instruction; measured loop 0.25, unrolled 0.31 |
+| `IMUL (R64, R64)` | 3 cycles from either input to result | 1 | `1*p1` | port-derived and measured 1.00 cycles/instruction |
+
+Sources: [uops.info ADD_01 (R64, R64)](https://www.uops.info/html-instr/ADD_01_R64_R64.html) and [uops.info IMUL (R64, R64)](https://www.uops.info/html-instr/IMUL_R64_R64.html). The ADD page reports one executed µop with eligibility on ports 0/1/5/6; the IMUL page reports one executed µop on port 1. The unrolled ADD measurement differs from its port-derived and loop measurement, so that discrepancy is retained rather than silently normalized.
+
+These are source-reviewed facts for the Kaby Lake microarchitecture, using the Core i7-7700 proxy described above; they are not measurements made on the i5-7300HQ. They are not yet approved scheduling-profile values. SUB, NEG, AND, OR, XOR and NOT still require their own exact-form source review, and the complete issue-width/resource-capacity evidence and schema 2.2 cross-check remain open.
+
 ## 3. Schema 2.2 resource model
 
 The former schema 2.1 single-`functional_unit_id` model has been replaced outright. The pre-release project does not retain a compatibility parser or translation layer for that representation.
