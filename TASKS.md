@@ -814,3 +814,12 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [ ] Add a concrete Intel Core i5-7300HQ scheduling profile only when every required issue/resource/opcode fact has traceable exact-SKU or explicitly caveated proxy evidence. No numerical scheduling facts are to be guessed; O4 remains fail-closed.
 - [ ] After O4 code closure and static review, synchronize `refactor/c-core-roadmap` with `main`; keep tests/build/CI suspended until the consolidated validation window.
 
+
+
+## 2026-12-23 — Native target and independent optimization selection
+
+- [x] Record the CLI contract: `--native` selects the running host OS/architecture target and is independent of optimization level.
+- [x] Record native compilation without optimization: `occ --native program.nxf` skips the Optimizer and continues through the normal verification/Codegen path.
+- [x] Record that `--native` does not imply `--o4`; O4 remains an explicit optimization request.
+- [ ] Implement and test runtime CPU detection plus CPU-database profile resolution for native O4. Until then, the current O4 CLI still requires an explicit evidence-complete `--cpu <cpu_profile>` and remains fail-closed.
+- [ ] Add CLI regression fixtures for native-without-optimization, native + each supported optimization level, native/cross-target mutual exclusion, and missing/unknown CPU profile behavior. Tests remain deferred to the consolidated validation window.
