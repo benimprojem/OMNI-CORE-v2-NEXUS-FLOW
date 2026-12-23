@@ -1459,7 +1459,9 @@ int main(int argc, char **argv) {
                     database_match.microarchitecture);
                 return 1;
             }
-            cpu_name = database_match.profile_id;
+            (void)snprintf(resolved_cpu_profile_name,
+                sizeof(resolved_cpu_profile_name), "%s", database_match.profile_id);
+            cpu_name = resolved_cpu_profile_name;
             printf("[OCC] Native CPU profili otomatik secildi: %s (%s)\n",
                 cpu_name, database_match.microarchitecture);
         }
