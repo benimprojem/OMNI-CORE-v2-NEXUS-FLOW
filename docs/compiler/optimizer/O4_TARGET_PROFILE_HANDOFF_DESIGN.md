@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
 **Version:** 1.1.00  
-**Status:** Partial implementation. The append-only artifact, bounded codec, host loader and independent Optimizer-side Target Profile parser/validator are implemented. CLI selection uses the single fixed `targets/` registry. The host Target Profile model/parser/validator now recognizes the distinct `cpu_implementation` role and enforces vendor/model identity without requiring fake OS/ABI fields; a schema 2.0 CPU-profile parser regression is registered. Family-to-CPU compatibility, evidence records, resolved-profile composition and `--cpu` remain pending. Tests are authored but not run.  
+**Status:** Partial implementation. The append-only artifact, bounded codec, host loader and independent Optimizer-side Target Profile parser/validator are implemented. CLI selection uses the single fixed `targets/` registry. The host Target Profile model/parser/validator recognizes the distinct `cpu_implementation` role, enforces vendor/model identity without fake OS/ABI fields, and validates explicit family/CPU compatibility (architecture, word/address width, endianness, known ABI contracts, ISA base and required extension subset). Resolved-profile composition, evidence records and `--cpu` remain pending. Tests are authored but not run.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -153,7 +153,7 @@ Issue width, each functional-unit capacity, each opcode latency and each opcode 
 ### Implementation order
 
 1. [x] Extend the host Target Profile model/parser/validator with the cpu_implementation role while preserving family-profile schema 2.0 parsing. Optimizer-side resolved-profile support remains pending.
-2. Add a bounded CPU-profile loader and cross-profile compatibility validator.
+2. [x] Reuse the bounded Target Profile loader for CPU profiles and add explicit family/CPU compatibility validation. The resolved-profile composition step remains separate.
 3. Define and implement deterministic resolved-profile composition and its versioned OIR artifact payload.
 4. Add --cpu selection without changing --target semantics; keep Codegen bound to the family profile.
 5. Add positive/negative tests for profile-role confusion, architecture/ABI mismatch, ISA incompatibility, missing CPU selection, invalid evidence references and job/hash mismatch.
@@ -196,6 +196,19 @@ This is a grammar example, not a real CPU profile or a claim about any vendor's 
 Schema 2.0 is intentionally used for this identity-only first increment: it permits a CPU profile to be structurally loaded before scheduling evidence exists. It does **not** make the profile eligible for O4. Schema 2.1's scheduling-complete gate remains unchanged, and no scheduling values or evidence are synthesized. The Optimizer handoff still accepts the existing family-profile form; CPU profile composition is not wired into the O4 job artifact yet.
 
 The host regression now checks acceptance of a structurally valid CPU implementation profile, preservation of vendor/model identity, preservation of the incomplete scheduling state, and rejection when vendor identity is absent. The test is registered in the existing target-parser test executable and has not been run.
+
+#### Family/CPU compatibility validator
+
+The host API `occ_target_profile_validate_compatibility(family, cpu, ...)` validates both descriptors before comparing them. The initial supported contract is deliberately conservative:
+
+- Both profiles must have the correct, distinct roles and exactly one CPU record.
+- Architecture, word size, address size and endianness must match exactly.
+- The family ABI must be in the initial explicit allowlist: `sysv_amd64`, `ms_x64`, `aapcs64`, `ilp32` or `baremetal`. Each hosted ABI maps to its required architecture/width/endian contract; `baremetal` relies on the exact family-vs-CPU hardware match.
+- The CPU implementation ISA base must match the family's canonical base. For the current descriptor grammar, the family base is the portion before `+`; the initial `rv32imc` family form decomposes to `rv32i`.
+- Every extension required by the family profile must exist in the CPU implementation profile. Extra CPU extensions are allowed and do not weaken the family requirement.
+- Unknown ABI forms, role confusion, missing required extensions or any mismatch fail closed. There is no host CPU detection or implicit fallback.
+
+This validator does not yet create a resolved job profile or prove that a CPU has source-backed scheduling values. It is a compatibility gate only.
 
 ## 5. Pass 13 initial scope
 
