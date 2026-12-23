@@ -877,3 +877,11 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [x] Derive the Kaby Lake single-µop backend issue ceiling as 8 from the measured p0–p7 port set and the one-µop-per-port-per-cycle rule; record the Pass 13 ALU subset's separate four-port ceiling.
 - [ ] Complete exact-form and port-eligibility evidence for SUB, NEG, AND, OR, XOR and NOT, then finish independent schema 2.2 evidence validation. Both CPU profiles remain O4-ineligible.
 - [ ] Consolidated build/tests/CI remain deferred; no tests were run in this increment.
+
+
+## 2026-12-23 — O4 zero-idiom correctness gate
+
+- [x] Identify Intel Core zeroing idioms for same-register SUB and XOR; these bypass ordinary execution ports and cannot use the generic ALU latency/II cost.
+- [x] Make Pass 13 reject a whole block containing SUB x,x or BIT_XOR x,x until a dedicated zero-idiom cost class exists.
+- [x] Add registered negative scheduler fixtures for both same-SSA zero idioms; tests remain unrun.
+- [ ] Complete the remaining concrete CPU opcode evidence and independent schema 2.2 validation. Both real CPU profiles remain O4-ineligible.
