@@ -33,6 +33,14 @@ static int append_text(char* out, size_t cap, size_t* used, const char* text) {
     return 1;
 }
 
+static uint64_t hash_bytes(const void* bytes, size_t length) {
+    const unsigned char* p=(const unsigned char*)bytes;
+    uint64_t h=UINT64_C(14695981039346656037);
+    size_t i;
+    for(i=0u;p&&i<length;++i) { h^=p[i]; h*=UINT64_C(1099511628211); }
+    return h;
+}
+
 static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, OccCpuStatus status, const char* template_text, size_t template_size) {
     uint64_t h = UINT64_C(14695981039346656037);
     const unsigned char* p;
@@ -198,6 +206,21 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
         offset=end;
     }
     if(!r_id||!r_vendor||!r_model||!r_isa||!r_core||!r_vector||!r_vregs||!r_pregs||!r_ext||!r_features) { free(output); return 0; }
+    {
+        char hash_line[96];
+        char* final_text;
+        int count=snprintf(hash_line,sizeof(hash_line),"# OCC_NATIVE_CONTENT_HASH=%016llx\\n",
+            (unsigned long long)hash_bytes(output,used));
+        if(count<0||(size_t)count>=sizeof(hash_line)) { free(output); return 0; }
+        final_text=(char*)malloc(used+(size_t)count+1u);
+        if(!final_text) { free(output); return 0; }
+        memcpy(final_text,hash_line,(size_t)count);
+        memcpy(final_text+(size_t)count,output,used);
+        final_text[used+(size_t)count]='\\0';
+        free(output);
+        output=final_text;
+        used+=(size_t)count;
+    }
     *out_text=output; *out_size=used; return 1;
 }
 
@@ -234,6 +257,21 @@ static int profile_is_valid(const char* path) {
     free(profile); return ok;
 }
 
+static int existing_content_hash_matches(const char* path) {
+    char* data=NULL;
+    size_t length=0u, line_end=0u;
+    unsigned long long stored=0u;
+    uint64_t actual;
+    if(!read_file(path,&data,&length)) return 0;
+    while(line_end<length&&data[line_end]!='\\n') ++line_end;
+    if(line_end>=length || sscanf(data,"# OCC_NATIVE_CONTENT_HASH=%llx",&stored)!=1) {
+        free(data); return 0;
+    }
+    actual=hash_bytes(data+line_end+1u,length-line_end-1u);
+    free(data);
+    return actual==(uint64_t)stored;
+}
+
 static int existing_fingerprint(const char* path, uint64_t* value) {
     FILE* f=fopen(path,"rb"); char line[160]; unsigned long long parsed;
     if(!f) return 0;
@@ -259,7 +297,7 @@ int occ_native_profile_prepare(const char* directory, const char* family,
     id=fingerprint(family,cpu,status,template_text,template_size);
     { FILE* f=fopen(native_path,"rb"); exists=f!=NULL; if(f) fclose(f); }
     if(exists) {
-        valid=profile_is_valid(native_path); same=existing_fingerprint(native_path,&old_id)&&old_id==id;
+        valid=profile_is_valid(native_path) && existing_content_hash_matches(native_path); same=existing_fingerprint(native_path,&old_id)&&old_id==id;
         if(valid&&same) { free(template_text); set_message(message,message_size,"targets/native.target guncel; mevcut profil kullaniliyor."); return 1; }
         if(!interactive) { free(template_text); set_message(message,message_size,"targets/native.target gecersiz veya host kimligi degismis. Etkilesimli occ --native-profile ile yeniden olusturun."); return 0; }
         fprintf(stderr,"[OCC] native.target %s. Runtime bilgileriyle yeniden olusturulsun mu? [y/N]: ",valid?"eskimis":"gecersiz");
