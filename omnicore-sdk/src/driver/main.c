@@ -1023,7 +1023,7 @@ static void get_config_language(const char* config_path, char* out_lang, size_t 
 
 // Target listeleme: platformdan bağımsız olarak executable yanındaki targets dizinini kullanır.
 static void list_targets(const char* target_dir) {
-    printf("\nDesteklenen Target Mimarileri (targets/):\n");
+    printf("\nKayitli Target Profilleri (targets/):\n");
     printf("-------------------------------------------\n");
 
 #if defined(_WIN32)
@@ -1319,6 +1319,7 @@ int main(int argc, char **argv) {
 
     if (target_list_requested) {
         if (source_file) { fprintf(stderr, "Hata: --target list kaynak dosyayla kullanilamaz.\n"); return 1; }
+        list_targets(target_dir);
         return 0;
     }
     if (target_new_requested) {
