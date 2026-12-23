@@ -31,10 +31,10 @@ static const char* valid_descriptor =
     "features = atomics,hardware_float\n"
     "isa_extensions = sse,sse2\n";
 
-static const char* cpu_implementation_schema21 =
+static const char* cpu_implementation_schema22 =
     "[target_info]\n"
     "schema_major = 2\n"
-    "schema_minor = 1\n"
+    "schema_minor = 2\n"
     "profile_id = \"TestCPU\"\n"
     "profile_kind = \"cpu_implementation\"\n"
     "\n"
@@ -55,19 +55,21 @@ static const char* cpu_implementation_schema21 =
     "isa_extensions = sse,sse2\n"
     "issue_width = 4\n"
     "scheduling_complete = true\n"
-    "fu_alu = 2\n"
-    "fu_mul = 1\n"
-    "opcode_1 = alu,1,1\n"
-    "opcode_16 = alu,1,1\n"
+    "resource_alu = 2\n"
+    "resource_mul = 1\n"
+    "opcode_1 = 1,1,alu\n"
+    "opcode_16 = 1,1,alu\n"
     "\n"
     "[scheduling_evidence]\n"
     "issue_width = \"vendor_published|Test Architecture Manual|rev-1|CPU table 1|maximum instructions issued per cycle|instructions/cycle|integer dispatch domain|-\"\n"
-    "fu_alu = \"vendor_published|Test Architecture Manual|rev-1|CPU table 2|integer execution capacity per cycle|operations/cycle|integer execution domain|-\"\n"
-    "fu_mul = \"vendor_published|Test Architecture Manual|rev-1|CPU table 2|multiply execution capacity per cycle|operations/cycle|multiply execution domain|-\"\n"
+    "resource_alu_capacity = \"vendor_published|Test Architecture Manual|rev-1|CPU table 2|integer execution capacity per cycle|operations/cycle|integer execution domain|-\"\n"
+    "resource_mul_capacity = \"vendor_published|Test Architecture Manual|rev-1|CPU table 2|multiply execution capacity per cycle|operations/cycle|multiply execution domain|-\"\n"
     "opcode_1_latency = \"vendor_published|Test Optimization Guide|rev-1|Instruction row 1|result latency|cycles|integer pipeline|-\"\n"
     "opcode_1_initiation_interval = \"vendor_published|Test Optimization Guide|rev-1|Instruction row 1|minimum independent issue interval|cycles|integer pipeline|-\"\n"
+    "opcode_1_eligibility = \"vendor_published|Test Optimization Guide|rev-1|Instruction row 1|eligible execution resource alternatives|resource IDs|integer pipeline|-\"\n"
     "opcode_16_latency = \"independently_measured|Test measurement|dataset-1|run 42|result latency|cycles|integer pipeline|sample fixture only\"\n"
     "opcode_16_initiation_interval = \"independently_measured|Test measurement|dataset-1|run 42|minimum independent issue interval|cycles|integer pipeline|sample fixture only\"\n";
+    "opcode_16_eligibility = \"independently_measured|Test Optimization Guide|rev-1|Instruction row 16|eligible execution resource alternatives|resource IDs|integer pipeline|sample fixture only\"\n"
 
 static int write_text(const char* path, const char* text) {
     FILE* file = fopen(path, "w");
@@ -130,9 +132,9 @@ int main(int argc, char** argv) {
     char numeric_overflow[2048];
     char malformed_string[2048];
     char unsupported_cpu_kind[2048];
-    char schema_21[4096];
+    char schema_22[4096];
     char incomplete_schedule[4096];
-    char unknown_functional_unit[4096];
+    char unknown_execution_resource[4096];
     char todo_placeholder[2048];
     char zero_latency[4096];
     char zero_capacity[4096];
@@ -167,17 +169,17 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    (void)snprintf(schema_21, sizeof(schema_21), "%s",
-        cpu_implementation_schema21);
-    if (!write_text(argv[2], schema_21) ||
+    (void)snprintf(schema_22, sizeof(schema_22), "%s",
+        cpu_implementation_schema22);
+    if (!write_text(argv[2], schema_22) ||
         !occ_target_profile_load(argv[2], &profile, error, sizeof(error)) ||
-        profile.schema_minor != 1u || profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+        profile.schema_minor != 2u || profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
         profile.devices[0].issue_width != 4u ||
-        profile.devices[0].functional_unit_count != 2u ||
+        profile.devices[0].execution_resource_count != 2u ||
         profile.devices[0].opcode_cost_count != 2u ||
-        profile.evidence_record_count != 7u ||
+        profile.evidence_record_count != 9u ||
         profile.evidence_text_pool_size == 0u) {
-        fprintf(stderr, "Target CPU Profile 2.1 evidence descriptor failed: %s\\n", error);
+        fprintf(stderr, "Target CPU Profile 2.2 evidence descriptor failed: %s\\n", error);
         return 1;
     }
 
@@ -189,31 +191,31 @@ int main(int argc, char** argv) {
     }
     if (!expect_rejected(argv[2], incomplete_schedule)) return 1;
 
-    (void)snprintf(unknown_functional_unit, sizeof(unknown_functional_unit), "%s", schema_21);
+    (void)snprintf(unknown_execution_resource, sizeof(unknown_execution_resource), "%s", schema_22);
     {
-        char* p = strstr(unknown_functional_unit, "opcode_1 = alu,1,1");
+        char* p = strstr(unknown_execution_resource, "opcode_1 = 1,1,alu");
         if (!p) return 1;
-        memcpy(p, "opcode_1 = bad,1,1", strlen("opcode_1 = bad,1,1"));
+        memcpy(p, "opcode_1 = 1,1,bad", strlen("opcode_1 = 1,1,bad"));
     }
-    if (!expect_rejected(argv[2], unknown_functional_unit)) return 1;
+    if (!expect_rejected(argv[2], unknown_execution_resource)) return 1;
 
-    (void)snprintf(zero_latency, sizeof(zero_latency), "%s", schema_21);
+    (void)snprintf(zero_latency, sizeof(zero_latency), "%s", schema_22);
     {
-        char* p = strstr(zero_latency, "opcode_16 = alu,1,1");
+        char* p = strstr(zero_latency, "opcode_16 = 1,1,alu");
         if (!p) return 1;
-        memcpy(p, "opcode_16 = alu,0,1", strlen("opcode_16 = alu,0,1"));
+        memcpy(p, "opcode_16 = 0,1,alu", strlen("opcode_16 = 0,1,alu"));
     }
     if (!expect_rejected(argv[2], zero_latency)) return 1;
 
-    (void)snprintf(zero_capacity, sizeof(zero_capacity), "%s", schema_21);
+    (void)snprintf(zero_capacity, sizeof(zero_capacity), "%s", schema_22);
     {
-        char* p = strstr(zero_capacity, "fu_alu = 2");
+        char* p = strstr(zero_capacity, "resource_alu = 2");
         if (!p) return 1;
-        memcpy(p, "fu_alu = 0", strlen("fu_alu = 0"));
+        memcpy(p, "resource_alu = 0", strlen("resource_alu = 0"));
     }
     if (!expect_rejected(argv[2], zero_capacity)) return 1;
 
-    (void)snprintf(zero_issue_width, sizeof(zero_issue_width), "%s", schema_21);
+    (void)snprintf(zero_issue_width, sizeof(zero_issue_width), "%s", schema_22);
     {
         char* p = strstr(zero_issue_width, "issue_width = 4");
         if (!p) return 1;
@@ -221,7 +223,7 @@ int main(int argc, char** argv) {
     }
     if (!expect_rejected(argv[2], zero_issue_width)) return 1;
 
-    (void)snprintf(incomplete_marker, sizeof(incomplete_marker), "%s", schema_21);
+    (void)snprintf(incomplete_marker, sizeof(incomplete_marker), "%s", schema_22);
     {
         char* p = strstr(incomplete_marker, "scheduling_complete = true");
         if (!p) return 1;
@@ -234,7 +236,7 @@ int main(int argc, char** argv) {
     }
     if (!expect_rejected(argv[2], incomplete_marker)) return 1;
 
-    (void)snprintf(too_wide, sizeof(too_wide), "%s", schema_21);
+    (void)snprintf(too_wide, sizeof(too_wide), "%s", schema_22);
     {
         char* p = strstr(too_wide, "issue_width = 4");
         if (!p) return 1;
@@ -247,43 +249,43 @@ int main(int argc, char** argv) {
     }
     if (!expect_rejected(argv[2], too_wide)) return 1;
 
-    (void)snprintf(too_capacity, sizeof(too_capacity), "%s", schema_21);
+    (void)snprintf(too_capacity, sizeof(too_capacity), "%s", schema_22);
     {
-        char* p = strstr(too_capacity, "fu_alu = 2");
+        char* p = strstr(too_capacity, "resource_alu = 2");
         if (!p) return 1;
         {
-            size_t old_length = strlen("fu_alu = 2");
-            size_t new_length = strlen("fu_alu = 65");
+            size_t old_length = strlen("resource_alu = 2");
+            size_t new_length = strlen("resource_alu = 65");
             memmove(p + new_length, p + old_length, strlen(p + old_length) + 1u);
-            memcpy(p, "fu_alu = 65", new_length);
+            memcpy(p, "resource_alu = 65", new_length);
         }
     }
     if (!expect_rejected(argv[2], too_capacity)) return 1;
 
-    (void)snprintf(too_latency, sizeof(too_latency), "%s", schema_21);
+    (void)snprintf(too_latency, sizeof(too_latency), "%s", schema_22);
     {
-        char* p = strstr(too_latency, "opcode_16 = alu,1,1");
+        char* p = strstr(too_latency, "opcode_16 = 1,1,alu");
         if (!p) return 1;
         {
-            size_t old_length = strlen("opcode_16 = alu,1,1");
-            size_t new_length = strlen("opcode_16 = alu,1000001,1");
+            size_t old_length = strlen("opcode_16 = 1,1,alu");
+            size_t new_length = strlen("opcode_16 = 1000001,1,alu");
             memmove(p + new_length, p + old_length, strlen(p + old_length) + 1u);
-            memcpy(p, "opcode_16 = alu,1000001,1", new_length);
+            memcpy(p, "opcode_16 = 1000001,1,alu", new_length);
         }
     }
     if (!expect_rejected(argv[2], too_latency)) return 1;
 
 
     (void)snprintf(missing_evidence, sizeof(missing_evidence), "%s",
-        cpu_implementation_schema21);
+        cpu_implementation_schema22);
     {
         char* evidence_section = strstr(missing_evidence, "[scheduling_evidence]");
-        if (!evidence_section || !remove_line(evidence_section, "fu_mul = ") ||
+        if (!evidence_section || !remove_line(evidence_section, "resource_mul_capacity = ") ||
             !expect_rejected(argv[2], missing_evidence)) return 1;
     }
 
     (void)snprintf(bad_evidence_source, sizeof(bad_evidence_source), "%s",
-        cpu_implementation_schema21);
+        cpu_implementation_schema22);
     {
         char* p = strstr(bad_evidence_source, "issue_width = \"vendor_published");
         if (!p) return 1;
@@ -292,12 +294,12 @@ int main(int argc, char** argv) {
     if (!expect_rejected(argv[2], bad_evidence_source)) return 1;
 
     (void)snprintf(placeholder_evidence, sizeof(placeholder_evidence), "%s",
-        cpu_implementation_schema21);
+        cpu_implementation_schema22);
     if (!replace_once(placeholder_evidence, "Test Architecture Manual", "-") ||
         !expect_rejected(argv[2], placeholder_evidence)) return 1;
 
     (void)snprintf(missing_evidence, sizeof(missing_evidence), "%s",
-        cpu_implementation_schema21);
+        cpu_implementation_schema22);
     (void)strcat(missing_evidence,
         "issue_width = \\"vendor_published|Duplicate|rev-1|table 1|duplicate fact|cycles|domain|-\"\n");
     if (!expect_rejected(argv[2], missing_evidence)) return 1;
