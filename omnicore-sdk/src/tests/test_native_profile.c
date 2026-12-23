@@ -55,7 +55,7 @@ int main(int argc, char** argv) {
     {
         FILE* edited=fopen(path,"ab");
         if(!edited) return 1;
-        if(fputs("# manual edit\\n",edited)<0 || fclose(edited)!=0) return 1;
+        { int write_ok=fputs("# manual edit\n",edited)>=0; int close_ok=fclose(edited)==0; if(!write_ok||!close_ok) return 1; }
     }
     if (occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
             message,sizeof(message))) return 1;
