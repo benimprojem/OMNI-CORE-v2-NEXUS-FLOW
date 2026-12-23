@@ -26,7 +26,7 @@ Header: `omnicore-sdk/src/cpu/cpu_detect.h`
 - `occ_cpu_database_resolve(const OccCpuInfo*, OccCpuDatabaseMatch*)` — identity-only microarchitecture lookup.
 - `occ_cpu_supports(const OccCpuInfo*, uint64_t)` — checks a feature mask only when feature detection data is available.
 
-Status values distinguish successful detection, partial detection, invalid arguments, unsupported architectures and detection failure. The caller must not interpret absent data as a negative hardware fact or fill it with guessed values.
+Status values distinguish successful detection, partial detection, invalid arguments, unsupported architectures and detection failure. The caller must not interpret absent data as a negative hardware fact or fill it with guessed values. `occ_cpu_supports` returns true only when every requested feature was positively detected; false means availability was not established, not necessarily that the hardware lacks the feature.
 
 ## 3. Platform coverage
 
