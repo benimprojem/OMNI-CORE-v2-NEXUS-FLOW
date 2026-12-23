@@ -57,8 +57,8 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     memset(instructions, 0, sizeof(instructions));
     instructions[0] = (OirModuleInstruction){1u,1u,OIR_OP_CONST_INT,0u,1u,0u,1u};
     instructions[1] = (OirModuleInstruction){2u,1u,OIR_OP_CONST_FLOAT,0u,2u,1u,1u};
-    instructions[2] = (OirModuleInstruction){3u,1u,OIR_OP_CONST_BOOL,0u,3u,2u,1u};
-    instructions[3] = (OirModuleInstruction){4u,1u,OIR_OP_ADD,0u,4u,3u,2u};
+    instructions[2] = (OirModuleInstruction){3u,1u,OIR_OP_ADD,0u,3u,2u,2u};
+    instructions[3] = (OirModuleInstruction){4u,1u,OIR_OP_CONST_BOOL,0u,4u,4u,1u};
     instructions[4] = (OirModuleInstruction){5u,1u,OIR_OP_ADD,0u,5u,5u,2u};
     instructions[5] = (OirModuleInstruction){6u,1u,OIR_OP_RETURN,0u,0u,7u,1u};
 
@@ -67,13 +67,13 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     operands[0].immediate = 1u;
     operands[1].kind = OIR_OPERAND_FLOAT_IMMEDIATE;
     operands[1].immediate = UINT64_C(0x3ff0000000000000);
-    operands[2].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
-    operands[2].immediate = 1u;
+    operands[2].kind = OIR_OPERAND_VALUE; operands[2].reference_id = 1u;
     operands[3].kind = OIR_OPERAND_VALUE; operands[3].reference_id = 1u;
-    operands[4].kind = OIR_OPERAND_VALUE; operands[4].reference_id = 1u;
+    operands[4].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
+    operands[4].immediate = 1u;
     operands[5].kind = OIR_OPERAND_VALUE; operands[5].reference_id = 1u;
     operands[6].kind = OIR_OPERAND_VALUE; operands[6].reference_id = 1u;
-    operands[7].kind = OIR_OPERAND_VALUE; operands[7].reference_id = 4u;
+    operands[7].kind = OIR_OPERAND_VALUE; operands[7].reference_id = 3u;
 
     memset(signatures, 0, sizeof(signatures));
     signatures[0].function_type_id = 4u;
