@@ -58,7 +58,7 @@ static const char* cpu_implementation_schema22 =
     "resource_alu = 2\n"
     "resource_mul = 1\n"
     "opcode_1 = 1,1,alu\n"
-    "opcode_16 = 1,1,alu\n"
+    "opcode_16 = 1,1,alu+mul|alu\n"
     "\n"
     "[scheduling_evidence]\n"
     "issue_width = \"vendor_published|Test Architecture Manual|rev-1|CPU table 1|maximum instructions issued per cycle|instructions/cycle|integer dispatch domain|-\"\n"
@@ -133,6 +133,7 @@ int main(int argc, char** argv) {
     char malformed_string[2048];
     char unsupported_cpu_kind[2048];
     char schema_22[4096];
+    char obsolete_schema21[4096];
     char incomplete_schedule[4096];
     char unknown_execution_resource[4096];
     char todo_placeholder[2048];
@@ -177,11 +178,19 @@ int main(int argc, char** argv) {
         profile.devices[0].issue_width != 4u ||
         profile.devices[0].execution_resource_count != 2u ||
         profile.devices[0].opcode_cost_count != 2u ||
+        profile.devices[0].opcode_costs[1].alternative_count != 2u ||
+        profile.devices[0].opcode_costs[1].alternatives[0].resource_count != 1u ||
+        profile.devices[0].opcode_costs[1].alternatives[1].resource_count != 2u ||
         profile.evidence_record_count != 9u ||
         profile.evidence_text_pool_size == 0u) {
         fprintf(stderr, "Target CPU Profile 2.2 evidence descriptor failed: %s\\n", error);
         return 1;
     }
+
+    (void)snprintf(obsolete_schema21, sizeof(obsolete_schema21), "%s",
+        cpu_implementation_schema22);
+    if (!replace_once(obsolete_schema21, "schema_minor = 2", "schema_minor = 1") ||
+        !expect_rejected(argv[2], obsolete_schema21)) return 1;
 
     (void)snprintf(incomplete_schedule, sizeof(incomplete_schedule), "%s", valid_descriptor);
     {
