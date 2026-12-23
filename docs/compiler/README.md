@@ -8,7 +8,7 @@ Compiler architecture, frontend implementation, build constraints, diagnostics, 
 - [OCC project manifest](OCC_NXRUN_PROJECT_MANIFEST.md) — `occ.nxrun` schema, ordered batch compilation and current linker boundary.
 - [Errors](errors/DIAGNOSTICS_AND_CONTEXT.md) — diagnostics and compilation context.
 - [Targets](targets/TARGET_MODEL.md) — target model, hardware profile and pipeline contract.
-- [Runtime CPU Detection](targets/CPU_DETECTION_AND_IDENTITY_DATABASE.md) — process-visible CPU features and identity-only CPU database.
+- [Runtime CPU Detection](targets/CPU_DETECTION_AND_IDENTITY_DATABASE.md) — calling-core CPU features and identity-only CPU database.
 - [Optimizer](optimizer/README.md) — OIR pass inventory, optimization levels and safety contract.
 - [Reports](reports/CODEBASE_INDEX.md) — source index, progress and migration/specification audits.
 
