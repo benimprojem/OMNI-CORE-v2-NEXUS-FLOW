@@ -14,6 +14,13 @@ extern "C" {
 #define OCC_PROJECT_CONFIG_MAX_VALUE_BYTES 256u
 #define OCC_PROJECT_CONFIG_MAX_FILE_BYTES (1024u * 1024u)
 
+/* Public presence bits: distinguish an omitted setting from its default value. */
+#define OCC_PROJECT_CONFIG_PRESENT_SCHEMA          (1u << 1)
+#define OCC_PROJECT_CONFIG_PRESENT_TARGET          (1u << 19)
+#define OCC_PROJECT_CONFIG_PRESENT_OPTIMIZATION    (1u << 20)
+#define OCC_PROJECT_CONFIG_PRESENT_STOP_AFTER_VERIFY (1u << 21)
+#define OCC_PROJECT_CONFIG_PRESENT_HEADER_TARGET   (1u << 22)
+
 typedef enum OccProjectConfigStatus {
     OCC_PROJECT_CONFIG_OK = 0,
     OCC_PROJECT_CONFIG_INVALID_ARGUMENT = 1,
