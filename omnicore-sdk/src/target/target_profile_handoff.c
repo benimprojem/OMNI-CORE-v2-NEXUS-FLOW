@@ -76,3 +76,137 @@ cleanup:
     free(artifact);
     return ok;
 }
+
+
+static int read_target_text(const char* path, uint8_t** out_text,
+                            size_t* out_length, char* error, size_t error_size) {
+    FILE* file;
+    uint8_t* text;
+    size_t capacity = OIR_TARGET_PROFILE_ARTIFACT_MAX_TEXT_SIZE + 1u;
+    size_t length;
+    if (out_text) *out_text = NULL;
+    if (out_length) *out_length = 0u;
+    if (!path || !out_text || !out_length) return 0;
+    file = fopen(path, "rb");
+    if (!file) {
+        if (error && error_size)
+            (void)snprintf(error, error_size, "Could not open Target Profile file.");
+        return 0;
+    }
+    text = (uint8_t*)malloc(capacity);
+    if (!text) {
+        fclose(file);
+        if (error && error_size)
+            (void)snprintf(error, error_size, "Out of memory while reading Target Profile.");
+        return 0;
+    }
+    length = fread(text, 1u, capacity, file);
+    if (ferror(file) || length == capacity || fclose(file) != 0) {
+        free(text);
+        if (error && error_size)
+            (void)snprintf(error, error_size, "Target Profile exceeds the 1 MiB limit or could not be read.");
+        return 0;
+    }
+    *out_text = text;
+    *out_length = length;
+    return 1;
+}
+
+static uint64_t target_hash_bytes(uint64_t hash, const uint8_t* bytes,
+                                  size_t length) {
+    size_t i;
+    for (i = 0u; i < length; ++i) {
+        hash ^= bytes[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
+static uint64_t target_composition_hash(const uint8_t* family, size_t family_length,
+                                        const uint8_t* cpu, size_t cpu_length) {
+    static const uint8_t version[] = "OCC-TARGET-COMPOSITION-v1";
+    uint64_t hash = UINT64_C(14695981039346656037);
+    uint8_t length_bytes[16];
+    unsigned i;
+    for (i = 0u; i < 8u; ++i) {
+        length_bytes[i] = (uint8_t)((uint64_t)family_length >> (i * 8u));
+        length_bytes[8u + i] = (uint8_t)((uint64_t)cpu_length >> (i * 8u));
+    }
+    hash = target_hash_bytes(hash, version, sizeof(version));
+    hash = target_hash_bytes(hash, length_bytes, sizeof(length_bytes));
+    hash = target_hash_bytes(hash, family, family_length);
+    hash = target_hash_bytes(hash, cpu, cpu_length);
+    return hash;
+}
+
+int occ_target_profile_artifact_load_pair(
+    const char* family_path, const char* cpu_path, uint64_t job_id,
+    uint8_t** out_artifact, size_t* out_artifact_length,
+    char* error, size_t error_size) {
+    uint8_t *family_text = NULL, *cpu_text = NULL, *artifact = NULL;
+    size_t family_length = 0u, cpu_length = 0u;
+    size_t artifact_capacity, artifact_length = 0u;
+    OccTargetProfile family_profile, cpu_profile;
+    uint64_t composition_hash;
+    int ok = 0;
+    if (out_artifact) *out_artifact = NULL;
+    if (out_artifact_length) *out_artifact_length = 0u;
+    if (error && error_size) error[0] = '\0';
+    if (!family_path || !cpu_path || !out_artifact ||
+        !out_artifact_length || job_id == 0u) return 0;
+    if (!read_target_text(family_path, &family_text, &family_length,
+            error, error_size) ||
+        !read_target_text(cpu_path, &cpu_text, &cpu_length,
+            error, error_size)) goto cleanup;
+    if (!occ_target_profile_parse_text(family_text, family_length,
+            &family_profile, error, error_size) ||
+        !occ_target_profile_parse_text(cpu_text, cpu_length,
+            &cpu_profile, error, error_size)) goto cleanup;
+    if (family_profile.profile_kind != OCC_TARGET_PROFILE_FAMILY ||
+        cpu_profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+        cpu_profile.schema_minor != 1u ||
+        strcmp(family_profile.profile_id, cpu_profile.profile_id) == 0 ||
+        occ_target_profile_validate_compatibility(&family_profile,
+            &cpu_profile, error, error_size) != OCC_TARGET_PROFILE_OK) {
+        if (error && error_size && !error[0])
+            (void)snprintf(error, error_size,
+                "O4 requires a compatible family profile and evidence-complete CPU implementation schema 2.1 profile.");
+        goto cleanup;
+    }
+    if (family_length > SIZE_MAX - cpu_length ||
+        family_length + cpu_length >
+            OIR_TARGET_PROFILE_ARTIFACT_MAX_TEXT_SIZE - 160u) {
+        if (error && error_size)
+            (void)snprintf(error, error_size,
+                "Resolved Target Profile exceeds the artifact size limit.");
+        goto cleanup;
+    }
+    artifact_capacity = OIR_HEADER_SIZE + OIR_SECTION_HEADER_SIZE +
+        OIR_TARGET_PROFILE_ARTIFACT_MAX_TEXT_SIZE;
+    artifact = (uint8_t*)malloc(artifact_capacity);
+    if (!artifact) {
+        if (error && error_size)
+            (void)snprintf(error, error_size, "Out of memory while creating resolved Target Profile.");
+        goto cleanup;
+    }
+    composition_hash = target_composition_hash(family_text, family_length,
+        cpu_text, cpu_length);
+    if (oir_target_profile_artifact_write_resolved(artifact, artifact_capacity,
+            OCC_STAGE_OCC_HOST, job_id, family_text, family_length,
+            cpu_text, cpu_length, composition_hash,
+            &artifact_length) != OIR_TARGET_PROFILE_ARTIFACT_OK) {
+        if (error && error_size)
+            (void)snprintf(error, error_size,
+                "Could not create the resolved Target Profile artifact.");
+        goto cleanup;
+    }
+    *out_artifact = artifact;
+    *out_artifact_length = artifact_length;
+    artifact = NULL;
+    ok = 1;
+cleanup:
+    free(family_text);
+    free(cpu_text);
+    free(artifact);
+    return ok;
+}
