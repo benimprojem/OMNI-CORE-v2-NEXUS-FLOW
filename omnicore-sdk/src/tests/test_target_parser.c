@@ -91,6 +91,19 @@ static int test_cpu_implementation_profile(const char* family_path) {
         fprintf(stderr, "CPU implementation profile identity or incomplete scheduling state was not preserved.\n");
         return 0;
     }
+    {
+        char schema21[sizeof(valid_cpu_implementation_descriptor)];
+        char* minor;
+        strcpy(schema21, valid_cpu_implementation_descriptor);
+        minor = strstr(schema21, "schema_minor = 0");
+        if (!minor) return 0;
+        minor[strlen("schema_minor = ")] = '1';
+        if (occ_target_profile_parse_text((const uint8_t*)schema21, strlen(schema21),
+                &incompatible, error, sizeof(error))) {
+            fprintf(stderr, "CPU schema 2.1 was accepted without evidence support.\\n");
+            return 0;
+        }
+    }
     if (!occ_target_profile_load(family_path, &family, error, sizeof(error))) {
         fprintf(stderr, "Could not load family profile for compatibility test: %s\n", error);
         return 0;
