@@ -14,9 +14,9 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
     OirModuleType types[4];
     OirModuleFunction functions[1];
     OirModuleBlock blocks[1];
-    OirModuleValue values[6];
-    OirModuleInstruction instructions[7];
-    OirModuleOperand operands[10];
+    OirModuleValue values[7];
+    OirModuleInstruction instructions[8];
+    OirModuleOperand operands[11];
     OirModuleFunctionSignature signatures[1];
     OirModuleFunctionEffect effects[1];
 
@@ -45,40 +45,44 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
     blocks[0].id = 1u;
     blocks[0].function_id = 1u;
     blocks[0].first_instruction = 0u;
-    blocks[0].instruction_count = 7u;
+    blocks[0].instruction_count = 8u;
 
     memset(values, 0, sizeof(values));
     values[0] = (OirModuleValue){1u, 1u, 1u, 0u};
-    values[1] = (OirModuleValue){2u, 2u, 2u, 0u};
-    values[2] = (OirModuleValue){3u, float_add ? 2u : 1u, 3u, 0u};
-    values[3] = (OirModuleValue){4u, 3u, 4u, 0u};
-    values[4] = (OirModuleValue){5u, 1u, 5u, 0u};
+    values[1] = (OirModuleValue){2u, 1u, 2u, 0u};
+    values[2] = (OirModuleValue){3u, 2u, 3u, 0u};
+    values[3] = (OirModuleValue){4u, float_add ? 2u : 1u, 4u, 0u};
+    values[4] = (OirModuleValue){5u, 3u, 5u, 0u};
     values[5] = (OirModuleValue){6u, 1u, 6u, 0u};
+    values[6] = (OirModuleValue){7u, 1u, 7u, 0u};
 
     memset(instructions, 0, sizeof(instructions));
     instructions[0] = (OirModuleInstruction){1u,1u,OIR_OP_CONST_INT,0u,1u,0u,1u};
-    instructions[1] = (OirModuleInstruction){2u,1u,OIR_OP_CONST_FLOAT,0u,2u,1u,1u};
-    instructions[2] = (OirModuleInstruction){3u,1u,OIR_OP_ADD,0u,3u,2u,2u};
-    instructions[3] = (OirModuleInstruction){4u,1u,OIR_OP_CONST_BOOL,0u,4u,4u,1u};
-    instructions[4] = (OirModuleInstruction){5u,1u,OIR_OP_SUB,0u,5u,5u,2u};
-    instructions[5] = (OirModuleInstruction){6u,1u,OIR_OP_MUL,0u,6u,7u,2u};
-    instructions[6] = (OirModuleInstruction){7u,1u,OIR_OP_RETURN,0u,0u,9u,1u};
+    instructions[1] = (OirModuleInstruction){2u,1u,OIR_OP_CONST_INT,0u,2u,1u,1u};
+    instructions[2] = (OirModuleInstruction){3u,1u,OIR_OP_CONST_FLOAT,0u,3u,2u,1u};
+    instructions[3] = (OirModuleInstruction){4u,1u,OIR_OP_ADD,0u,4u,3u,2u};
+    instructions[4] = (OirModuleInstruction){5u,1u,OIR_OP_CONST_BOOL,0u,5u,5u,1u};
+    instructions[5] = (OirModuleInstruction){6u,1u,OIR_OP_SUB,0u,6u,6u,2u};
+    instructions[6] = (OirModuleInstruction){7u,1u,OIR_OP_MUL,0u,7u,8u,2u};
+    instructions[7] = (OirModuleInstruction){8u,1u,OIR_OP_RETURN,0u,0u,10u,1u};
 
     memset(operands, 0, sizeof(operands));
     operands[0].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
     operands[0].immediate = 1u;
-    operands[1].kind = OIR_OPERAND_FLOAT_IMMEDIATE;
-    operands[1].immediate = UINT64_C(0x3ff0000000000000);
-    operands[2].kind = OIR_OPERAND_VALUE; operands[2].reference_id = float_add ? 2u : 1u;
-    operands[3].kind = OIR_OPERAND_VALUE; operands[3].reference_id = float_add ? 2u : 1u;
-    operands[4].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
-    operands[4].immediate = 1u;
-    operands[5].kind = OIR_OPERAND_VALUE; operands[5].reference_id = 1u;
+    operands[1].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
+    operands[1].immediate = 2u;
+    operands[2].kind = OIR_OPERAND_FLOAT_IMMEDIATE;
+    operands[2].immediate = UINT64_C(0x3ff0000000000000);
+    operands[3].kind = OIR_OPERAND_VALUE; operands[3].reference_id = 1u;
+    operands[4].kind = OIR_OPERAND_VALUE; operands[4].reference_id = float_add ? 3u : 1u;
+    operands[5].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
+    operands[5].immediate = 1u;
     operands[6].kind = OIR_OPERAND_VALUE; operands[6].reference_id = 1u;
-    operands[7].kind = OIR_OPERAND_VALUE;
-    operands[7].reference_id = independent_mul ? 1u : 3u;
+    operands[7].kind = OIR_OPERAND_VALUE; operands[7].reference_id = 2u;
     operands[8].kind = OIR_OPERAND_VALUE; operands[8].reference_id = 1u;
-    operands[9].kind = OIR_OPERAND_VALUE; operands[9].reference_id = 6u;
+    operands[9].kind = OIR_OPERAND_VALUE;
+    operands[9].reference_id = independent_mul ? 2u : 4u;
+    operands[10].kind = OIR_OPERAND_VALUE; operands[10].reference_id = 7u;
 
     memset(signatures, 0, sizeof(signatures));
     signatures[0].function_type_id = 4u;
@@ -93,9 +97,9 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
         input.types = types; input.type_count = 4u;
         input.functions = functions; input.function_count = 1u;
         input.blocks = blocks; input.block_count = 1u;
-        input.values = values; input.value_count = 6u;
-        input.instructions = instructions; input.instruction_count = 7u;
-        input.operands = operands; input.operand_count = 10u;
+        input.values = values; input.value_count = 7u;
+        input.instructions = instructions; input.instruction_count = 8u;
+        input.operands = operands; input.operand_count = 11u;
         input.strings = (const uint8_t*)"f"; input.strings_length = 1u;
         input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
         input.check_registry_major = 1u;
@@ -267,8 +271,8 @@ int main(void) {
     OirModuleView view;
     OirModuleInstruction instruction;
     uint32_t expected[] = {
-        OIR_OP_CONST_INT, OIR_OP_CONST_FLOAT, OIR_OP_CONST_BOOL,
-        OIR_OP_ADD, OIR_OP_MUL, OIR_OP_SUB, OIR_OP_RETURN
+        OIR_OP_CONST_INT, OIR_OP_CONST_INT, OIR_OP_CONST_FLOAT,
+        OIR_OP_CONST_BOOL, OIR_OP_ADD, OIR_OP_MUL, OIR_OP_SUB, OIR_OP_RETURN
     };
     uint32_t i;
     uint8_t group_input[4096];
@@ -289,9 +293,9 @@ int main(void) {
         &cpu, &output, &output_length, &id_map, &map_count,
         &reordered_blocks, &moved) == OIR_OPTIMIZER_PASS_CHANGED);
     assert(output != NULL && output_length == input_length);
-    assert(map_count == 7u && reordered_blocks == 1u && moved > 0u);
+    assert(map_count == 8u && reordered_blocks == 1u && moved > 0u);
     assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
-    for (i = 0u; i < 7u; ++i) {
+    for (i = 0u; i < 8u; ++i) {
         assert(oir_module_get_instruction(&view, i, &instruction) == OIR_STATUS_OK);
         assert(instruction.opcode_id == expected[i]);
     }
@@ -299,7 +303,7 @@ int main(void) {
      * ready after ADD on its own unit, so it must issue before independent SUB.
      * A per-opcode lane tracker would
      * incorrectly allow SUB into the ALU lane in the immediately following cycle. */
-    assert(id_map[4] > id_map[5]);
+    assert(id_map[5] > id_map[6]);
     assert(id_map[3] != id_map[5]);
     assert(oir_optimizer_schedule_basic_blocks(input, input_length, &cpu,
         &repeated, &repeated_length, &repeated_map, &repeated_map_count,
@@ -373,10 +377,10 @@ int main(void) {
         OIR_STATUS_OK);
     {
         const uint16_t group_expected[] = {
-            OIR_OP_CONST_INT, OIR_OP_CONST_FLOAT, OIR_OP_CONST_BOOL,
-            OIR_OP_MUL, OIR_OP_ADD, OIR_OP_SUB, OIR_OP_RETURN
+            OIR_OP_CONST_INT, OIR_OP_CONST_INT, OIR_OP_CONST_FLOAT,
+            OIR_OP_CONST_BOOL, OIR_OP_MUL, OIR_OP_ADD, OIR_OP_SUB, OIR_OP_RETURN
         };
-        for (i = 0u; i < 7u; ++i) {
+        for (i = 0u; i < 8u; ++i) {
             assert(oir_module_get_instruction(&group_view, i, &instruction) ==
                 OIR_STATUS_OK);
             assert(instruction.opcode_id == group_expected[i]);
