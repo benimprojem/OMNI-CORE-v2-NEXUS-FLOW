@@ -1257,6 +1257,7 @@ int main(int argc, char **argv) {
         printf("  --target <profile_name> : hedef sec\n");
         printf("  --target list : kayitli profilleri listele\n");
         printf("  --target new : profil taslagi olustur\n");
+        printf("  -nexus : occ.nxrun proje manifestini toplu derle\n");
         list_targets(target_dir);
         return 1;
     }
@@ -1276,6 +1277,7 @@ int main(int argc, char **argv) {
             printf("  --target <profile_name> : hedef sec\n");
             printf("  --target list : kayitli profilleri listele\n");
             printf("  --target new : profil taslagi olustur\n");
+            printf("  -nexus : occ.nxrun proje manifestini toplu derle\n");
             list_targets(target_dir);
                 return 0;
         } else if (strcmp(argv[i], "--stop-after-verify") == 0) {
@@ -1642,7 +1644,7 @@ static int occ_execute_nxrun(const char* manifest_path, const char* executable_n
         char* eq;
         ++line_number;
         if (strlen(line) > OCC_NXRUN_MAX_BYTES - total_bytes) {
-            fprintf(stderr, "Hata: occ.nxrun 1 MiB sinirini asiyor.\\n");
+            fprintf(stderr, "Hata: occ.nxrun 1 MiB sinirini asiyor.\n");
             failed = 1;
             break;
         }
