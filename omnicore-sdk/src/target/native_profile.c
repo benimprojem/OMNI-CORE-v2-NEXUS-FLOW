@@ -43,7 +43,7 @@ static uint64_t hash_bytes(const void* bytes, size_t length) {
 static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, const char* template_text, size_t template_size) {
     uint64_t h = UINT64_C(14695981039346656037);
     const unsigned char* p;
-    uint32_t values[6];
+    uint32_t values[7];
     size_t i;
     const char* identity = cpu && cpu->identity_available ? cpu->vendor : "unknown";
     p = (const unsigned char*)family;
@@ -58,6 +58,7 @@ static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, const cha
     values[3] = cpu ? cpu->stepping : 0u;
     values[4] = cpu ? cpu->physical_core_count : 0u;
     values[5] = cpu ? cpu->logical_processor_count : 0u;
+    values[6] = cpu ? cpu->identity_available : 0u;
     for (i = 0u; i < sizeof(values); ++i) { h ^= ((const unsigned char*)values)[i]; h *= UINT64_C(1099511628211); }
     for (i = 0u; template_text && i < template_size; ++i) { h ^= (unsigned char)template_text[i]; h *= UINT64_C(1099511628211); }
     return h;
