@@ -44,7 +44,7 @@ static char* make_identity_text(const char* full, size_t full_length,
         while (end < prefix_length && full[end] != '\n') ++end;
         length = end - offset;
         if (!((length >= 13u && memcmp(line, "issue_width =", 13u) == 0) ||
-              (length >= 22u && memcmp(line, "scheduling_complete =", 22u) == 0))) {
+              (length >= 21u && memcmp(line, "scheduling_complete =", 21u) == 0))) {
             if (length >= 13u && memcmp(line, "schema_minor =", 13u) == 0) {
                 memcpy(output + used, "schema_minor = 0", 16u);
                 used += 16u;
@@ -62,13 +62,13 @@ static char* make_identity_text(const char* full, size_t full_length,
 }
 
 static int set_evidence(OccO4ProfileEvidenceInput* item, const char* key,
-                        const char* metric) {
+                        const char* metric, const char* units) {
     int n;
-    if (!item || !key || !metric) return 0;
+    if (!item || !key || !metric || !units) return 0;
     if (snprintf(item->key, sizeof(item->key), "%s", key) < 0) return 0;
     n = snprintf(item->value, sizeof(item->value),
-        "independently_measured|builder test fixture|test-v1|generated profile input|%s|cycles|Pass13 scalar ALU|synthetic unit-test evidence only",
-        metric);
+        "independently_measured|builder test fixture|test-v1|generated profile input|%s|%s|Pass13 scalar ALU|synthetic unit-test evidence only",
+        metric, units);
     return n > 0 && (size_t)n < sizeof(item->value);
 }
 
@@ -108,20 +108,20 @@ int main(int argc, char** argv) {
 
     memset(evidence, 0, sizeof(evidence));
     if (!set_evidence(&evidence[cursor++], "issue_width",
-            "Pass13 single-uop issue width")) goto cleanup;
+            "Pass13 single-uop issue width", "instructions/cycle")) goto cleanup;
     for (i = 0u; i < 4u; ++i) {
         char key[64];
         (void)snprintf(key, sizeof(key), "resource_%s_capacity", resources[i].id);
-        if (!set_evidence(&evidence[cursor++], key, "physical port capacity")) goto cleanup;
+        if (!set_evidence(&evidence[cursor++], key, "physical port capacity", "micro-ops/cycle")) goto cleanup;
     }
     for (i = 0u; i < 8u; ++i) {
         char key[64], metric[96];
         (void)snprintf(key, sizeof(key), "opcode_%u_latency", opcodes[i].opcode_id);
         (void)snprintf(metric, sizeof(metric), "latency for opcode %u", opcodes[i].opcode_id);
-        if (!set_evidence(&evidence[cursor++], key, metric)) goto cleanup;
+        if (!set_evidence(&evidence[cursor++], key, metric, "cycles")) goto cleanup;
         (void)snprintf(key, sizeof(key), "opcode_%u_initiation_interval", opcodes[i].opcode_id);
         (void)snprintf(metric, sizeof(metric), "initiation interval for opcode %u", opcodes[i].opcode_id);
-        if (!set_evidence(&evidence[cursor++], key, metric)) goto cleanup;
+        if (!set_evidence(&evidence[cursor++], key, metric, "port IDs")) goto cleanup;
         (void)snprintf(key, sizeof(key), "opcode_%u_eligibility", opcodes[i].opcode_id);
         (void)snprintf(metric, sizeof(metric), "port eligibility for opcode %u", opcodes[i].opcode_id);
         if (!set_evidence(&evidence[cursor++], key, metric)) goto cleanup;
