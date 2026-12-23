@@ -302,8 +302,39 @@ static int schedule_one_block(
                     ready_cycle[j] = cycle + facts[best].latency;
             }
         }
-        if (cycle > UINT64_C(300000000)) goto cleanup;
-        ++cycle;
+        {
+            uint64_t next_cycle = UINT64_MAX;
+            for (i = 0u; i < body_count; ++i) {
+                uint32_t predecessor;
+                uint64_t candidate_cycle;
+                int dependencies_ready = 1;
+                uint32_t cost_index_for_next;
+                if (scheduled[i]) continue;
+                for (predecessor = 0u; predecessor < body_count; ++predecessor) {
+                    if (dependencies[(size_t)predecessor * body_count + i] &&
+                        !scheduled[predecessor]) {
+                        dependencies_ready = 0;
+                        break;
+                    }
+                }
+                if (!dependencies_ready) continue;
+                candidate_cycle = ready_cycle[i];
+                cost_index_for_next = facts[i].cost_index;
+                if (last_issue_cycle[cost_index_for_next] != UINT64_MAX) {
+                    uint64_t interval = facts[i].initiation_interval;
+                    if (last_issue_cycle[cost_index_for_next] >
+                        UINT64_MAX - interval) goto cleanup;
+                    if (candidate_cycle <
+                        last_issue_cycle[cost_index_for_next] + interval)
+                        candidate_cycle =
+                            last_issue_cycle[cost_index_for_next] + interval;
+                }
+                if (candidate_cycle <= cycle) candidate_cycle = cycle + 1u;
+                if (candidate_cycle < next_cycle) next_cycle = candidate_cycle;
+            }
+            if (next_cycle == UINT64_MAX) goto cleanup;
+            cycle = next_cycle;
+        }
     }
 
     for (i = 0u; i < body_count; ++i) {
