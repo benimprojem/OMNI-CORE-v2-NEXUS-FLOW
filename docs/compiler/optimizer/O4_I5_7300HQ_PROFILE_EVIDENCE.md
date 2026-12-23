@@ -3,7 +3,8 @@
 **Status:** Exact CPU identity and vendor-published architectural facts are recorded. O4 scheduling profile remains ineligible because complete, traceable scheduling evidence is not available.  
 **Intended profile ID:** `Intel_Core_i5_7300HQ`  
 **Profile role:** `cpu_implementation`  
-**CPU descriptor schema:** 2.2  
+**Current identity descriptor schema:** 2.0  
+**Required O4 scheduling descriptor schema:** 2.2  
 **Target registry:** unified `targets/` registry  
 **Evidence policy:** shared Kaby Lake client-core measurements from the i7-7700 may be used as explicitly caveated microarchitecture proxy evidence; SKU-specific properties remain separate. See [shared Kaby Lake core evidence](O4_KABY_LAKE_SHARED_CORE_EVIDENCE.md).
 
