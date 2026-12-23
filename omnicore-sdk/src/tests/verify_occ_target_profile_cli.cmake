@@ -41,6 +41,21 @@ foreach(native_mode IN ITEMS "explicit" "implicit")
 endforeach()
 file(REMOVE_RECURSE "${native_work_dir}")
 
+# O4 may use the native family default, but must not infer a CPU model.
+execute_process(
+    COMMAND "${OCC_EXE}" --o4
+        "${CMAKE_CURRENT_LIST_DIR}/test_oir_optimizer_cli.nxf"
+    RESULT_VARIABLE o4_native_result
+    OUTPUT_VARIABLE o4_native_output
+    ERROR_VARIABLE o4_native_error
+)
+if(o4_native_result EQUAL 0 OR
+   NOT "${o4_native_error}" MATCHES "--cpu <cpu_implementation_profile> zorunludur" OR
+   NOT "${o4_native_output}" MATCHES "Otomatik native host target secildi")
+    message(FATAL_ERROR
+        "O4 must resolve native family but reject a missing CPU profile: ${o4_native_output}${o4_native_error}")
+endif()
+
 # Native host selection is mutually exclusive with an explicit family profile.
 foreach(native_flag IN ITEMS "--native" "-native")
     execute_process(
