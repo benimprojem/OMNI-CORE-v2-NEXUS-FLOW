@@ -434,6 +434,10 @@ OccTargetProfileStatus occ_target_profile_validate(
         }
     }
 
+    if (profile->schema_minor == 2u &&
+        !evidence_records_validate(profile, error_message, error_message_size)) {
+        return OCC_TARGET_PROFILE_INVALID_DEVICE;
+    }
     if (profile->profile_kind == OCC_TARGET_PROFILE_EXACT_MACHINE &&
         profile->machine_binding.mode == OCC_TARGET_BINDING_NONE) {
         set_error(error_message, error_message_size,
