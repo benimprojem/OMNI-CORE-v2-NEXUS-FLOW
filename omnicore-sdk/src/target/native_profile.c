@@ -347,7 +347,8 @@ static int existing_content_hash_matches(const char* path) {
 
 static int mark_user_assertions(const char* path) {
     static const char marker[] =
-        "# OCC_NATIVE_USER_ASSERTIONS=manual edits accepted; optional ISA features asserted for every execution core\\n";
+        "# OCC_NATIVE_USER_ASSERTIONS=manual edits accepted; optional ISA features asserted for every execution core\n";
+    static const char hash_prefix[] = "# OCC_NATIVE_CONTENT_HASH=";
     char* data=NULL;
     char* body=NULL;
     char* final_text=NULL;
@@ -355,22 +356,18 @@ static int mark_user_assertions(const char* path) {
     char hash_line[96];
     int count, ok;
     if(!read_file(path,&data,&length)) return 0;
-    while(body_offset<length&&data[body_offset]!='\\n') ++body_offset;
+    while(body_offset<length&&data[body_offset]!='\n') ++body_offset;
     if(body_offset<length &&
-       sscanf(data,"# OCC_NATIVE_CONTENT_HASH=%*llx")==0) body_offset=0u;
-    else if(body_offset<length) ++body_offset;
-    if(body_offset<=length &&
-       strstr(data+body_offset,"# OCC_NATIVE_USER_ASSERTIONS=")!=NULL) {
-        free(data);
-        return existing_content_hash_matches(path);
-    }
+       strncmp(data,hash_prefix,sizeof(hash_prefix)-1u)==0) ++body_offset;
+    else body_offset=0u;
+    if(strstr(data+body_offset,"# OCC_NATIVE_USER_ASSERTIONS=")!=NULL) marker_size=0u;
     body_size=length-body_offset;
     if(body_size>OCC_NATIVE_TEXT_LIMIT-marker_size) { free(data); return 0; }
     body=(char*)malloc(marker_size+body_size);
     if(!body) { free(data); return 0; }
-    memcpy(body,marker,marker_size);
+    if(marker_size) memcpy(body,marker,marker_size);
     memcpy(body+marker_size,data+body_offset,body_size);
-    count=snprintf(hash_line,sizeof(hash_line),"# OCC_NATIVE_CONTENT_HASH=%016llx\\n",
+    count=snprintf(hash_line,sizeof(hash_line),"# OCC_NATIVE_CONTENT_HASH=%016llx\n",
         (unsigned long long)hash_bytes(body,marker_size+body_size));
     if(count<0||(size_t)count>=sizeof(hash_line)) { free(data); free(body); return 0; }
     final_size=(size_t)count+marker_size+body_size;
