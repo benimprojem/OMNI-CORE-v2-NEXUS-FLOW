@@ -84,7 +84,7 @@ Every scheduling fact must have one matching evidence record, with no duplicates
 
 Eligibility evidence must support the resource mapping itself, not merely a generic statement about the CPU. Evidence preserves source class, measured/published processor identity, document, revision, exact locator, metric definition, units, execution domain and caveats. Independently measured proxy data must identify the actual measured SKU and clearly state applicability limits. A proxy is never described as an exact-SKU measurement.
 
-The completeness marker is accepted only when every opcode in the declared Pass 13 subset has a latency, initiation interval, nonempty eligible alternatives and evidence for each fact. An unknown opcode or incomplete evidence keeps the profile O4-ineligible.
+The host structural validator requires complete evidence for every fact declared by the profile. The O4 handoff/scheduler gate additionally requires every opcode in the fixed Pass 13 subset to have a latency, initiation interval and nonempty eligible alternatives. An unknown opcode, missing required opcode or incomplete evidence keeps the profile O4-ineligible; `scheduling_complete = true` alone does not authorize O4.
 
 ## 6. Deterministic scheduling and reservation
 
