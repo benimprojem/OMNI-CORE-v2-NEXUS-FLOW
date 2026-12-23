@@ -51,13 +51,6 @@ typedef struct OccProjectConfig {
     char output_format[32];
     char output_file[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
 
-    uint32_t header_schema;
-    char header_title[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
-    char header_version[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
-    char header_abi[64];
-    char header_entry_point[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
-    char header_target[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
-
     uint32_t present_fields;
 } OccProjectConfig;
 
