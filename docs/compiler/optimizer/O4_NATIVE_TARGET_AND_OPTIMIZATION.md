@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-CLI-NATIVE-001  
 **Version:** 1.0.00  
-**Status:** Normative CLI behavior; CPU auto-resolution for native O4 is planned and not yet implemented.  
+**Status:** Normative CLI behavior; native CPU identity detection is implemented; evidence-backed scheduling-profile auto-resolution remains pending.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Separate concepts
