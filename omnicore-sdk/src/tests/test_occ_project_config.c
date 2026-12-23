@@ -5,7 +5,7 @@
 #include <string.h>
 
 #define CHECK(x) do { if (!(x)) { \
-    fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); return 1; \
+    fprintf(stderr, "FAIL line %d: %s\\n", __LINE__, #x); return 1; \
 } } while (0)
 
 static int write_text(const char* path, const char* text) {
@@ -22,36 +22,73 @@ static int write_text(const char* path, const char* text) {
 int main(int argc, char** argv) {
     OccProjectConfig config;
     char malformed_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
+    char duplicate_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
     char missing_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
     const char* valid =
-        "[package]\n"
-        "name = \"sample\"\n"
-        "[include]\n"
-        "./lib\n"
-        "\"../shared libraries\"\n"
-        "./lib # duplicate is ignored\n"
-        "[dependencies]\n"
-        "math = \">=1.0\"\n"
-        "[flags]\n"
-        "-O2\n";
+        "[project]\\n"
+        "schema = 1\\n"
+        "name = \\"sample\\"\\n"
+        "version = \\"1.2.0\\"\\n"
+        "edition = \\"2026\\"\\n"
+        "[include]\\n"
+        "path = \\"include\\"\\n"
+        "path = \\"../shared libraries\\"\\n"
+        "[dependencies]\\n"
+        "package = \\"math@^1.0\\"\\n"
+        "package = \\"text@>=2.1,<3.0\\"\\n"
+        "[build]\\n"
+        "target = \\"Linux64\\"\\n"
+        "optimization = \\"o3\\"\\n"
+        "stop_after_verify = true\\n"
+        "[output]\\n"
+        "kind = \\"application\\"\\n"
+        "format = \\"NX64\\"\\n"
+        "file = \\"bin/sample.nx64\\"\\n"
+        "[output.header]\\n"
+        "schema = 1\\n"
+        "title = \\"sample\\"\\n"
+        "version = \\"1.2.0\\"\\n"
+        "abi = \\"NXABI\\"\\n"
+        "entry_point = \\"_start\\"\\n"
+        "target = \\"Linux64\\"\\n";
 
     CHECK(argc == 2);
     memset(&config, 0, sizeof(config));
     CHECK(write_text(argv[1], valid));
     CHECK(occ_project_config_load(argv[1], &config) == OCC_PROJECT_CONFIG_OK);
     CHECK(config.project_root != NULL);
+    CHECK(strcmp(config.name, "sample") == 0);
+    CHECK(strcmp(config.version, "1.2.0") == 0);
+    CHECK(strcmp(config.language, "nexus-flow") == 0);
     CHECK(config.include_count == 2u);
-    CHECK(strcmp(config.include_paths[0], "./lib") == 0);
+    CHECK(strcmp(config.include_paths[0], "include") == 0);
     CHECK(strcmp(config.include_paths[1], "../shared libraries") == 0);
+    CHECK(config.dependency_count == 2u);
+    CHECK(strcmp(config.dependencies[0], "math@^1.0") == 0);
+    CHECK(strcmp(config.target, "Linux64") == 0);
+    CHECK(strcmp(config.optimization, "o3") == 0);
+    CHECK(config.stop_after_verify == 1u);
+    CHECK(strcmp(config.output_file, "bin/sample.nx64") == 0);
+    CHECK(strcmp(config.header_abi, "NXABI") == 0);
+    CHECK(strcmp(config.header_entry_point, "_start") == 0);
     occ_project_config_destroy(&config);
 
     CHECK(snprintf(malformed_path, sizeof(malformed_path),
         "%s.malformed", argv[1]) > 0);
-    CHECK(write_text(malformed_path, "[include]\n\"unterminated\n"));
+    CHECK(write_text(malformed_path, "[project]\\nschema = 1\\nname = \\"unterminated\\n"));
     CHECK(occ_project_config_load(malformed_path, &config) ==
         OCC_PROJECT_CONFIG_SYNTAX_ERROR);
     CHECK(config.project_root == NULL && config.include_count == 0u);
     (void)remove(malformed_path);
+
+    CHECK(snprintf(duplicate_path, sizeof(duplicate_path),
+        "%s.duplicate", argv[1]) > 0);
+    CHECK(write_text(duplicate_path,
+        "[project]\\nschema = 1\\nname = \\"a\\"\\nname = \\"b\\"\\n"));
+    CHECK(occ_project_config_load(duplicate_path, &config) ==
+        OCC_PROJECT_CONFIG_INVALID_VALUE);
+    CHECK(config.project_root == NULL);
+    (void)remove(duplicate_path);
 
     CHECK(snprintf(missing_path, sizeof(missing_path),
         "%s.missing", argv[1]) > 0);
@@ -60,6 +97,6 @@ int main(int argc, char** argv) {
     CHECK(config.project_root == NULL && config.include_count == 0u);
 
     (void)remove(argv[1]);
-    puts("OCC project config include parsing tests passed.");
+    puts("OCC project config schema 1 parsing tests registered (not executed).");
     return 0;
 }
