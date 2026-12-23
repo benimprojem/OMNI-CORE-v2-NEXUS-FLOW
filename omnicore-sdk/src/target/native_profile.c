@@ -155,6 +155,12 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
     char header[512];
     if(!input||!family||!out_text||!out_size) return 0;
     output=(char*)malloc(cap); if(!output) return 0; output[0]='\0';
+    if(cpu->architecture==OCC_CPU_ARCH_UNKNOWN) {
+        normalized_cpu=*cpu;
+        if(strstr(family,"AArch64") || strstr(family,"aarch64")) normalized_cpu.architecture=OCC_CPU_ARCH_ARM64;
+        else if(strcmp(family,"Win64")==0 || strcmp(family,"Linux64")==0) normalized_cpu.architecture=OCC_CPU_ARCH_X86_64;
+        effective_cpu=&normalized_cpu;
+    }
     (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_BASE=%s\n",
         (unsigned long long)id, status==OCC_CPU_STATUS_OK?"complete":status==OCC_CPU_STATUS_PARTIAL?"partial":"unavailable",
         have_identity?"available":"unavailable",family);
