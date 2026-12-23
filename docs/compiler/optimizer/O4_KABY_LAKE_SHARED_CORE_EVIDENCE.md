@@ -1,7 +1,7 @@
 # Kaby Lake Client Core — Shared O4 Evidence
 
 **Document ID:** OC2-OIR-O4-KBL-CORE-001  
-**Version:** 1.0.00  
+**Version:** 1.1.00  
 **Status:** Shared microarchitecture evidence reviewed; complete O4 scheduling evidence remains open.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -58,9 +58,16 @@ Unary NEG and NOT must be mapped to their exact in-place or three-operand machin
 
 The six exact-form pages and their Kaby Lake measurements have not all been independently source-reviewed. They therefore remain **unapproved**, rather than being filled with guessed values.
 
-## 5. Resource and issue-width evidence
+## 5. Issue-width and resource-capacity evidence
 
-The uops.info port model provides per-instruction eligible-port usage. It does not, by itself, prove the global issue width or every resource's per-cycle capacity. Those facts require an authoritative architectural source or a measurement methodology that directly establishes the relevant capacities.
+The Intel 64 and IA-32 Optimization Reference Manual, document 248966-048, §2.6.1 and Figure 2-8, describes the **Skylake Client** front end as delivering up to 5 µops/cycle from the legacy decode path or 6 µops/cycle from the Decoded I-cache (DSB) into the Instruction Decode Queue. Its execution-engine diagram separately identifies integer-ALU-capable ports 0, 1, 5 and 6.
+
+Source:
+- Intel, *64 and IA-32 Architectures Optimization Reference Manual*, document 248966-048, §2.6.1 and Figure 2-8: https://cdrdv2-public.intel.com/671488/248966-Software-Optimization-Manual-V1-048.pdf
+
+These figures are **front-end delivery rates**, not the Pass 13 scheduler's global backend issue width. The port diagram identifies execution-resource classes, but does not by itself establish the per-cycle capacity required by the schema 2.2 resource table. Neither 5 nor 6 may be copied into `issue_width`; nor may port count be used as issue width or port capacity.
+
+The manual is used here only as architectural context for the Skylake Client pipeline. It is not a direct Kaby Lake measurement and does not replace the uops.info Kaby Lake instruction records.
 
 No issue-width or resource-capacity number is approved by this document. Do not derive issue width by simply counting named ports, and do not infer capacity from the number of alternative ports.
 
@@ -80,5 +87,6 @@ A shared source ledger is not itself a Target Profile descriptor. O4 eligibility
 - SKU-specific identity/feature facts remain separate.
 - ADD and MUL evidence is source-reviewed.
 - SUB, NEG, BIT_AND, BIT_OR, BIT_XOR and BIT_NOT exact-form evidence remains open.
+- Front-end delivery facts are documented but explicitly excluded from backend issue-width inference.
 - Issue-width and resource-capacity evidence remains open.
 - Both CPU profiles remain O4-ineligible until the schema 2.2 evidence gate is complete.
