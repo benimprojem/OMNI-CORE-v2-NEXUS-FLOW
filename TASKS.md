@@ -822,7 +822,7 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [x] Record the CLI contract: `--native` selects the running host OS/architecture target and is independent of optimization level.
 - [x] Record native compilation without optimization: `occ --native program.nxf` skips the Optimizer and continues through the normal verification/Codegen path.
 - [x] Record that `--native` does not imply `--o4`; O4 remains an explicit optimization request.
-- [ ] Implement and test runtime CPU detection plus CPU-database profile resolution for native O4. Until then, the current O4 CLI still requires an explicit evidence-complete `--cpu <cpu_profile>` and remains fail-closed.
+- [ ] Implement and test runtime CPU detection plus CPU-database profile resolution for native O4. Until then, native O4 fails closed after identity lookup, while cross-target O4 requires an explicit evidence-complete `--cpu <cpu_profile>`.
 - [ ] Add CLI regression fixtures for native-without-optimization, native + each supported optimization level, native/cross-target mutual exclusion, and missing/unknown CPU profile behavior. Tests remain deferred to the consolidated validation window.
 
 
