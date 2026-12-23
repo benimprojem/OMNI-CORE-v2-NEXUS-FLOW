@@ -1640,7 +1640,7 @@ if(BUILD_TESTING)
     else()
         target_compile_options(test_occ_project_config PRIVATE -Wall -Wextra)
     endif()
-    add_test(NAME occ_project_config_bounded_include_parsing
+    add_test(NAME occ_project_config_schema1_project_manifest
         COMMAND test_occ_project_config
             "${CMAKE_CURRENT_BINARY_DIR}/occ_project_config_test.ocf"
     )
