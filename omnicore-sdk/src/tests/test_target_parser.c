@@ -92,29 +92,29 @@ static int test_cpu_implementation_profile(const char* family_path) {
         return 0;
     }
     if (!occ_target_profile_load(family_path, &family, error, sizeof(error))) {
-        fprintf(stderr, "Could not load family profile for compatibility test: %s\\n", error);
+        fprintf(stderr, "Could not load family profile for compatibility test: %s\n", error);
         return 0;
     }
     if (occ_target_profile_validate_compatibility(&family, &profile, error, sizeof(error)) != OCC_TARGET_PROFILE_OK) {
-        fprintf(stderr, "Compatible family/CPU profiles were rejected: %s\\n", error);
+        fprintf(stderr, "Compatible family/CPU profiles were rejected: %s\n", error);
         return 0;
     }
     incompatible = profile;
     strcpy(incompatible.devices[0].architecture, "aarch64");
     if (occ_target_profile_validate_compatibility(&family, &incompatible, error, sizeof(error)) != OCC_TARGET_PROFILE_INCOMPATIBLE) {
-        fprintf(stderr, "Architecture-incompatible CPU profile was accepted.\\n");
+        fprintf(stderr, "Architecture-incompatible CPU profile was accepted.\n");
         return 0;
     }
     incompatible = profile;
     incompatible.devices[0].isa_extension_count = 1u;
     if (occ_target_profile_validate_compatibility(&family, &incompatible, error, sizeof(error)) != OCC_TARGET_PROFILE_INCOMPATIBLE) {
-        fprintf(stderr, "CPU profile missing family ISA extensions was accepted.\\n");
+        fprintf(stderr, "CPU profile missing family ISA extensions was accepted.\n");
         return 0;
     }
     incompatible = family;
     strcpy(incompatible.abi, "unknown_abi");
     if (occ_target_profile_validate_compatibility(&incompatible, &profile, error, sizeof(error)) != OCC_TARGET_PROFILE_INCOMPATIBLE) {
-        fprintf(stderr, "Unknown family ABI was accepted.\\n");
+        fprintf(stderr, "Unknown family ABI was accepted.\n");
         return 0;
     }
     if (occ_target_profile_parse_text((const uint8_t*)missing_vendor,
