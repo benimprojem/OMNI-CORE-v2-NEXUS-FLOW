@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
 **Version:** 1.1.00  
-**Status:** O4 code path is implemented but remains fail-closed for production use until a concrete source-backed CPU profile and consolidated test evidence exist. The host parses bounded schema 2.1 per-fact evidence, validates family/CPU compatibility, composes an immutable resolved profile artifact, and exposes --o4 with explicit --target and --cpu selection. Artifact schema 2.1 carries exact family/CPU descriptor bytes and a deterministic FNV-1a 64-bit composition fingerprint; the Optimizer recomputes it and independently reparses/revalidates both profiles. Pass 13 deterministic basic-block scheduling is implemented for the bounded pure-scalar subset, with SSA dependency ordering, issue-width/FU/latency/II constraints and SOURCE_MAP/CONVERSION_MAP remapping. Direct parser, artifact and scheduler fixtures are registered but not run. No concrete CPU performance data has been guessed.  
+**Status:** O4 code path is implemented but remains fail-closed for production use until a concrete source-backed CPU profile and consolidated test evidence exist. The host parses bounded schema 2.1 per-fact evidence, validates family/CPU compatibility, composes an immutable resolved profile artifact, and exposes --o4 with native host-family selection or explicit --target, plus an explicit --cpu selection. Artifact schema 2.1 carries exact family/CPU descriptor bytes and a deterministic FNV-1a 64-bit composition fingerprint; the Optimizer recomputes it and independently reparses/revalidates both profiles. Pass 13 deterministic basic-block scheduling is implemented for the bounded pure-scalar subset, with SSA dependency ordering, issue-width/FU/latency/II constraints and SOURCE_MAP/CONVERSION_MAP remapping. Direct parser, artifact and scheduler fixtures are registered but not run. No concrete CPU performance data has been guessed.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -21,7 +21,7 @@ Target Profile schema 2.1 now adds CPU `issue_width`, a bounded functional-unit 
 
 Before O4 scheduling:
 
-1. The driver loads one explicit target profile for the compilation job and validates it with `occ_target_profile_validate`.
+1. The driver loads one target-family profile for the compilation job and validates it with `occ_target_profile_validate`. If `--target` is omitted, or `--native`/`-native` is selected, the family is resolved from the compiler host OS/architecture; an explicit `--target` selects a cross-target family and cannot be combined with native selection.
 2. The profile is serialized into a versioned, bounded artifact. The artifact is immutable for the duration of the optimizer pipeline and bound to the compilation job ID.
 3. The host passes the target-profile artifact as a distinct Optimizer input. It must not be packed into reserved Optimizer Config flags or inferred from process hardware.
 4. O1–O3 remain target-independent and must continue to work without a target scheduling model. O4 requires the target artifact and fails closed when it is absent, unsupported, incomplete or mismatched.
@@ -220,7 +220,7 @@ The host API `occ_target_profile_validate_compatibility(family, cpu, ...)` valid
 - The family ABI must be in the initial explicit allowlist: `sysv_amd64`, `ms_x64`, `aapcs64`, `ilp32` or `baremetal`. Each hosted ABI maps to its required architecture/width/endian contract; `baremetal` relies on the exact family-vs-CPU hardware match.
 - The CPU implementation ISA base must match the family's canonical base. For the current descriptor grammar, the family base is the portion before `+`; the initial `rv32imc` family form decomposes to `rv32i`.
 - Every extension required by the family profile must exist in the CPU implementation profile. Extra CPU extensions are allowed and do not weaken the family requirement.
-- Unknown ABI forms, role confusion, missing required extensions or any mismatch fail closed. There is no host CPU detection or implicit fallback.
+- Unknown ABI forms, role confusion, missing required extensions or any mismatch fail closed. There is no implicit CPU microarchitecture detection or scheduling fallback. Native family resolution identifies only the host OS/architecture family.
 
 The host now composes the validated family and CPU descriptors into a job-bound resolved artifact; the Optimizer independently reopens both descriptors and reruns this compatibility gate. This proves profile compatibility and evidence structure, not the truth of the cited hardware measurements; concrete source-backed CPU profiles remain a separate release gate.
 
