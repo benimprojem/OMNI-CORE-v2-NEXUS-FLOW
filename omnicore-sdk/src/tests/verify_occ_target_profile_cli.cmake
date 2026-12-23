@@ -41,6 +41,29 @@ foreach(native_mode IN ITEMS "explicit" "implicit")
 endforeach()
 file(REMOVE_RECURSE "${native_work_dir}")
 
+# Native family selection must create a reusable host-specific target descriptor.
+set(native_profile_file "${PROFILE_DIR}/native.target")
+if(NOT EXISTS "${native_profile_file}")
+    message(FATAL_ERROR "Native selection did not create targets/native.target")
+endif()
+file(READ "${native_profile_file}" native_profile_text)
+if(NOT native_profile_text MATCHES "OCC_NATIVE_PROFILE_SCHEMA=1" OR
+   NOT native_profile_text MATCHES "OCC_NATIVE_CONTENT_HASH=" OR
+   NOT native_profile_text MATCHES "isa_extensions")
+    message(FATAL_ERROR "Generated native.target is missing schema, integrity or ISA baseline metadata")
+endif()
+execute_process(
+    COMMAND "${OCC_EXE}" --native-profile
+    RESULT_VARIABLE native_profile_result
+    OUTPUT_VARIABLE native_profile_output
+    ERROR_VARIABLE native_profile_error
+)
+if(NOT native_profile_result EQUAL 0 OR
+   NOT "${native_profile_output}" MATCHES "native.target")
+    message(FATAL_ERROR
+        "--native-profile did not validate/reuse native.target: ${native_profile_output}${native_profile_error}")
+endif()
+
 # O4 may use the native family default, but must not infer a CPU model.
 execute_process(
     COMMAND "${OCC_EXE}" --o4
