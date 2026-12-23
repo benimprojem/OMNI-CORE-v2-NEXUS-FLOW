@@ -17,7 +17,7 @@
 
 ### Native host target selection
 
-- [x] Hedef belirtilmediğinde running çalışan host OS/architecture ailesini otomatik seç; `--native` ve `-native` ile aynı seçimi açıkça iste; açık `--target` ile native seçiminin çakışmasını reddet. CLI regresyon fixture'ı eklendi, çalıştırılmadı.
+- [x] Hedef belirtilmediğinde çalışan sistemin OS/mimari ailesini otomatik seç; `--native` ve `-native` ile aynı seçimi açıkça iste; açık `--target` ile native seçiminin çakışmasını reddet. CLI regresyon fixture'ı eklendi, çalıştırılmadı.
 - [x] O4 native aile seçimini destekler; CPU mikro-mimari profili ve Pass 13 kanıtları için açık `--cpu` zorunluluğu korunur.
 
 ### OCC proje manifesti — occ.nxrun
@@ -203,10 +203,10 @@ Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonrak
 ## P1 — Backend ve optimizasyon
 
 - [ ] Mevcut .target dosyalarını envanterle ve docs/compiler/targets/TARGET_MODEL.md sözleşmesiyle karşılaştır.
-- [ ] Host OS/architecture tespiti ve host-default target çözümleyicisi tasarla.
+- [x] Runtime OS/architecture tespiti ve host-default target çözümleyicisi tasarlandı ve sürücüye eklendi; desteklenmeyen kombinasyonlar fail-closed.
 - [ ] Windows/Linux/macOS target profillerini mevcut dosya formatına geriye uyumlu biçimde eşle.
 - [ ] Target descriptor şemasını OS/arch/ABI/format/CPU feature alanlarına ayır.
-- [ ] Host OS + host architecture varsayılan hedef çözümlemesini ekle.
+- [x] Host OS + gerçek çalışma zamanı makine mimarisine göre varsayılan hedef çözümlemesini ekle (`uname` / Windows native system API); CPU mikro-mimari tespiti bu kapsamda değildir.
 - [ ] Windows, Linux ve macOS hedef matrisi ve ABI farklarını belgeleyip test et.
 - [ ] x86-64 ve AArch64 için gerçek backend kapsamını ayrı ayrı belirle.
 - [ ] CPU model/feature seçimini backend capability kontrolüne bağla.
