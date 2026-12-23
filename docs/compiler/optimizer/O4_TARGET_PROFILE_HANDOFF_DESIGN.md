@@ -1,7 +1,7 @@
 # O4 prerequisite — Target Profile Handoff to Optimizer
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
-**Version:** 1.5.00  
+**Version:** 1.6.00  
 **Status:** Host schema 2.2 model/parser/validator and Pass 13 resource scheduler are implemented. The Optimizer DLL reparse gate and resolved artifact path are wired. The handoff implementation remains in place; Pass 13 scope was narrowed to the canonical eight-opcode lowering domain. The final cross-layer static source review of the eight-opcode scheduler gate, target-profile evidence fixture and independent handoff is complete; registered tests/build/CI remain unrun under the current test hold.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -95,22 +95,23 @@ The following code layers have been converted to schema 2.2:
 - `oir_optimizer_schedule.c`: deterministic alternative selection and atomic resource-group reservation.
 - Parser, Optimizer and scheduler fixtures have been migrated and registered. They have not been executed.
 
-The static cross-layer source review recorded in TASKS.md is complete. Concrete CPU evidence and consolidated build/tests/CI remain open; none are claimed as passed.
+The static cross-layer source review recorded in TASKS.md is complete. Concrete CPU evidence is now populated in two schema 2.2 candidate descriptors with explicit direct/proxy provenance. Consolidated build/tests/CI remain unrun; no validation pass is claimed.
 
 ## 8. Concrete CPU evidence gate
 
 The selected processor identity is Intel Core i5-7300HQ. Vendor-published architectural identity and ISA feature facts do not establish execution-port topology, issue width, latency or initiation interval.
 
-The currently referenced uops.info Kaby Lake measurements identify Core i7-7700 as the measured processor, not the exact i5-7300HQ SKU. Such data may only be used as explicitly caveated microarchitecture-level proxy evidence if the applicability is justified and every required fact has traceable provenance. No numerical scheduling facts are approved by this document.
+The candidate schema 2.2 descriptors now exist for both Intel_Core_i7_7700 and Intel_Core_i5_7300HQ. They contain issue_width=8, p0/p1/p5/p6 capacity=1, all eight canonical opcode costs and 29 evidence records. ADD/IMUL use direct Kaby Lake measurements on the i7-7700; the six simple ALU operations use explicitly caveated Skylake-family measurements and LLVM Skylake Client model cross-checks as Kaby Lake core-design proxies. The i5 descriptor records all shared-core facts as proxies, never as direct i5 measurements. SUB x,x and XOR x,x are excluded as rename-stage zero idioms.
 
-O4 remains fail-closed for this processor until a complete schema 2.2 profile with traceable evidence exists and the consolidated tests pass.
+The descriptors are candidate artifacts, not yet runtime-validated. O4 remains fail-closed for release use until the registered host parser, Optimizer-side reparse, scheduler, CLI and independent Verifier integration tests pass in the consolidated validation window.
 
 ## 9. Completion gate
 
 O4 is not complete until:
 
 - [x] one static cross-layer source review closes the schema/parser/validator/artifact/Optimizer/scheduler/fixture inconsistencies (build/tests/CI remain separate and pending);
-- a concrete CPU profile is populated only from traceable evidence;
+- [x] two concrete CPU candidate profiles are populated only from traceable direct/proxy evidence;
+- [ ] both candidate descriptors pass the canonical host and Optimizer-side parser/validator tests;
 - positive and negative parser, evidence, artifact, contention, alternative, atomic-group and deterministic-output tests are executed;
 - host → Optimizer DLL → independent Verifier integration is validated;
 - the exact development branch is reviewed before synchronization with `main`.
