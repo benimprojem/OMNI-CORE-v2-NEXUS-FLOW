@@ -1,6 +1,6 @@
 # Intel Core i5-7300HQ — O4 CPU Profile Evidence
 
-**Status:** Exact CPU identity and vendor-published architectural facts are recorded. O4 scheduling profile remains ineligible because complete, traceable scheduling evidence is not available.  
+**Status:** Exact CPU identity and explicit Kaby Lake proxy scheduling evidence are recorded. Candidate schema 2.2 profile is populated; runtime validation remains pending.  
 **Intended profile ID:** `Intel_Core_i5_7300HQ`  
 **Profile role:** `cpu_implementation`  
 **Current identity descriptor schema:** 2.0  
@@ -46,7 +46,7 @@ This dataset is accepted as Kaby Lake client-core proxy evidence for the i5-7300
 - applicability: microarchitecture-level proxy, not an i5-7300HQ-specific measurement;
 - caveat: SKU-level equivalence has not been independently measured on the i5-7300HQ.
 
-ADD and MUL evidence below is source-reviewed and may be referenced by both Kaby Lake profiles with explicit proxy provenance. The six remaining opcode facts and their exact port eligibility are not yet approved. The Kaby Lake MFENCE port mask spans p0–p7; combined with the uops.info rule that each port accepts at most one µop/cycle, this supports issue_width=8 as the global single-µop backend dispatch ceiling. For the Pass 13 scalar integer subset, p0/p1/p5/p6 each have capacity 1 and cap effective issue at four/cycle. The i5-7300HQ uses this as explicitly caveated i7-7700 Kaby Lake proxy evidence. Values must be extracted from a traceable measurement/document locator, mapped through the canonical OIR-to-machine lowering contract, and reviewed against the schema 2.2 metric definitions before inclusion.
+All eight opcode costs now have traceable facts. ADD and IMUL use direct Kaby Lake measurements on the i7-7700 as explicitly caveated core-level proxies for this i5 SKU. SUB, NEG, AND, OR, XOR and NOT use Skylake-family measurements/model cross-checks as Kaby Lake core-design proxies; none are represented as direct i5-7300HQ measurements. The Kaby Lake backend single-µop dispatch ceiling is 8; the four p0/p1/p5/p6 resources each have capacity 1 and cap this Pass 13 integer subset at four issues/cycle.
 
 ### Source-reviewed Kaby Lake instruction forms
 
@@ -59,7 +59,7 @@ Two exact register-register forms have now been checked against the Kaby Lake se
 
 Sources: [uops.info ADD_01 (R64, R64)](https://www.uops.info/html-instr/ADD_01_R64_R64.html) and [uops.info IMUL (R64, R64)](https://www.uops.info/html-instr/IMUL_R64_R64.html). The ADD page reports one executed µop with eligibility on ports 0/1/5/6; the IMUL page reports one executed µop on port 1. The unrolled ADD measurement differs from its port-derived and loop measurement, so that discrepancy is retained rather than silently normalized.
 
-These are source-reviewed Kaby Lake client-core facts measured on Core i7-7700. They may be shared with the i5-7300HQ profile as microarchitecture proxy evidence, but are not direct measurements made on that SKU. They are not yet approved scheduling-profile values. SUB, NEG, AND, OR, XOR and NOT still require their own exact-form source review, exact per-opcode port eligibility for the six remaining operations and the schema 2.2 cross-check remain open. The global single-µop issue-width upper bound is now documented as 8. Individual physical-port capacity=1 is supported by the shared evidence ledger.
+ADD and IMUL are direct Kaby Lake client-core facts measured on Core i7-7700 and are used here only as i7-to-i5 microarchitecture proxies. The six other operations use explicitly documented Skylake-family proxy evidence and LLVM's Skylake Client scheduling model cross-check. The exact forms, latency, per-port II and eligibility mappings are now source-reviewed. The schema 2.2 candidate profile contains all 29 required evidence records. It remains a candidate until runtime parser, Optimizer and Verifier integration tests are run.
 
 ## 3. Schema 2.2 resource model
 
