@@ -1252,6 +1252,16 @@ if(BUILD_TESTING)
         PASS_REGULAR_EXPRESSION "O4 native CPU profili otomatik cozumlenemedi"
     )
 
+    # Native target selection with optimization disabled must pass the
+    # independent Verifier and stop before the currently limited Codegen backend.
+    add_test(NAME occ_native_without_optimizer_reaches_verifier
+        COMMAND occ --native --stop-after-verify
+            "${C_RUNTIME_DIR}/tests/test_oir_lowering_cli.nxf")
+    set_tests_properties(occ_native_without_optimizer_reaches_verifier PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        PASS_REGULAR_EXPRESSION "Verifier cikisinda duruldu; Codegen calistirilmadi"
+    )
+
     add_test(NAME occ_rejects_missing_source
         COMMAND occ "${C_RUNTIME_DIR}/tests/does_not_exist.nxf"
     )
