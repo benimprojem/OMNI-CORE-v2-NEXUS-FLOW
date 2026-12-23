@@ -1570,7 +1570,8 @@ int main(int argc, char **argv) {
  * directory; each source receives an independent compilation job. */
 #define OCC_NXRUN_MAX_SOURCES 128u
 #define OCC_NXRUN_SOURCE_SIZE 1024u
-#define OCC_NXRUN_LINE_SIZE 2048u
+#define OCC_NXRUN_LINE_SIZE 2049u
+#define OCC_NXRUN_MAX_BYTES (1024u * 1024u)
 
 static char* occ_nxrun_trim(char* text) {
     char* end;
@@ -1626,6 +1627,7 @@ static int occ_execute_nxrun(const char* manifest_path, const char* executable_n
     int optimization_seen = 0, stop_seen = 0, stop_after_verify = 0;
     const char* optimization_flag = NULL;
     unsigned long line_number = 0u;
+    size_t total_bytes = 0u;
     int failed = 0;
 
     memset(sources, 0, sizeof(sources));
@@ -1639,6 +1641,12 @@ static int occ_execute_nxrun(const char* manifest_path, const char* executable_n
         char* text;
         char* eq;
         ++line_number;
+        if (strlen(line) > OCC_NXRUN_MAX_BYTES - total_bytes) {
+            fprintf(stderr, "Hata: occ.nxrun 1 MiB sinirini asiyor.\\n");
+            failed = 1;
+            break;
+        }
+        total_bytes += strlen(line);
         if (!strchr(line, '\n') && !feof(file)) {
             fprintf(stderr, "Hata: occ.nxrun satiri cok uzun (satir %lu).\n", line_number);
             failed = 1;
