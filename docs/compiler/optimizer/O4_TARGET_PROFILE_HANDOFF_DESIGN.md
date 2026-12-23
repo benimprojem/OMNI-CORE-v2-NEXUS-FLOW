@@ -1,7 +1,7 @@
 # O4 prerequisite — Target Profile Handoff to Optimizer
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
-**Version:** 1.2.00  
+**Version:** 1.3.00  
 **Status:** O4 code path is implemented but remains fail-closed for production use until a concrete source-backed CPU profile and consolidated test evidence exist. The host parses bounded schema 2.1 per-fact evidence, validates family/CPU compatibility, composes an immutable resolved profile artifact, and exposes --o4 with native host-family selection or explicit --target, plus an explicit --cpu selection. Artifact schema 2.1 carries exact family/CPU descriptor bytes and a deterministic FNV-1a 64-bit composition fingerprint; the Optimizer recomputes it and independently reparses/revalidates both profiles. Pass 13 deterministic basic-block scheduling is implemented for the bounded pure-scalar subset, with SSA dependency ordering, issue-width/FU/latency/II constraints and SOURCE_MAP/CONVERSION_MAP remapping. Direct parser, artifact and scheduler fixtures are registered but not run. No concrete CPU performance data has been guessed.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -28,7 +28,7 @@ Before O4 scheduling:
 5. The Optimizer validates schema/version, producer, job identity, table counts, enum ranges, duplicate IDs and all resource references before using any target fact.
 6. Target profile identity and version are included in deterministic optimization provenance so the same OIR plus same target profile yields the same schedule.
 
-The artifact kind is now append-only `OIR_KIND_TARGET_PROFILE = 13`. Its v2.0 envelope carries the exact bounded Target Profile v2 descriptor text as the required payload; it does not dump a host C struct. The Optimizer accepts it as an optional third input after OIR_MODULE and Optimizer Config, validates producer/job/schema/section/ASCII bounds, and leaves the existing two-input O1–O3 invocation valid. The host resolves profiles only from the fixed `targets/<profile_name>.target` registry; users do not provide paths. `--target <profile_name>` selects that single profile, `--target list` lists all `.target` profiles in the registry, and `--target new` creates one intentionally incomplete unified Target Profile scaffold. The same file is used by the Codegen compatibility adapter and by the Optimizer handoff. The host reads at most 1 MiB, parses and validates the exact bytes, then emits the job-bound artifact. The Optimizer independently opens the envelope and parses/validates its text into its own `OccTargetProfile` instance. The legacy `spec_version=1.0` target syntax has been retired. Existing named profiles were migrated in place to the unified schema; the Codegen adapter preserves the current backend interface while the backend itself is modernized later. Do not overload the 16-byte config payload.
+The artifact kind is append-only `OIR_KIND_TARGET_PROFILE = 13`. Payload schema 2.0 carries one exact bounded Target Profile descriptor; resolved payload schema 2.1 carries both exact family and CPU descriptors with explicit lengths and a deterministic composition fingerprint. Neither form dumps a host C struct. The Optimizer accepts it as an optional third input after OIR_MODULE and Optimizer Config, validates producer/job/schema/section/ASCII bounds, and leaves the existing two-input O1–O3 invocation valid. The host resolves profiles only from the fixed `targets/<profile_name>.target` registry; users do not provide paths. `--target <profile_name>` selects that single profile, `--target list` lists all `.target` profiles in the registry, and `--target new` creates one intentionally incomplete unified Target Profile scaffold. The same file is used by the Codegen compatibility adapter and by the Optimizer handoff. The host reads at most 1 MiB, parses and validates the exact bytes, then emits the job-bound artifact. The Optimizer independently opens the envelope and parses/validates its text into its own `OccTargetProfile` instance. The legacy `spec_version=1.0` target syntax has been retired. Existing named profiles were migrated in place to the unified schema; the Codegen adapter preserves the current backend interface while the backend itself is modernized later. Do not overload the 16-byte config payload.
 
 ## 4. Minimum scheduling facts
 
@@ -105,10 +105,12 @@ Both profile roles use the existing root targets/ directory and the existing .ta
 
 ### CLI selection and compatibility
 
-The intended explicit form is:
+The explicit cross-target form and native-family form are:
 
 ```sh
 occ --target Linux64 --cpu <cpu_implementation_profile> --o4 source.nxf
+occ --native --cpu <cpu_implementation_profile> --o4 source.nxf
+occ --cpu <cpu_implementation_profile> --o4 source.nxf  # native family is the default
 ```
 
 --cpu is optional for O1–O3 and mandatory for O4. It accepts a profile ID, never a filesystem path. The family profile continues to select Codegen's platform/ABI adapter; the CPU profile is used only as the hardware scheduling authority. A family-only request must fail closed for O4.
@@ -194,9 +196,9 @@ isa_extensions = sse,sse2
 
 This is a grammar example, not a real CPU profile or a claim about any vendor's hardware. For this role, platform-only fields (`os`, `runtime`, `package_format`, `abi`, `binary_format`, `entry_point`, `page_size_bytes`, and stack alignment) are not required and must not be mixed into the descriptor. Vendor and concrete model identity are mandatory. The existing CPU architecture/ISA/width/endian/register capability checks still apply.
 
-Schema 2.0 is intentionally used for this identity-only first increment: it permits a CPU profile to be structurally loaded before scheduling evidence exists. It does **not** make the profile eligible for O4. CPU implementation profiles declaring schema 2.1 are currently rejected until per-fact evidence parsing and validation are implemented; this prevents `scheduling_complete = true` from being accepted without provenance. Family schema 2.1 scheduling validation remains unchanged, and no scheduling values or evidence are synthesized. The Optimizer handoff still accepts the existing family-profile form; CPU profile composition is not wired into the O4 job artifact yet.
+Schema 2.0 remains available for identity-only CPU implementation profiles used by O1–O3 compatibility selection. Such a profile is not O4 eligible. Schema 2.1 is now accepted only for CPU implementation profiles with complete scheduling facts and one independently validated evidence record for every required fact. The host parser rejects placeholder provenance in document, revision, locator, metric, units or execution-domain fields; caveats may explicitly use `-` when none apply. Family profiles remain schema 2.0, and no scheduling values or evidence are synthesized.
 
-The host regression now checks acceptance of a structurally valid CPU implementation profile, preservation of vendor/model identity, preservation of the incomplete scheduling state, rejection when vendor identity is absent, and fail-closed rejection of CPU schema 2.1 before evidence support. The test is registered in the existing target-parser test executable and has not been run.
+The host regression covers identity-only CPU profiles, missing vendor identity, complete schema 2.1 evidence, missing/duplicate evidence, unknown source classes, placeholder provenance and numeric/resource bounds. The Optimizer-stage regression additionally bypasses the host handoff and verifies that the independent Optimizer parser rejects invalid evidence even when the resolved artifact fingerprint is recomputed correctly. Fixtures are registered but not run.
 
 #### Per-fact scheduling evidence contract
 
@@ -210,7 +212,7 @@ Each record contains all of the following fields: source class (`vendor_publishe
 
 Evidence belongs in the same CPU `.target` descriptor as the fact it supports; detached sidecars are not authoritative. The parser must reject missing, duplicate, malformed, truncated, unknown-source-class and unbound evidence records. A scheduling fact is O4-eligible only when its value and its own evidence both validate. `scheduling_complete=true` is a summary assertion, not a substitute for per-fact provenance.
 
-The host Target Profile model, bounded text parser, structural validator, Optimizer-side independent parser, and OIR artifact codec must all preserve the same evidence records byte-for-byte or through a deterministic canonical encoding. Until every boundary supports the evidence schema, CPU schema 2.1 remains fail-closed and O4 remains disabled. No real CPU model or scheduling number is introduced by this design step.
+The host Target Profile model, bounded text parser, structural validator, Optimizer-side independent parser, and OIR artifact codec preserve the exact evidence-bearing descriptor bytes through the resolved artifact. The Optimizer independently recomputes the composition fingerprint and reparses the evidence. Required provenance fields reject placeholders; this validates structure and traceability metadata, not the truth of an external publication. No real CPU model or scheduling number is introduced by this design step.
 #### Family/CPU compatibility validator
 
 The host API `occ_target_profile_validate_compatibility(family, cpu, ...)` validates both descriptors before comparing them. The initial supported contract is deliberately conservative:
