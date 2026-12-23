@@ -231,10 +231,10 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
     copy_profile_string(model,sizeof(model),have_identity?cpu->brand:NULL,"host-cpu-identity-unavailable");
     if(cpu) core_count=cpu->physical_core_count?cpu->physical_core_count:cpu->logical_processor_count;
     while(offset<input_size) {
-        size_t end=offset; char line[OCC_NATIVE_LINE_LIMIT]; size_t n, before_line=used;
+        size_t end=offset; char line[OCC_NATIVE_LINE_LIMIT + 1u]; size_t n, before_line=used;
         while(end<input_size&&input[end]!='\n') ++end;
         n=end-offset; if(end<input_size) ++end;
-        if(n>=sizeof(line)) { free(output); return 0; }
+        if(n>=OCC_NATIVE_LINE_LIMIT) { free(output); return 0; }
         memcpy(line,input+offset,n); line[n]='\0'; if(end>offset+n) { line[n]='\n'; line[n+1]='\0'; }
         { char* p=line; while(*p==' '||*p=='\t') ++p;
           if(*p=='[') { size_t sn=strcspn(p+1,"]\r\n"); if(sn>=sizeof(section)) { free(output); return 0; } memcpy(section,p+1,sn); section[sn]='\0'; } }
