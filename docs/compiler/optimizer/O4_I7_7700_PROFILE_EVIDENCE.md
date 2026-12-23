@@ -52,6 +52,6 @@ Per-port capacity is supported at one µop per cycle for each modeled physical e
 
 ## 5. O4 eligibility
 
-The i7-7700 is the direct measured SKU for the shared Kaby Lake ledger, but that does not by itself make the profile O4 eligible. The concrete schema 2.2 descriptor still requires issue width and its evidence; every execution-resource capacity and its evidence; latency, initiation interval and eligibility evidence for all eight Pass 13 opcodes; complete provenance records; and independent host/Optimizer parser acceptance with static cross-layer review.
+The i7-7700 is the direct measured SKU for the shared Kaby Lake ledger, but that does not by itself make the profile O4 eligible. The concrete schema 2.2 descriptor still requires global issue width and its evidence; latency, initiation interval and exact eligibility evidence for all eight Pass 13 opcodes; complete provenance records; and independent host/Optimizer parser acceptance with static cross-layer review. The individual physical-port capacity=1 fact is documented, but each opcode's eligible port set remains a separate unclosed fact.
 
 Until all requirements are met, this profile remains O4-ineligible. The identity facts can be used for O1–O3 CPU compatibility independently of scheduling eligibility.
