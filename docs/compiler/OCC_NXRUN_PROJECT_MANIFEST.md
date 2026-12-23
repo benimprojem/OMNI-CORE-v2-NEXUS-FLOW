@@ -39,7 +39,7 @@ source = "src/main.nx"
 |---|---|---|
 | `schema` | Required | Integer `1`; unsupported versions fail closed. |
 | `name` | Required | Non-empty quoted project label. |
-| `target` | Optional | Quoted profile name resolved through the existing fixed `targets/` registry. If omitted, the normal host default is used. |
+| `target` | Optional | Quoted profile name resolved through the existing fixed `targets/` registry. If omitted, OCC resolves the running host OS/machine architecture and uses its native family profile, exactly as in a single-source invocation. Unsupported host combinations fail closed; no cross-target is guessed. |
 | `optimization` | Optional | `"none"`, `"o1"`, `"o2"` or `"o3"`; O4 remains unavailable. |
 | `stop_after_verify` | Optional | Boolean `true` or `false`; true skips Codegen for each source. |
 
@@ -73,7 +73,7 @@ The former draft's `-olib`, `-dll`, `-lsource` and `--release` command fragments
 
 - Unknown sections, unknown keys, malformed values and unsupported schema versions fail closed.
 - The manifest cannot invoke a shell, choose an arbitrary executable, or supply arbitrary CLI switches.
-- Existing single-source CLI behavior is unchanged.
+- An omitted `target` selects the native running host family; the single-source CLI also accepts `--native` and `-native` as explicit aliases for that default. Explicit `--target` and native selection cannot be combined.
 - O1–O3 use the same target validation and independent Verifier pipeline as ordinary CLI builds. O4 is still rejected.
 - The sample manifest under `omnicore-sdk/myprojem/occ.nxrun` is a project template; replace its source names with the actual project files before running it.
 
