@@ -164,6 +164,65 @@ static int make_comparison_module(uint8_t* output, size_t capacity,
     }
 }
 
+static int make_zero_idiom_module(uint8_t* output, size_t capacity,
+                                    size_t* out_length, uint16_t opcode_id) {
+    OirModuleType types[2];
+    OirModuleFunction functions[1];
+    OirModuleBlock blocks[1];
+    OirModuleValue values[2];
+    OirModuleInstruction instructions[3];
+    OirModuleOperand operands[4];
+    OirModuleFunctionSignature signatures[1];
+    OirModuleFunctionEffect effects[1];
+
+    memset(types, 0, sizeof(types));
+    types[0].id = 1u; types[0].kind = OIR_MODULE_TYPE_INTEGER;
+    types[0].bit_width = 64u;
+    types[1].id = 2u; types[1].kind = OIR_MODULE_TYPE_FUNCTION;
+    memset(functions, 0, sizeof(functions));
+    functions[0].id = 1u; functions[0].name_offset = 0u;
+    functions[0].name_length = 1u; functions[0].function_type_id = 2u;
+    functions[0].entry_block_id = 1u;
+    memset(blocks, 0, sizeof(blocks));
+    blocks[0].id = 1u; blocks[0].function_id = 1u;
+    blocks[0].first_instruction = 0u; blocks[0].instruction_count = 3u;
+    memset(values, 0, sizeof(values));
+    values[0] = (OirModuleValue){1u, 1u, 1u, 0u};
+    values[1] = (OirModuleValue){2u, 1u, 2u, 0u};
+    memset(instructions, 0, sizeof(instructions));
+    instructions[0] = (OirModuleInstruction){1u, 1u, OIR_OP_CONST_INT, 0u, 1u, 0u, 1u};
+    instructions[1] = (OirModuleInstruction){2u, 1u, opcode_id, 0u, 2u, 1u, 2u};
+    instructions[2] = (OirModuleInstruction){3u, 1u, OIR_OP_RETURN, 0u, 0u, 3u, 1u};
+    memset(operands, 0, sizeof(operands));
+    operands[0].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
+    operands[0].immediate = 7u;
+    operands[1].kind = OIR_OPERAND_VALUE; operands[1].reference_id = 1u;
+    operands[2].kind = OIR_OPERAND_VALUE; operands[2].reference_id = 1u;
+    operands[3].kind = OIR_OPERAND_VALUE; operands[3].reference_id = 2u;
+    memset(signatures, 0, sizeof(signatures));
+    signatures[0].function_type_id = 2u;
+    signatures[0].return_type_id = 1u;
+    signatures[0].calling_convention = OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
+    memset(effects, 0, sizeof(effects));
+    effects[0].function_id = 1u;
+    {
+        OirModuleInput input;
+        memset(&input, 0, sizeof(input));
+        input.types = types; input.type_count = 2u;
+        input.functions = functions; input.function_count = 1u;
+        input.blocks = blocks; input.block_count = 1u;
+        input.values = values; input.value_count = 2u;
+        input.instructions = instructions; input.instruction_count = 3u;
+        input.operands = operands; input.operand_count = 4u;
+        input.strings = (const uint8_t*)"f"; input.strings_length = 1u;
+        input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
+        input.check_registry_major = 1u; input.fault_registry_major = 1u;
+        input.function_signatures = signatures; input.function_signature_count = 1u;
+        input.function_effects = effects; input.function_effect_count = 1u;
+        return oir_module_write(output, capacity, &input, out_length) == OIR_STATUS_OK;
+    }
+}
+
 static void make_cpu(OccTargetDevice* cpu) {
     static const uint16_t required_opcodes[] = {
         OIR_OP_ADD, OIR_OP_SUB, OIR_OP_MUL, OIR_OP_NEG,
@@ -214,6 +273,8 @@ int main(void) {
     uint32_t i;
     uint8_t group_input[4096];
     uint8_t float_input[4096], narrow_input[4096], comparison_input[4096];
+    uint8_t zero_idiom_input[4096];
+    size_t zero_idiom_length = 0u;
     size_t float_input_length = 0u, narrow_input_length = 0u, comparison_input_length = 0u;
     uint8_t* group_output = NULL;
     size_t group_input_length = 0u, group_output_length = 0u;
@@ -263,6 +324,21 @@ int main(void) {
         0, 0, 32u));
     assert(oir_optimizer_schedule_basic_blocks(narrow_input, narrow_input_length,
         &cpu, &output, &output_length, &id_map, &map_count,
+        &reordered_blocks, &moved) == OIR_OPTIMIZER_PASS_NO_CHANGE);
+    assert(output == NULL && id_map == NULL);
+
+    /* SUB x,x and XOR x,x are Intel Core zeroing idioms. They are
+     * handled at rename, not by the ordinary ALU-port scheduler. */
+    assert(make_zero_idiom_module(zero_idiom_input, sizeof(zero_idiom_input),
+        &zero_idiom_length, OIR_OP_SUB));
+    assert(oir_optimizer_schedule_basic_blocks(zero_idiom_input,
+        zero_idiom_length, &cpu, &output, &output_length, &id_map, &map_count,
+        &reordered_blocks, &moved) == OIR_OPTIMIZER_PASS_NO_CHANGE);
+    assert(output == NULL && id_map == NULL);
+    assert(make_zero_idiom_module(zero_idiom_input, sizeof(zero_idiom_input),
+        &zero_idiom_length, OIR_OP_BIT_XOR));
+    assert(oir_optimizer_schedule_basic_blocks(zero_idiom_input,
+        zero_idiom_length, &cpu, &output, &output_length, &id_map, &map_count,
         &reordered_blocks, &moved) == OIR_OPTIMIZER_PASS_NO_CHANGE);
     assert(output == NULL && id_map == NULL);
 
