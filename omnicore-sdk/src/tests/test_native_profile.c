@@ -11,6 +11,7 @@ int main(int argc, char** argv) {
     OccTargetProfile* profile;
     char message[256];
     char path[4096];
+    char answer_path[4096];
     int arm_target;
     const char* expected_extension;
     if (argc != 3) return 2;
@@ -59,6 +60,19 @@ int main(int argc, char** argv) {
     }
     if (occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
             message,sizeof(message))) return 1;
+    {
+        int n=snprintf(answer_path,sizeof(answer_path),"%s/native-profile-answer.txt",argv[1]);
+        FILE* answer;
+        if(n<0||(size_t)n>=sizeof(answer_path)) return 1;
+        answer=fopen(answer_path,"wb");
+        if(!answer) return 1;
+        { int write_ok=fputs("k\\n",answer)>=0; int close_ok=fclose(answer)==0; if(!write_ok||!close_ok) return 1; }
+        if(!freopen(answer_path,"r",stdin)) return 1;
+    }
+    if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,1,
+            message,sizeof(message))) { fprintf(stderr,"%s\\n",message); return 1; }
+    if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
+            message,sizeof(message))) { fprintf(stderr,"%s\\n",message); return 1; }
 
     (void)remove(path);
     memset(&cpu,0,sizeof(cpu));
