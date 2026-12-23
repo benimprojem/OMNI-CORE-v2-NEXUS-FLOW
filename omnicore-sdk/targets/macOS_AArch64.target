@@ -1,40 +1,33 @@
 [target_info]
-spec_version = 1.0
-identifier = "macOS_AArch64"
+schema_major = 2
+schema_minor = 0
+profile_id = "macOS_AArch64"
+profile_kind = "family"
 os = "macos"
-author = "NexusFlow Team"
-
-[cpu_arch]
-family = "aarch64"
-bits = 64
-endian = "little"
-registers = ["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"]
-scratch_regs = ["x16", "x17"]
-reserved_regs = ["sp", "fp", "lr"]
-
-[instruction_set]
-simd = "neon"
-atomic = true
-fastexec_support = false # ARM'da farklı bir context yönetimi gerektirir
-
-[memory_model]
-page_size = 16384 # Apple Silicon 16KB pages
-stack_alignment = 16
-default_area_size = 4M
-zone_sync_mode = "os_unfair_lock"
-
-[abi_convention]
-name = "aapcs64"
-shadow_space = 0
-return_reg = "x0"
-param_regs = ["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7"]
-
-[output_format]
-binary_type = "macho"
-object_ext = ".o"
-shared_lib_ext = ".dylib"
+runtime = "darwin"
+package_format = "macho"
+abi = "aapcs64"
+binary_format = "macho"
 entry_point = "_main"
+stack_alignment_bytes = 16
+page_size_bytes = 16384
 
-[nexus_primitives]
-handler_init = "mov x0, #0"
-relocate_op = "mov x9, x0; mov x0, x1; mov x1, x9"
+[cpu]
+id = "cpu0"
+kind = "cpu"
+vendor = "generic"
+model = "aarch64-compatible"
+architecture = "aarch64"
+isa_profile = "armv8-a+neon"
+core_count = 0
+word_size_bits = 64
+address_size_bits = 64
+endian = "little"
+general_register_count = 31
+vector_register_count = 32
+predicate_register_count = 0
+vector_width_bits = 128
+atomic_widths = 8,16,32,64
+fp_formats = fp16,fp32,fp64
+features = atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector
+isa_extensions = armv8-a,neon
