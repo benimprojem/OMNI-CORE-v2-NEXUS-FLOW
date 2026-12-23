@@ -822,17 +822,17 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [x] Record the CLI contract: `--native` selects the running host OS/architecture target and is independent of optimization level.
 - [x] Record the native no-optimizer Verifier path: `occ --native --stop-after-verify program.nxf` skips the Optimizer and stops before the currently unsupported native OS Codegen backend.
 - [x] Record that `--native` does not imply `--o4`; O4 remains an explicit optimization request.
-- [ ] Implement and test runtime CPU detection plus CPU-database profile resolution for native O4. Until then, native O4 fails closed after identity lookup, while cross-target O4 requires an explicit evidence-complete `--cpu <cpu_profile>`.
+- [x] Implement runtime CPU detection and identity lookup in native O4; fail closed unless the identity mapping is marked with an evidence-complete scheduling profile.\n- [ ] Register evidence-complete CPU schema 2.2 scheduling profiles and enable only independently validated identity mappings.
 - [ ] Add CLI regression fixtures for native-without-optimization, native + each supported optimization level, native/cross-target mutual exclusion, and missing/unknown CPU profile behavior. Tests remain deferred to the consolidated validation window.
 
 
 ## 2026-12-23 — Runtime CPU detection foundation
 
-- [x] Add platform-neutral C API for process-visible CPU identity and ISA features.
+- [x] Add platform-neutral C API for calling-core CPU identity and ISA features.
 - [x] Add x86 CPUID identity/cache/feature detection, including OSXSAVE/XCR0 gating for AVX-family features.
 - [x] Add initial AArch64 baseline and Linux HWCAP feature detection.
 - [x] Add identity-only Intel Kaby Lake family/model lookup; do not store guessed scheduling values.
-- [x] Register the CPU detection library and a CTest fixture (not executed).
+- [x] Register the CPU detection library and identity-database CTest fixture (not executed).\n- [x] Register a native no-optimizer Verifier-path CLI fixture (not executed).
 - [x] Wire runtime detection and identity lookup into native O4 when `--cpu` is omitted; fail closed unless the database entry is marked as having an evidence-complete scheduling profile.
 - [ ] Add evidence-complete CPU schema 2.2 scheduling-profile registrations and enable only independently validated identity mappings.
 - [ ] Add detailed ARM64 identity, non-Linux ARM feature providers and heterogeneous-core topology.
