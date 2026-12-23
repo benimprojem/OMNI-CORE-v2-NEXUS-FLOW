@@ -9,19 +9,21 @@ extern "C" {
 #endif
 
 #define OCC_TARGET_PROFILE_SCHEMA_MAJOR 2u
-#define OCC_TARGET_PROFILE_SCHEMA_MINOR 1u
+#define OCC_TARGET_PROFILE_SCHEMA_MINOR 2u
 
 #define OCC_TARGET_MAX_DEVICES 32u
 #define OCC_TARGET_MAX_MEMORIES 64u
 #define OCC_TARGET_MAX_INTERCONNECTS 64u
 #define OCC_TARGET_MAX_DEVICE_CAPABILITIES 24u
 #define OCC_TARGET_MAX_ISA_EXTENSIONS 32u
-#define OCC_TARGET_MAX_FUNCTIONAL_UNITS 32u
+#define OCC_TARGET_MAX_EXECUTION_RESOURCES 64u
+#define OCC_TARGET_MAX_OPCODE_ALTERNATIVES 8u
+#define OCC_TARGET_MAX_RESOURCES_PER_ALTERNATIVE 8u
 #define OCC_TARGET_MAX_OPCODE_COSTS 128u
 #define OCC_TARGET_MAX_ISSUE_WIDTH 64u
-#define OCC_TARGET_MAX_FU_CAPACITY 64u
+#define OCC_TARGET_MAX_RESOURCE_CAPACITY 64u
 #define OCC_TARGET_MAX_OPCODE_CYCLES 1000000u
-#define OCC_TARGET_MAX_EVIDENCE_RECORDS (1u + OCC_TARGET_MAX_FUNCTIONAL_UNITS + (2u * OCC_TARGET_MAX_OPCODE_COSTS))
+#define OCC_TARGET_MAX_EVIDENCE_RECORDS (1u + OCC_TARGET_MAX_EXECUTION_RESOURCES + (3u * OCC_TARGET_MAX_OPCODE_COSTS))
 #define OCC_TARGET_EVIDENCE_POOL_SIZE (160u * 1024u)
 #define OCC_TARGET_ISA_EXTENSION_SIZE 32u
 #define OCC_TARGET_ID_SIZE 32u
@@ -94,23 +96,30 @@ typedef enum OccTargetBindingMode {
     OCC_TARGET_BINDING_TPM_KEY = 2
 } OccTargetBindingMode;
 
-typedef struct OccTargetFunctionalUnit {
+typedef struct OccTargetExecutionResource {
     char id[OCC_TARGET_OPERATION_ID_SIZE];
     uint32_t capacity_per_cycle;
-} OccTargetFunctionalUnit;
+} OccTargetExecutionResource;
+
+typedef struct OccTargetResourceAlternative {
+    uint32_t resource_count;
+    uint32_t resource_indices[OCC_TARGET_MAX_RESOURCES_PER_ALTERNATIVE];
+} OccTargetResourceAlternative;
 
 typedef struct OccTargetOpcodeCost {
     uint32_t opcode_id; /* Stable OIR_OPCODE registry wire ID. */
-    char functional_unit_id[OCC_TARGET_OPERATION_ID_SIZE];
     uint32_t latency_cycles;
     uint32_t initiation_interval_cycles;
+    uint32_t alternative_count;
+    OccTargetResourceAlternative alternatives[OCC_TARGET_MAX_OPCODE_ALTERNATIVES];
 } OccTargetOpcodeCost;
 
 typedef enum OccTargetEvidenceFactKind {
     OCC_TARGET_EVIDENCE_ISSUE_WIDTH = 1,
-    OCC_TARGET_EVIDENCE_FUNCTIONAL_UNIT_CAPACITY = 2,
+    OCC_TARGET_EVIDENCE_EXECUTION_RESOURCE_CAPACITY = 2,
     OCC_TARGET_EVIDENCE_OPCODE_LATENCY = 3,
-    OCC_TARGET_EVIDENCE_OPCODE_INITIATION_INTERVAL = 4
+    OCC_TARGET_EVIDENCE_OPCODE_INITIATION_INTERVAL = 4,
+    OCC_TARGET_EVIDENCE_OPCODE_ELIGIBILITY = 5
 } OccTargetEvidenceFactKind;
 
 typedef enum OccTargetEvidenceSourceClass {
@@ -162,8 +171,8 @@ typedef struct OccTargetDevice {
     uint32_t cpu_feature_flags; /* OccTargetCpuFeatureFlags bitmask. */
     char isa_extensions[OCC_TARGET_MAX_ISA_EXTENSIONS][OCC_TARGET_ISA_EXTENSION_SIZE];
     uint32_t isa_extension_count;
-    OccTargetFunctionalUnit functional_units[OCC_TARGET_MAX_FUNCTIONAL_UNITS];
-    uint32_t functional_unit_count;
+    OccTargetExecutionResource execution_resources[OCC_TARGET_MAX_EXECUTION_RESOURCES];
+    uint32_t execution_resource_count;
     OccTargetOpcodeCost opcode_costs[OCC_TARGET_MAX_OPCODE_COSTS];
     uint32_t opcode_cost_count;
     uint8_t scheduling_complete; /* Explicit profile assertion; validated by the O4 scheduler. */
