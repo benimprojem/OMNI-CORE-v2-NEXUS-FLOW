@@ -51,7 +51,7 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     memset(values, 0, sizeof(values));
     for (i = 0u; i < 5u; ++i) {
         values[i].id = i + 1u;
-        values[i].type_id = i == 1u ? 2u : (i == 2u ? 3u : 1u);
+        values[i].type_id = i == 1u ? 2u : (i == 3u ? 3u : 1u);
         values[i].defining_instruction_id = i + 1u;
     }
 
