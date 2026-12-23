@@ -828,7 +828,8 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [x] Define the canonical OIR i64-opcode to target machine-lowering contract and explicitly exclude multi-instruction comparison/boolean materialization from schema 2.2 Pass 13: [O4_OIR_MACHINE_LOWERING_CONTRACT.md](docs/compiler/optimizer/O4_OIR_MACHINE_LOWERING_CONTRACT.md).
 - [x] Narrow Pass 13 and the synthetic CPU profile to eight single-instruction i64 operations; add a comparison no-change scheduler fixture (registered, not run). Static cross-layer review complete; build/test/CI still held.
 - [x] Source-review Kaby Lake proxy measurements for exact `ADD_01 (R64,R64)` and `IMUL (R64,R64)` forms; record latency, uops, ports and throughput discrepancy in `O4_I5_7300HQ_PROFILE_EVIDENCE.md`.
-- [ ] Source-review exact forms for SUB, NEG, AND, OR, XOR and NOT; complete issue-width/resource-capacity evidence and independent schema 2.2 review before registering any profile. into OIR scheduling facts.
+- [x] Review Intel Optimization Reference Manual front-end delivery figures and record why the 5/6 µops-per-cycle decode/DSB rates are not backend `issue_width` or execution-resource capacities; no unsupported numeric value is imported.
+- [ ] Source-review exact forms for SUB, NEG, AND, OR, XOR and NOT; complete backend issue-width/resource-capacity evidence and independent schema 2.2 review before registering any profile.
 - [ ] Add a concrete Intel Core i5-7300HQ scheduling profile only when every required issue/resource/opcode fact has traceable exact-SKU or explicitly caveated proxy evidence. No numerical scheduling facts are to be guessed; O4 remains fail-closed.
 - [ ] After O4 code closure and static review, synchronize `refactor/c-core-roadmap` with `main`; keep tests/build/CI suspended until the consolidated validation window.
 
