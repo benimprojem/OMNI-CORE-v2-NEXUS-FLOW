@@ -396,11 +396,13 @@ int main(int argc, char** argv) {
                 &host_resolved, &host_resolved_length,
                 pair_error, sizeof(pair_error)));
             assert(host_resolved == NULL && host_resolved_length == 0u);
+            assert(strstr(pair_error, "Selected CPU profile ID") != NULL);
             assert(!occ_target_profile_artifact_load_pair_named(
                 family_path, cpu_path, "WrongFamily", "TestCPU", 1, 55u,
                 &host_resolved, &host_resolved_length,
                 pair_error, sizeof(pair_error)));
             assert(host_resolved == NULL && host_resolved_length == 0u);
+            assert(strstr(pair_error, "Selected family profile ID") != NULL);
             assert(occ_target_profile_artifact_load_pair(family_path, cpu_path,
                 1, 55u, &host_resolved, &host_resolved_length,
                 pair_error, sizeof(pair_error)));
