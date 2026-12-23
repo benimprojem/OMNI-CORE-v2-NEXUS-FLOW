@@ -318,8 +318,10 @@ static int add_evidence_record(OccTargetProfile* profile,
     else if (strcmp(fields[0], "independently_measured") == 0)
         record.source_class = OCC_TARGET_EVIDENCE_SOURCE_INDEPENDENTLY_MEASURED;
     else return 0;
-    if (strcmp(fields[7], "-") == 0) fields[7][0] = '-';
-    if (strchr(fields[1], '|') || strchr(fields[2], '|') ||
+    if (!strcmp(fields[1], "-") || !strcmp(fields[2], "-") ||
+        !strcmp(fields[3], "-") || !strcmp(fields[4], "-") ||
+        !strcmp(fields[5], "-") || !strcmp(fields[6], "-") ||
+        strchr(fields[1], '|') || strchr(fields[2], '|') ||
         strchr(fields[3], '|') || strchr(fields[4], '|') ||
         strchr(fields[5], '|') || strchr(fields[6], '|') ||
         strchr(fields[7], '|')) return 0;
