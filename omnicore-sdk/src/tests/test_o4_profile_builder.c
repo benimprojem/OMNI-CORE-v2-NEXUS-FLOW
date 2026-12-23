@@ -19,10 +19,13 @@ static char* read_file(const char* path, size_t* out_length) {
     }
     text = (char*)malloc((size_t)length + 1u);
     if (!text) { fclose(file); return NULL; }
-    if (fread(text, 1u, (size_t)length, file) != (size_t)length ||
-        fclose(file) != 0) {
-        free(text);
-        return NULL;
+    {
+        size_t bytes_read = fread(text, 1u, (size_t)length, file);
+        int close_status = fclose(file);
+        if (bytes_read != (size_t)length || close_status != 0) {
+            free(text);
+            return NULL;
+        }
     }
     text[length] = '\0';
     *out_length = (size_t)length;
