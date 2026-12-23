@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
 **Version:** 1.1.00  
-**Status:** Partial implementation. The append-only artifact, bounded codec, host loader and Optimizer-side Target Profile parsing/validation are implemented. CLI selection uses the single fixed `targets/` registry. The host model/parser/validator recognizes the distinct `cpu_implementation` role, validates family/CPU compatibility, and now parses bounded schema 2.1 per-fact provenance for issue width, each functional-unit capacity, and each opcode latency/initiation interval. Evidence is stored in a profile-level offset table/string pool and validated for exact cardinality, unique fact keys, source class, field bounds and references. Family profiles are restricted to schema 2.0; CPU schema 2.1 is accepted only with complete evidence. Resolved-profile composition, `--cpu`, and source-backed concrete CPU profiles remain pending. Regression fixtures are registered but not run.  
+**Status:** O4 code path is implemented but remains fail-closed for production use until a concrete source-backed CPU profile and consolidated test evidence exist. The host parses bounded schema 2.1 per-fact evidence, validates family/CPU compatibility, composes an immutable resolved profile artifact, and exposes --o4 with explicit --target and --cpu selection. Artifact schema 2.1 carries exact family/CPU descriptor bytes and a deterministic FNV-1a 64-bit composition fingerprint; the Optimizer recomputes it and independently reparses/revalidates both profiles. Pass 13 deterministic basic-block scheduling is implemented for the bounded pure-scalar subset, with SSA dependency ordering, issue-width/FU/latency/II constraints and SOURCE_MAP/CONVERSION_MAP remapping. Direct parser, artifact and scheduler fixtures are registered but not run. No concrete CPU performance data has been guessed.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -11,7 +11,7 @@ O4 is target-aware. The Optimizer must consume explicit, validated target capabi
 
 ## 2. Current architecture audit
 
-The repository now has one target-description format. `OccTargetProfile` and `target_profile_parser.c` are the authoritative schema and validator. `target_parser.c` is only a compatibility adapter that maps the validated profile into the current Codegen `TargetConfig` interface; it no longer parses the retired legacy syntax. The current profile text parser supports `[target_info]` plus one `[cpu]` section.
+The repository now has one target-description format. `OccTargetProfile` and `target_profile_parser.c` are the authoritative schema and validator. `target_parser.c` is only a compatibility adapter that maps the validated profile into the current Codegen `TargetConfig` interface; it no longer parses the retired legacy syntax. The current profile text parser supports `[target_info]`, `[cpu]` and, for CPU schema 2.1 only, `[scheduling_evidence]`.
 
 Before the handoff implementation, the structured profile was not an Optimizer input; the 16-byte Optimizer Config alone carried request version, optimization level, pass ID and flags. The current host now supplies a separate job-bound Target Profile artifact as input 3 for optimized builds, and the Optimizer DLL independently parses it. The remaining gap is not transport: existing checked-in profiles are still schema 2.0 and do not provide complete scheduling facts.
 
@@ -260,7 +260,7 @@ Register-pressure-aware scheduling is a separate later pass. It requires verifie
 - Add schema 2.1 parser fixtures for valid scheduling tables, missing completeness data, unknown functional-unit references, zero issue width/capacity/latency and TODO placeholders.
 - Add an Optimizer DLL fixture that passes a valid Target Profile as input 3 and confirms malformed profile text is rejected after envelope validation; add CLI fixtures for `--target list` and single-file `--target new`. These CTests are registered but not run.
 
-Remaining handoff work: implement the platform-family-to-CPU-implementation profile binding and scheduling-evidence provenance contract described in §4.1, then add source-backed scheduling tables and complete opcode maps for concrete CPU implementations. The Optimizer parser is linked independently against the Target Profile parser library. Schema 2.1 scheduling facts are represented by `issue_width`, `scheduling_complete`, `fu_<id>` and `opcode_<wire_id>` entries; the five current family profiles remain schema 2.0 and are intentionally not eligible for Pass 13.
+Remaining O4 release gate: add at least one concrete, vendor/source-backed CPU implementation profile with complete per-fact evidence for the Pass 13 opcode subset, then run the consolidated parser/artifact/scheduler/Optimizer-DLL/independent-Verifier test matrix. The five current family profiles remain schema 2.0 and are intentionally not eligible for Pass 13.
 
 ## 8. Required tests
 
@@ -277,7 +277,7 @@ Remaining handoff work: implement the platform-family-to-CPU-implementation prof
 
 ## 9. Exit criteria
 
-The prerequisite is complete only when the target-profile schema, parser, validator, artifact codec, host handoff, Optimizer input contract and their negative/round-trip tests are implemented and statically reviewed. Pass 13 starts only after those pieces exist. O4 remains unavailable until its complete cumulative pass sequence and independent-Verifier pipeline are integrated.
+The code prerequisite is implemented: target schema, evidence parser/validator, resolved artifact codec, host CPU-profile handoff, Optimizer-side independent parsing, Pass 13 dispatch and cumulative Pass 1→13 independent-Verifier pipeline are present. O4 remains data/test gated until a concrete source-backed CPU profile is added and the registered fixtures pass in the consolidated validation window.
 
 
 ## 4.4 Normative per-fact evidence text grammar
@@ -309,3 +309,18 @@ The evidence section is forbidden on family profiles. Family profiles remain sch
 ### Bounded C representation
 
 The host model stores evidence in a profile-level bounded table, not in every device slot. Each record contains a fact kind, a stable fact key, a source-class enum, and offsets into one bounded profile-owned string pool for the seven textual provenance fields. This avoids multiplying large fixed evidence arrays by `OCC_TARGET_MAX_DEVICES`. All offsets and NUL terminators are validated before dereference; pool growth uses checked addition and fails before writing past its fixed capacity. No pointers into parser scratch buffers are retained. The normalized representation is deterministic and can be copied/serialized without heap ownership or destructor ambiguity.
+
+
+## 4.5 Resolved family/CPU artifact and job binding
+
+The host O4 loader reads the selected family and CPU .target files once, parses and validates both exact byte sequences, checks role and compatibility, and emits artifact kind 13 with payload schema 2.1. The payload is a bounded ASCII envelope containing a version marker, decimal family byte length, decimal CPU byte length, a 16-digit lowercase composition fingerprint, then the exact family descriptor bytes followed immediately by the exact CPU descriptor bytes. The declared lengths are authoritative; no delimiter is interpreted inside either descriptor.
+
+The Optimizer checks envelope bounds, verifies the composition fingerprint, independently parses both descriptors, requires family/CPU roles and CPU schema 2.1, and reruns the compatibility validator. The fingerprint covers a version tag, both lengths and exact profile bytes. It is a deterministic FNV-1a 64-bit content identity, not a cryptographic authentication primitive; OIR artifact integrity and job/producer binding remain separate checks.
+
+The resolved artifact is a job-scoped immutable snapshot. Subsequent file changes cannot alter the profile facts used by that compilation. Codegen continues to receive the family profile only; CPU microarchitecture facts are consumed by Pass 13 and are not mapped into platform/ABI Codegen settings.
+
+## 4.6 Pass 13 implementation boundary
+
+Pass 13 is implemented as a deterministic per-basic-block list scheduler. It considers blocks with at most 256 non-terminator instructions where every instruction is a known, fixed-arity, PURE, non-trapping scalar operation and every opcode has a validated cost/resource mapping. It builds same-block SSA dependency edges, computes a deterministic critical-path priority, and schedules under issue-width, functional-unit capacity and per-opcode initiation-interval limits. Original instruction order and instruction ID are final tie-breakers. Blocks outside this subset are left unchanged.
+
+The pass does not move instructions across blocks, schedule memory/call/check/trap/terminator operations, allocate registers, spill, select machine instructions or emit code. It rewrites OIR instruction order transactionally, remaps internal OIR instruction references, and the Optimizer DLL remaps SOURCE_MAP and CONVERSION_MAP. The host still invokes the independent Verifier after Pass 13. Register-pressure-aware scheduling remains a separate later pass.
