@@ -27,7 +27,8 @@ Bu SDK henüz tamamlanmış, çoklu hedef destekli bir derleyici değildir. Mod�
 | `src/oir/` | OIR formatı, codec ve lowering |
 | `src/module/` | DLL ABI, loader, resolver ve stage adaptörleri |
 | `src/codegen/` | Codegen |
-| `src/target/` | Target profili ve target parser |\n| `src/cpu/` | Çalışma zamanı CPU kimliği, ISA özellik algılama ve CPU kimlik veritabanı |
+| `src/target/` | Target profili ve target parser |
+| `src/cpu/` | Çalışma zamanı CPU kimliği, ISA özellik algılama ve CPU kimlik veritabanı |
 | `src/core/` | Derleme context'i, diagnostics ve failure store |
 | `src/tests/` | CTest programları ve NEXUS Flow fixture'ları |
 | `src/lang/` | Tanılama mesaj katalogları |
