@@ -67,8 +67,7 @@ static int schedule_instruction_shape(const OirModuleView* module,
         descriptor->result_rule != OIR_OPCODE_RESULT_REQUIRED ||
         descriptor->min_operand_count != descriptor->max_operand_count ||
         instruction->operand_count != descriptor->min_operand_count ||
-        instruction->opcode_id == OIR_OP_CAST ||
-        !schedule_scalar_type(module, 1u)) {
+        instruction->opcode_id == OIR_OP_CAST) {
         return 0;
     }
     {
@@ -106,6 +105,8 @@ static int schedule_one_block(
     uint32_t* out_order,
     uint32_t* out_moved) {
     uint32_t body_count, i, j, cost_index, unit_index;
+    OirModuleInstruction terminator;
+    const OirOpcodeDescriptor* terminator_descriptor;
     OirModuleInstruction* instructions = NULL;
     OirScheduleFact* facts = NULL;
     uint8_t* dependencies = NULL;
@@ -123,6 +124,13 @@ static int schedule_one_block(
     if (!module || !cpu || !block || !local_by_id || !out_order ||
         !out_moved || block->instruction_count < 3u ||
         block->instruction_count > OIR_OPTIMIZER_SCHEDULE_MAX_BLOCK_INSTRUCTIONS + 1u)
+        return 0;
+    if (oir_module_get_instruction(module,
+            block->first_instruction + block->instruction_count - 1u,
+            &terminator) != OIR_STATUS_OK ||
+        terminator.block_id != block->id ||
+        (terminator_descriptor = oir_opcode_lookup(terminator.opcode_id)) == NULL ||
+        (terminator_descriptor->flags & OIR_OPCODE_FLAG_TERMINATOR) == 0u)
         return 0;
     body_count = block->instruction_count - 1u;
     instructions = (OirModuleInstruction*)calloc(body_count, sizeof(*instructions));
@@ -337,7 +345,8 @@ OirOptimizerPassStatus oir_optimizer_schedule_basic_blocks(
 
     for (block_id = 1u; block_id <= module.block_count; ++block_id) {
         OirModuleBlock block;
-        uint32_t moved = 0u, result;
+        uint32_t moved = 0u;
+        int block_result;
         uint32_t i;
         if (oir_module_get_block(&module, block_id - 1u, &block) !=
                 OIR_STATUS_OK ||
@@ -345,13 +354,13 @@ OirOptimizerPassStatus oir_optimizer_schedule_basic_blocks(
             block.instruction_count == 0u ||
             block.instruction_count > module.instruction_count - expected_first)
             goto invalid_module;
-        result = (uint32_t)schedule_one_block(&module, cpu, &block,
+        block_result = schedule_one_block(&module, cpu, &block,
             local_by_id, block_order, &moved);
-        if ((int32_t)result == -1) {
+        if (block_result < 0) {
             status = OIR_STATUS_OUT_OF_MEMORY;
             goto allocation_failure;
         }
-        if (result == 1u) {
+        if (block_result == 1) {
             ++reordered_blocks;
             moved_count += moved;
             changed = 1;
