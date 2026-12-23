@@ -1357,19 +1357,19 @@ if(BUILD_TESTING)
     add_test(NAME target_profile_parser_schema_and_rejection_rules
         COMMAND test_target_profile
             "${CMAKE_CURRENT_SOURCE_DIR}/targets/Win64.target"
-            "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_test.target2")
+            "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_test.target")
     add_test(NAME target_profile_parser_linux64
         COMMAND test_target_profile
             "${CMAKE_CURRENT_SOURCE_DIR}/targets/Linux64.target"
-            "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_linux64.target2")
+            "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_linux64.target")
     add_test(NAME target_profile_parser_macos_aarch64
         COMMAND test_target_profile
             "${CMAKE_CURRENT_SOURCE_DIR}/targets/macOS_AArch64.target"
-            "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_macos.target2")
+            "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_macos.target")
     add_test(NAME target_profile_parser_baremetal64
         COMMAND test_target_profile
             "${CMAKE_CURRENT_SOURCE_DIR}/targets/BareMetal64.target"
-            "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_baremetal.target2")
+            "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_baremetal.target")
 
     add_test(NAME occ_cli_target_profile_registry
         COMMAND ${CMAKE_COMMAND}
