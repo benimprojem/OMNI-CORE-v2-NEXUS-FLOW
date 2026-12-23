@@ -5,7 +5,7 @@
 **Profile role:** `cpu_implementation`  
 **CPU descriptor schema:** 2.2  
 **Target registry:** unified `targets/` registry  
-**Evidence policy:** no scheduling values are inferred from a different SKU.
+**Evidence policy:** shared Kaby Lake client-core measurements from the i7-7700 may be used as explicitly caveated microarchitecture proxy evidence; SKU-specific properties remain separate. See [shared Kaby Lake core evidence](O4_KABY_LAKE_SHARED_CORE_EVIDENCE.md).
 
 ## 1. Exact processor identity
 
@@ -37,7 +37,7 @@ Sources:
 - https://www.uops.info/xml.html
 - https://www.uops.info/background.html
 
-This dataset is useful as Kaby Lake microarchitecture evidence, but it is not an exact-SKU measurement of the i5-7300HQ. It reports x86 instruction-form latency, throughput, micro-op counts and port usage; these are not automatically OIR opcode costs. Before importing any value, OCC must define the canonical machine-instruction lowering represented by each scheduled OIR opcode and operand domain. Comparisons are excluded from the current Pass 13 set because their boolean result requires a multi-instruction lowering bundle; see [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md). Any future proxy use must explicitly record:
+This dataset is accepted as Kaby Lake client-core proxy evidence for the i5-7300HQ because both products use the Kaby Lake client-core microarchitecture. It remains an i7-7700 measurement, not a direct i5-7300HQ measurement. The proxy is appropriate only for core-local instruction execution facts after exact instruction-form and lowering review; clocks, cache, core/thread topology, power and platform behavior remain SKU-specific. It reports x86 instruction-form latency, throughput, micro-op counts and port usage; these are not automatically OIR opcode costs. Before importing any value, OCC must define the canonical machine-instruction lowering represented by each scheduled OIR opcode and operand domain. Comparisons are excluded from the current Pass 13 set because their boolean result requires a multi-instruction lowering bundle; see [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md). Every imported proxy fact must explicitly record:
 
 - source class: `independently_measured`;
 - measured processor: Core i7-7700;
@@ -45,7 +45,7 @@ This dataset is useful as Kaby Lake microarchitecture evidence, but it is not an
 - applicability: microarchitecture-level proxy, not an i5-7300HQ-specific measurement;
 - caveat: SKU-level equivalence has not been independently measured on the i5-7300HQ.
 
-No per-opcode latency, initiation interval, issue-width or resource-capacity value is approved by this document. Values must be extracted from a traceable measurement/document locator, mapped through the canonical OIR-to-machine lowering contract, and reviewed against the schema 2.2 metric definitions before inclusion.
+ADD and MUL evidence below is source-reviewed and may be referenced by both Kaby Lake profiles with explicit proxy provenance. The six remaining opcode facts, issue width and resource capacities are not yet approved. Values must be extracted from a traceable measurement/document locator, mapped through the canonical OIR-to-machine lowering contract, and reviewed against the schema 2.2 metric definitions before inclusion.
 
 ### Source-reviewed Kaby Lake instruction forms
 
@@ -58,7 +58,7 @@ Two exact register-register forms have now been checked against the Kaby Lake se
 
 Sources: [uops.info ADD_01 (R64, R64)](https://www.uops.info/html-instr/ADD_01_R64_R64.html) and [uops.info IMUL (R64, R64)](https://www.uops.info/html-instr/IMUL_R64_R64.html). The ADD page reports one executed µop with eligibility on ports 0/1/5/6; the IMUL page reports one executed µop on port 1. The unrolled ADD measurement differs from its port-derived and loop measurement, so that discrepancy is retained rather than silently normalized.
 
-These are source-reviewed facts for the Kaby Lake microarchitecture, using the Core i7-7700 proxy described above; they are not measurements made on the i5-7300HQ. They are not yet approved scheduling-profile values. SUB, NEG, AND, OR, XOR and NOT still require their own exact-form source review, and the complete issue-width/resource-capacity evidence and schema 2.2 cross-check remain open.
+These are source-reviewed Kaby Lake client-core facts measured on Core i7-7700. They may be shared with the i5-7300HQ profile as microarchitecture proxy evidence, but are not direct measurements made on that SKU. They are not yet approved scheduling-profile values. SUB, NEG, AND, OR, XOR and NOT still require their own exact-form source review, and the complete issue-width/resource-capacity evidence and schema 2.2 cross-check remain open.
 
 ## 3. Schema 2.2 resource model
 
