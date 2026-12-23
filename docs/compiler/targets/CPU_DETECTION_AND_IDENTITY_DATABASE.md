@@ -64,7 +64,7 @@ Unknown CPUs resolve to the explicit `generic` identity with an unknown microarc
 
 ## 6. Native host profile fallback
 
-The C driver automatically creates `targets/native.target` from the matching host-family target template when implicit-native or `--native` selection is used. It also exposes `occ --native-profile` for profile creation/validation without compilation. The generated profile is structurally validated before atomic persistence, stores a host/template fingerprint plus a generated-content integrity hash and reuses an unchanged valid profile. Stale or malformed profiles require interactive replacement confirmation; non-interactive use fails closed.
+The C driver automatically creates `targets/native.target` from the matching host-family target template when implicit-native or `--native` selection is used. It also exposes `occ --native-profile` for profile creation/validation without compilation. The generated profile is structurally validated before atomic persistence, stores a host/template fingerprint plus a generated-content integrity hash and reuses an unchanged valid profile. Stale profiles require interactive replacement confirmation. Schema-valid manual edits on the same host offer keep/recreate/cancel; keeping requires the user to assert that listed optional ISA extensions apply to every execution core, and OCC records that assertion. Non-interactive use fails closed.
 
 CPU identity/vendor/model and available topology are filled automatically. Since the current detector samples only the calling logical processor, the generated target enables only the architecture baseline (x86-64 SSE2 or AArch64 NEON); optional per-core features are deliberately disabled until process-wide feature intersection exists. When CPU identity is unavailable but the host family is known, OCC still creates the safe baseline profile and records the detection limitation. This avoids asking users for nonessential details.
 
@@ -87,7 +87,7 @@ Pending:
 - Resolve a database identity to a separately maintained, evidence-complete `.target` CPU scheduling profile; do not equate the identity record with that profile.
 - Add Windows/macOS ARM64 feature and CPU identity providers.
 - Add per-core CPU enumeration and process-wide feature intersection before enabling optional ISA extensions in `native.target`.
-- Add field-level provenance and explicit user-asserted optional-feature editing.
+- Add field-level provenance for individual detected and user-asserted optional-feature values.
 - Add detailed ARM64 MIDR identity and heterogeneous-core topology, including per-core feature visibility and safe process-wide feature intersection.
 - Expand the database only with traceable vendor/family/model evidence.
 - Add CLI regression tests for known, unknown and partially detected CPUs; build/test/CI remain in the consolidated validation window.
