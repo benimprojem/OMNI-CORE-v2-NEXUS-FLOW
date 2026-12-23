@@ -41,6 +41,18 @@ If CPU identity is unavailable but the host family is known, the compiler can st
 - If a user edits a schema-valid native.target on the same host, an interactive invocation offers keep/recreate/cancel. Keeping requires explicit confirmation that listed optional ISA extensions are available on every execution core; OCC records an aggregate user-assertion marker and refreshes the content-integrity hash. Non-interactive invocations never silently accept edited profiles. Per-field provenance remains pending.
 - The fingerprint includes host family, available CPU identity/features and the exact family-template contents. A change triggers stale-profile handling.
 
+### Manual completion when runtime data is insufficient
+
+The native file uses the normal family Target Profile syntax. A user may edit the `[cpu]` section to supply a known vendor/model identity or additional ISA extensions and matching vector width/register facts. This is appropriate only when the user can confirm that the declared ISA features are available on every execution core that may run the program.
+
+After editing, run `occ --native-profile` (or invoke native compilation interactively). If the profile remains schema-valid and matches the current host ABI, OCC offers:
+
+- `k`: keep the manual values and record an aggregate user-assertion marker;
+- `r`: discard manual changes and regenerate the conservative runtime baseline;
+- `c`: cancel without changing the file.
+
+The content-integrity hash is refreshed only after the user explicitly accepts the edits. Non-interactive execution never silently trusts a changed file. O4 scheduling facts remain out of scope and cannot be added through this path.
+
 ## 5. Relationship with CLI selection
 
 - No target selector and `--native` both select the native host path.
