@@ -13,6 +13,34 @@ if(NOT list_result EQUAL 0 OR NOT list_output MATCHES "Linux64.target")
 endif()
 
 
+# Explicit and implicit native selection both compile for the host family.
+get_filename_component(OCC_RUNTIME_DIR "${PROFILE_DIR}" DIRECTORY)
+set(native_work_dir "${OCC_RUNTIME_DIR}/occ_native_cli_test")
+file(MAKE_DIRECTORY "${native_work_dir}")
+foreach(native_mode IN ITEMS "explicit" "implicit")
+    if(native_mode STREQUAL "explicit")
+        set(native_args --native)
+        set(expected_native_message "Acik native host target secildi")
+    else()
+        set(native_args)
+        set(expected_native_message "Otomatik native host target secildi")
+    endif()
+    execute_process(
+        COMMAND "${OCC_EXE}" ${native_args} --stop-after-verify
+            "${CMAKE_CURRENT_LIST_DIR}/test_oir_lowering_cli.nxf"
+        WORKING_DIRECTORY "${native_work_dir}"
+        RESULT_VARIABLE native_compile_result
+        OUTPUT_VARIABLE native_compile_output
+        ERROR_VARIABLE native_compile_error
+    )
+    if(NOT native_compile_result EQUAL 0 OR
+       NOT "${native_compile_output}" MATCHES "${expected_native_message}")
+        message(FATAL_ERROR
+            "Native ${native_mode} compilation failed: ${native_compile_error}\n${native_compile_output}")
+    endif()
+endforeach()
+file(REMOVE_RECURSE "${native_work_dir}")
+
 # Native host selection is mutually exclusive with an explicit family profile.
 foreach(native_flag IN ITEMS "--native" "-native")
     execute_process(
