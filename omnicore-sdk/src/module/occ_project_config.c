@@ -211,7 +211,7 @@ OccProjectConfigStatus occ_project_config_load(const char* path,OccProjectConfig
         uint32_t required=F_NAME|F_SCHEMA|F_OUTPUT_KIND|F_OUTPUT_FORMAT|F_OUTPUT_FILE|
             F_HEADER_SCHEMA|F_HEADER_TITLE|F_HEADER_VERSION|F_HEADER_ABI|F_HEADER_ENTRY;
         if((seen&required)!=required) status=OCC_PROJECT_CONFIG_INVALID_VALUE;
-        else if(c.header_target[0]&&c.target[0]&&strcmp(c.header_target,c.target))status=OCC_PROJECT_CONFIG_INVALID_VALUE;
+        else if(c.header_target[0]&&(!c.target[0]||strcmp(c.header_target,c.target)))status=OCC_PROJECT_CONFIG_INVALID_VALUE;
     }
     if(status!=OCC_PROJECT_CONFIG_OK){occ_project_config_destroy(&c);return status;}
     if(!c.language[0])strcpy(c.language,"nexus-flow");
