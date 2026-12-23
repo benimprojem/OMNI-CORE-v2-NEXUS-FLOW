@@ -797,15 +797,19 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [ ] Run the consolidated C build/tests and independent Verifier checks on the exact commit; intentionally deferred by user request.
 - [x] Integrate cumulative host Pass 1→12 ordering with independent Verifier after every pass; expose it as public `--o3` profile. Consolidated test/CI validation remains pending.
 
-## 2026-12-23 — O4 Pass 13 resource-eligibility correction
+## 2026-12-23 — O4 Pass 13 resource-eligibility implementation
 
-- [x] Audit the current Pass 13 implementation and confirm the schema 2.1 single-`functional_unit_id` representation cannot express shared execution-port alternatives or atomic multi-resource reservations.
-- [x] Specify a backward-compatible Target Profile schema 2.2 resource-eligibility model: [O4 Resource Eligibility Model](docs/compiler/optimizer/O4_RESOURCE_ELIGIBILITY_MODEL.md), version 1.0.00.
-- [x] Define resource capacities shared across all opcodes, alternative resource sets, conjunctive multi-resource groups, explicit latency/II semantics, evidence matching, bounded tables and deterministic atomic reservation.
-- [ ] Replace the pre-release schema 2.1 single-FU CPU scheduling representation with schema 2.2 resource/opcode/evidence records in host Target Profile types, parser and structural validator. Do not retain or translate the obsolete representation.
-- [ ] Extend the resolved target artifact and independent Optimizer parser/validator to preserve and validate schema 2.2 resource eligibility and evidence; remove schema 2.1 scheduling assumptions.
-- [ ] Replace Pass 13 single-unit lane reservation with deterministic shared-resource alternative selection and atomic multi-resource reservation.
-- [ ] Add positive/negative parser, evidence, artifact, shared-contention, alternative-selection, atomic-group and deterministic-scheduling fixtures; register only, do not run during the current test hold.
-- [ ] Complete one static cross-layer review. O4 remains disabled and the i5-7300HQ profile remains O4-ineligible until evidence and implementation gates are met.
-- [ ] After O4 code closure, perform the planned static review and synchronize `refactor/c-core-roadmap` with `main`; keep tests/build/CI suspended until the consolidated validation window.
+- [x] Audit the old schema 2.1 single-`functional_unit_id` model and define schema 2.2 as its direct pre-release replacement; no compatibility parser or translation path is retained.
+- [x] Define shared physical-resource capacities, opcode latency/II, alternative resource sets, atomic multi-resource groups, evidence matching and deterministic canonical ordering: [O4 Resource Eligibility Model](docs/compiler/optimizer/O4_RESOURCE_ELIGIBILITY_MODEL.md).
+- [x] Replace Target Profile C data types with execution resources and bounded opcode alternatives; remove old functional-unit fields and limits.
+- [x] Convert host parser to schema 2.2 `[resources]`, `[scheduling]` and per-fact `[scheduling_evidence]` records; reject schema 2.1 CPU profiles.
+- [x] Convert host structural validation to resource references, alternative/group bounds, evidence cardinality and evidence provenance checks.
+- [x] Keep the resolved artifact as exact bounded descriptor bytes plus family/CPU composition hash; require CPU schema 2.2 at the host O4 gate. No host C struct is serialized.
+- [x] Update the Optimizer DLL's resolved-profile reparse gate to schema 2.2 and remove the schema 2.1 admission condition.
+- [x] Replace Pass 13 single-unit lane reservation with deterministic alternative selection and atomic reservation of all resources in a selected group; shared capacity is tracked globally by resource.
+- [x] Migrate Target Profile parser, Optimizer DLL and scheduler fixtures to schema 2.2; include schema 2.1 rejection and parser coverage for multi-resource groups. Fixtures are registered, not run.
+- [ ] Add a direct scheduler fixture proving an atomic multi-resource group cannot be partially reserved and that an alternate group is selected only when fully feasible.
+- [ ] Complete one static cross-layer review of headers, host parser/validator, handoff, artifact, Optimizer DLL, Pass 13, fixtures and docs. Do not claim build/test success.
+- [ ] Add a concrete Intel Core i5-7300HQ scheduling profile only when every required issue/resource/opcode fact has traceable exact-SKU or explicitly caveated proxy evidence. No numerical scheduling facts are to be guessed; O4 remains fail-closed.
+- [ ] After O4 code closure and static review, synchronize `refactor/c-core-roadmap` with `main`; keep tests/build/CI suspended until the consolidated validation window.
 
