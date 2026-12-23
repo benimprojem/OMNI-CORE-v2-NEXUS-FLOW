@@ -83,7 +83,7 @@ The Intel 64 and IA-32 Optimization Reference Manual, document 248966-050US (Apr
 Primary source:
 - Intel, *64 and IA-32 Architectures Optimization Reference Manual: Volume 1*, document 248966-050US, §2.7.1–2.7.2, Table 2-13, pp. 2-34–2-35: https://cdrdv2-public.intel.com/821612/248966-Optimization-Reference-Manual-V1-050.pdf
 
-The 5/6 µops figures are **front-end delivery rates**, not backend issue width. The manual's Skylake Client port map is architectural context only; by itself it does not establish the exact Kaby Lake per-cycle capacity for each resource declaration in schema 2.2. The separate uops.info port model below supports capacity 1 per physical port. Do not copy 5 or 6 into `issue_width`, and do not count four ALU-capable ports as an issue-width value.
+The 5/6 µops figures are **front-end delivery rates**, not backend issue width. The manual's Skylake Client port map is architectural context only; by itself it does not establish the exact Kaby Lake per-cycle capacity for each resource declaration in schema 2.2. The separate uops.info port model below supports capacity 1 per physical port. Do not copy 5 or 6 into `issue_width`, and do not infer issue width from a port count alone. The value 4 is supported separately by the documented four-instruction-per-clock design throughput and four integer execution units in §5.2.
 
 The manual describes Skylake Client, not a direct Kaby Lake measurement. It is therefore retained as corroborating architectural context, not substituted for the uops.info Kaby Lake records. The distinction also prevents confusion with the manual's other microarchitectures: for example, the same document describes Golden Cove as a 6-wide allocation / 8-wide retirement machine with 12 execution ports, which is not applicable to these Kaby Lake profiles.
 
@@ -111,7 +111,7 @@ Do not infer issue_width from the count of all physical ports, and do not copy L
 
 ### 5.3 Allocation and front-end values are separate
 
-LLVM's Skylake Client scheduling model sets its own IssueWidth to 6 with a comment identifying that number as the decode/front-end delivery limit, while separately describing eight execution ports. OCC's schema 2.2 issue_width is explicitly the backend single-µop dispatch ceiling, so the LLVM front-end value of 6 is not imported. This preserves the distinction between decode width and execution-port dispatch.
+LLVM's Skylake Client scheduling model sets its own IssueWidth to 6 with a comment identifying that number as the decode/front-end delivery limit, while separately describing eight execution ports. OCC's schema 2.2 issue_width is the maximum single-µop issue rate for the declared Pass 13 scalar-integer scheduling domain. The LLVM front-end value of 6 is not imported. This preserves the distinction between decode width and the four-integer-ALU issue domain.
 
 Source: LLVM X86SchedSkylakeClient.td, https://llvm.googlesource.com/llvm-project/+/refs/heads/main/llvm/lib/Target/X86/X86SchedSkylakeClient.td
 
