@@ -63,6 +63,11 @@ target_include_directories(occ_native_profile PUBLIC
 )
 target_link_libraries(occ_native_profile PUBLIC occ_target_profile occ_cpu_detect)
 set_target_properties(occ_native_profile PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(occ_native_profile PRIVATE /W4)
+else()
+    target_compile_options(occ_native_profile PRIVATE -Wall -Wextra)
+endif()
 set(C_RUNTIME_DIR "${CMAKE_BINARY_DIR}/bin")
 
 # Keep all generators (including Visual Studio multi-config) on one runtime path.
