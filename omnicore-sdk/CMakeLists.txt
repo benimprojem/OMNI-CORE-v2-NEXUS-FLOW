@@ -40,6 +40,15 @@ add_library(occ_target_profile STATIC
 )
 target_include_directories(occ_target_profile PUBLIC "${C_TARGET_DIR}")
 set_target_properties(occ_target_profile PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Runtime CPU identity and process-visible ISA feature detection. This module
+# intentionally contains no target scheduling/performance estimates.
+add_library(occ_cpu_detect STATIC
+    "${C_SOURCE_DIR}/cpu/cpu_detect.c"
+    "${C_SOURCE_DIR}/cpu/cpu_database.c"
+)
+target_include_directories(occ_cpu_detect PUBLIC "${C_SOURCE_DIR}/cpu")
+set_target_properties(occ_cpu_detect PROPERTIES POSITION_INDEPENDENT_CODE ON)
 set(C_RUNTIME_DIR "${CMAKE_BINARY_DIR}/bin")
 
 # Keep all generators (including Visual Studio multi-config) on one runtime path.
@@ -1042,6 +1051,7 @@ endif()
 target_link_libraries(occ PRIVATE
     occ_frontend
     occ_target_profile
+    occ_cpu_detect
     occ_compilation
     occ_failure_store
     occ_module_loader
@@ -1119,6 +1129,17 @@ else()
 endif()
 
 if(BUILD_TESTING)
+    add_executable(test_cpu_detect "${C_SOURCE_DIR}/tests/test_cpu_detect.c")
+    target_link_libraries(test_cpu_detect PRIVATE occ_cpu_detect)
+    if(MSVC)
+        target_compile_options(test_cpu_detect PRIVATE /W4)
+        target_compile_options(occ_cpu_detect PRIVATE /W4)
+    else()
+        target_compile_options(test_cpu_detect PRIVATE -Wall -Wextra)
+        target_compile_options(occ_cpu_detect PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME cpu_runtime_detection_and_identity_database COMMAND test_cpu_detect)
+
     add_test(NAME occ_predefined_standard_libraries_staged_for_runtime
         COMMAND ${CMAKE_COMMAND}
             -DOCC_PACKAGE_DIR=${CMAKE_BINARY_DIR}
