@@ -31,6 +31,23 @@ static int schedule_scalar_type(const OirModuleView* module, uint32_t type_id) {
         type.kind == OIR_MODULE_TYPE_BOOLEAN;
 }
 
+/* Pass 13 currently has evidence only for the canonical 64-bit integer
+ * operation domain. Floating-point arithmetic and narrower integer forms
+ * remain untouched until they have distinct target cost facts. */
+static int schedule_integer64_type(const OirModuleView* module, uint32_t type_id) {
+    OirModuleType type;
+    if (!module || type_id == 0u ||
+        oir_module_get_type(module, type_id - 1u, &type) != OIR_STATUS_OK)
+        return 0;
+    return type.kind == OIR_MODULE_TYPE_INTEGER && type.bit_width == 64u;
+}
+
+static int schedule_comparison_opcode(uint16_t opcode_id) {
+    return opcode_id == OIR_OP_CMP_EQ || opcode_id == OIR_OP_CMP_NE ||
+        opcode_id == OIR_OP_CMP_LT || opcode_id == OIR_OP_CMP_LE ||
+        opcode_id == OIR_OP_CMP_GT || opcode_id == OIR_OP_CMP_GE;
+}
+
 static int schedule_find_cost(const OccTargetDevice* cpu, uint16_t opcode_id,
                               uint32_t* out_index) {
     uint32_t i;
@@ -124,7 +141,8 @@ static int schedule_is_compile_time_constant(uint16_t opcode_id) {
 static int schedule_instruction_shape(const OirModuleView* module,
                                       const OirModuleInstruction* instruction) {
     const OirOpcodeDescriptor* descriptor;
-    uint32_t i;
+    int is_constant, is_comparison;
+    uint32_t i, result_type_id;
     if (!module || !instruction ||
         instruction->result_value_id == 0u ||
         instruction->reserved != 0u ||
@@ -140,24 +158,41 @@ static int schedule_instruction_shape(const OirModuleView* module,
         descriptor->min_operand_count != descriptor->max_operand_count ||
         instruction->operand_count != descriptor->min_operand_count ||
         instruction->opcode_id == OIR_OP_CAST) return 0;
+    is_constant = schedule_is_compile_time_constant(instruction->opcode_id);
+    is_comparison = schedule_comparison_opcode(instruction->opcode_id);
     {
         OirModuleValue result;
         if (oir_module_get_value(module, instruction->result_value_id - 1u,
-                &result) != OIR_STATUS_OK ||
-            !schedule_scalar_type(module, result.type_id)) return 0;
+                &result) != OIR_STATUS_OK) return 0;
+        result_type_id = result.type_id;
+    }
+    if (is_constant) {
+        if (!schedule_scalar_type(module, result_type_id)) return 0;
+    } else if (is_comparison) {
+        OirModuleType result_type;
+        if (oir_module_get_type(module, result_type_id - 1u,
+                &result_type) != OIR_STATUS_OK ||
+            result_type.kind != OIR_MODULE_TYPE_BOOLEAN ||
+            result_type.bit_width != 1u) return 0;
+    } else if (!schedule_integer64_type(module, result_type_id)) {
+        return 0;
     }
     for (i = 0u; i < instruction->operand_count; ++i) {
         OirModuleOperand operand;
         if (oir_module_get_operand(module,
                 instruction->first_operand + i, &operand) != OIR_STATUS_OK) return 0;
-        if (operand.kind == OIR_OPERAND_VALUE) {
+        if (is_constant) {
+            if (operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE &&
+                operand.kind != OIR_OPERAND_FLOAT_IMMEDIATE) return 0;
+        } else if (operand.kind == OIR_OPERAND_VALUE) {
             OirModuleValue value;
             if (operand.reference_id == 0u ||
                 oir_module_get_value(module, operand.reference_id - 1u,
                     &value) != OIR_STATUS_OK ||
-                !schedule_scalar_type(module, value.type_id)) return 0;
-        } else if (operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE &&
-                   operand.kind != OIR_OPERAND_FLOAT_IMMEDIATE) return 0;
+                !schedule_integer64_type(module, value.type_id)) return 0;
+        } else if (operand.kind != OIR_OPERAND_INTEGER_IMMEDIATE) {
+            return 0;
+        }
     }
     return 1;
 }
