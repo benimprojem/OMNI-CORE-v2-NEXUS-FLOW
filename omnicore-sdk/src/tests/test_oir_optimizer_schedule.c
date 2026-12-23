@@ -127,8 +127,7 @@ static void make_cpu(OccTargetDevice* cpu) {
         cost->opcode_id = required_opcodes[i];
         strcpy(cost->functional_unit_id,
             required_opcodes[i] == OIR_OP_MUL ? "mul" : "alu");
-        cost->latency_cycles =
-            (required_opcodes[i] == OIR_OP_MUL) ? 3u : 1u;
+        cost->latency_cycles = 1u;
         cost->initiation_interval_cycles =
             required_opcodes[i] == OIR_OP_ADD ? 2u : 1u;
     }
