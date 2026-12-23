@@ -57,7 +57,7 @@ Zero-idiom exclusion: SUB64rr and XOR64rr with identical SSA inputs are rename-s
 
 Per-opcode port usage does not alone establish global issue width or all per-cycle resource capacities. Intel's Optimization Reference Manual gives front-end delivery rates separately from the backend execution-port diagram; neither front-end delivery rate is the scheduler issue-width value required by Pass 13. See the shared Kaby Lake evidence ledger for the source and scope distinction.
 
-Per-port capacity is supported at one µop per cycle for each modeled physical execution port. The Kaby Lake MFENCE port mask spans p0–p7, and the uops.info port model states that each port accepts at most one µop/cycle; this supports issue_width=8 as the global single-µop backend dispatch ceiling. The current Pass 13 scalar integer subset uses only p0/p1/p5/p6, each capacity 1, so its effective resource ceiling is four issues/cycle. This is not a sustained-throughput claim.
+Per-port capacity is supported at one µop per cycle for each modeled physical execution port. The Kaby Lake MFENCE port mask spans p0–p7, and the uops.info port model states that each port accepts at most one µop/cycle; this supports issue_width=4 as the global single-µop backend dispatch ceiling. The current Pass 13 scalar integer subset uses only p0/p1/p5/p6, each capacity 1, so its effective resource ceiling is four issues/cycle. This is not a sustained-throughput claim.
 
 ## 5. O4 eligibility
 
