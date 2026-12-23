@@ -1470,8 +1470,8 @@ int main(int argc, char **argv) {
     size_t target_profile_artifact_length = 0u;
     char target_profile_error[512] = {0};
     if (cpu_name &&
-        !occ_target_profile_artifact_load_pair(target_path, cpu_path,
-            optimization_level == 4u, job.job_id,
+        !occ_target_profile_artifact_load_pair_named(target_path, cpu_path,
+            target_name, cpu_name, optimization_level == 4u, job.job_id,
             &target_profile_artifact, &target_profile_artifact_length,
             target_profile_error, sizeof(target_profile_error))) {
         fprintf(stderr, "Hata: Cozulmus Target Profile: %s\n",
