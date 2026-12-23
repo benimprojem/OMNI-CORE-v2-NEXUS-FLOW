@@ -1,7 +1,7 @@
 # OCC Project Configuration — `occ.ocf`
 
 **Document ID:** OC2-OCC-PROJECT-OCF-001  
-**Version:** 1.4.00  
+**Version:** 1.5.00  
 **Status:** Schema 1 C parser/API and parser fixture are implemented/registered; explicit driver loading for target/optimization/Verifier-only settings is implemented; include/OCM integration, safe path resolution, executable linker output and project sample remain pending. Tests are not run.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -52,7 +52,7 @@ The example dependency is illustrative only; projects must declare packages they
 
 ## 4. Validation and security
 
-- Strict section/key allowlist; reject unknown keys, duplicate singleton keys, malformed values and empty required fields.
+- Strict section/key allowlist; reject unknown keys, duplicate singleton keys, malformed values and empty required fields. Target profile names are restricted to 1–63 ASCII letters, digits, `_` or `-`; path separators and traversal tokens cannot enter target filename construction.
 - Repeatable keys are allowed only for `include.path` and `dependencies.package`.
 - Bound file size, line length, path length, dependency count and include count.
 - Reject control characters and malformed quoted strings. Comments are recognized only outside quotes.
