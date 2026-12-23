@@ -103,7 +103,7 @@ The selected processor identity is Intel Core i5-7300HQ. Vendor-published archit
 
 The candidate schema 2.2 descriptors now exist for both Intel_Core_i7_7700 and Intel_Core_i5_7300HQ. They contain issue_width=8, p0/p1/p5/p6 capacity=1, all eight canonical opcode costs and 29 evidence records. ADD/IMUL use direct Kaby Lake measurements on the i7-7700; the six simple ALU operations use explicitly caveated Skylake-family measurements and LLVM Skylake Client model cross-checks as Kaby Lake core-design proxies. The i5 descriptor records all shared-core facts as proxies, never as direct i5 measurements. SUB x,x and XOR x,x are excluded as rename-stage zero idioms.
 
-The descriptors are candidate artifacts, not yet runtime-validated. O4 remains fail-closed for release use until the registered host parser, Optimizer-side reparse, scheduler, CLI and independent Verifier integration tests pass in the consolidated validation window.
+The CPU identity database now maps only boundary-matched i7-7700 and i5-7300HQ brand strings to their exact profile IDs; other Kaby Lake SKUs retain the generic profile and no scheduling availability. Both exact entries deliberately keep scheduling_profile_available=0 until validation passes. The descriptors are candidate artifacts, not yet runtime-validated. O4 remains fail-closed for release use until the registered host parser, Optimizer-side reparse, scheduler, CLI and independent Verifier integration tests pass in the consolidated validation window.
 
 ## 9. Completion gate
 
@@ -112,6 +112,7 @@ O4 is not complete until:
 - [x] one static cross-layer source review closes the schema/parser/validator/artifact/Optimizer/scheduler/fixture inconsistencies (build/tests/CI remain separate and pending);
 - [x] two concrete CPU candidate profiles are populated only from traceable direct/proxy evidence;
 - [ ] both candidate descriptors pass the canonical host and Optimizer-side parser/validator tests;
+- [ ] exact-SKU native CPU mappings are enabled only after the complete profile validation gate passes;
 - positive and negative parser, evidence, artifact, contention, alternative, atomic-group and deterministic-output tests are executed;
 - host → Optimizer DLL → independent Verifier integration is validated;
 - the exact development branch is reviewed before synchronization with `main`.
