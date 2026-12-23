@@ -1419,11 +1419,11 @@ int main(int argc, char **argv) {
             if (!target_name) {
                 fprintf(stderr,
                     "Hata: Bu host OS/mimari icin varsayilan target tanimli degil. "
-                    "Lutfen --target ile bir hedef belirtin.\\n");
+                    "Lutfen --target ile bir hedef belirtin.\n");
                 list_targets(target_dir);
                 return 1;
             }
-            printf("[OCC] %s host target secildi: %s\\n",
+            printf("[OCC] %s host target secildi: %s\n",
                 native_requested ? "Acik native" : "Otomatik native", target_name);
         }
 
@@ -1438,7 +1438,7 @@ int main(int argc, char **argv) {
                 !detected_cpu.identity_available) {
                 fprintf(stderr,
                     "Hata: O4 native CPU profili otomatik cozumlenemedi: "
-                    "calisma zamaninda CPU kimligi guvenilir bicimde algilanamadi.\\n");
+                    "calisma zamaninda CPU kimligi guvenilir bicimde algilanamadi.\n");
                 return 1;
             }
             database_status = occ_cpu_database_resolve(&detected_cpu, &database_match);
@@ -1446,7 +1446,7 @@ int main(int argc, char **argv) {
                 fprintf(stderr,
                     "Hata: O4 native CPU profili otomatik cozumlenemedi: "
                     "CPU kimligi veritabaninda bulunamadi (%s, family=%u, model=%u). "
-                    "Kaniti tam bir --cpu profili belirtin.\\n",
+                    "Kaniti tam bir --cpu profili belirtin.\n",
                     detected_cpu.vendor, detected_cpu.family, detected_cpu.model);
                 return 1;
             }
@@ -1454,19 +1454,19 @@ int main(int argc, char **argv) {
                 fprintf(stderr,
                     "Hata: O4 native CPU profili otomatik cozumlenemedi: "
                     "%s mikro-mimarisi tanindi ancak kaniti tam bir schema 2.2 "
-                    "zamanlama profili henuz kayitli degil.\\n",
+                    "zamanlama profili henuz kayitli degil.\n",
                     database_match.microarchitecture);
                 return 1;
             }
             cpu_name = database_match.profile_id;
-            printf("[OCC] Native CPU profili otomatik secildi: %s (%s)\\n",
+            printf("[OCC] Native CPU profili otomatik secildi: %s (%s)\n",
                 cpu_name, database_match.microarchitecture);
         }
     }
 
     if (optimization_level == 4u && !cpu_name) {
         fprintf(stderr, "Hata: O4 icin --cpu <cpu_implementation_profile> zorunludur. "
-            "Cross-target derlemede CPU profili acikca belirtilmelidir.\\n");
+            "Cross-target derlemede CPU profili acikca belirtilmelidir.\n");
         return 1;
     }
 
