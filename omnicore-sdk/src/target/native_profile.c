@@ -209,14 +209,14 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
     {
         char hash_line[96];
         char* final_text;
-        int count=snprintf(hash_line,sizeof(hash_line),"# OCC_NATIVE_CONTENT_HASH=%016llx\\n",
+        int count=snprintf(hash_line,sizeof(hash_line),"# OCC_NATIVE_CONTENT_HASH=%016llx\n",
             (unsigned long long)hash_bytes(output,used));
         if(count<0||(size_t)count>=sizeof(hash_line)) { free(output); return 0; }
         final_text=(char*)malloc(used+(size_t)count+1u);
         if(!final_text) { free(output); return 0; }
         memcpy(final_text,hash_line,(size_t)count);
         memcpy(final_text+(size_t)count,output,used);
-        final_text[used+(size_t)count]='\\0';
+        final_text[used+(size_t)count]='\0';
         free(output);
         output=final_text;
         used+=(size_t)count;
@@ -263,7 +263,7 @@ static int existing_content_hash_matches(const char* path) {
     unsigned long long stored=0u;
     uint64_t actual;
     if(!read_file(path,&data,&length)) return 0;
-    while(line_end<length&&data[line_end]!='\\n') ++line_end;
+    while(line_end<length&&data[line_end]!='\n') ++line_end;
     if(line_end>=length || sscanf(data,"# OCC_NATIVE_CONTENT_HASH=%llx",&stored)!=1) {
         free(data); return 0;
     }
