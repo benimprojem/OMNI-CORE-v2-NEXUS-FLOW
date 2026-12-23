@@ -2,14 +2,15 @@
 
 **Document ID:** OC2-OIR-O4-RESOURCE-001  
 **Version:** 1.0.00  
-**Status:** Normative design; implementation and validation pending.  
+**Status:** Normative design; implementation and validation pending.
+**Compatibility policy:** Pre-release project; schema replacement is permitted and no legacy scheduling compatibility is required.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Problem and compatibility boundary
 
 Target Profile schema 2.1 currently gives each opcode exactly one `functional_unit_id`. Pass 13 consequently reserves a lane in one exclusive unit class. This cannot model an instruction that may issue on any one of several execution ports, nor contention when different opcodes share some eligible ports.
 
-Schema 2.1 remains unchanged and retains its current meaning. Its single-unit tuple is not reinterpreted as a port set. Existing schema 2.0/2.1 profiles remain readable for their existing purposes. The new model is explicitly schema 2.2 and is required for O4 scheduling with alternative/shared resources. A schema 2.1 CPU profile is not promoted by inference.
+The project is pre-release and has no compatibility obligation. Schema 2.2 replaces the former schema 2.1 scheduling representation outright. Remove the old `functional_unit_id`, functional-unit tables, old opcode tuple parser and their evidence keys from the implementation. Schema 2.1 CPU scheduling profiles are obsolete and must be rejected rather than translated or supported in parallel. Family profiles continue using the common target schema fields; CPU implementation profiles use the new schema 2.2 resource model.
 
 ## 2. Resource model
 
@@ -28,7 +29,7 @@ A simple one-port operation has one alternative containing one resource. An oper
 
 ## 3. Bounded schema 2.2 text representation
 
-The CPU profile uses a single `[cpu]` section. Schema 2.2 adds a resource table and bounded opcode alternative records; it does not change the syntax or interpretation of schema 2.1 keys.
+The CPU profile uses `[cpu]`, `[resources]`, `[scheduling]` and `[scheduling_evidence]` sections. Schema 2.2 is the only supported CPU scheduling representation.
 
 Illustrative grammar (values are examples only, not hardware facts):
 
@@ -105,11 +106,11 @@ The current conservative policy is to select one feasible alternative determinis
 
 Implementation is complete only when all layers agree on the same schema and semantics:
 
-1. Host Target Profile parser and structural validator parse schema 2.2, validate all references/bounds, and reject mixed legacy/new scheduling tables.
+1. Host Target Profile parser and structural validator parse schema 2.2, validate all references/bounds, and reject obsolete schema 2.1 scheduling syntax.
 2. Compatibility validation continues to validate family/CPU pairing independently of scheduling eligibility.
 3. Resolved job-bound artifact carries the exact family and CPU descriptor bytes and composition hash; no host C struct is serialized.
 4. Optimizer DLL independently parses schema 2.2 and validates evidence, resource tables, opcode alternatives and compatibility facts. It must not trust host validation flags alone.
-5. Pass 13 consumes the validated schema 2.2 resource model; schema 2.1 cannot silently enter the new scheduler path.
+5. Pass 13 consumes the validated schema 2.2 resource model; Only schema 2.2 can enter the Pass 13 scheduler path.
 6. Independent OIR Verifier remains responsible for OIR correctness after the pass. Target-profile validation remains a separate responsibility and must not be moved into Codegen.
 7. All serializers/parsers use bounded fixed-width records or bounded text views; no raw pointer or compiler-struct layout crosses the DLL boundary.
 
@@ -130,7 +131,7 @@ Negative cases:
 - empty/trailing alternative and group;
 - capacity, count, text-pool and cycle overflow;
 - incomplete evidence or orphan evidence;
-- schema 2.1 record presented as schema 2.2;
+- obsolete schema 2.1 CPU scheduling profile;
 - schema 2.2 record missing eligibility facts;
 - group reservation where only a subset of resources is available;
 - two opcodes attempting to exceed shared resource capacity;
