@@ -7,7 +7,7 @@
 
 ## 1. Purpose and ownership
 
-`occ.ocf` is the declarative configuration of one OCC project. It describes package identity, include/search paths, dependency declarations and the intended output artifact, and intended output executable.
+`occ.ocf` is the declarative configuration of one OCC project. It describes package identity, include/search paths, dependency declarations and the intended output executable.
 
 It does not replace `occ.nxrun`: `occ.ocf` describes one project's build contract; `occ.nxrun` is the ordered multi-source compilation manifest. OCM owns package acquisition, version selection and dependency resolution. OCC owns configuration parsing/validation. Codegen/linker owns actual artifact and header emission. The configuration does not claim that a general executable linker is already implemented.
 
@@ -67,7 +67,7 @@ The `occ_project_config` C module now parses bounded project identity, repeatabl
 
 The compiler's own `src/occ.ocf` is a package configuration and must not be mistaken for a user's application manifest. Add `myprojem/occ.ocf` only after the parser accepts schema 1.
 
-## 6. NX64 artifact integrity metadata\n\nThe NX64 application header will carry a mandatory SHA-256 digest in the first header schema that formally enables integrity hashing. The digest covers the complete finalized file while its own 32-byte field is treated as zero. Codegen/linker writes it only after all layout, relocation and packaging changes are complete. An independent verifier can recompute it later. This is not a configurable OCF field: the format contract owns the algorithm and field layout. See [NX64 Artifact Integrity Hash](NX64_ARTIFACT_INTEGRITY_HASH.md). The digest detects modification but does not authenticate the producer; digital signatures remain a separate future feature. Header emission remains pending until the NX64 wire layout and Codegen/linker contract are implemented.\n\n## 7. Completion gate
+## 6. Completion gate
 
 - Extend the public C record and parser for every schema 1 section.
 - Add cleanup and allocation-failure handling for all owned fields.
