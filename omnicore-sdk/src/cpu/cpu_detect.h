@@ -11,7 +11,7 @@ extern "C" {
 #define OCC_CPU_VENDOR_SIZE 16u
 #define OCC_CPU_BRAND_SIZE 64u
 #define OCC_CPU_UARCH_SIZE 32u
-#define OCC_CPU_PROFILE_ID_SIZE 48u
+#define OCC_CPU_PROFILE_ID_SIZE 64u
 
 typedef enum OccCpuArchitecture {
     OCC_CPU_ARCH_UNKNOWN = 0,
