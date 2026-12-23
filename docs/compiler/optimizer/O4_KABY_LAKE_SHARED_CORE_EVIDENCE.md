@@ -1,7 +1,7 @@
 # Kaby Lake Client Core — Shared O4 Evidence
 
 **Document ID:** OC2-OIR-O4-KBL-CORE-001  
-**Version:** 1.1.00  
+**Version:** 1.2.00  
 **Status:** Shared microarchitecture evidence reviewed; complete O4 scheduling evidence remains open.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -60,16 +60,16 @@ The six exact-form pages and their Kaby Lake measurements have not all been inde
 
 ## 5. Issue-width and resource-capacity evidence
 
-The Intel 64 and IA-32 Optimization Reference Manual, document 248966-048, §2.6.1 and Figure 2-8, describes the **Skylake Client** front end as delivering up to 5 µops/cycle from the legacy decode path or 6 µops/cycle from the Decoded I-cache (DSB) into the Instruction Decode Queue. Its execution-engine diagram separately identifies integer-ALU-capable ports 0, 1, 5 and 6.
+The Intel 64 and IA-32 Optimization Reference Manual, document 248966-050US (April 2024), §2.7.1–2.7.2 and Table 2-13, describes the **Skylake Client** front end as delivering up to 5 µops/cycle from legacy decode or 6 µops/cycle from the Decoded I-cache (DSB) into the Instruction Decode Queue. The same section separately lists backend dispatch capabilities: scalar ALU operations can use ports 0, 1, 5 and 6; port 1 additionally lists slow integer operations; port 5 lists fast LEA and vector capabilities; port 6 lists shifts and branch. This supports the existence and role of the four scalar-ALU-capable ports, but it is not a Kaby Lake-specific measured resource-capacity table.
 
-Source:
-- Intel, *64 and IA-32 Architectures Optimization Reference Manual*, document 248966-048, §2.6.1 and Figure 2-8: https://cdrdv2-public.intel.com/671488/248966-Software-Optimization-Manual-V1-048.pdf
+Primary source:
+- Intel, *64 and IA-32 Architectures Optimization Reference Manual: Volume 1*, document 248966-050US, §2.7.1–2.7.2, Table 2-13, pp. 2-34–2-35: https://cdrdv2-public.intel.com/821612/248966-Optimization-Reference-Manual-V1-050.pdf
 
-These figures are **front-end delivery rates**, not the Pass 13 scheduler's global backend issue width. The port diagram identifies execution-resource classes, but does not by itself establish the per-cycle capacity required by the schema 2.2 resource table. Neither 5 nor 6 may be copied into `issue_width`; nor may port count be used as issue width or port capacity.
+The 5/6 µops figures are **front-end delivery rates**, not backend issue width. The manual's Skylake Client port map is architectural context only; it does not establish the exact Kaby Lake per-cycle capacity for each resource declaration in schema 2.2. Do not copy 5 or 6 into `issue_width`, do not count four ALU-capable ports as an issue-width value, and do not automatically assign capacity 1 to a resource merely from its port number.
 
-The manual is used here only as architectural context for the Skylake Client pipeline. It is not a direct Kaby Lake measurement and does not replace the uops.info Kaby Lake instruction records.
+The manual describes Skylake Client, not a direct Kaby Lake measurement. It is therefore retained as corroborating architectural context, not substituted for the uops.info Kaby Lake records. The distinction also prevents confusion with the manual's other microarchitectures: for example, the same document describes Golden Cove as a 6-wide allocation / 8-wide retirement machine with 12 execution ports, which is not applicable to these Kaby Lake profiles.
 
-No issue-width or resource-capacity number is approved by this document. Do not derive issue width by simply counting named ports, and do not infer capacity from the number of alternative ports.
+No issue-width or resource-capacity number is approved by this document. Issue width and every capacity remain open until an exact, applicable source establishes the metric required by schema 2.2.
 
 ## 6. Profile derivation
 
