@@ -38,7 +38,7 @@ If CPU identity is unavailable but the host family is known, the compiler can st
 - Vendor/model identity is copied only when runtime detection reports it as available. Otherwise the profile uses a generic identity label.
 - The current detector samples the calling logical processor and does not aggregate heterogeneous cores. Therefore generated profiles enable only the architecture baseline: x86-64 SSE2 or AArch64 NEON. Optional extensions such as AVX2 and AVX-512 remain disabled even if visible on the calling core.
 - Unknown capabilities are never promoted from a marketing name or CPU database identity.
-- Field-level provenance and explicit user assertions for optional features are not implemented yet. When added, user assertions must remain distinguishable from runtime observations and must not be described as runtime-verified.
+- If a user edits a schema-valid native.target on the same host, an interactive invocation offers keep/recreate/cancel. Keeping requires explicit confirmation that listed optional ISA extensions are available on every execution core; OCC records an aggregate user-assertion marker and refreshes the content-integrity hash. Non-interactive invocations never silently accept edited profiles. Per-field provenance remains pending.
 - The fingerprint includes host family, available CPU identity/features and the exact family-template contents. A change triggers stale-profile handling.
 
 ## 5. Relationship with CLI selection
@@ -82,11 +82,11 @@ Because the current CPU detector samples only the calling logical processor, the
 - [x] Reuse the existing host-family Target Profile schema and add generated-profile provenance comments/fingerprint. Field-level provenance remains pending.
 - [x] Add native-profile validation, stale fingerprint, source-template fingerprint and atomic save in C.
 - [x] Add --native-profile management command; normal native target selection creates the profile automatically. Stale/invalid profiles require interactive replacement confirmation.
-- [ ] Add field-level provenance and explicit user-asserted optional-feature editing; current generated profile records aggregate provenance and keeps optional ISA extensions disabled.
+- [x] Add an interactive keep/recreate/cancel path for schema-valid manual profile edits with explicit all-cores ISA assertion and an aggregate provenance marker.\n- [ ] Add field-level provenance for individual detected and user-asserted fields.
 - [x] Add non-interactive stale-profile diagnostics and the explicit `--native-profile` management command.
 - [x] Route implicit-native and `--native` through `targets/native.target` without changing explicit `--target` behavior.
 - [x] Keep native O4 scheduling-profile evidence gate independent and fail-closed.
-- [x] Register CTest coverage for profile creation/reuse, schema validation, x86/AArch64 baseline-only ISA, unknown-identity fallback, stale-host guard and manual-edit integrity guard. Tests are registered but not run.
+- [x] Register CTest coverage for profile creation/reuse, schema validation, x86/AArch64 baseline-only ISA, unknown-identity fallback, stale-host guard and manual-edit integrity guard and explicit user-assertion acceptance. Tests are registered but not run.
 - [ ] Add coverage for partial detection, malformed-profile interactive replacement confirmation and heterogeneous-core feature intersection.
 - [ ] Perform static review; build/test/CI remain subject to the project's consolidated validation window.
 
