@@ -84,11 +84,13 @@ Because the current CPU detector samples only the calling logical processor, the
 
 - [ ] Define exact native profile fields and provenance representation compatible with the current target schema.
 - [x] Add native-profile validation, stale fingerprint, source-template fingerprint and atomic save in C.
-- [x] Add --native-profile management command; normal native target selection creates the profile automatically. Stale/invalid profiles require interactive replacement confirmation.\n- [ ] Add field-level provenance and explicit user-asserted optional-feature editing; current generated profile records aggregate provenance and keeps optional ISA extensions disabled.
+- [x] Add --native-profile management command; normal native target selection creates the profile automatically. Stale/invalid profiles require interactive replacement confirmation.
+- [ ] Add field-level provenance and explicit user-asserted optional-feature editing; current generated profile records aggregate provenance and keeps optional ISA extensions disabled.
 - [ ] Add non-interactive behavior and explicit profile-management CLI entry point.
 - [x] Route implicit-native and `--native` through `targets/native.target` without changing explicit `--target` behavior.
 - [ ] Keep native O4 scheduling-profile evidence gate independent and fail-closed.
-- [x] Register CTest coverage for profile creation, reuse, schema validation, baseline-only ISA and stale non-interactive guard. Tests are registered but not run.\n- [ ] Add coverage for partial/unknown identity, malformed profile replacement confirmation and heterogeneous-core feature intersection.
+- [x] Register CTest coverage for profile creation, reuse, schema validation, baseline-only ISA and stale non-interactive guard. Tests are registered but not run.
+- [ ] Add coverage for partial/unknown identity, malformed profile replacement confirmation and heterogeneous-core feature intersection.
 - [ ] Perform static review; build/test/CI remain subject to the project's consolidated validation window.
 
 No implementation, build or test completion is claimed by this design document.
