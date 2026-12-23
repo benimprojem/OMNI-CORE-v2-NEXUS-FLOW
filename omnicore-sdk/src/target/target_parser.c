@@ -2,6 +2,7 @@
 #include "target_profile_parser.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int copy_target_field(char* destination, size_t capacity, const char* source) {
@@ -45,7 +46,7 @@ static unsigned int map_isa_features(const OccTargetDevice* cpu) {
 
 int target_config_load(const char* path, TargetConfig* config,
                        char* error_message, size_t error_message_size) {
-    OccTargetProfile profile;
+    OccTargetProfile* profile;
     const OccTargetDevice* cpu;
     if (error_message && error_message_size) error_message[0] = '\0';
     if (!path || !config) {
@@ -53,37 +54,49 @@ int target_config_load(const char* path, TargetConfig* config,
             (void)snprintf(error_message, error_message_size, "Target path or output config is null.");
         return 0;
     }
-    if (!occ_target_profile_load(path, &profile, error_message, error_message_size))
+    profile = (OccTargetProfile*)malloc(sizeof(*profile));
+    if (!profile) {
+        if (error_message && error_message_size)
+            (void)snprintf(error_message, error_message_size, "Target Profile allocation failed.");
         return 0;
-    if (profile.device_count != 1u || profile.devices[0].kind != OCC_TARGET_DEVICE_CPU) {
+    }
+    if (!occ_target_profile_load(path, profile, error_message, error_message_size)) {
+        free(profile);
+        return 0;
+    }
+    if (profile->device_count != 1u || profile->devices[0].kind != OCC_TARGET_DEVICE_CPU) {
         if (error_message && error_message_size)
             (void)snprintf(error_message, error_message_size,
                 "Current codegen adapter requires exactly one CPU device.");
+        free(profile);
         return 0;
     }
-    cpu = &profile.devices[0];
+    cpu = &profile->devices[0];
     memset(config, 0, sizeof(*config));
-    if (!copy_target_field(config->identifier, sizeof(config->identifier), profile.profile_id) ||
+    if (!copy_target_field(config->identifier, sizeof(config->identifier), profile->profile_id) ||
         !copy_target_field(config->arch, sizeof(config->arch), cpu->architecture) ||
-        !copy_target_field(config->os, sizeof(config->os), profile.os) ||
-        !copy_target_field(config->format, sizeof(config->format), profile.binary_format) ||
-        !copy_target_field(config->abi_name, sizeof(config->abi_name), profile.abi) ||
+        !copy_target_field(config->os, sizeof(config->os), profile->os) ||
+        !copy_target_field(config->format, sizeof(config->format), profile->binary_format) ||
+        !copy_target_field(config->abi_name, sizeof(config->abi_name), profile->abi) ||
         !copy_target_field(config->endian, sizeof(config->endian),
             cpu->endian == OCC_TARGET_ENDIAN_LITTLE ? "little" :
             cpu->endian == OCC_TARGET_ENDIAN_BIG ? "big" : "unknown")) {
         if (error_message && error_message_size)
             (void)snprintf(error_message, error_message_size,
                 "Target Profile field exceeds the current Codegen adapter capacity.");
+        free(profile);
         return 0;
     }
     config->bits = cpu->word_size_bits;
-    if (!map_abi(profile.abi, &config->abi)) {
+    if (!map_abi(profile->abi, &config->abi)) {
         if (error_message && error_message_size)
             (void)snprintf(error_message, error_message_size, "Target Profile contains an unsupported ABI.");
+        free(profile);
         return 0;
     }
     config->features = map_isa_features(cpu);
     config->stack_size = 4096u;
+    free(profile);
     return 1;
 }
 
