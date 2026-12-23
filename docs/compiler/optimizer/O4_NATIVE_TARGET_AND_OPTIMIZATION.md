@@ -38,6 +38,8 @@ occ --native --o4 --cpu <cpu_profile> program.nxf
 
 Only one optimization level may be selected per compilation job. O4 remains gated by a concrete CPU implementation profile with complete schema 2.2 evidence.
 
+When `--cpu` is explicitly supplied with `--native --o4`, it is a manual profile override and bypasses automatic identity lookup. The caller must ensure that profile describes the actual host CPU. The current CLI validates the target/profile contract but does not independently prove that a manually supplied CPU profile matches the physical host identity. Omit `--cpu` to request automatic native identity resolution; that path currently fails closed because no database entry has an eligible evidence-complete scheduling profile.
+
 ### Explicit cross-target compilation
 
 ```sh
