@@ -185,7 +185,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
 
 static int atomic_write(const char* path, const char* text, size_t length) {
     char temp[4096]; FILE* f; int ok;
-    if(snprintf(temp,sizeof(temp),"%s.tmp",path)<0||strlen(temp)>=sizeof(temp)) return 0;
+    { int n=snprintf(temp,sizeof(temp),"%s.tmp",path); if(n<0||(size_t)n>=sizeof(temp)) return 0; }
     f=fopen(temp,"wb"); if(!f) return 0;
     ok=fwrite(text,1u,length,f)==length && fflush(f)==0;
     if(fclose(f)!=0) ok=0;
@@ -203,7 +203,7 @@ static int read_file(const char* path, char** out, size_t* out_size) {
     if(!f) return 0;
     if(fseek(f,0,SEEK_END)!=0 || (length=ftell(f))<0 || (unsigned long)length>OCC_NATIVE_TEXT_LIMIT || fseek(f,0,SEEK_SET)!=0) { fclose(f); return 0; }
     data=(char*)malloc((size_t)length+1u); if(!data) { fclose(f); return 0; }
-    if(fread(data,1u,(size_t)length,f)!=(size_t)length || fclose(f)!=0) { free(data); return 0; }
+    { int read_ok=fread(data,1u,(size_t)length,f)==(size_t)length; int close_ok=fclose(f)==0; if(!read_ok||!close_ok) { free(data); return 0; } }
     data[length]='\0'; *out=data; *out_size=(size_t)length; return 1;
 }
 
@@ -232,9 +232,9 @@ int occ_native_profile_prepare(const char* directory, const char* family,
     int exists, valid, same;
     if(message&&message_size) message[0]='\0';
     if(!directory||!family||!cpu||!*directory||!*family) { set_message(message,message_size,"Native profil parametreleri gecersiz."); return 0; }
-    if(snprintf(template_path,sizeof(template_path),"%s/%s.target",directory,family)<0 ||
-       snprintf(native_path,sizeof(native_path),"%s/native.target",directory)<0 ||
-       strlen(template_path)>=sizeof(template_path)||strlen(native_path)>=sizeof(native_path)) { set_message(message,message_size,"Native profil yolu cok uzun."); return 0; }
+    { int a=snprintf(template_path,sizeof(template_path),"%s/%s.target",directory,family);
+      int b=snprintf(native_path,sizeof(native_path),"%s/native.target",directory);
+      if(a<0||b<0||(size_t)a>=sizeof(template_path)||(size_t)b>=sizeof(native_path)) { set_message(message,message_size,"Native profil yolu cok uzun."); return 0; } }
     id=fingerprint(family,cpu,status);
     { FILE* f=fopen(native_path,"rb"); exists=f!=NULL; if(f) fclose(f); }
     if(exists) {
