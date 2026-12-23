@@ -27,7 +27,7 @@ Bu SDK henüz tamamlanmış, çoklu hedef destekli bir derleyici değildir. Mod�
 | `src/oir/` | OIR formatı, codec ve lowering |
 | `src/module/` | DLL ABI, loader, resolver ve stage adaptörleri |
 | `src/codegen/` | Codegen |
-| `src/target/` | Target profili ve target parser |
+| `src/target/` | Target profili, target parser ve otomatik `native.target` üretimi |
 | `src/cpu/` | Çalışma zamanı CPU kimliği, ISA özellik algılama ve CPU kimlik veritabanı |
 | `src/core/` | Derleme context'i, diagnostics ve failure store |
 | `src/tests/` | CTest programları ve NEXUS Flow fixture'ları |
@@ -41,6 +41,13 @@ Bu SDK henüz tamamlanmış, çoklu hedef destekli bir derleyici değildir. Mod�
 | `occ/libs/` | OCC iç kullanımına ait NEXUS Flow kütüphaneleri |
 | `occ/dsplibs/` | Merkezi harici bağımlılık koleksiyonu |
 | `targets/` | Hedef descriptor dosyaları |
+
+## Native host profili
+
+- `occ --native-profile`: Çalışan host'un OS/ABI şablonundan `targets/native.target` oluşturur veya doğrular.
+- Kaynak dosya belirtilmeden çalışır; normal `--native` ve varsayılan host hedefi de profili otomatik oluşturup kullanır.
+- CPU algılama eksikse güvenli mimari baseline korunur. Optional ISA özellikleri tüm çekirdekler için güvenli oldukları doğrulanana kadar etkinleştirilmez.
+- Stale/bozuk profil etkileşimli onay olmadan değiştirilmez.
 
 ## Hedef derleyici akışı
 
