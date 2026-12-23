@@ -1081,83 +1081,50 @@ static int valid_target_profile_name(const char* name) {
     return 1;
 }
 
-static void list_target_profiles(const char* dir) {
-    printf("\nKayitli Target Profile'lar (targets/v2):\n");
-#if defined(_WIN32)
-    char pattern[OCC_PATH_BUFFER];
-    if (path_join(pattern, sizeof(pattern), dir, "*.target2")) {
-        WIN32_FIND_DATAA data; HANDLE h = FindFirstFileA(pattern, &data);
-        if (h != INVALID_HANDLE_VALUE) {
-            do { if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) printf("  %s\n", data.cFileName); }
-            while (FindNextFileA(h, &data));
-            FindClose(h);
-        }
-    }
-#else
-    DIR* d = opendir(dir);
-    if (d) {
-        struct dirent* e; int found = 0;
-        while ((e = readdir(d)) != NULL) {
-            size_t n = strlen(e->d_name);
-            if (n > 8u && strcmp(e->d_name+n-8u, ".target2") == 0) {
-                printf("  %s\n", e->d_name); found = 1;
-            }
-        }
-        if (!found) printf("  (kayitli profil yok)\n");
-        closedir(d);
-    } else printf("  (profil dizini acilamadi)\n");
-#endif
-}
-
-static int create_target_profile_scaffold(const char* dir, const char* legacy_dir) {
-    char name[64], filename[96], legacy_filename[96];
-    char path[OCC_PATH_BUFFER], legacy_path[OCC_PATH_BUFFER]; FILE* f; size_t n, i;
+static int create_target_profile_scaffold(const char* dir) {
+    char name[64], filename[96], path[OCC_PATH_BUFFER];
+    FILE* f;
+    size_t n, i;
     printf("Yeni profil adi: ");
     if (!fgets(name, sizeof(name), stdin)) return 0;
-    n = strcspn(name, "\r\n"); name[n] = '\0';
+    n = strcspn(name, "\r\n");
+    name[n] = '\0';
     if (!n || n >= sizeof(name)) return 0;
-    for (i=0;i<n;i++) {
-        unsigned char ch=(unsigned char)name[i];
-        if (!((ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch=='_'||ch=='-')) return 0;
+    for (i = 0u; i < n; ++i) {
+        unsigned char ch = (unsigned char)name[i];
+        if (!((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+              (ch >= '0' && ch <= '9') || ch == '_' || ch == '-')) return 0;
     }
-    if (snprintf(filename,sizeof(filename),"%s.target2",name)<0 ||
-        snprintf(legacy_filename,sizeof(legacy_filename),"%s.target",name)<0 ||
-        !path_join(path,sizeof(path),dir,filename) ||
-        !path_join(legacy_path,sizeof(legacy_path),legacy_dir,legacy_filename)) return 0;
-    f=fopen(path,"rb"); if(f){fclose(f);fprintf(stderr,"Hata: Target Profile zaten mevcut.\n");return 0;}
-    f=fopen(legacy_path,"rb"); if(f){fclose(f);fprintf(stderr,"Hata: Backend Target zaten mevcut.\n");return 0;}
-    f=fopen(path,"wb"); if(!f)return 0;
-    if(fprintf(f,
-        "# OCC Target Profile v2 template. TODO alanlarini gercek hedefe gore doldurun.\n"
-        "[target_info]\nschema_major = 0 # Set to 2 after completing this template\nschema_minor = 1\nprofile_id = \"%s\"\nprofile_kind = \"family\"\n"
+    if (snprintf(filename, sizeof(filename), "%s.target", name) < 0 ||
+        !path_join(path, sizeof(path), dir, filename)) return 0;
+    f = fopen(path, "rb");
+    if (f) {
+        fclose(f);
+        fprintf(stderr, "Hata: Target profili zaten mevcut.\n");
+        return 0;
+    }
+    f = fopen(path, "wb");
+    if (!f) return 0;
+    if (fprintf(f,
+        "# OCC unified Target Profile. Complete all fields using documented target facts.\n"
+        "[target_info]\nschema_major = 2\nschema_minor = 0\nprofile_id = \"%s\"\nprofile_kind = \"family\"\n"
         "os = \"TODO\"\nruntime = \"TODO\"\npackage_format = \"TODO\"\nabi = \"TODO\"\n"
         "binary_format = \"TODO\"\nentry_point = \"_start\"\nstack_alignment_bytes = 16\npage_size_bytes = 4096\n\n"
         "[cpu]\nid = \"cpu0\"\nkind = \"cpu\"\nvendor = \"TODO\"\nmodel = \"TODO\"\n"
         "architecture = \"TODO\"\nisa_profile = \"TODO\"\ncore_count = 0\nword_size_bits = 64\n"
         "address_size_bits = 64\nendian = \"little\"\ngeneral_register_count = 1\n"
         "vector_register_count = 0\npredicate_register_count = 0\nvector_width_bits = 0\n"
-        "atomic_widths = 8\nfp_formats = fp32\nfeatures = hardware_float\nisa_extensions = baseline\n"
-        "# Replace these placeholders with measured/documented scheduling data.\n"
-        "issue_width = 0\nscheduling_complete = false\nfu_integer = 0\nopcode_16 = integer,0,0\n",name)<0) {
-        fclose(f); remove(path); return 0;
+        "atomic_widths = 8\nfp_formats = fp32\nfeatures = hardware_float\nisa_extensions = baseline\n", name) < 0) {
+        fclose(f);
+        remove(path);
+        return 0;
     }
-    if(fclose(f)!=0){remove(path);return 0;}
-    f=fopen(legacy_path,"wb");
-    if(!f){remove(path);return 0;}
-    if(fprintf(f,
-        "# OCC legacy backend Target scaffold; set spec_version=1.0 only after completing it.\n"
-        "[target_info]\nspec_version = 0.0\nidentifier = \"%s\"\nos = \"TODO\"\nauthor = \"TODO\"\n\n"
-        "[cpu_arch]\nfamily = \"TODO\"\nbits = 64\nendian = \"little\"\n"
-        "registers = [\"TODO\"]\nscratch_regs = [\"TODO\"]\nreserved_regs = [\"TODO\"]\n\n"
-        "[instruction_set]\nsimd = \"none\"\natomic = false\nfastexec_support = false\n\n"
-        "[memory_model]\npage_size = 4096\nstack_alignment = 16\ndefault_area_size = 2M\nzone_sync_mode = \"TODO\"\n\n"
-        "[abi_convention]\nname = \"none\"\nshadow_space = 0\nreturn_reg = \"TODO\"\nparam_regs = [\"TODO\"]\n\n"
-        "[output_format]\nbinary_type = \"raw\"\nobject_ext = \".o\"\nshared_lib_ext = \".so\"\nentry_point = \"_start\"\n",name)<0) {
-        fclose(f); remove(path); remove(legacy_path); return 0;
+    if (fclose(f) != 0) {
+        remove(path);
+        return 0;
     }
-    if(fclose(f)!=0){remove(path);remove(legacy_path);return 0;}
-    printf("Target Profile ve legacy backend taslaklari olusturuldu: %s, %s\n",path,legacy_path);
-    printf("Iki dosyadaki TODO alanlarini tamamlayin; schema_major/spec_version kilitleri tamamlanmadan kullanilamaz.\n");
+    printf("Yeni Target Profile taslagi olusturuldu: %s\n", path);
+    printf("TODO alanlarini tamamlayip profil semasina gore dogrulamadan kullanmayin.\n");
     return 1;
 }
 
@@ -1254,14 +1221,12 @@ int main(int argc, char **argv) {
     char executable_dir[OCC_PATH_BUFFER];
     char config_path[OCC_PATH_BUFFER];
     char target_dir[OCC_PATH_BUFFER];
-    char target_profile_dir[OCC_PATH_BUFFER];
     char lang_path[OCC_PATH_BUFFER];
     char lang_relative[96];
 
     if (!get_executable_dir(executable_dir, sizeof(executable_dir)) ||
         !path_join(config_path, sizeof(config_path), executable_dir, "../occ.ocf") ||
-        !path_join(target_dir, sizeof(target_dir), executable_dir, "../targets") ||
-        !path_join(target_profile_dir, sizeof(target_profile_dir), target_dir, "v2")) {
+        !path_join(target_dir, sizeof(target_dir), executable_dir, "../targets")) {
         fprintf(stderr, "Hata: OCC package/runtime dizinleri cozumlenemedi.\n");
         return 1;
     }
@@ -1282,7 +1247,6 @@ int main(int argc, char **argv) {
         printf("  --target list : kayitli profilleri listele\n");
         printf("  --target new : profil taslagi olustur\n");
         list_targets(target_dir);
-        list_target_profiles(target_profile_dir);
         return 1;
     }
 
@@ -1302,8 +1266,7 @@ int main(int argc, char **argv) {
             printf("  --target list : kayitli profilleri listele\n");
             printf("  --target new : profil taslagi olustur\n");
             list_targets(target_dir);
-            list_target_profiles(target_profile_dir);
-            return 0;
+                return 0;
         } else if (strcmp(argv[i], "--stop-after-verify") == 0) {
             stop_after_verify = 1;
         } else if (strcmp(argv[i], "--o1") == 0) {
@@ -1356,12 +1319,11 @@ int main(int argc, char **argv) {
 
     if (target_list_requested) {
         if (source_file) { fprintf(stderr, "Hata: --target list kaynak dosyayla kullanilamaz.\n"); return 1; }
-        list_target_profiles(target_profile_dir);
         return 0;
     }
     if (target_new_requested) {
         if (source_file) { fprintf(stderr, "Hata: --target new kaynak dosyayla kullanilamaz.\n"); return 1; }
-        return create_target_profile_scaffold(target_profile_dir, target_dir) ? 0 : 1;
+        return create_target_profile_scaffold(target_dir) ? 0 : 1;
     }
 
     if (!source_file) {
@@ -1387,17 +1349,11 @@ int main(int argc, char **argv) {
     // Target descriptor path is anchored to the executable's runtime layout.
     char target_filename[512];
     char target_path[OCC_PATH_BUFFER];
-    char target_profile_path[OCC_PATH_BUFFER];
-    char target_profile_filename[512];
     int target_filename_length = snprintf(target_filename, sizeof(target_filename), "%s.target", target_name);
-    int target_profile_filename_length = snprintf(target_profile_filename, sizeof(target_profile_filename), "%s.target2", target_name);
     if (target_filename_length < 0 ||
         (size_t)target_filename_length >= sizeof(target_filename) ||
-        !path_join(target_path, sizeof(target_path), target_dir, target_filename) ||
-        target_profile_filename_length < 0 ||
-        (size_t)target_profile_filename_length >= sizeof(target_profile_filename) ||
-        !path_join(target_profile_path, sizeof(target_profile_path), target_profile_dir, target_profile_filename)) {
-        fprintf(stderr, "Hata: Target/Target Profile yolu olusturulamadi.\n");
+        !path_join(target_path, sizeof(target_path), target_dir, target_filename)) {
+        fprintf(stderr, "Hata: Target Profile yolu olusturulamadi.\n");
         return 1;
     }
 
@@ -1424,7 +1380,7 @@ int main(int argc, char **argv) {
     size_t target_profile_artifact_length = 0u;
     char target_profile_error[512] = {0};
     if (optimization_level != 0u && !occ_target_profile_artifact_load_file(
-            target_profile_path, job.job_id, &target_profile_artifact,
+            target_path, job.job_id, &target_profile_artifact,
             &target_profile_artifact_length, target_profile_error,
             sizeof(target_profile_error))) {
         fprintf(stderr, "Hata: Target Profile: %s\n",
