@@ -71,6 +71,10 @@ C OCC CLI artık açık `--target` seçimini korur; seçim yapılmadığında de
 6. GPU/NPU/FAPU/DSP/FPGA ve diğer programlanabilir çiplerin operasyonel desteği sonraki aşamalara bırakılır.
 
 
+## Native host descriptor
+
+`targets/native.target`, mevcut host-family descriptor'ından otomatik üretilen makineye özgü profildir. OS/ABI/binary-format alanları family şablonundan gelir; CPU kimliği ve core count yalnızca runtime'da elde edilebildiği ölçüde güncellenir. Mevcut CPU detector tüm logical processor'ları birleştirmediği için optional ISA uzantıları etkinleştirilmez; yalnızca güvenli mimari baseline kullanılır. Bu profil portable cross-target profili değildir ve O4 CPU scheduling profili yerine geçmez. Ayrıntı: [Native Host Profile Creation](NATIVE_HOST_PROFILE_CREATION.md).
+
 ## 8. Mevcut `.target` dosyalarının disk biçimi
 
 Mevcut descriptor dosyaları TOML'un tam uygulaması olarak değil, aşağıdaki dar INI/TOML benzeri alt küme olarak ele alınacaktır:
