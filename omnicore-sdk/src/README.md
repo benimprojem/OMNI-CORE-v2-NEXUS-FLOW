@@ -13,7 +13,7 @@ This is the canonical C compiler source root. There is no language suffix direct
 | `oir/` | OIR container, payload codecs and lowering |
 | `module/` | DLL ABI, loader, resolver, scheduler and stage adapters |
 | `codegen/` | Code generation |
-| `target/` | Target profile and target descriptor parser |
+| `target/` | Target profile/parser and automatic native host profile generator |
 | `cpu/` | Runtime CPU identity, process-visible ISA detection and identity database |
 | `lang/` | Diagnostic message catalogs |
 | `tests/` | C tests and NEXUS Flow fixtures |
