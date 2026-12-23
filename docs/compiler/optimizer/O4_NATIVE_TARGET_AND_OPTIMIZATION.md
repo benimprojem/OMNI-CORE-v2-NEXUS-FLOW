@@ -59,7 +59,15 @@ The intended native O4 flow is:
 
 The initial C CPU detection API and identity-only database are implemented under `omnicore-sdk/src/cpu/`, and native O4 now invokes them when `--cpu` is omitted. The identity lookup is not itself a scheduling profile: every current mapping reports `scheduling_profile_available = 0`, so native O4 fails closed with a diagnostic until a separate evidence-complete schema 2.2 profile is registered. Cross-target O4 continues to require explicit `--cpu <cpu_profile>`. Runtime detection must resolve to a separate evidence-complete scheduling profile; an identity database match is not sufficient and must not weaken host and Optimizer independent validation.
 
-## 4. Stage invariants
+## 4. Native host profile fallback
+
+When runtime CPU identity or capability detection is incomplete, OCC should offer the user an interactive native-profile wizard and persist the reviewed host profile as `targets/native.target`. The wizard pre-fills positively detected values, asks only for unresolved fields, records whether each capability is runtime-detected or user-asserted, and saves only after target-schema validation. Missing, stale or malformed profiles must not be silently accepted; non-interactive invocations fail with a stable diagnostic rather than waiting for input.
+
+This native host profile describes OS/architecture/ABI and declared process-visible CPU capabilities. It is not an O4 scheduling profile. O4 still requires a separate CPU-implementation profile with complete schema 2.2 scheduling facts and evidence. User-entered CPU capabilities cannot supply issue width, resource capacities, opcode latency/II or evidence, and cannot bypass the O4 gate. Until per-core enumeration and safe feature intersection exist, calling-core observations must not be advertised as process-wide guarantees on heterogeneous systems.
+
+Normative wizard and persistence design: [Native Host Profile Creation](../targets/NATIVE_HOST_PROFILE_CREATION.md).
+
+## 5. Stage invariants
 
 - Native target selection does not bypass AST, Semantic, OIR or independent Verifier stages.
 - No-optimization mode skips only the Optimizer; it does not skip required verification.
@@ -67,7 +75,7 @@ The initial C CPU detection API and identity-only database are implemented under
 - Codegen receives the selected target independently of whether optimization ran.
 - Unsupported native host/architecture combinations fail with a diagnostic; they must not fall back to an unrelated target.
 
-## 5. Implementation and validation status
+## 6. Implementation and validation status
 
 The existing CLI already supports explicit native family selection and defaults to native target resolution when no target is supplied. Native O4 performs automatic runtime CPU identity lookup but currently has no eligible scheduling-profile mapping; cross-target O4 still requires an explicit CPU profile. The initial runtime CPU detection/database module, native-O4 identity lookup, native no-optimizer Verifier-path fixture and registered CTest fixtures are implemented. Evidence-complete scheduling-profile registration, native OS Codegen support and additional platform/identity coverage remain pending. No build, test or CI result is claimed by this document.
 
