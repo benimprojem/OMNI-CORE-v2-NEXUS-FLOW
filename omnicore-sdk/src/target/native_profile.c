@@ -171,7 +171,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
     const OccCpuInfo* effective_cpu=cpu;
     uint32_t vector_width=0u, core_count=0u; int have_identity=cpu&&cpu->identity_available;
     int r_id=0,r_vendor=0,r_model=0,r_isa=0,r_core=0,r_vector=0,r_vregs=0,r_pregs=0,r_ext=0,r_features=0;
-    char header[640];
+    char header[1024];
     if(!input||!family||!out_text||!out_size) return 0;
     output=(char*)malloc(cap); if(!output) return 0; output[0]='\0';
     if(cpu->architecture==OCC_CPU_ARCH_UNKNOWN) {
@@ -182,9 +182,9 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
     }
     if((strstr(family,"AArch64")||strstr(family,"aarch64")) && effective_cpu->architecture!=OCC_CPU_ARCH_ARM64) { free(output); return 0; }
     if((strcmp(family,"Win64")==0||strcmp(family,"Linux64")==0) && effective_cpu->architecture!=OCC_CPU_ARCH_X86_64) { free(output); return 0; }
-    (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_CPU_FAMILY=%u\n# OCC_NATIVE_CPU_MODEL=%u\n# OCC_NATIVE_CPU_STEPPING=%u\n# OCC_NATIVE_CALLING_CORE_FEATURE_MASK=%016llx\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_CORE_COUNT_SOURCE=%s\n# OCC_NATIVE_BASE=%s\n",
+    (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_CPU_FAMILY=%u\n# OCC_NATIVE_CPU_MODEL=%u\n# OCC_NATIVE_CPU_STEPPING=%u\n# OCC_NATIVE_CALLING_CORE_FEATURE_MASK=%016llx\n# OCC_NATIVE_LOGICAL_PROCESSORS=%u\n# OCC_NATIVE_PHYSICAL_CORES=%u\n# OCC_NATIVE_CACHE_L1D_BYTES=%u\n# OCC_NATIVE_CACHE_L1I_BYTES=%u\n# OCC_NATIVE_CACHE_L2_BYTES=%u\n# OCC_NATIVE_CACHE_L3_BYTES=%u\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_CORE_COUNT_SOURCE=%s\n# OCC_NATIVE_BASE=%s\n",
         (unsigned long long)id, status==OCC_CPU_STATUS_OK?"complete":status==OCC_CPU_STATUS_PARTIAL?"partial":"unavailable",
-        have_identity?"available":"unavailable",cpu->family,cpu->model,cpu->stepping,(unsigned long long)cpu->feature_flags,cpu->physical_core_count?"physical":cpu->logical_processor_count?"logical-fallback":"unavailable",family);
+        have_identity?"available":"unavailable",cpu->family,cpu->model,cpu->stepping,(unsigned long long)cpu->feature_flags,cpu->logical_processor_count,cpu->physical_core_count,cpu->cache_l1_data_bytes,cpu->cache_l1_instruction_bytes,cpu->cache_l2_bytes,cpu->cache_l3_bytes,cpu->physical_core_count?"physical":cpu->logical_processor_count?"logical-fallback":"unavailable",family);
     if(!append_text(output,cap,&used,header)) { free(output); return 0; }
     if(!make_features(effective_cpu,extensions,sizeof(extensions),isa,sizeof(isa),&vector_width)) { free(output); return 0; }
     (void)snprintf(generic_features,sizeof(generic_features),"%s",
