@@ -295,13 +295,39 @@ static int read_file(const char* path, char** out, size_t* out_size) {
     data[length]='\0'; *out=data; *out_size=(size_t)length; return 1;
 }
 
-static int profile_is_valid(const char* path) {
-    OccTargetProfile* profile=(OccTargetProfile*)malloc(sizeof(*profile)); char error[256]; int ok;
-    if(!profile) return 0;
-    ok=occ_target_profile_load(path,profile,error,sizeof(error)) &&
-        profile->profile_kind==OCC_TARGET_PROFILE_FAMILY &&
-        strcmp(profile->profile_id,"native")==0;
-    free(profile); return ok;
+static int profile_is_compatible_native(const char* path,
+                                          const char* template_text,
+                                          size_t template_size) {
+    OccTargetProfile* profile=(OccTargetProfile*)malloc(sizeof(*profile));
+    OccTargetProfile* family=(OccTargetProfile*)malloc(sizeof(*family));
+    char error[256];
+    int ok=0;
+    if(!profile||!family) { free(profile); free(family); return 0; }
+    if(occ_target_profile_load(path,profile,error,sizeof(error)) &&
+       occ_target_profile_parse_text((const uint8_t*)template_text,template_size,
+            family,error,sizeof(error)) &&
+       profile->profile_kind==OCC_TARGET_PROFILE_FAMILY &&
+       strcmp(profile->profile_id,"native")==0 &&
+       family->profile_kind==OCC_TARGET_PROFILE_FAMILY &&
+       profile->schema_major==family->schema_major &&
+       profile->schema_minor==family->schema_minor &&
+       strcmp(profile->os,family->os)==0 &&
+       strcmp(profile->runtime,family->runtime)==0 &&
+       strcmp(profile->package_format,family->package_format)==0 &&
+       strcmp(profile->abi,family->abi)==0 &&
+       strcmp(profile->binary_format,family->binary_format)==0 &&
+       strcmp(profile->entry_point,family->entry_point)==0 &&
+       profile->stack_alignment_bytes==family->stack_alignment_bytes &&
+       profile->page_size_bytes==family->page_size_bytes &&
+       profile->device_count==family->device_count &&
+       profile->devices[0].kind==OCC_TARGET_DEVICE_CPU &&
+       strcmp(profile->devices[0].architecture,family->devices[0].architecture)==0 &&
+       profile->devices[0].word_size_bits==family->devices[0].word_size_bits &&
+       profile->devices[0].address_size_bits==family->devices[0].address_size_bits &&
+       profile->devices[0].endian==family->devices[0].endian) ok=1;
+    free(profile);
+    free(family);
+    return ok;
 }
 
 static int existing_content_hash_matches(const char* path) {
@@ -317,6 +343,44 @@ static int existing_content_hash_matches(const char* path) {
     actual=hash_bytes(data+line_end+1u,length-line_end-1u);
     free(data);
     return actual==(uint64_t)stored;
+}
+
+static int mark_user_assertions(const char* path) {
+    static const char marker[] =
+        "# OCC_NATIVE_USER_ASSERTIONS=manual edits accepted; optional ISA features asserted for every execution core\\n";
+    char* data=NULL;
+    char* body=NULL;
+    char* final_text=NULL;
+    size_t length=0u, body_offset=0u, marker_size=sizeof(marker)-1u, body_size, final_size;
+    char hash_line[96];
+    int count, ok;
+    if(!read_file(path,&data,&length)) return 0;
+    while(body_offset<length&&data[body_offset]!='\\n') ++body_offset;
+    if(body_offset<length &&
+       sscanf(data,"# OCC_NATIVE_CONTENT_HASH=%*llx")==0) body_offset=0u;
+    else if(body_offset<length) ++body_offset;
+    if(body_offset<=length &&
+       strstr(data+body_offset,"# OCC_NATIVE_USER_ASSERTIONS=")!=NULL) {
+        free(data);
+        return existing_content_hash_matches(path);
+    }
+    body_size=length-body_offset;
+    if(body_size>OCC_NATIVE_TEXT_LIMIT-marker_size) { free(data); return 0; }
+    body=(char*)malloc(marker_size+body_size);
+    if(!body) { free(data); return 0; }
+    memcpy(body,marker,marker_size);
+    memcpy(body+marker_size,data+body_offset,body_size);
+    count=snprintf(hash_line,sizeof(hash_line),"# OCC_NATIVE_CONTENT_HASH=%016llx\\n",
+        (unsigned long long)hash_bytes(body,marker_size+body_size));
+    if(count<0||(size_t)count>=sizeof(hash_line)) { free(data); free(body); return 0; }
+    final_size=(size_t)count+marker_size+body_size;
+    final_text=(char*)malloc(final_size);
+    if(!final_text) { free(data); free(body); return 0; }
+    memcpy(final_text,hash_line,(size_t)count);
+    memcpy(final_text+(size_t)count,body,marker_size+body_size);
+    ok=atomic_write(path,final_text,final_size);
+    free(data); free(body); free(final_text);
+    return ok;
 }
 
 static int existing_fingerprint(const char* path, uint64_t* value) {
@@ -344,11 +408,51 @@ int occ_native_profile_prepare(const char* directory, const char* family,
     id=fingerprint(family,cpu,template_text,template_size);
     { FILE* f=fopen(native_path,"rb"); exists=f!=NULL; if(f) fclose(f); }
     if(exists) {
-        valid=profile_is_valid(native_path) && existing_content_hash_matches(native_path); same=existing_fingerprint(native_path,&old_id)&&old_id==id;
-        if(valid&&same) { free(template_text); set_message(message,message_size,"targets/native.target guncel; mevcut profil kullaniliyor."); return 1; }
-        if(!interactive) { free(template_text); set_message(message,message_size,"targets/native.target gecersiz veya host kimligi degismis. Etkilesimli occ --native-profile ile yeniden olusturun."); return 0; }
-        fprintf(stderr,"[OCC] native.target %s. Runtime bilgileriyle yeniden olusturulsun mu? [y/N]: ",valid?"eskimis":"gecersiz");
-        { char answer[16]; if(!fgets(answer,sizeof(answer),stdin) || (answer[0]!='y'&&answer[0]!='Y')) { free(template_text); set_message(message,message_size,"Native profil guncellemesi kullanici tarafindan iptal edildi."); return 0; } }
+        int schema_valid=profile_is_compatible_native(native_path,template_text,template_size);
+        int content_valid=existing_content_hash_matches(native_path);
+        same=existing_fingerprint(native_path,&old_id)&&old_id==id;
+        if(schema_valid&&content_valid&&same) {
+            free(template_text);
+            set_message(message,message_size,"targets/native.target guncel; mevcut profil kullaniliyor.");
+            return 1;
+        }
+        if(!interactive) {
+            free(template_text);
+            set_message(message,message_size,"targets/native.target degismis, eskimis veya gecersiz. Etkilesimli occ --native-profile ile inceleyin.");
+            return 0;
+        }
+        if(schema_valid&&same&&!content_valid) {
+            char answer[16];
+            fprintf(stderr,"[OCC] native.target manuel olarak degistirilmis. Mevcut alanlari koruyup ISA uzantilarinin tum cekirdeklerde desteklendigini beyan ediyor musunuz? [k]oru / [r]untime baseline ile yenile / [c]ancel: ");
+            if(!fgets(answer,sizeof(answer),stdin)) {
+                free(template_text);
+                set_message(message,message_size,"Native profil islemi iptal edildi.");
+                return 0;
+            }
+            if(answer[0]=='k'||answer[0]=='K') {
+                free(template_text);
+                if(!mark_user_assertions(native_path) || !existing_content_hash_matches(native_path)) {
+                    set_message(message,message_size,"Kullanici beyanli native profil guvenli bicimde kaydedilemedi.");
+                    return 0;
+                }
+                set_message(message,message_size,"Manuel native profil korundu; ISA alanlari kullanici tarafindan tum host icin beyan edildi.");
+                return 1;
+            }
+            if(answer[0]!='r'&&answer[0]!='R') {
+                free(template_text);
+                set_message(message,message_size,"Native profil islemi kullanici tarafindan iptal edildi.");
+                return 0;
+            }
+        } else {
+            char answer[16];
+            fprintf(stderr,"[OCC] native.target %s. Runtime bilgileriyle yeniden olusturulsun mu? [y/N]: ",
+                schema_valid?"eskimis":"gecersiz");
+            if(!fgets(answer,sizeof(answer),stdin) || (answer[0]!='y'&&answer[0]!='Y')) {
+                free(template_text);
+                set_message(message,message_size,"Native profil guncellemesi kullanici tarafindan iptal edildi.");
+                return 0;
+            }
+        }
     }
     if(!rewrite_profile(template_text,template_size,family,cpu,status,id,&new_text,&new_size)) { free(template_text); set_message(message,message_size,"Native target profili otomatik olusturulamadi; sablon alanlari beklenen semayla uyusmuyor."); return 0; }
     free(template_text);
