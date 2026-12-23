@@ -11,6 +11,10 @@ endif()
 
 set(cpu_profile_name "O4SyntheticCPU")
 set(cpu_profile_path "${PROFILE_DIR}/${cpu_profile_name}.target")
+if(EXISTS "${cpu_profile_path}")
+    message(FATAL_ERROR
+        "Refusing to overwrite an existing Target Profile: ${cpu_profile_path}")
+endif()
 file(REMOVE_RECURSE "${WORK_DIR}")
 file(MAKE_DIRECTORY "${WORK_DIR}" "${PROFILE_DIR}")
 configure_file("${CPU_PROFILE_FIXTURE}" "${cpu_profile_path}" COPYONLY)
