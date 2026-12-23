@@ -1,7 +1,7 @@
 # O4 OIR-to-Machine Lowering Contract
 
 **Document ID:** OC2-O4-LOWER-001  
-**Version:** 1.0.00  
+**Version:** 1.1.00  
 **Status:** Normative for the current Pass 13 schema 2.2 scheduling domain.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -29,6 +29,8 @@ Pass 13 schema 2.2 currently schedules only these eight OIR opcodes, with every 
 | `BIT_NOT` | `NOT r64` |
 
 These are register-register/register unary forms only. OIR operands must be SSA VALUE operands of the same 64-bit integer type. Immediate operands on scheduled operations are rejected until operand-form-specific evidence can be represented. Signed and unsigned variants share the same low-64-bit instruction behavior for this subset; no divide, shift, overflow-trapping or mixed-width operation is included. The x86 forms are destructive two-operand instructions: the destination is coalesced with the first source for binary operations, or with the sole source for unary operations. If register allocation cannot coalesce those values, any required copy is an additional machine operation outside this Pass 13 cost. The scheduler does not model those copies.
+
+For `SUB` and `BIT_XOR`, equal SSA input values lower to same-register zeroing idioms (`SUB reg,reg` and `XOR reg,reg`). Intel Core microarchitectures recognize these as dependency-breaking zero idioms during rename; they do not consume the ordinary execution-port reservation represented by schema 2.2. Because schema 2.2 has no zero-idiom/rename-stage cost class, Pass 13 must leave the entire containing block unchanged when either opcode has identical SSA operands. Distinct SSA inputs remain eligible; their simultaneous live inputs cannot be assigned the same physical register at that operation.
 
 `CONST_INT`, `CONST_FLOAT` and `CONST_BOOL` remain compile-time values placed before runtime operations. Their eventual materialization cost is not represented by the current schema 2.2 Pass 13 profile. A future machine-lowering stage must account for materialization and immediate-encoding choices before claiming whole-code performance estimates.
 
@@ -62,4 +64,4 @@ Before comparisons or other multi-instruction OIR operations can enter O4, defin
 
 ## 7. Current implementation boundary
 
-The current Pass 13 implementation is restricted to the eight single-instruction 64-bit integer operations above. The scheduler does not perform machine lowering, register allocation or final Codegen. No concrete i5-7300HQ scheduling values are approved by this contract. Build/test/CI evidence remains separate and is not claimed here.
+The current Pass 13 implementation is restricted to the eight single-instruction 64-bit integer operations above. The scheduler does not perform machine lowering, register allocation or final Codegen. Same-value `SUB` and `BIT_XOR` operands are explicitly excluded until schema 2.2 can represent zero-idiom rename handling. No concrete i5-7300HQ scheduling values are approved by this contract. Build/test/CI evidence remains separate and is not claimed here.
