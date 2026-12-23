@@ -101,11 +101,15 @@ static int read_target_text(const char* path, uint8_t** out_text,
         return 0;
     }
     length = fread(text, 1u, capacity, file);
-    if (ferror(file) || length == capacity || fclose(file) != 0) {
-        free(text);
+    {
+        int read_failed = ferror(file) != 0 || length == capacity;
+        int close_failed = fclose(file) != 0;
+        if (read_failed || close_failed) {
+            free(text);
         if (error && error_size)
             (void)snprintf(error, error_size, "Target Profile exceeds the 1 MiB limit or could not be read.");
-        return 0;
+            return 0;
+        }
     }
     *out_text = text;
     *out_length = length;
