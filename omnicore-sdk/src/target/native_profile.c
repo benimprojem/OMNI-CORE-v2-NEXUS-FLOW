@@ -43,7 +43,7 @@ static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, OccCpuSta
     while (*p) { h ^= *p++; h *= UINT64_C(1099511628211); }
     p = (const unsigned char*)identity;
     while (*p) { h ^= *p++; h *= UINT64_C(1099511628211); }
-    values[0] = cpu ? (uint32_t)cpu->architecture : 0u;
+    p = (const unsigned char*)(cpu && cpu->identity_available ? cpu->brand : "");\n    while (*p) { h ^= *p++; h *= UINT64_C(1099511628211); }\n    values[0] = cpu ? (uint32_t)cpu->architecture : 0u;
     values[1] = cpu ? cpu->family : 0u;
     values[2] = cpu ? cpu->model : 0u;
     values[3] = cpu ? cpu->stepping : 0u;
@@ -145,15 +145,15 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
                            const OccCpuInfo* cpu, OccCpuStatus status,
                            uint64_t id, char** out_text, size_t* out_size) {
     char* output; size_t cap=input_size+2048u, used=0u, offset=0u;
-    char section[64]="", extensions[512], isa[96], vendor[64], model[64], feature_flags[256];
+    char section[64]="", extensions[512], isa[96], vendor[64], model[64];
     uint32_t vector_width=0u, core_count=0u; int have_identity=cpu&&cpu->identity_available;
-    int r_id=0,r_vendor=0,r_model=0,r_isa=0,r_core=0,r_vector=0,r_ext=0,r_features=0;
+    int r_id=0,r_vendor=0,r_model=0,r_isa=0,r_core=0,r_vector=0,r_vregs=0,r_pregs=0,r_ext=0,r_features=0;
     char header[512];
     if(!input||!family||!out_text||!out_size) return 0;
     output=(char*)malloc(cap); if(!output) return 0; output[0]='\0';
-    (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_CALLING_CORE_FEATURES=%s\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_BASE=%s\n",
+    (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_BASE=%s\n",
         (unsigned long long)id, status==OCC_CPU_STATUS_OK?"complete":status==OCC_CPU_STATUS_PARTIAL?"partial":"unavailable",
-        have_identity?"available":"unavailable",cpu?"observed":"unavailable",family);
+        have_identity?"available":"unavailable",family);
     if(!append_text(output,cap,&used,header)) { free(output); return 0; }
     if(!make_features(cpu,extensions,sizeof(extensions),isa,sizeof(isa),&vector_width)) { free(output); return 0; }
     (void)snprintf(vendor,sizeof(vendor),"%s",have_identity&&cpu->vendor[0]?cpu->vendor:"generic");
@@ -172,14 +172,14 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
            !replace_assignment(output,cap,&used,line,section,"cpu","model",model,&r_model) ||
            !replace_assignment(output,cap,&used,line,section,"cpu","isa_profile",isa,&r_isa) ||
            !replace_number(output,cap,&used,line,section,"cpu","core_count",core_count,&r_core) ||
-           !replace_number(output,cap,&used,line,section,"cpu","vector_width_bits",vector_width,&r_vector) ||
+           !replace_number(output,cap,&used,line,section,"cpu","vector_width_bits",vector_width,&r_vector) ||\n           !replace_number(output,cap,&used,line,section,"cpu","vector_register_count",cpu->architecture==OCC_CPU_ARCH_ARM64?32u:16u,&r_vregs) ||\n           !replace_number(output,cap,&used,line,section,"cpu","predicate_register_count",0u,&r_pregs) ||
            !replace_raw_assignment(output,cap,&used,line,section,"cpu","isa_extensions",extensions,&r_ext)) { free(output); return 0; }
         /* Keep the target's generic architectural feature flags. ISA extensions above are the runtime-gated set. */
         if(!replace_raw_assignment(output,cap,&used,line,section,"cpu","features",
              "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector",&r_features)) { free(output); return 0; }
         offset=end;
     }
-    if(!r_id||!r_vendor||!r_model||!r_isa||!r_core||!r_vector||!r_ext||!r_features) { free(output); return 0; }
+    if(!r_id||!r_vendor||!r_model||!r_isa||!r_core||!r_vector||!r_vregs||!r_pregs||!r_ext||!r_features) { free(output); return 0; }
     *out_text=output; *out_size=used; return 1;
 }
 
