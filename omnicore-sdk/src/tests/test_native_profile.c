@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
     memset(&cpu,0,sizeof(cpu));
     cpu.logical_processor_count=8u;
     if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_DETECTION_FAILED,0,
-            message,sizeof(message))) { fprintf(stderr,"%s\\n",message); return 1; }
+            message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
     profile=(OccTargetProfile*)malloc(sizeof(*profile));
     if (!profile) return 1;
     if (!occ_target_profile_load(path,profile,message,sizeof(message))) {
