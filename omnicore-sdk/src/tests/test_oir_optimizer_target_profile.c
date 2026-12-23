@@ -459,7 +459,7 @@ int main(int argc, char** argv) {
             memcpy(invalid_cpu_profile, o4_cpu_profile,
                 sizeof(o4_cpu_profile));
             assert(replace_once(invalid_cpu_profile, "vendor_published",
-                "unknown_source___"));
+                "invalid_source__"));
             invalid_hash = o4_test_composition_hash(o4_family_profile,
                 sizeof(o4_family_profile) - 1u,
                 (const uint8_t*)invalid_cpu_profile,
