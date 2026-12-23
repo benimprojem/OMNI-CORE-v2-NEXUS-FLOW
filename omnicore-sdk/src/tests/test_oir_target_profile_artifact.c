@@ -97,6 +97,8 @@ int main(void) {
         assert(oir_target_profile_artifact_open(resolved, resolved_written,
             OCC_STAGE_OCC_HOST, 77u, &view) == OIR_TARGET_PROFILE_ARTIFACT_OK);
         assert(view.is_resolved == 1u);
+        assert(view.compatibility_validated == 1u);
+        assert(view.compatibility_version == 1u);
         assert(view.composition_hash == hash);
         assert(view.family_text_length == sizeof(family_text) - 1u);
         assert(view.cpu_text_length == sizeof(cpu_text) - 1u);
