@@ -10,7 +10,7 @@
 #include <string.h>
 
 static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
-                       int independent_mul) {
+                       int independent_mul, int float_add, uint32_t integer_width) {
     OirModuleType types[4];
     OirModuleFunction functions[1];
     OirModuleBlock blocks[1];
@@ -23,7 +23,7 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
     memset(types, 0, sizeof(types));
     types[0].id = 1u;
     types[0].kind = OIR_MODULE_TYPE_INTEGER;
-    types[0].bit_width = 64u;
+    types[0].bit_width = integer_width;
     types[1].id = 2u;
     types[1].kind = OIR_MODULE_TYPE_FLOAT;
     types[1].bit_width = 64u;
@@ -50,7 +50,7 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
     memset(values, 0, sizeof(values));
     values[0] = (OirModuleValue){1u, 1u, 1u, 0u};
     values[1] = (OirModuleValue){2u, 2u, 2u, 0u};
-    values[2] = (OirModuleValue){3u, 1u, 3u, 0u};
+    values[2] = (OirModuleValue){3u, float_add ? 2u : 1u, 3u, 0u};
     values[3] = (OirModuleValue){4u, 3u, 4u, 0u};
     values[4] = (OirModuleValue){5u, 1u, 5u, 0u};
     values[5] = (OirModuleValue){6u, 1u, 6u, 0u};
@@ -69,8 +69,8 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
     operands[0].immediate = 1u;
     operands[1].kind = OIR_OPERAND_FLOAT_IMMEDIATE;
     operands[1].immediate = UINT64_C(0x3ff0000000000000);
-    operands[2].kind = OIR_OPERAND_VALUE; operands[2].reference_id = 1u;
-    operands[3].kind = OIR_OPERAND_VALUE; operands[3].reference_id = 1u;
+    operands[2].kind = OIR_OPERAND_VALUE; operands[2].reference_id = float_add ? 2u : 1u;
+    operands[3].kind = OIR_OPERAND_VALUE; operands[3].reference_id = float_add ? 2u : 1u;
     operands[4].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
     operands[4].immediate = 1u;
     operands[5].kind = OIR_OPERAND_VALUE; operands[5].reference_id = 1u;
@@ -157,6 +157,8 @@ int main(void) {
     };
     uint32_t i;
     uint8_t group_input[4096];
+    uint8_t float_input[4096], narrow_input[4096];
+    size_t float_input_length = 0u, narrow_input_length = 0u;
     uint8_t* group_output = NULL;
     size_t group_input_length = 0u, group_output_length = 0u;
     uint32_t* group_map = NULL;
@@ -164,7 +166,7 @@ int main(void) {
     OccTargetDevice group_cpu;
     OirModuleView group_view;
 
-    assert(make_module(input, sizeof(input), &input_length, 0));
+    assert(make_module(input, sizeof(input), &input_length, 0, 0, 64u));
     make_cpu(&cpu);
     assert(oir_optimizer_schedule_basic_blocks(input, input_length,
         &cpu, &output, &output_length, &id_map, &map_count,
@@ -193,10 +195,25 @@ int main(void) {
     free(output); free(id_map); free(repeated); free(repeated_map);
     output = NULL; id_map = NULL;
 
+    /* Floating-point and narrower integer forms have no schema 2.2
+     * scheduling facts yet, so Pass 13 must leave those blocks unchanged. */
+    assert(make_module(float_input, sizeof(float_input), &float_input_length,
+        0, 1, 64u));
+    assert(oir_optimizer_schedule_basic_blocks(float_input, float_input_length,
+        &cpu, &output, &output_length, &id_map, &map_count,
+        &reordered_blocks, &moved) == OIR_OPTIMIZER_PASS_NO_CHANGE);
+    assert(output == NULL && id_map == NULL);
+    assert(make_module(narrow_input, sizeof(narrow_input), &narrow_input_length,
+        0, 0, 32u));
+    assert(oir_optimizer_schedule_basic_blocks(narrow_input, narrow_input_length,
+        &cpu, &output, &output_length, &id_map, &map_count,
+        &reordered_blocks, &moved) == OIR_OPTIMIZER_PASS_NO_CHANGE);
+    assert(output == NULL && id_map == NULL);
+
     /* A higher-priority MUL occupies the MUL resource. ADD's first alternative
      * requires ALU+MUL and is therefore infeasible as a whole; the scheduler
      * must select the complete VEC alternative, leaving ALU available to SUB. */
-    assert(make_module(group_input, sizeof(group_input), &group_input_length, 1));
+    assert(make_module(group_input, sizeof(group_input), &group_input_length, 1, 0, 64u));
     make_cpu(&group_cpu);
     group_cpu.opcode_costs[0].latency_cycles = 2u; /* ADD */
     group_cpu.opcode_costs[0].alternative_count = 2u;
