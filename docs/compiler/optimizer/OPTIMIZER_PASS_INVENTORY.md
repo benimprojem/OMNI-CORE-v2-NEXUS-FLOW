@@ -7,7 +7,7 @@
 
 ## O4 prerequisite — Target Profile handoff
 
-O4 remains unavailable. OIR artifact kind 13 and its bounded job-bound Target Profile text-envelope codec are implemented. The host selects one profile from the fixed `targets/` registry with `--target <profile_name>`; `--target list` and `--target new` operate on the same registry. The host validates the selected profile and forwards it as an optional third Optimizer input; the Optimizer DLL independently parses and validates the profile text. Schema 2.1 represents issue width, functional-unit capacities, opcode wire-ID costs, latency and initiation interval with structural bounds.
+O4 code is integrated, but release eligibility remains gated on source-backed concrete CPU data and consolidated tests. OIR artifact kind 13 supports legacy family schema 2.0 input and resolved family/CPU schema 2.1 input. The host selects a family with --target and a CPU implementation with --cpu from the same fixed targets/ registry. It binds both exact profile byte sequences into a job-scoped resolved artifact; the Optimizer independently verifies the composition fingerprint, reparses both profiles and reruns compatibility validation. CPU schema 2.1 requires per-fact evidence for issue width, each functional-unit capacity and separate opcode latency/initiation interval.
 
 The five checked-in profiles (Linux64, Win64, BareMetal64, macOS_AArch64 and RV32IMC) are platform/ISA **family** profiles with generic CPU identities, not concrete microarchitectures. ISA compatibility does not determine issue width, execution-unit capacity or opcode latency. Do not insert representative or guessed hardware values into them. Keep them at schema 2.0 and preserve their O1–O3 compatibility. A separate CPU implementation .target must be selected with --cpu for O4.
 
@@ -236,12 +236,12 @@ The initial same-basic-block CSE subset is implemented and registered as Pass ID
 
 The shared bounded C11 CFG/reachability/dominator API is implemented and consumed by both Verifier and Optimizer. Its direct tests and Verifier integration passed CI run `50495927386` (5/5). Pass 7's initial block-parameter alias subset is implemented and independently verified; CI run `50496777834` passed all five jobs. Pass 7 rewrites instruction VALUE operands only and deliberately preserves edge-argument records and all IDs.
 
-O2 is enabled: Passes 6–9, cumulative host Pass 1–9 ordering and independent Verifier acceptance after every changed pass passed exact CI run `50515013428`. Cross-block CSE remains a separate future implementation; the existence of shared CFG analysis does not itself enable it. Memory/alias transformations remain prohibited until Semantic ownership/lifetime provenance is complete. O3 is enabled; O4 remains unavailable.
+O2 is enabled: Passes 6–9, cumulative host Pass 1–9 ordering and independent Verifier acceptance after every changed pass passed exact CI run `50515013428`. Cross-block CSE remains a separate future implementation; the existence of shared CFG analysis does not itself enable it. Memory/alias transformations remain prohibited until Semantic ownership/lifetime provenance is complete. O3 is enabled; O4 code is integrated and data/test gated.
 
 
-## O4 target-aware scheduling prerequisite
+## O4 target-aware scheduling implementation
 
-Before Pass 13, the Optimizer must receive an explicit, validated Target Profile artifact from the unified `targets/` registry. The host passes the same validated `.target` profile as a distinct job-bound input, and the Optimizer DLL independently parses it. Schema 2.1 defines issue width, functional-unit capacities and opcode latency/initiation interval; checked-in profiles remain schema 2.0 until evidence-backed scheduling data is available. The planned `--cpu` selection composes a separate CPU implementation profile with the platform family for O4 only; Codegen remains family-bound. See [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md), §§4.1–4.2. O4 remains unavailable until complete scheduling data and its tests are in place.
+Pass 13 is implemented as a bounded deterministic basic-block list scheduler for pure, non-trapping scalar instructions. It builds same-block SSA dependencies, prioritizes critical paths deterministically and respects issue width, functional-unit capacity, opcode latency and initiation interval. OIR internal instruction references are rewritten transactionally; SOURCE_MAP and CONVERSION_MAP are remapped by the Optimizer DLL; the host independently Verifies each pass output. Blocks outside the supported subset remain unchanged. O4 requires the resolved family/CPU schema 2.1 artifact; Codegen remains family-bound. A concrete source-backed CPU profile and end-to-end test evidence remain release gates. See [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md), §§4.4–4.6.
 
 ## O3 shared rewrite infrastructure status — 2026-12-22
 
