@@ -9,7 +9,8 @@ extern "C" {
 #endif
 
 /* Creates or validates targets/native.target from a host-family template.
- * Unknown runtime capabilities are never promoted beyond the architecture baseline.
+ * Automatic generation never promotes unknown runtime capabilities beyond the
+ * architecture baseline. Manual edits require explicit interactive user assertion.
  * Returns 1 on success and 0 on failure; message receives a bounded explanation.
  */
 int occ_native_profile_prepare(
