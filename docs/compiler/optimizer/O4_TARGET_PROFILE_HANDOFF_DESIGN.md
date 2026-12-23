@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
 **Version:** 1.3.00  
-**Status:** O4 code path is implemented but remains fail-closed for production use until a concrete source-backed CPU profile and consolidated test evidence exist. The host parses bounded schema 2.1 per-fact evidence, validates family/CPU compatibility, composes an immutable resolved profile artifact, and exposes --o4 with native host-family selection or explicit --target, plus an explicit --cpu selection. Artifact schema 2.1 carries exact family/CPU descriptor bytes and a deterministic FNV-1a 64-bit composition fingerprint; the Optimizer recomputes it and independently reparses/revalidates both profiles. Pass 13 deterministic basic-block scheduling is implemented for the bounded pure-scalar subset, with SSA dependency ordering, issue-width/FU/latency/II constraints and SOURCE_MAP/CONVERSION_MAP remapping. Direct parser, artifact and scheduler fixtures plus an end-to-end host O4 CLI pipeline fixture are registered but not run; the CLI fixture uses an explicitly synthetic CPU profile and verifies Pass 1–13 plus the independent Verifier after every pass. No concrete CPU performance data has been guessed.  
+**Status:** O4 remains fail-closed. The existing Pass 13 implementation uses the obsolete single-functional-unit model and must be replaced before O4 can be enabled. The pre-release project does not preserve schema 2.2 CPU scheduling compatibility: schema 2.2 is the sole scheduling representation. The host and Optimizer must independently parse the same resource-eligibility records and evidence, and Pass 13 must reserve shared resources atomically. Existing parser/artifact/scheduler fixtures are registered but not run under the user's test hold. No concrete CPU performance data has been guessed.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -11,11 +11,11 @@ O4 is target-aware. The Optimizer must consume explicit, validated target capabi
 
 ## 2. Current architecture audit
 
-The repository now has one target-description format. `OccTargetProfile` and `target_profile_parser.c` are the authoritative schema and validator. `target_parser.c` is only a compatibility adapter that maps the validated profile into the current Codegen `TargetConfig` interface; it no longer parses the retired legacy syntax. The current profile text parser supports `[target_info]`, `[cpu]` and, for CPU schema 2.1 only, `[scheduling_evidence]`.
+The repository now has one target-description format. `OccTargetProfile` and `target_profile_parser.c` are the authoritative schema and validator. `target_parser.c` is only a compatibility adapter that maps the validated profile into the current Codegen `TargetConfig` interface; it no longer parses the retired legacy syntax. The current profile text parser supports `[target_info]`, `[cpu]` and the previous schema 2.1 `[scheduling_evidence]` form; this CPU scheduling representation is obsolete and will be replaced outright by schema 2.2 `[resources]`, `[scheduling]` and `[scheduling_evidence]`.
 
 Before the handoff implementation, the structured profile was not an Optimizer input; the 16-byte Optimizer Config alone carried request version, optimization level, pass ID and flags. The current host now supplies a separate job-bound Target Profile artifact as input 3 for optimized builds, and the Optimizer DLL independently parses it. The remaining gap is not transport: existing checked-in profiles are still schema 2.0 and do not provide complete scheduling facts.
 
-Target Profile schema 2.1 now adds CPU `issue_width`, a bounded functional-unit table (`fu_<id> = capacity_per_cycle`), and a bounded opcode-cost table (`opcode_<wire_id> = <functional_unit_id>,<latency_cycles>,<initiation_interval_cycles>`). The explicit `scheduling_complete = true` marker is required for schema 2.1. The validator checks positive bounds, duplicate IDs/opcodes and every opcode-cost-to-functional-unit reference. Existing schema 2.0 profiles remain valid for O1–O3 but are not scheduling-ready; no missing latency or capacity is inferred.
+Target Profile schema 2.2 replaces the old functional-unit table and single-unit opcode tuple with physical resource records, opcode latency/initiation interval and one or more eligible resource alternatives/groups. `scheduling_complete = true` is accepted only when every declared scheduling fact and evidence record is complete. The old schema 2.1 CPU scheduling grammar is not retained.
 
 ## 3. Required handoff contract
 
@@ -44,21 +44,28 @@ The first scheduling implementation needs explicit fields for:
 
 Values must be explicit in the profile. No default latency, throughput, issue width or register count may be guessed from vendor/model/architecture strings.
 
-Target Profile schema 2.1 expresses the CPU scheduling table in the existing `[cpu]` section:
+The obsolete schema 2.1 CPU scheduling example is superseded. Schema 2.2 uses dedicated resource and scheduling sections:
 
 ```ini
-schema_minor = 1
-issue_width = 4
+schema_minor = 2
+issue_width = <issue-width>
 scheduling_complete = true
-fu_integer = 2
-fu_multiply = 1
-fu_vector = 2
-opcode_16 = integer,1,1
-opcode_18 = multiply,3,1
-opcode_22 = integer,1,1
+
+[resources]
+resource_<id> = <capacity-per-cycle>
+
+[scheduling]
+opcode_<wire-id> = <latency>,<initiation-interval>,<resource-alternatives>
+
+[scheduling_evidence]
+issue_width = "..."
+resource_<id> = "..."
+opcode_<wire-id>_latency = "..."
+opcode_<wire-id>_initiation_interval = "..."
+opcode_<wire-id>_eligibility = "..."
 ```
 
-Each `fu_<id>` value is a positive issue capacity per cycle. Each `opcode_<wire_id>` value is `functional_unit_id,latency_cycles,initiation_interval_cycles`. The parser rejects zero values, duplicate IDs/opcodes, malformed tuples, unresolved functional-unit references, missing tables and a false/missing completeness marker. Numeric bounds are fixed in the schema implementation: issue width ≤64, each functional-unit capacity ≤64 per cycle, and latency/initiation interval ≤1,000,000 cycles. Omitted `schema_minor` remains schema 2.0 for backward compatibility; O4 scheduling requires explicit schema 2.1. This is a fragment illustrating syntax only, not a complete profile or hardware claim; a usable profile must map every schedulable opcode before setting `scheduling_complete = true`.
+Each `resource_<id>` value is a positive shared per-cycle capacity. Each opcode record declares latency, initiation interval and `|`-separated alternatives; resources within one alternative are joined by `+` and must be reserved together. The parser rejects empty/duplicate alternatives, duplicate resources, unresolved references, missing evidence and false/missing completeness markers. Numeric bounds are issue width ≤64, resource capacity ≤64, latency/initiation interval ≤1,000,000 cycles. Schema 2.2 is the only CPU scheduling format; the old single-FU representation is removed rather than retained. This is syntax only, not a hardware claim; no real values may be fabricated.
 
 
 ## 4.1 Existing profile classification and scheduling-data blocker
@@ -84,7 +91,7 @@ Consequently, no scheduling values may be added to these five family profiles by
 3. Define an explicit, validated binding/composition between a platform family profile and a CPU implementation profile. A family profile alone must never satisfy O4's scheduling-target requirement.
 4. Add evidence provenance for each scheduling fact or a clearly versioned evidence manifest: source document and revision, section/table/page, operation/measurement definition, units, and any known caveats. Distinguish vendor-published latency/throughput from independently measured values; do not mix them without labeling.
 5. Specify how opcode costs map to the exact OIR opcode wire registry and to execution-resource classes. An opcode without a source-backed mapping remains unschedulable; do not use a guessed catch-all class.
-6. Only then create schema 2.1 CPU implementation profiles with `issue_width`, functional-unit capacities and complete opcode latency/initiation-interval mappings. Set `scheduling_complete = true` only after every opcode in the declared Pass 13 scheduling subset is accounted for.
+6. Create schema 2.2 CPU implementation profiles with `issue_width`, resource capacities, opcode latency/initiation-interval mappings, resource alternatives and per-fact evidence. Set `scheduling_complete = true` only after every opcode in the declared Pass 13 scheduling subset is accounted for.
 
 The parser accepts one `[cpu]` section and reserves `profile_kind = "exact_machine"` for a future physically bound machine descriptor. Family-to-CPU profile binding and per-fact evidence provenance are implemented for the initial Pass 13 subset. The remaining work is source-backed population of a concrete CPU profile and consolidated validation; do not substitute family-level guesses or detached sidecars. The profile registry remains the single `targets/` directory and each file remains a `.target` file.
 
