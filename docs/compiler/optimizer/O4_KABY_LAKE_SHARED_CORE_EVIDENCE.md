@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-KBL-CORE-001  
 **Version:** 1.5.00  
-**Status:** Eight-opcode scheduling facts and shared Kaby Lake proxy provenance are source-reviewed; schema 2.2 candidate profiles are being populated. Runtime validation remains pending.  
+**Status:** Eight-opcode scheduling facts and shared Kaby Lake proxy provenance are source-reviewed; both schema 2.2 candidate profiles are populated; runtime validation remains pending. Runtime validation remains pending.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Scope and interpretation
@@ -125,9 +125,9 @@ Two distinct CPU implementation profiles are required:
 - `Intel_Core_i7_7700`
 - `Intel_Core_i5_7300HQ`
 
-Both may reference this shared Kaby Lake core evidence ledger for core-local scheduling facts, while retaining their own vendor identity, SKU fields and profile IDs. Every imported fact must still carry its own provenance record in the concrete profile descriptor, with the measured processor recorded as Core i7-7700 and applicability recorded as Kaby Lake client-core proxy.
+Both may reference this shared Kaby Lake core evidence ledger for core-local scheduling facts, while retaining their own vendor identity, SKU fields and profile IDs. Every imported fact carries its own provenance record in the concrete profile descriptor. Each record identifies its actual measured source (i7-7700 Kaby Lake, Skylake client or Skylake-X) and separately records its Kaby Lake core-design proxy applicability.
 
-A shared source ledger is not itself a Target Profile descriptor. O4 eligibility requires complete schema 2.2 descriptors for both CPU profiles, all required Pass 13 opcode records, issue width and resource capacities, and matching evidence records. Neither profile may be marked O4 eligible until that gate is satisfied.
+A shared source ledger is not itself a Target Profile descriptor. Both schema 2.2 candidate descriptors now contain all required Pass 13 opcode records, issue width, resource capacities and matching evidence records. Their runtime acceptance remains pending the consolidated parser/Optimizer/Verifier tests.
 
 ## 7. Current decision
 
@@ -137,4 +137,4 @@ A shared source ledger is not itself a Target Profile descriptor. O4 eligibility
 - SUB, NEG, BIT_AND, BIT_OR, BIT_XOR and BIT_NOT use explicit Skylake/Kaby Lake microarchitecture proxy provenance; identical-input SUB/XOR zero idioms are excluded.
 - Front-end delivery facts are documented but explicitly excluded from backend issue-width inference.
 - Kaby Lake's eight-port backend dispatch ceiling supports issue_width=8 for the current single-µop scheduling domain; p0/p1/p5/p6 each have capacity 1 and cap the current scalar integer subset at four issues/cycle. All eight opcode records now have source-reviewed latency, per-port II and eligibility mappings.
-- Both CPU profiles remain O4-ineligible until the schema 2.2 evidence gate is complete.
+- Both schema 2.2 candidate profiles are populated with complete evidence; runtime O4 validation remains pending the consolidated test window.
