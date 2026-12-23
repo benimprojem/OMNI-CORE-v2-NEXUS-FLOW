@@ -261,7 +261,6 @@ static int add_evidence_record(OccTargetProfile* profile,
     uint32_t i, old_pool_size, opcode_id;
     OccTargetEvidenceRecord record;
     OccTargetEvidenceFactKind kind;
-    const char* suffix = NULL;
     if (!profile || !key || !value ||
         profile->evidence_record_count >= OCC_TARGET_MAX_EVIDENCE_RECORDS ||
         (n = strlen(value)) >= sizeof(copy) ||
@@ -294,7 +293,6 @@ static int add_evidence_record(OccTargetProfile* profile,
     } else {
         return 0;
     }
-    (void)suffix;
     cursor = copy;
     for (i = 0u; i < 8u; ++i) {
         char* separator;
@@ -303,7 +301,7 @@ static int add_evidence_record(OccTargetProfile* profile,
         separator = strchr(cursor, '|');
         if (i < 7u) {
             if (!separator) return 0;
-            *separator = '\\0';
+            *separator = '\0';
             cursor = separator + 1u;
         } else if (separator) {
             return 0;
