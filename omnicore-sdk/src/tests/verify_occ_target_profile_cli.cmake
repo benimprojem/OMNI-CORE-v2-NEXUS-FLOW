@@ -2,6 +2,9 @@ if(NOT DEFINED OCC_EXE OR NOT DEFINED PROFILE_DIR)
     message(FATAL_ERROR "OCC_EXE and PROFILE_DIR are required")
 endif()
 
+# Force this fixture to exercise first-time native profile generation.
+file(REMOVE "${PROFILE_DIR}/native.target")
+
 execute_process(
     COMMAND "${OCC_EXE}" --target list
     RESULT_VARIABLE list_result
