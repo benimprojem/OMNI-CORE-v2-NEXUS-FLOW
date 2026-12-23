@@ -1308,8 +1308,8 @@ int main(int argc, char **argv) {
             printf("  --target list : kayitli profilleri listele\n");
             printf("  --target new : profil taslagi olustur\n");
             printf("  --native, -native : calisan host OS/mimarisine gore derle (varsayilan)\n");
-            printf("  --cpu <cpu_profile> : O1-O3 icin istege bagli; O4 icin zorunlu CPU profili\n");
-            printf("  --o4 : O1-O3 + Pass 13 hedefe bagimli zamanlama\n");
+            printf("  --cpu <cpu_profile> : O1-O3 icin istege bagli; cross-target O4 icin zorunlu, native O4 icin kanitli profil varsa otomatik\n");
+            printf("  --o4 : O1-O3 + Pass 13 hedefe bagimli zamanlama; native CPU profili guvenli bicimde cozulur\n");
             printf("  -nexus : occ.nxrun proje manifestini toplu derle\n");
             list_targets(target_dir);
                 return 0;
