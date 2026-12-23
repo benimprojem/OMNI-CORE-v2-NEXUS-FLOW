@@ -38,6 +38,8 @@ typedef struct OirTargetProfileArtifactView {
     const uint8_t* cpu_text;
     size_t cpu_text_length;
     uint64_t composition_hash;
+    uint32_t compatibility_version;
+    uint8_t compatibility_validated;
     uint8_t is_resolved;
 } OirTargetProfileArtifactView;
 
