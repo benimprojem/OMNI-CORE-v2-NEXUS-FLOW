@@ -102,7 +102,8 @@ Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonrak
 - [x] String byte index/foreach, read-only byte erişimi ve safe-reference üzerinden mutation reddi CI run `49615054511` ile tüm beş işte başarılı. Runtime index bounds check'inin OIR sözleşmesi açık. Rune/code-point iteration, grapheme segmentation ve slicing gelecekteki String API kapsamıdır. C API pointer+explicit-length / embedded-NUL sınırı belgelendi; NUL terminatorsız/trailing-byte source pointer+length regresyonu aynı CI run'da geçti. External C consumer string-view ownership/lifetime testi CI run `49652580511` ile tüm beş işte başarılıdır; bu test ayrı C translation unit ABI tüketimini doğrular, dinamik harici DLL yüklemesini kapsamaz.
 - [x] Semantic AST tüketiminde parser üretimli `char` literal invariants kontrolü: explicit length=1, unsigned value 0–255 ve payload byte eşitliği.
 - [x] ASTLiteral'a `string_length` ve `rune_value` alanları eklendi; AST stream v9 bu alanları serialize/deserialize ediyor, v1–v8 eski akışlar okunmaya devam ediyor.
-- [x] Parser string/char escape decoding yapıyor; AST decoded byte payload ve explicit `string_length` saklıyor. Empty string, `\\n`, `\\x00`, embedded NUL ve AST v9 round-trip testleri eklendi.
+- [x] Parser string/char escape decoding yapıyor; AST decoded byte payload ve explicit `string_length` saklıyor. Empty string, `
+`, `\\x00`, embedded NUL ve AST v9 round-trip testleri eklendi.
 - [x] `char` literal'ı `lit_type=3` ve unsigned `int_value` ile 0–255 byte değerini taşıyor; `\\xFF` → 255 sınır testi eklendi.
 - [x] AST v9 CI run `49555256688`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind başarılı.
 - [x] Decoded string/char CI run `49562275661`: Windows, Ubuntu, macOS, ASan/UBSan ve Valgrind başarılı.
