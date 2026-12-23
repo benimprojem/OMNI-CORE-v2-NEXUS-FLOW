@@ -42,11 +42,13 @@ The remaining operations are SUB, NEG, BIT_AND, BIT_OR, BIT_XOR and BIT_NOT. The
 
 For two-input XOR and SUB, avoid accidental same-register zero-idiom measurements when the OIR operation represents a general dependent binary operation. Unary NEG/NOT must use the exact form specified by the lowering contract. No values are inferred from other widths, operand aliases or multi-instruction expansions.
 
-The six exact-form records have not all been source-reviewed and remain unapproved.
+The six exact-form records have not been source-reviewed and remain unapproved.
 
 ## 4. Issue width and execution-resource capacity
 
-Per-opcode port usage does not alone establish global issue width or all per-cycle resource capacities. These require separate authoritative evidence. No issue-width or resource-capacity number is approved yet.
+Per-opcode port usage does not alone establish global issue width or all per-cycle resource capacities. Intel's Optimization Reference Manual gives front-end delivery rates separately from the backend execution-port diagram; neither front-end delivery rate is the scheduler issue-width value required by Pass 13. See the shared Kaby Lake evidence ledger for the source and scope distinction.
+
+No issue-width or resource-capacity number is approved yet.
 
 ## 5. O4 eligibility
 
