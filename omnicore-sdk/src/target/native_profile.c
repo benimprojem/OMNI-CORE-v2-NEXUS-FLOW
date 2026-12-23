@@ -156,7 +156,11 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
         have_identity?"available":"unavailable",family);
     if(!append_text(output,cap,&used,header)) { free(output); return 0; }
     if(!make_features(cpu,extensions,sizeof(extensions),isa,sizeof(isa),&vector_width)) { free(output); return 0; }
-    (void)snprintf(generic_features,sizeof(generic_features),"%s",\n        (cpu->architecture==OCC_CPU_ARCH_X86_64 || cpu->architecture==OCC_CPU_ARCH_ARM64) ?\n        "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector" :\n        "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels");\n    (void)snprintf(vendor,sizeof(vendor),"%s",have_identity&&cpu->vendor[0]?cpu->vendor:"generic");
+    (void)snprintf(generic_features,sizeof(generic_features),"%s",
+        (cpu->architecture==OCC_CPU_ARCH_X86_64 || cpu->architecture==OCC_CPU_ARCH_ARM64) ?
+        "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector" :
+        "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels");
+    (void)snprintf(vendor,sizeof(vendor),"%s",have_identity&&cpu->vendor[0]?cpu->vendor:"generic");
     (void)snprintf(model,sizeof(model),"%s",have_identity&&cpu->brand[0]?cpu->brand:"host-cpu-identity-unavailable");
     if(cpu) core_count=cpu->physical_core_count?cpu->physical_core_count:cpu->logical_processor_count;
     while(offset<input_size) {
