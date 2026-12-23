@@ -343,9 +343,10 @@ static int schedule_one_block(
                 if (!ready) continue;
                 if (best == UINT32_MAX ||
                     critical_path[i] > critical_path[best] ||
-                    (critical_path[i] == critical_path[best] && i < best))
+                    (critical_path[i] == critical_path[best] && i < best)) {
                     best = i;
                     best_lane = available_lane;
+                }
             }
             if (best == UINT32_MAX || issued_this_cycle >= cpu->issue_width)
                 break;
