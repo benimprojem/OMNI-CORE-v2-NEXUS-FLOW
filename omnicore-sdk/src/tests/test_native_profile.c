@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
             message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
     if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
             message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
-    if (snprintf(path,sizeof(path),"%s/native.target",argv[1])<0) return 1;
+    { int n=snprintf(path,sizeof(path),"%s/native.target",argv[1]); if(n<0||(size_t)n>=sizeof(path)) return 1; }
     profile=(OccTargetProfile*)malloc(sizeof(*profile));
     if (!profile) return 1;
     if (!occ_target_profile_load(path,profile,message,sizeof(message))) {
