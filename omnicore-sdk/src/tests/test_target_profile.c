@@ -83,7 +83,7 @@ static int remove_line(char* text, const char* prefix) {
     char* start;
     char* end;
     if (!text || !prefix || !(start = strstr(text, prefix))) return 0;
-    end = strchr(start, '\\n');
+    end = strchr(start, '\n');
     if (!end) return 0;
     memmove(start, end + 1, strlen(end + 1) + 1u);
     return 1;
@@ -265,16 +265,16 @@ int main(int argc, char** argv) {
     (void)snprintf(bad_evidence_source, sizeof(bad_evidence_source), "%s",
         cpu_implementation_schema21);
     {
-        char* p = strstr(bad_evidence_source, "issue_width = \\"vendor_published");
+        char* p = strstr(bad_evidence_source, "issue_width = \"vendor_published");
         if (!p) return 1;
-        memcpy(p + strlen("issue_width = \\""), "unknown_source", 14u);
+        memcpy(p + strlen("issue_width = \""), "unknown_source", 14u);
     }
     if (!expect_rejected(argv[2], bad_evidence_source)) return 1;
 
     (void)snprintf(missing_evidence, sizeof(missing_evidence), "%s",
         cpu_implementation_schema21);
     (void)strcat(missing_evidence,
-        "issue_width = \\"vendor_published|Duplicate|rev-1|table 1|duplicate fact|cycles|domain|-\\"\\n");
+        "issue_width = \\"vendor_published|Duplicate|rev-1|table 1|duplicate fact|cycles|domain|-\"\n");
     if (!expect_rejected(argv[2], missing_evidence)) return 1;
 
     (void)snprintf(todo_placeholder, sizeof(todo_placeholder), "%s", valid_descriptor);
