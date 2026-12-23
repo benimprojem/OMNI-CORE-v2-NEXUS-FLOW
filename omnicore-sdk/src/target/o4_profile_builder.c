@@ -115,7 +115,7 @@ int occ_o4_profile_build_text(const char* identity_text, size_t identity_length,
                 if (in_cpu) saw_cpu = 1;
             }
             if (in_target_info && !strncmp(p, "schema_minor", 12u) &&
-                (p[12] == '=' || p[12] == ' ' || p[12] == '\\t')) {
+                (p[12] == '=' || p[12] == ' ' || p[12] == '\t')) {
                 char* eq = strchr(p, '=');
                 if (eq && !schema_minor_replaced) {
                     char replacement[64];
