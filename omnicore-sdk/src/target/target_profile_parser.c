@@ -432,6 +432,7 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
     size_t seen_count=0u;
     unsigned long line_no=0u;
     uint32_t required_target=0u, required_cpu=0u, sections_seen=0u;
+    uint8_t scheduling_fields_seen=0u;
     int ok=1;
 
     enum { T_SCHEMA=1u<<0,T_ID=1u<<1,T_KIND=1u<<2,T_OS=1u<<3,T_RUNTIME=1u<<4,
@@ -534,8 +535,8 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
                 else if(!strcmp(key,"isa_profile")) { if(!read_string(value,cpu->isa_profile,sizeof(cpu->isa_profile))) ok=0; else required_cpu|=C_ISA; }
                 else if(!strcmp(key,"core_count")) { if(!read_u32(value,&cpu->core_count)) ok=0; }
                 else if(!strcmp(key,"execution_unit_count")) { if(!read_u32(value,&cpu->execution_unit_count)) ok=0; }
-                else if(!strcmp(key,"issue_width")) { if(!read_u32(value,&cpu->issue_width) || cpu->issue_width == 0u || cpu->issue_width > OCC_TARGET_MAX_ISSUE_WIDTH) ok=0; }
-                else if(!strcmp(key,"scheduling_complete")) { if(!parse_bool(value,&cpu->scheduling_complete)) ok=0; }
+                else if(!strcmp(key,"issue_width")) { if(!read_u32(value,&cpu->issue_width) || cpu->issue_width == 0u || cpu->issue_width > OCC_TARGET_MAX_ISSUE_WIDTH) ok=0; else scheduling_fields_seen=1u; }
+                else if(!strcmp(key,"scheduling_complete")) { if(!parse_bool(value,&cpu->scheduling_complete)) ok=0; else scheduling_fields_seen=1u; }
                 else if(!strcmp(key,"word_size_bits")) { if(!read_u32(value,&cpu->word_size_bits)) ok=0; else required_cpu|=C_WORD; }
                 else if(!strcmp(key,"address_size_bits")) { if(!read_u32(value,&cpu->address_size_bits)) ok=0; else required_cpu|=C_ADDR; }
                 else if(!strcmp(key,"endian")) { if(!read_string(value,str,sizeof(str))) ok=0; else if(!strcmp(str,"little")) cpu->endian=OCC_TARGET_ENDIAN_LITTLE; else if(!strcmp(str,"big")) cpu->endian=OCC_TARGET_ENDIAN_BIG; else ok=0; if(ok) required_cpu|=C_ENDIAN; }
@@ -586,7 +587,7 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
             fail(error,error_size,"Target Profile 2.2 requires a CPU implementation profile with [resources], [scheduling], and [scheduling_evidence].");
             ok=0;
         }
-    } else if (ok && (sections_seen & (4u | 8u | 16u))) {
+    } else if (ok && ((sections_seen & (4u | 8u | 16u)) || scheduling_fields_seen)) {
         fail(error,error_size,"[resources], [scheduling] and [scheduling_evidence] are only valid for CPU implementation schema 2.2.");
         ok=0;
     }
