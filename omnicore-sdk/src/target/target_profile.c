@@ -113,6 +113,15 @@ OccTargetProfileStatus occ_target_profile_validate(
             "Target platform stack alignment or page size is invalid.");
         return OCC_TARGET_PROFILE_INVALID_ARGUMENT;
     }
+    if (profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
+        (profile->device_count != 1u || profile->devices[0].kind != OCC_TARGET_DEVICE_CPU ||
+         profile->os[0] || profile->runtime[0] || profile->package_format[0] ||
+         profile->abi[0] || profile->binary_format[0] || profile->entry_point[0] ||
+         profile->machine_binding.mode != OCC_TARGET_BINDING_NONE)) {
+        set_error(error_message, error_message_size,
+            "CPU implementation profile must contain one CPU and no platform or physical-machine binding fields.");
+        return OCC_TARGET_PROFILE_INVALID_ARGUMENT;
+    }
     if (profile->device_count == 0u ||
         profile->device_count > OCC_TARGET_MAX_DEVICES ||
         profile->memory_count > OCC_TARGET_MAX_MEMORIES ||
