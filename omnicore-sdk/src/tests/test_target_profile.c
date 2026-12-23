@@ -259,8 +259,11 @@ int main(int argc, char** argv) {
 
     (void)snprintf(missing_evidence, sizeof(missing_evidence), "%s",
         cpu_implementation_schema21);
-    if (!remove_line(missing_evidence, "fu_mul = ") ||
-        !expect_rejected(argv[2], missing_evidence)) return 1;
+    {
+        char* evidence_section = strstr(missing_evidence, "[scheduling_evidence]");
+        if (!evidence_section || !remove_line(evidence_section, "fu_mul = ") ||
+            !expect_rejected(argv[2], missing_evidence)) return 1;
+    }
 
     (void)snprintf(bad_evidence_source, sizeof(bad_evidence_source), "%s",
         cpu_implementation_schema21);
