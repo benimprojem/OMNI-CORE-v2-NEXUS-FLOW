@@ -74,7 +74,7 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     operands[4].immediate = 1u;
     operands[5].kind = OIR_OPERAND_VALUE; operands[5].reference_id = 1u;
     operands[6].kind = OIR_OPERAND_VALUE; operands[6].reference_id = 1u;
-    operands[7].kind = OIR_OPERAND_VALUE; operands[7].reference_id = 1u;
+    operands[7].kind = OIR_OPERAND_VALUE; operands[7].reference_id = 3u;
     operands[8].kind = OIR_OPERAND_VALUE; operands[8].reference_id = 1u;
     operands[9].kind = OIR_OPERAND_VALUE; operands[9].reference_id = 6u;
 
