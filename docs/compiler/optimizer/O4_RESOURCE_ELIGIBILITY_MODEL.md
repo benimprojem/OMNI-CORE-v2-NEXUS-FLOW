@@ -1,7 +1,7 @@
 # O4 Pass 13 — Resource Eligibility Model
 
 **Document ID:** OC2-OIR-O4-RESOURCE-001  
-**Version:** 1.1.00  
+**Version:** 1.2.00  
 **Status:** Normative model implemented in the host Target Profile parser/validator, Optimizer reparse gate and Pass 13 scheduler. Static source-consistency review of the Pass 13 eight-opcode scope and comparison exclusion is complete. Tests/build/CI are registered or available but remain unrun under the current test hold; concrete CPU scheduling evidence is still missing.
 **Compatibility policy:** Pre-release project; schema replacement is permitted and no legacy scheduling compatibility is required.  
 **Branch:** `refactor/c-core-roadmap`
@@ -21,7 +21,7 @@ The model separates physical issue resources from instruction eligibility:
 - **Alternative:** one resource on which the operation may issue.
 - **Resource group:** a set of resources that must be reserved together for one operation. Groups are alternatives; resources within a group are conjunctive.
 - **Capacity:** resource capacity is shared globally by every opcode that names that resource. It is never copied per opcode.
-- **Issue width:** independent upper bound on total issued instructions per cycle.
+- **Issue width:** independent upper bound on single-µop instructions dispatched per cycle in the declared scheduling domain. Multi-µop instructions are outside Pass 13 and require a future bundle-lowering model; the value is not a sustained-throughput prediction.
 - **Latency:** earliest dependent-use cycle offset from issue, in cycles.
 - **Initiation interval:** minimum cycle distance between successive issues using the same operation reservation on a given resource/group. It is not interchangeable with latency.
 
@@ -87,6 +87,9 @@ Eligibility evidence must support the resource mapping itself, not merely a gene
 The host structural validator requires complete evidence for every fact declared by the profile. The O4 handoff/scheduler gate additionally requires every opcode in the fixed Pass 13 subset to have a latency, initiation interval and nonempty eligible alternatives. The current subset is exactly eight 64-bit integer arithmetic/bitwise operations with register operands: ADD, SUB, MUL, NEG, BIT_AND, BIT_OR, BIT_XOR and BIT_NOT. Comparisons are excluded because their boolean result requires a multi-instruction lowering bundle that schema 2.2 cannot represent; floating-point and narrower integer operations are also not scheduled. See [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md). An unknown opcode, missing required opcode or incomplete evidence keeps the profile O4-ineligible; `scheduling_complete = true` alone does not authorize O4.
 
 ## 6. Deterministic scheduling and reservation
+
+For the current Kaby Lake Pass 13 domain, the shared evidence ledger derives a global backend dispatch ceiling of eight single-µop issues per cycle from physical ports p0–p7. Only p0, p1, p5 and p6 are resources in the current scalar integer subset, each with capacity 1; therefore those four resource lanes, not the global issue-width field, cap same-cycle Pass 13 integer issues at four. This distinction is normative and prevents the global port count from being mistaken for four ALU-port capacity or front-end decode bandwidth.
+
 
 At each issue cycle, Pass 13 considers ready instructions in the existing deterministic priority order (critical-path length descending, then original instruction order). For each candidate:
 
