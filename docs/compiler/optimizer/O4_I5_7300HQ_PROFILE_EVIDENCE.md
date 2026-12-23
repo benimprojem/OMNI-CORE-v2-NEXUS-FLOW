@@ -37,7 +37,7 @@ Sources:
 - https://www.uops.info/xml.html
 - https://www.uops.info/background.html
 
-This dataset is useful as Kaby Lake microarchitecture evidence, but it is not an exact-SKU measurement of the i5-7300HQ. Any future use must explicitly record:
+This dataset is useful as Kaby Lake microarchitecture evidence, but it is not an exact-SKU measurement of the i5-7300HQ. It reports x86 instruction-form latency, throughput, micro-op counts and port usage; these are not automatically OIR opcode costs. Before importing any value, OCC must define the canonical machine-instruction lowering represented by each scheduled OIR opcode and operand domain. This is especially important for comparisons whose boolean result may require more than a single compare instruction. Any future proxy use must explicitly record:
 
 - source class: `independently_measured`;
 - measured processor: Core i7-7700;
@@ -45,7 +45,7 @@ This dataset is useful as Kaby Lake microarchitecture evidence, but it is not an
 - applicability: microarchitecture-level proxy, not an i5-7300HQ-specific measurement;
 - caveat: SKU-level equivalence has not been independently measured on the i5-7300HQ.
 
-No per-opcode latency, initiation interval, issue-width or resource-capacity value is approved by this document. Values must be extracted from a traceable measurement/document locator and reviewed against the schema 2.2 metric definitions before inclusion.
+No per-opcode latency, initiation interval, issue-width or resource-capacity value is approved by this document. Values must be extracted from a traceable measurement/document locator, mapped through the canonical OIR-to-machine lowering contract, and reviewed against the schema 2.2 metric definitions before inclusion.
 
 ## 3. Schema 2.2 resource model
 
