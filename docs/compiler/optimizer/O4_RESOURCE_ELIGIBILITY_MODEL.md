@@ -29,7 +29,7 @@ A simple one-port operation has one alternative containing one resource. An oper
 
 ## 3. Bounded schema 2.2 text representation
 
-The CPU profile uses `[target_info]`, `[cpu]`, `[resources]`, `[scheduling]` and `[scheduling_evidence]` sections. `issue_width` and `scheduling_complete` remain in `[cpu]`. Resource declarations must appear in `[resources]` before the `[scheduling]` section so every alternative resolves against an already-declared resource. Schema 2.2 is the only supported CPU scheduling representation.
+An O4-eligible CPU implementation profile uses schema 2.2 and the `[target_info]`, `[cpu]`, `[resources]`, `[scheduling]` and `[scheduling_evidence]` sections. Identity-only schema 2.0 CPU profiles remain available for non-O4 family/CPU compatibility checks and must not carry scheduling sections or evidence. `issue_width` and `scheduling_complete` remain in `[cpu]`. Resource declarations must appear in `[resources]` before the `[scheduling]` section so every alternative resolves against an already-declared resource. Schema 2.2 is the only supported CPU scheduling representation.
 
 Illustrative grammar (values are examples only, not hardware facts):
 
