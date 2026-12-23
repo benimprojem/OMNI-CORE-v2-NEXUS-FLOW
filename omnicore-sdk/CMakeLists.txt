@@ -39,6 +39,13 @@ add_library(occ_target_profile STATIC
     "${C_TARGET_DIR}/target_profile_parser.c"
 )
 target_include_directories(occ_target_profile PUBLIC "${C_TARGET_DIR}")
+
+# O4 schema 2.2 CPU profile emitter. Evidence is supplied by the caller;
+# final canonical parser/validator admission remains a separate gate.
+add_library(occ_o4_profile_builder STATIC
+    "${C_TARGET_DIR}/o4_profile_builder.c"
+)
+target_include_directories(occ_o4_profile_builder PUBLIC "${C_TARGET_DIR}")
 set_target_properties(occ_target_profile PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # Runtime CPU identity and process-visible ISA feature detection. This module
