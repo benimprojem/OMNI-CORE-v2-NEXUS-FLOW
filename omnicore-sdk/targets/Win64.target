@@ -1,42 +1,33 @@
 [target_info]
-spec_version = 1.0
-identifier = "Win64"
+schema_major = 2
+schema_minor = 0
+profile_id = "Win64"
+profile_kind = "family"
 os = "windows"
-author = "NexusFlow Team"
-
-[cpu_arch]
-family = "x86_64"
-bits = 64
-endian = "little"
-# Codegen için register havuzu
-registers = ["rax", "rbx", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"]
-scratch_regs = ["r10", "r11"] # Geçici işlemler için
-reserved_regs = ["rsp", "rbp"] # Dokunulmazlar
-
-[instruction_set]
-simd = "avx512"
-atomic = true
-fastexec_support = true
-
-[memory_model]
-page_size = 4096
-stack_alignment = 16
-default_area_size = 1M  # area() default
-zone_sync_mode = "atomic"
-
-[abi_convention]
-name = "ms_x64"
-shadow_space = 32 # Windows için gerekli 32-byte alan
-return_reg = "rax"
-param_regs = ["rcx", "rdx", "r8", "r9"]
-
-[output_format]
-binary_type = "pe" # Portable Executable
-object_ext = ".obj"
-shared_lib_ext = ".dll"
+runtime = "windows"
+package_format = "pe"
+abi = "ms_x64"
+binary_format = "pe"
 entry_point = "WinMain"
+stack_alignment_bytes = 16
+page_size_bytes = 4096
 
-[nexus_primitives]
-# NexusFlow'a özel düşük seviye eşlemeler
-handler_init = "xor rax, rax"
-relocate_op = "mov rdi, rsi; xor rsi, rsi" # Sahiplik transferi mantığı
+[cpu]
+id = "cpu0"
+kind = "cpu"
+vendor = "generic"
+model = "x86_64-compatible"
+architecture = "x86_64"
+isa_profile = "x86-64+avx512"
+core_count = 0
+word_size_bits = 64
+address_size_bits = 64
+endian = "little"
+general_register_count = 16
+vector_register_count = 32
+predicate_register_count = 8
+vector_width_bits = 512
+atomic_widths = 8,16,32,64
+fp_formats = fp32,fp64
+features = atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector
+isa_extensions = sse,sse2,sse3,ssse3,sse4.1,sse4.2,avx,avx2,avx512f
