@@ -1281,6 +1281,7 @@ int main(int argc, char **argv) {
         printf("  --target <profile_name> : hedef sec\n");
         printf("  --target list : kayitli profilleri listele\n");
         printf("  --target new : profil taslagi olustur\n");
+        printf("  --native, -native : host OS/mimarisine gore derle (varsayilan)\n");
         printf("  -nexus : occ.nxrun proje manifestini toplu derle\n");
         list_targets(target_dir);
         return 1;
