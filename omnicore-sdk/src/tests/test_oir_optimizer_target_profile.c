@@ -376,7 +376,7 @@ int main(int argc, char** argv) {
                 sizeof(o4_cpu_profile) - 1u);
             assert(fclose(file) == 0);
             assert(occ_target_profile_artifact_load_pair(family_path, cpu_path,
-                55u, &host_resolved, &host_resolved_length,
+                1, 55u, &host_resolved, &host_resolved_length,
                 pair_error, sizeof(pair_error)));
             assert(oir_target_profile_artifact_open(host_resolved,
                 host_resolved_length, OCC_STAGE_OCC_HOST, 55u,
