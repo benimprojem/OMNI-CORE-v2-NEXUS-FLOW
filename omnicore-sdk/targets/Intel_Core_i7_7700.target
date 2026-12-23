@@ -1,0 +1,22 @@
+[target_info]
+schema_major = 2
+schema_minor = 0
+profile_id = "Intel_Core_i7_7700"
+profile_kind = "cpu_implementation"
+
+[cpu]
+id = "cpu0"
+kind = "cpu"
+vendor = "Intel"
+model = "Core i7-7700"
+architecture = "x86_64"
+isa_profile = "x86_64"
+core_count = 4
+word_size_bits = 64
+address_size_bits = 64
+endian = "little"
+general_register_count = 16
+atomic_widths = "8,16,32,64,128"
+fp_formats = "fp32,fp64"
+features = "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector"
+isa_extensions = ["sse2","sse3","ssse3","sse4_1","sse4_2","avx","avx2"]
