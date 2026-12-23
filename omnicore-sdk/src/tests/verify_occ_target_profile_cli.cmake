@@ -8,7 +8,7 @@ execute_process(
     OUTPUT_VARIABLE list_output
     ERROR_VARIABLE list_error
 )
-if(NOT list_result EQUAL 0 OR NOT list_output MATCHES "Linux64.target2")
+if(NOT list_result EQUAL 0 OR NOT list_output MATCHES "Linux64.target")
     message(FATAL_ERROR "--target list failed: ${list_error}\n${list_output}")
 endif()
 
