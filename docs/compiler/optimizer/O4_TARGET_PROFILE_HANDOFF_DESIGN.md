@@ -119,7 +119,7 @@ The host validates the two profiles independently, then checks compatibility bef
 2. CPU word size and endianness must be compatible with the platform ABI.
 3. The CPU ISA baseline must satisfy the family's required ISA baseline.
 4. CPU extensions may refine the implementation but cannot weaken the family contract.
-5. Unsupported or ambiguous compatibility is a hard error; no host-CPU detection or implicit CPU fallback is permitted.
+5. Unsupported or ambiguous compatibility is a hard error. Native mode resolves only the host OS/architecture family; it does not detect/guess CPU microarchitecture or provide an implicit CPU scheduling profile.
 
 ### Resolved job profile
 
