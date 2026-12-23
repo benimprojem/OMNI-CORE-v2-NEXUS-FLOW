@@ -102,15 +102,15 @@ typedef struct OccTargetExecutionResource {
 } OccTargetExecutionResource;
 
 typedef struct OccTargetResourceAlternative {
-    uint32_t resource_count;
-    uint32_t resource_indices[OCC_TARGET_MAX_RESOURCES_PER_ALTERNATIVE];
+    uint8_t resource_count;
+    uint8_t resource_indices[OCC_TARGET_MAX_RESOURCES_PER_ALTERNATIVE];
 } OccTargetResourceAlternative;
 
 typedef struct OccTargetOpcodeCost {
     uint32_t opcode_id; /* Stable OIR_OPCODE registry wire ID. */
     uint32_t latency_cycles;
     uint32_t initiation_interval_cycles;
-    uint32_t alternative_count;
+    uint8_t alternative_count;
     OccTargetResourceAlternative alternatives[OCC_TARGET_MAX_OPCODE_ALTERNATIVES];
 } OccTargetOpcodeCost;
 
