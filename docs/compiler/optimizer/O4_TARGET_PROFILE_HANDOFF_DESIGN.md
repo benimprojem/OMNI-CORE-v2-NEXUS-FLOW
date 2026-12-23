@@ -71,7 +71,7 @@ The resolved envelope schema version is distinct from the embedded CPU descripto
 
 The Optimizer DLL does not trust host validation flags as a substitute for parsing. It reparses the exact family and CPU byte sequences, validates profile roles, calls family/CPU compatibility validation and independently checks schema 2.2 scheduling coverage and evidence before invoking Pass 13.
 
-Pass 13 accepts only the initial supported pure-scalar opcode subset and only when every required opcode has valid latency, initiation interval and one or more eligible resource alternatives. The scheduler:
+Pass 13 currently accepts only the 14-opcode 64-bit integer domain: integer arithmetic, bitwise operations and integer comparisons (which produce boolean results). Floating-point arithmetic, narrower integer widths and mixed-width operations remain unchanged until they have separately scoped target cost facts. Every required opcode must have valid latency, initiation interval and one or more eligible resource alternatives. The scheduler:
 
 1. builds the same-block SSA dependency DAG;
 2. computes deterministic critical-path priority, with original instruction order as tie-break;
