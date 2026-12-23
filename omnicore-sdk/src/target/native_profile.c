@@ -65,6 +65,17 @@ static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, OccCpuSta
     return h;
 }
 
+static void copy_profile_string(char* out, size_t cap, const char* value, const char* fallback) {
+    const unsigned char* p=(const unsigned char*)((value&&value[0])?value:fallback);
+    size_t used=0u;
+    if(!out||cap==0u) return;
+    while(p&&*p&&used+1u<cap) {
+        unsigned char ch=*p++;
+        out[used++]=(ch<0x20u||ch>0x7eu||ch=='"'||ch=='\\\\')?'_':(char)ch;
+    }
+    out[used]='\\0';
+}
+
 static int make_features(const OccCpuInfo* cpu, char* out, size_t cap,
                          char* isa_profile, size_t isa_cap,
                          uint32_t* vector_width) {
@@ -170,6 +181,8 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
         else if(strcmp(family,"Win64")==0 || strcmp(family,"Linux64")==0) normalized_cpu.architecture=OCC_CPU_ARCH_X86_64;
         effective_cpu=&normalized_cpu;
     }
+    if((strstr(family,"AArch64")||strstr(family,"aarch64")) && effective_cpu->architecture!=OCC_CPU_ARCH_ARM64) { free(output); return 0; }
+    if((strcmp(family,"Win64")==0||strcmp(family,"Linux64")==0) && effective_cpu->architecture!=OCC_CPU_ARCH_X86_64) { free(output); return 0; }
     (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_CPU_FAMILY=%u\n# OCC_NATIVE_CPU_MODEL=%u\n# OCC_NATIVE_CPU_STEPPING=%u\n# OCC_NATIVE_CALLING_CORE_FEATURE_MASK=%016llx\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_CORE_COUNT_SOURCE=%s\n# OCC_NATIVE_BASE=%s\n",
         (unsigned long long)id, status==OCC_CPU_STATUS_OK?"complete":status==OCC_CPU_STATUS_PARTIAL?"partial":"unavailable",
         have_identity?"available":"unavailable",cpu->family,cpu->model,cpu->stepping,(unsigned long long)cpu->feature_flags,cpu->physical_core_count?"physical":cpu->logical_processor_count?"logical-fallback":"unavailable",family);
@@ -179,8 +192,8 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
         (effective_cpu->architecture==OCC_CPU_ARCH_X86_64 || effective_cpu->architecture==OCC_CPU_ARCH_ARM64) ?
         "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector" :
         "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels");
-    (void)snprintf(vendor,sizeof(vendor),"%s",have_identity&&cpu->vendor[0]?cpu->vendor:"generic");
-    (void)snprintf(model,sizeof(model),"%s",have_identity&&cpu->brand[0]?cpu->brand:"host-cpu-identity-unavailable");
+    copy_profile_string(vendor,sizeof(vendor),have_identity?cpu->vendor:NULL,"generic");
+    copy_profile_string(model,sizeof(model),have_identity?cpu->brand:NULL,"host-cpu-identity-unavailable");
     if(cpu) core_count=cpu->physical_core_count?cpu->physical_core_count:cpu->logical_processor_count;
     while(offset<input_size) {
         size_t end=offset; char line[OCC_NATIVE_LINE_LIMIT]; size_t n, before_line=used;
