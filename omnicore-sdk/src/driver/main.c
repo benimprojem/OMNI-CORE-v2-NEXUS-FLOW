@@ -20,6 +20,7 @@
 #include "oir/oir_optimizer_scalar.h"
 #include "target_parser.h"
 #include "cpu/cpu_detect.h"
+#include "native_profile.h"
 #include "../target/target_profile_handoff.h"
 #include "core/compilation.h"
 #include "core/failure_store.h"
@@ -28,6 +29,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <io.h>
 #else
 #include <dirent.h>
 #include <dlfcn.h>
@@ -1216,6 +1218,14 @@ static void occ_save_failure_checkpoint(
     }
 }
 
+static int occ_stdin_is_interactive(void) {
+#ifdef _WIN32
+    return _isatty(_fileno(stdin)) != 0;
+#else
+    return isatty(STDIN_FILENO) != 0;
+#endif
+}
+
 /* Resolve the native target from the running OS and machine architecture.
  * Do not infer CPU microarchitecture or silently choose a cross-target. */
 static const char* occ_host_default_target(void) {
@@ -1298,6 +1308,7 @@ int main(int argc, char **argv) {
     const char* source_file = NULL;
     int target_list_requested = 0;
     int target_new_requested = 0;
+    int native_profile_requested = 0;
     uint8_t optimization_level = 0u;
     int optimization_option_seen = 0;
     int stop_after_verify = 0;
@@ -1321,6 +1332,9 @@ int main(int argc, char **argv) {
                 return 1;
             }
             native_requested = 1;
+        } else if (strcmp(argv[i], "--native-profile") == 0) {
+            if (native_profile_requested) { fprintf(stderr, "Hata: --native-profile yalnizca bir kez belirtilebilir.\\n"); return 1; }
+            native_profile_requested = 1;
         } else if (strcmp(argv[i], "--stop-after-verify") == 0) {
             stop_after_verify = 1;
         } else if (strcmp(argv[i], "--o1") == 0) {
@@ -1400,6 +1414,33 @@ int main(int argc, char **argv) {
         return create_target_profile_scaffold(target_dir) ? 0 : 1;
     }
 
+    if (native_profile_requested) {
+        const char* host_family;
+        OccCpuInfo detected_cpu;
+        OccCpuStatus detect_status;
+        char profile_message[256];
+        if (source_file || target_name || cpu_name || native_requested ||
+            optimization_level != 0u || stop_after_verify) {
+            fprintf(stderr, "Hata: --native-profile tek basina kullanilmalidir.\\n");
+            return 1;
+        }
+        host_family = occ_host_default_target();
+        if (!host_family) {
+            fprintf(stderr, "Hata: Bu host OS/mimari icin native target sablonu bulunamadi.\\n");
+            return 1;
+        }
+        memset(&detected_cpu, 0, sizeof(detected_cpu));
+        detect_status = occ_cpu_detect(&detected_cpu);
+        if (!occ_native_profile_prepare(target_dir, host_family, &detected_cpu,
+                detect_status, occ_stdin_is_interactive(),
+                profile_message, sizeof(profile_message))) {
+            fprintf(stderr, "Hata: %s\\n", profile_message);
+            return 1;
+        }
+        printf("[OCC] %s\\n", profile_message);
+        return 0;
+    }
+
     if (cpu_name && optimization_level == 0u) {
         fprintf(stderr, "Hata: --cpu yalnizca O1-O4 optimizasyon profilleriyle kullanilabilir.\n");
         return 1;
@@ -1415,54 +1456,71 @@ int main(int argc, char **argv) {
 
     {
         int native_target_selected = (target_name == NULL);
+        OccCpuInfo native_cpu_info;
+        OccCpuStatus native_cpu_status = OCC_CPU_STATUS_DETECTION_FAILED;
+        int native_cpu_ready = 0;
         if (!target_name) {
-            target_name = occ_host_default_target();
-            if (!target_name) {
+            const char* host_family = occ_host_default_target();
+            char profile_message[256];
+            if (!host_family) {
                 fprintf(stderr,
                     "Hata: Bu host OS/mimari icin varsayilan target tanimli degil. "
-                    "Lutfen --target ile bir hedef belirtin.\n");
+                    "Lutfen --target ile bir hedef belirtin.\\n");
                 list_targets(target_dir);
                 return 1;
             }
-            printf("[OCC] %s host target secildi: %s\n",
-                native_requested ? "Acik native" : "Otomatik native", target_name);
+            memset(&native_cpu_info, 0, sizeof(native_cpu_info));
+            native_cpu_status = occ_cpu_detect(&native_cpu_info);
+            native_cpu_ready = 1;
+            if (!occ_native_profile_prepare(target_dir, host_family, &native_cpu_info,
+                    native_cpu_status, occ_stdin_is_interactive(),
+                    profile_message, sizeof(profile_message))) {
+                fprintf(stderr, "Hata: %s\\n", profile_message);
+                return 1;
+            }
+            target_name = "native";
+            printf("[OCC] %s host target secildi: native (%s)\\n",
+                native_requested ? "Acik native" : "Otomatik native", host_family);
+            printf("[OCC] %s\\n", profile_message);
         }
 
         if (optimization_level == 4u && !cpu_name && native_target_selected) {
-            OccCpuInfo detected_cpu;
             OccCpuDatabaseMatch database_match;
-            OccCpuStatus detect_status = occ_cpu_detect(&detected_cpu);
             OccCpuDatabaseStatus database_status;
-
-            if ((detect_status != OCC_CPU_STATUS_OK &&
-                 detect_status != OCC_CPU_STATUS_PARTIAL) ||
-                !detected_cpu.identity_available) {
+            if (!native_cpu_ready) {
+                memset(&native_cpu_info, 0, sizeof(native_cpu_info));
+                native_cpu_status = occ_cpu_detect(&native_cpu_info);
+                native_cpu_ready = 1;
+            }
+            if ((native_cpu_status != OCC_CPU_STATUS_OK &&
+                 native_cpu_status != OCC_CPU_STATUS_PARTIAL) ||
+                !native_cpu_info.identity_available) {
                 fprintf(stderr,
                     "Hata: O4 native CPU profili otomatik cozumlenemedi: "
-                    "calisma zamaninda CPU kimligi guvenilir bicimde algilanamadi.\n");
+                    "calisma zamaninda CPU kimligi guvenilir bicimde algilanamadi.\\n");
                 return 1;
             }
-            database_status = occ_cpu_database_resolve(&detected_cpu, &database_match);
+            database_status = occ_cpu_database_resolve(&native_cpu_info, &database_match);
             if (database_status != OCC_CPU_DATABASE_MATCH || !database_match.matched) {
                 fprintf(stderr,
                     "Hata: O4 native CPU profili otomatik cozumlenemedi: "
                     "CPU kimligi veritabaninda bulunamadi (%s, family=%u, model=%u). "
-                    "Kaniti tam bir --cpu profili belirtin.\n",
-                    detected_cpu.vendor, detected_cpu.family, detected_cpu.model);
+                    "Kaniti tam bir --cpu profili belirtin.\\n",
+                    native_cpu_info.vendor, native_cpu_info.family, native_cpu_info.model);
                 return 1;
             }
             if (!database_match.scheduling_profile_available) {
                 fprintf(stderr,
                     "Hata: O4 native CPU profili otomatik cozumlenemedi: "
                     "%s mikro-mimarisi tanindi ancak kaniti tam bir schema 2.2 "
-                    "zamanlama profili henuz kayitli degil.\n",
+                    "zamanlama profili henuz kayitli degil.\\n",
                     database_match.microarchitecture);
                 return 1;
             }
             (void)snprintf(resolved_cpu_profile_name,
                 sizeof(resolved_cpu_profile_name), "%s", database_match.profile_id);
             cpu_name = resolved_cpu_profile_name;
-            printf("[OCC] Native CPU profili otomatik secildi: %s (%s)\n",
+            printf("[OCC] Native CPU profili otomatik secildi: %s (%s)\\n",
                 cpu_name, database_match.microarchitecture);
         }
     }
