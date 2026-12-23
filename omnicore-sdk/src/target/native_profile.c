@@ -161,7 +161,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
     const OccCpuInfo* effective_cpu=cpu;
     uint32_t vector_width=0u, core_count=0u; int have_identity=cpu&&cpu->identity_available;
     int r_id=0,r_vendor=0,r_model=0,r_isa=0,r_core=0,r_vector=0,r_vregs=0,r_pregs=0,r_ext=0,r_features=0;
-    char header[512];
+    char header[640];
     if(!input||!family||!out_text||!out_size) return 0;
     output=(char*)malloc(cap); if(!output) return 0; output[0]='\0';
     if(cpu->architecture==OCC_CPU_ARCH_UNKNOWN) {
