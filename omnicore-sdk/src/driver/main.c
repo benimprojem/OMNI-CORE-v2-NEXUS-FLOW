@@ -1288,6 +1288,7 @@ int main(int argc, char **argv) {
 
     // CLI argümanlarını sıradan bağımsız ayrıştır.
     const char* target_name = NULL;
+    const char* cpu_name = NULL;
     const char* source_file = NULL;
     int target_list_requested = 0;
     int target_new_requested = 0;
@@ -1301,6 +1302,8 @@ int main(int argc, char **argv) {
             printf("  --target <profile_name> : hedef sec\n");
             printf("  --target list : kayitli profilleri listele\n");
             printf("  --target new : profil taslagi olustur\n");
+            printf("  --cpu <cpu_profile> : O4 mikro-mimari profili\n");
+            printf("  --o4 : O1-O3 + Pass 13 hedefe bagimli zamanlama\n");
             printf("  -nexus : occ.nxrun proje manifestini toplu derle\n");
             list_targets(target_dir);
                 return 0;
@@ -1328,8 +1331,22 @@ int main(int argc, char **argv) {
             optimization_level = 3u;
             optimization_option_seen = 1;
         } else if (strcmp(argv[i], "--o4") == 0) {
-            fprintf(stderr, "Hata: Bu derleyici surumunde --o4 profili desteklenmiyor.\n");
-            return 1;
+            if (optimization_option_seen) {
+                fprintf(stderr, "Hata: Birden fazla optimizasyon seviyesi belirtilemez.\n");
+                return 1;
+            }
+            optimization_level = 4u;
+            optimization_option_seen = 1;
+        } else if (strcmp(argv[i], "--cpu") == 0) {
+            if (i + 1 >= argc || argv[i + 1][0] == '-' || cpu_name) {
+                fprintf(stderr, "Hata: --cpu tek bir CPU profil adi gerektirir.\n");
+                return 1;
+            }
+            cpu_name = argv[++i];
+            if (!valid_target_profile_name(cpu_name)) {
+                fprintf(stderr, "Hata: CPU profil adi yalnizca 1-63 harf, rakam, '_' veya '-' icerebilir.\n");
+                return 1;
+            }
         } else if (strcmp(argv[i], "--target") == 0) {
             if (i + 1 >= argc || argv[i + 1][0] == '-' || target_name ||
                 target_list_requested || target_new_requested) {
@@ -1355,13 +1372,23 @@ int main(int argc, char **argv) {
     }
 
     if (target_list_requested) {
-        if (source_file) { fprintf(stderr, "Hata: --target list kaynak dosyayla kullanilamaz.\n"); return 1; }
+        if (source_file || cpu_name || optimization_level != 0u) { fprintf(stderr, "Hata: --target list kaynak dosyayla kullanilamaz.\n"); return 1; }
         list_targets(target_dir);
         return 0;
     }
     if (target_new_requested) {
-        if (source_file) { fprintf(stderr, "Hata: --target new kaynak dosyayla kullanilamaz.\n"); return 1; }
+        if (source_file || cpu_name || optimization_level != 0u) { fprintf(stderr, "Hata: --target new kaynak dosyayla kullanilamaz.\n"); return 1; }
         return create_target_profile_scaffold(target_dir) ? 0 : 1;
+    }
+
+    if (optimization_level == 4u &&
+        (!target_name || !cpu_name)) {
+        fprintf(stderr, "Hata: O4 icin acik --target <family> ve --cpu <cpu_implementation_profile> secimleri zorunludur.\n");
+        return 1;
+    }
+    if (cpu_name && optimization_level != 4u) {
+        fprintf(stderr, "Hata: --cpu yalnizca --o4 ile kullanilabilir.\n");
+        return 1;
     }
 
     if (!source_file) {
@@ -1387,10 +1414,17 @@ int main(int argc, char **argv) {
     // Target descriptor path is anchored to the executable's runtime layout.
     char target_filename[512];
     char target_path[OCC_PATH_BUFFER];
+    char cpu_filename[512];
+    char cpu_path[OCC_PATH_BUFFER];
     int target_filename_length = snprintf(target_filename, sizeof(target_filename), "%s.target", target_name);
+    int cpu_filename_length = cpu_name ?
+        snprintf(cpu_filename, sizeof(cpu_filename), "%s.target", cpu_name) : 0;
     if (target_filename_length < 0 ||
         (size_t)target_filename_length >= sizeof(target_filename) ||
-        !path_join(target_path, sizeof(target_path), target_dir, target_filename)) {
+        !path_join(target_path, sizeof(target_path), target_dir, target_filename) ||
+        (cpu_name && (cpu_filename_length < 0 ||
+            (size_t)cpu_filename_length >= sizeof(cpu_filename) ||
+            !path_join(cpu_path, sizeof(cpu_path), target_dir, cpu_filename)))) {
         fprintf(stderr, "Hata: Target Profile yolu olusturulamadi.\n");
         return 1;
     }
@@ -1417,7 +1451,16 @@ int main(int argc, char **argv) {
     uint8_t* target_profile_artifact = NULL;
     size_t target_profile_artifact_length = 0u;
     char target_profile_error[512] = {0};
-    if (optimization_level != 0u && !occ_target_profile_artifact_load_file(
+    if (optimization_level == 4u &&
+        !occ_target_profile_artifact_load_pair(target_path, cpu_path,
+            job.job_id, &target_profile_artifact,
+            &target_profile_artifact_length, target_profile_error,
+            sizeof(target_profile_error))) {
+        fprintf(stderr, "Hata: Cozulmus Target Profile: %s\n",
+            target_profile_error[0] ? target_profile_error : "profil cifti yuklenemedi");
+        exit_code = 1;
+    } else if (optimization_level != 0u && optimization_level != 4u &&
+        !occ_target_profile_artifact_load_file(
             target_path, job.job_id, &target_profile_artifact,
             &target_profile_artifact_length, target_profile_error,
             sizeof(target_profile_error))) {
