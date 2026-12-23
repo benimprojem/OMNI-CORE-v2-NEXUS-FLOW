@@ -1,8 +1,8 @@
 # OCC Project Configuration — `occ.ocf`
 
 **Document ID:** OC2-OCC-PROJECT-OCF-001  
-**Version:** 1.3.00  
-**Status:** Schema 1 C parser/API and parser fixture are implemented/registered; driver integration, path-resolution enforcement and project sample remain pending. Tests are not run.  
+**Version:** 1.4.00  
+**Status:** Schema 1 C parser/API and parser fixture are implemented/registered; explicit driver loading for target/optimization/Verifier-only settings is implemented; include/OCM integration, safe path resolution, executable linker output and project sample remain pending. Tests are not run.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose and ownership
@@ -63,7 +63,7 @@ The example dependency is illustrative only; projects must declare packages they
 
 ## 5. Implementation boundary
 
-The `occ_project_config` C module now parses bounded project identity, repeatable include paths, package dependency declarations, build selection and target-selected executable output metadata. Package resolution remains OCM-owned. The parser does not access include/output paths; the filesystem resolver must normalize and enforce the project path policy before use. Driver integration remains separate from Target Profile and Codegen.
+The `occ_project_config` C module now parses bounded project identity, repeatable include paths, package dependency declarations, build selection and target-selected executable output metadata. Package resolution remains OCM-owned. The parser does not access include/output paths; the filesystem resolver must normalize and enforce the project path policy before use. The driver accepts explicit `--project-config <path>` and applies configured target/optimization unless overridden by CLI. It currently rejects non-empty include/dependency lists because those resolver integrations are not ready, and requires `stop_after_verify=true` (or CLI override) because the driver does not yet produce a final executable. CLI options take precedence over project defaults. This explicit-only loading avoids confusing the SDK's own `src/occ.ocf` package manifest with a user's project manifest.
 
 The compiler's own `src/occ.ocf` is a package configuration and must not be mistaken for a user's application manifest. Add `myprojem/occ.ocf` only after the parser accepts schema 1.
 
@@ -72,6 +72,6 @@ The compiler's own `src/occ.ocf` is a package configuration and must not be mist
 - Extend the public C record and parser for every schema 1 section.
 - Add cleanup and allocation-failure handling for all owned fields.
 - Register positive/negative C tests for repeatable keys, duplicate singleton keys, unknown keys/sections, path bounds, malformed strings, target mismatch and output-format validation.
-- Integrate driver loading without coupling OCM resolution to Target Profile or Codegen.
+- Complete driver integration for include paths, OCM dependency forwarding and final executable output without coupling OCM resolution to Target Profile or Codegen.
 - Add `myprojem/occ.ocf` and link it from project documentation.
 - Keep executable emission and provenance finalization pending until a supported Codegen/linker artifact contract exists.
