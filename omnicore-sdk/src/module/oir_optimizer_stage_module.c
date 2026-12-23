@@ -305,6 +305,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     const OccModuleArtifactInputV1* config_input = NULL;
     const OccModuleArtifactInputV1* target_profile_input = NULL;
     int target_profile_resolved = 0;
+    uint16_t target_profile_cpu_schema_minor = 0u;
+    int target_profile_cpu_schedule_valid = 0;
     int target_profile_view_valid = 0;
     OirTargetProfileArtifactView target_profile_view;
     OirArtifactView module_artifact;
@@ -391,12 +393,14 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                         target_error, sizeof(target_error)) ||
                     family_profile.profile_kind != OCC_TARGET_PROFILE_FAMILY ||
                     cpu_profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
-                    cpu_profile.schema_minor != 1u ||
                     occ_target_profile_validate_compatibility(&family_profile,
                         &cpu_profile, target_error, sizeof(target_error)) !=
                         OCC_TARGET_PROFILE_OK)
                     return OCC_MODULE_STATUS_INVALID_INVOCATION;
                 target_profile_resolved = 1;
+                target_profile_cpu_schema_minor = cpu_profile.schema_minor;
+                target_profile_cpu_schedule_valid =
+                    oir_optimizer_schedule_validate_cpu_profile(&cpu_profile.devices[0]);
             } else {
                 OccTargetProfile parsed_profile;
                 if (!occ_target_profile_parse_text(target_view.text,
@@ -431,7 +435,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     if (status != (uint32_t)OIR_OPTIMIZER_CONFIG_OK)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
     if (config_artifact.config.optimization_level >= 4u &&
-        (!target_profile_input || !target_profile_resolved))
+        (!target_profile_input || !target_profile_resolved ||
+         target_profile_cpu_schema_minor != 1u ||
+         !target_profile_cpu_schedule_valid))
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
     if (config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_TARGET_AWARE_BASIC_BLOCK_SCHEDULING &&
