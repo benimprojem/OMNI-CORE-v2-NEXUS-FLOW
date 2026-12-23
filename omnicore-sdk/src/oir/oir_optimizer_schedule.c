@@ -49,6 +49,46 @@ static int schedule_find_unit(const OccTargetDevice* cpu, const char* id,
     return 0;
 }
 
+
+static int schedule_cpu_valid(const OccTargetDevice* cpu) {
+    uint32_t i, j;
+    if (!cpu || cpu->scheduling_complete != 1u || cpu->issue_width == 0u ||
+        cpu->issue_width > OCC_TARGET_MAX_ISSUE_WIDTH ||
+        cpu->functional_unit_count == 0u ||
+        cpu->functional_unit_count > OCC_TARGET_MAX_FUNCTIONAL_UNITS ||
+        cpu->opcode_cost_count == 0u ||
+        cpu->opcode_cost_count > OCC_TARGET_MAX_OPCODE_COSTS) return 0;
+    for (i = 0u; i < cpu->functional_unit_count; ++i) {
+        const OccTargetFunctionalUnit* unit = &cpu->functional_units[i];
+        if (!unit->id[0] || !memchr(unit->id, '\\0', sizeof(unit->id)) ||
+            unit->capacity_per_cycle == 0u ||
+            unit->capacity_per_cycle > OCC_TARGET_MAX_OPCODE_CYCLES) return 0;
+        for (j = 0u; j < i; ++j)
+            if (strcmp(unit->id, cpu->functional_units[j].id) == 0) return 0;
+    }
+    for (i = 0u; i < cpu->opcode_cost_count; ++i) {
+        const OccTargetOpcodeCost* cost = &cpu->opcode_costs[i];
+        if (cost->opcode_id == 0u || !oir_opcode_lookup((uint16_t)cost->opcode_id) ||
+            cost->opcode_id > UINT16_MAX ||
+            !cost->functional_unit_id[0] ||
+            !memchr(cost->functional_unit_id, '\\0',
+                sizeof(cost->functional_unit_id)) ||
+            cost->latency_cycles == 0u ||
+            cost->latency_cycles > OCC_TARGET_MAX_OPCODE_CYCLES ||
+            cost->initiation_interval_cycles == 0u ||
+            cost->initiation_interval_cycles > OCC_TARGET_MAX_OPCODE_CYCLES)
+            return 0;
+        {
+            uint32_t unit_index;
+            if (!schedule_find_unit(cpu, cost->functional_unit_id, &unit_index))
+                return 0;
+        }
+        for (j = 0u; j < i; ++j)
+            if (cpu->opcode_costs[j].opcode_id == cost->opcode_id) return 0;
+    }
+    return 1;
+}
+
 static int schedule_instruction_shape(const OirModuleView* module,
                                       const OirModuleInstruction* instruction) {
     const OirOpcodeDescriptor* descriptor;
@@ -322,12 +362,7 @@ OirOptimizerPassStatus oir_optimizer_schedule_basic_blocks(
     if (module.schema_minor < 5u || module.block_count == 0u ||
         module.instruction_count == 0u ||
         module.block_count > OIR_MODULE_TABLE_COUNT_MAX ||
-        cpu->scheduling_complete != 1u || cpu->issue_width == 0u ||
-        cpu->issue_width > OCC_TARGET_MAX_ISSUE_WIDTH ||
-        cpu->functional_unit_count == 0u ||
-        cpu->functional_unit_count > OCC_TARGET_MAX_FUNCTIONAL_UNITS ||
-        cpu->opcode_cost_count == 0u ||
-        cpu->opcode_cost_count > OCC_TARGET_MAX_OPCODE_COSTS ||
+        !schedule_cpu_valid(cpu) ||
         module.runtime_check_obligation_count != 0u)
         return OIR_OPTIMIZER_PASS_NO_CHANGE;
 
