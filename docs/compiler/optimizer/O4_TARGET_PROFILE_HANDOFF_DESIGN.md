@@ -1,8 +1,8 @@
 # O4 prerequisite — Target Profile Handoff to Optimizer
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
-**Version:** 1.4.00  
-**Status:** Host schema 2.2 model/parser/validator and Pass 13 resource scheduler are implemented. The Optimizer DLL reparse gate and resolved artifact path are wired. The handoff implementation remains in place; Pass 13 scope was narrowed to the canonical eight-opcode lowering domain. The final cross-layer static review of the eight-opcode scheduler gate, target-profile evidence fixture and independent handoff is complete; registered tests/build/CI remain unrun under the current test hold.  
+**Version:** 1.5.00  
+**Status:** Host schema 2.2 model/parser/validator and Pass 13 resource scheduler are implemented. The Optimizer DLL reparse gate and resolved artifact path are wired. The handoff implementation remains in place; Pass 13 scope was narrowed to the canonical eight-opcode lowering domain. The final cross-layer static source review of the eight-opcode scheduler gate, target-profile evidence fixture and independent handoff is complete; registered tests/build/CI remain unrun under the current test hold.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose and boundaries
@@ -95,7 +95,7 @@ The following code layers have been converted to schema 2.2:
 - `oir_optimizer_schedule.c`: deterministic alternative selection and atomic resource-group reservation.
 - Parser, Optimizer and scheduler fixtures have been migrated and registered. They have not been executed.
 
-A static cross-layer review remains before O4 code closure. Build, tests and CI are intentionally suspended until the consolidated validation window.
+The static cross-layer source review recorded in TASKS.md is complete. Concrete CPU evidence and consolidated build/tests/CI remain open; none are claimed as passed.
 
 ## 8. Concrete CPU evidence gate
 
@@ -109,7 +109,7 @@ O4 remains fail-closed for this processor until a complete schema 2.2 profile wi
 
 O4 is not complete until:
 
-- one static cross-layer review closes all schema/parser/validator/artifact/Optimizer/scheduler/fixture inconsistencies;
+- [x] one static cross-layer source review closes the schema/parser/validator/artifact/Optimizer/scheduler/fixture inconsistencies (build/tests/CI remain separate and pending);
 - a concrete CPU profile is populated only from traceable evidence;
 - positive and negative parser, evidence, artifact, contention, alternative, atomic-group and deterministic-output tests are executed;
 - host → Optimizer DLL → independent Verifier integration is validated;
