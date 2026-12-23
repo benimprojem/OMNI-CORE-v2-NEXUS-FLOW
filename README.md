@@ -58,7 +58,8 @@ The compiler implementation is C-only. Its single source root is [`omnicore-sdk/
 | `omnicore-sdk/src/oir/` | OIR representation, codecs and lowering |
 | `omnicore-sdk/src/module/` | DLL ABI, loader, resolver and stage adapters |
 | `omnicore-sdk/src/module/codegen_stage_module.c` | Initial x86-64/64-bit little-endian BareMetal raw NASM backend: one function, scalar i32/i64/f32/f64/bool operations, comparisons and multi-block CFG; calls, multiple functions, memory, ABI variants, register allocation and object/link output remain pending |
-| `omnicore-sdk/src/target/` | Target profiles and target parsing |\n| `omnicore-sdk/src/cpu/` | Runtime CPU detection and identity database |
+| `omnicore-sdk/src/target/` | Target profiles and target parsing |
+| `omnicore-sdk/src/cpu/` | Runtime CPU detection and identity database |
 | `omnicore-sdk/src/core/` | Compilation context, diagnostics and failure persistence |
 | `omnicore-sdk/src/tests/` | C tests and NEXUS Flow fixtures |
 
