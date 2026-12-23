@@ -62,4 +62,4 @@ Before comparisons or other multi-instruction OIR operations can enter O4, defin
 
 ## 7. Current implementation boundary
 
-The current Pass 13 implementation is being narrowed to the eight single-instruction 64-bit integer operations above. The scheduler does not perform machine lowering, register allocation or final Codegen. No concrete i5-7300HQ scheduling values are approved by this contract. Build/test/CI evidence remains separate and is not claimed here.
+The current Pass 13 implementation is restricted to the eight single-instruction 64-bit integer operations above. The scheduler does not perform machine lowering, register allocation or final Codegen. No concrete i5-7300HQ scheduling values are approved by this contract. Build/test/CI evidence remains separate and is not claimed here.
