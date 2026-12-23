@@ -65,7 +65,7 @@ OccCpuDatabaseStatus occ_cpu_database_resolve(
     copy_field(out_match->microarchitecture,
         sizeof(out_match->microarchitecture), "Unknown");
     copy_field(out_match->profile_id, sizeof(out_match->profile_id), "generic");
-    out_match->database_revision = 1u;
+    out_match->database_revision = 2u;
 
     for (i = 0u; i < sizeof(g_cpu_identity_database) /
         sizeof(g_cpu_identity_database[0]); ++i) {
