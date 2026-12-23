@@ -152,7 +152,7 @@ typedef struct OccTargetDevice {
     char isa_profile[OCC_TARGET_NAME_SIZE];
     uint32_t core_count;
     uint32_t execution_unit_count;
-    uint32_t issue_width; /* Backend single-µop dispatch ceiling per cycle; not front-end decode width. */
+    uint32_t issue_width; /* Pass13 single-µop issue ceiling per cycle; not front-end decode width. */
     uint32_t lane_count;
     uint32_t group_width;
     uint64_t local_memory_bytes;
