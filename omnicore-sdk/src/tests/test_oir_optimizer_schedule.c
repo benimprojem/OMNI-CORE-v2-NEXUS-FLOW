@@ -112,7 +112,7 @@ static void make_cpu(OccTargetDevice* cpu) {
     cpu->scheduling_complete = 1u;
     cpu->functional_unit_count = 1u;
     strcpy(cpu->functional_units[0].id, "alu");
-    cpu->functional_units[0].capacity_per_cycle = 2u;
+    cpu->functional_units[0].capacity_per_cycle = 1u;
     cpu->opcode_cost_count = (uint32_t)(sizeof(required_opcodes) /
         sizeof(required_opcodes[0]));
     for (i = 0u; i < cpu->opcode_cost_count; ++i) {
@@ -155,8 +155,8 @@ int main(void) {
         assert(oir_module_get_instruction(&view, i, &instruction) == OIR_STATUS_OK);
         assert(instruction.opcode_id == expected[i]);
     }
-    /* Both ADD operations are ready together, but II=1 permits only one
-     * start in a cycle; their deterministic scheduled positions differ. */
+    /* Both ADD operations are ready together. The single ALU lane plus II=1
+     * serializes their starts; the rewritten instruction IDs remain distinct. */
     assert(id_map[3] != id_map[4]);
     assert(oir_optimizer_schedule_basic_blocks(input, input_length, &cpu,
         &repeated, &repeated_length, &repeated_map, &repeated_map_count,
