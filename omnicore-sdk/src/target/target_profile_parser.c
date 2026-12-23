@@ -275,9 +275,14 @@ static int add_evidence_record(OccTargetProfile* profile,
     } else if (!strncmp(key, "opcode_", 7u)) {
         const char* id_start = key + 7u;
         const char* p = id_start;
+        char id_text[16];
+        size_t id_length;
         while (*p >= '0' && *p <= '9') ++p;
-        if (p == id_start || !read_u32(id_start, &opcode_id) || opcode_id == 0u)
-            return 0;
+        id_length = (size_t)(p - id_start);
+        if (id_length == 0u || id_length >= sizeof(id_text)) return 0;
+        memcpy(id_text, id_start, id_length);
+        id_text[id_length] = '\0';
+        if (!read_u32(id_text, &opcode_id) || opcode_id == 0u) return 0;
         if (!strcmp(p, "_latency"))
             kind = OCC_TARGET_EVIDENCE_OPCODE_LATENCY;
         else if (!strcmp(p, "_initiation_interval"))
