@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
 **Version:** 1.1.00  
-**Status:** Partial implementation. The append-only artifact, bounded codec, host loader and independent Optimizer-side Target Profile parser/validator are implemented. CLI selection now uses the single fixed `targets/` registry (`--target <profile_name>`, `--target list`, `--target new`); path-based `--target-profile` is removed. The schema 2.1 scheduling model and parser/validator are now implemented; checked-in architecture profiles still need evidence-backed values and complete opcode maps. Tests are authored but not run.  
+**Status:** Partial implementation. The append-only artifact, bounded codec, host loader and independent Optimizer-side Target Profile parser/validator are implemented. CLI selection uses the single fixed `targets/` registry. The host Target Profile model/parser/validator now recognizes the distinct `cpu_implementation` role and enforces vendor/model identity without requiring fake OS/ABI fields; a schema 2.0 CPU-profile parser regression is registered. Family-to-CPU compatibility, evidence records, resolved-profile composition and `--cpu` remain pending. Tests are authored but not run.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -152,7 +152,7 @@ Issue width, each functional-unit capacity, each opcode latency and each opcode 
 
 ### Implementation order
 
-1. Extend the Target Profile model/parser/validator with the cpu_implementation role while preserving family-profile schema 2.0 parsing.
+1. [x] Extend the host Target Profile model/parser/validator with the cpu_implementation role while preserving family-profile schema 2.0 parsing. Optimizer-side resolved-profile support remains pending.
 2. Add a bounded CPU-profile loader and cross-profile compatibility validator.
 3. Define and implement deterministic resolved-profile composition and its versioned OIR artifact payload.
 4. Add --cpu selection without changing --target semantics; keep Codegen bound to the family profile.
@@ -160,6 +160,42 @@ Issue width, each functional-unit capacity, each opcode latency and each opcode 
 6. Only then select concrete CPU models and populate scheduling facts from official vendor documents or clearly labeled measurements.
 
 No CPU model or scheduling number is selected by this design. Existing family profiles remain schema 2.0, and O4 remains disabled until this contract is implemented and populated with source-backed facts.
+
+### 4.3 CPU implementation role — first parser/model increment
+
+The host model now distinguishes the `cpu_implementation` role from both `family` and the reserved `exact_machine` role. A CPU implementation descriptor remains a `.target` file in the same root `targets/` registry and uses the existing bounded `[target_info]` + `[cpu]` grammar.
+
+A minimal identity-only descriptor has this shape:
+
+```ini
+[target_info]
+schema_major = 2
+schema_minor = 0
+profile_id = "VendorCoreModel"
+profile_kind = "cpu_implementation"
+
+[cpu]
+id = "cpu0"
+kind = "cpu"
+vendor = "Vendor"
+model = "ConcreteCoreModel"
+architecture = "x86_64"
+isa_profile = "x86-64"
+word_size_bits = 64
+address_size_bits = 64
+endian = "little"
+general_register_count = 16
+atomic_widths = 8,16,32,64
+fp_formats = fp32,fp64
+features = atomics,hardware_float
+isa_extensions = sse,sse2
+```
+
+This is a grammar example, not a real CPU profile or a claim about any vendor's hardware. For this role, platform-only fields (`os`, `runtime`, `package_format`, `abi`, `binary_format`, `entry_point`, and stack alignment) are not required and must not be mixed into the descriptor. Vendor and concrete model identity are mandatory. The existing CPU architecture/ISA/width/endian/register capability checks still apply.
+
+Schema 2.0 is intentionally used for this identity-only first increment: it permits a CPU profile to be structurally loaded before scheduling evidence exists. It does **not** make the profile eligible for O4. Schema 2.1's scheduling-complete gate remains unchanged, and no scheduling values or evidence are synthesized. The Optimizer handoff still accepts the existing family-profile form; CPU profile composition is not wired into the O4 job artifact yet.
+
+The host regression now checks acceptance of a structurally valid CPU implementation profile, preservation of vendor/model identity, preservation of the incomplete scheduling state, and rejection when vendor identity is absent. The test is registered in the existing target-parser test executable and has not been run.
 
 ## 5. Pass 13 initial scope
 
