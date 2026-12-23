@@ -1157,7 +1157,7 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME ast_top_level_use_visitor COMMAND test_ast_use_visit)
 
-    # Validate known target descriptors and reject malformed or unsupported profiles.
+    # Validate unified Target Profiles, Codegen adapter mapping and backend support.
     add_executable(test_target_parser
         "${C_TARGET_DIR}/target_parser.c"
         "${C_SOURCE_DIR}/tests/test_target_parser.c"
@@ -1174,7 +1174,7 @@ if(BUILD_TESTING)
     else()
         target_compile_options(test_target_parser PRIVATE -Wall -Wextra)
     endif()
-    add_test(NAME target_parser_validates_descriptors
+    add_test(NAME unified_target_profile_codegen_adapter
         COMMAND test_target_parser
             "${CMAKE_CURRENT_SOURCE_DIR}/targets/BareMetal64.target"
             "${CMAKE_CURRENT_SOURCE_DIR}/targets/Linux64.target"
