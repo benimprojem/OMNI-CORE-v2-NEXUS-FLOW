@@ -10,6 +10,10 @@ extern "C" {
 
 #define OIR_OPTIMIZER_SCHEDULE_MAX_BLOCK_INSTRUCTIONS 256u
 
+int oir_optimizer_schedule_validate_cpu_profile(
+    const OccTargetDevice* cpu
+);
+
 /* Pass 13: deterministic target-aware list scheduling of safe scalar
  * instructions inside one basic block. The caller supplies an already
  * validated, evidence-complete CPU implementation record. The returned
