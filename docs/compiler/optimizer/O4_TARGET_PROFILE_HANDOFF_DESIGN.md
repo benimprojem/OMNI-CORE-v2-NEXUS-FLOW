@@ -278,3 +278,34 @@ Remaining handoff work: implement the platform-family-to-CPU-implementation prof
 ## 9. Exit criteria
 
 The prerequisite is complete only when the target-profile schema, parser, validator, artifact codec, host handoff, Optimizer input contract and their negative/round-trip tests are implemented and statically reviewed. Pass 13 starts only after those pieces exist. O4 remains unavailable until its complete cumulative pass sequence and independent-Verifier pipeline are integrated.
+
+
+## 4.4 Normative per-fact evidence text grammar
+
+Schema 2.1 CPU implementation profiles use a third section, `[scheduling_evidence]`. The scheduling values remain in `[cpu]`; provenance is attached by exact fact key and is never inferred from a neighbouring record.
+
+Each evidence value is one quoted, pipe-delimited string with exactly eight non-empty fields, in this order:
+
+```ini
+[scheduling_evidence]
+issue_width = "vendor_published|Architecture Manual|rev-4|CPU chapter/table 2|maximum instructions dispatched per cycle|instructions/cycle|integer dispatch domain|applies to one core"
+fu_integer = "vendor_published|Architecture Manual|rev-4|CPU chapter/table 3|integer execution capacity per cycle|operations/cycle|integer execution domain|-"
+opcode_16_latency = "vendor_published|Optimization Guide|rev-2|Instruction table row ADD|result latency from operand availability to result availability|cycles|integer pipeline|dependent on operand form"
+opcode_16_initiation_interval = "vendor_published|Optimization Guide|rev-2|Instruction table row ADD|minimum issue interval for independent ADD operations|cycles|integer pipeline|dependent on operand form"
+```
+
+The eight fields are: source class (`vendor_published` or `independently_measured`), document title/identifier, document revision or publication date, exact locator (section/table/page/row or measurement dataset identifier), metric definition, units, core/execution domain, and caveats. A literal `-` means no caveat; it is not accepted for any other field. Pipe characters and line breaks are not allowed inside a field. The entire value is bounded by the existing 512-byte line limit; each parsed field is copied into a separately bounded C field and rejected if truncated.
+
+Evidence keys are exact and case-sensitive:
+- `issue_width`: exactly one record for the CPU issue-width fact.
+- `fu_<id>`: exactly one record for each declared functional-unit capacity, and no record for an undeclared unit.
+- `opcode_<wire_id>_latency`: exactly one record for each opcode latency.
+- `opcode_<wire_id>_initiation_interval`: exactly one record for each opcode initiation interval.
+
+No aggregate opcode evidence is accepted: latency and initiation interval are independent facts and require independent records, even when they cite the same document row. Duplicate keys, missing records, unknown facts, undeclared references, extra fields, empty fields, unknown source classes, malformed wire IDs, and overlong values are hard errors. The parser must reject a schema 2.1 CPU profile unless evidence cardinality is exactly `1 + functional_unit_count + (2 * opcode_cost_count)`. The validator repeats the cardinality and reference checks against the normalized model; parser acceptance alone is not scheduling authorization.
+
+The evidence section is forbidden on family profiles. Family profiles remain schema 2.0 and contain no microarchitecture scheduling facts. A CPU implementation profile may remain schema 2.0 for identity/compatibility selection, but it is not O4 eligible. Schema 2.1 is accepted only for CPU implementation profiles with complete scheduling facts and complete per-fact evidence. The Optimizer-side parser must enforce the same grammar and validation rules independently before the resolved profile can be used.
+
+### Bounded C representation
+
+The host model stores evidence in a profile-level bounded table, not in every device slot. Each record contains a fact kind, a stable fact key, a source-class enum, and offsets into one bounded profile-owned string pool for the seven textual provenance fields. This avoids multiplying large fixed evidence arrays by `OCC_TARGET_MAX_DEVICES`. All offsets and NUL terminators are validated before dereference; pool growth uses checked addition and fails before writing past its fixed capacity. No pointers into parser scratch buffers are retained. The normalized representation is deterministic and can be copied/serialized without heap ownership or destructor ambiguity.
