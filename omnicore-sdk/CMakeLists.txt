@@ -993,7 +993,7 @@ target_compile_definitions(occ_codegen PRIVATE
     BUILD_CODEGEN_DLL
 )
 
-target_link_libraries(occ_codegen PRIVATE occ_frontend)
+target_link_libraries(occ_codegen PRIVATE occ_frontend occ_target_profile)
 
 add_executable(occ
     "${C_SOURCE_DIR}/driver/main.c"
@@ -1019,6 +1019,7 @@ if(NOT MSVC)
 endif()
 target_link_libraries(occ PRIVATE
     occ_frontend
+    occ_target_profile
     occ_compilation
     occ_failure_store
     occ_module_loader
@@ -1161,6 +1162,7 @@ if(BUILD_TESTING)
         "${C_TARGET_DIR}/target_parser.c"
         "${C_SOURCE_DIR}/tests/test_target_parser.c"
     )
+    target_link_libraries(test_target_parser PRIVATE occ_target_profile)
     target_include_directories(test_target_parser PRIVATE
         "${C_PARSER_DIR}"
         "${C_AST_DIR}"
@@ -1343,7 +1345,7 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME target_profile_host_artifact_handoff
         COMMAND test_target_profile_handoff
-            "${CMAKE_CURRENT_SOURCE_DIR}/targets/v2/Win64.target2")
+            "${CMAKE_CURRENT_SOURCE_DIR}/targets/Win64.target")
 
     add_executable(test_target_profile "${C_SOURCE_DIR}/tests/test_target_profile.c")
     target_link_libraries(test_target_profile PRIVATE occ_target_profile)
@@ -1358,21 +1360,21 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_test.target2")
     add_test(NAME target_profile_parser_linux64
         COMMAND test_target_profile
-            "${CMAKE_CURRENT_SOURCE_DIR}/targets/v2/Linux64.target2"
+            "${CMAKE_CURRENT_SOURCE_DIR}/targets/Linux64.target"
             "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_linux64.target2")
     add_test(NAME target_profile_parser_macos_aarch64
         COMMAND test_target_profile
-            "${CMAKE_CURRENT_SOURCE_DIR}/targets/v2/macOS_AArch64.target2"
+            "${CMAKE_CURRENT_SOURCE_DIR}/targets/macOS_AArch64.target"
             "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_macos.target2")
     add_test(NAME target_profile_parser_baremetal64
         COMMAND test_target_profile
-            "${CMAKE_CURRENT_SOURCE_DIR}/targets/v2/BareMetal64.target2"
+            "${CMAKE_CURRENT_SOURCE_DIR}/targets/BareMetal64.target"
             "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_baremetal.target2")
 
     add_test(NAME occ_cli_target_profile_registry
         COMMAND ${CMAKE_COMMAND}
             "-DOCC_EXE=$<TARGET_FILE:occ>"
-            "-DPROFILE_DIR=${CMAKE_BINARY_DIR}/targets/v2"
+            "-DPROFILE_DIR=${CMAKE_BINARY_DIR}/targets"
             -P "${C_SOURCE_DIR}/tests/verify_occ_target_profile_cli.cmake")
 
     add_executable(test_compilation "${C_SOURCE_DIR}/tests/test_compilation.c")
