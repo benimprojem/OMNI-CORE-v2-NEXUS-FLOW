@@ -73,7 +73,7 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
     operands[1].immediate = 2u;
     operands[2].kind = OIR_OPERAND_FLOAT_IMMEDIATE;
     operands[2].immediate = UINT64_C(0x3ff0000000000000);
-    operands[3].kind = OIR_OPERAND_VALUE; operands[3].reference_id = 1u;
+    operands[3].kind = OIR_OPERAND_VALUE; operands[3].reference_id = float_add ? 3u : 1u;
     operands[4].kind = OIR_OPERAND_VALUE; operands[4].reference_id = float_add ? 3u : 1u;
     operands[5].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
     operands[5].immediate = 1u;
@@ -81,7 +81,7 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
     operands[7].kind = OIR_OPERAND_VALUE; operands[7].reference_id = 2u;
     operands[8].kind = OIR_OPERAND_VALUE; operands[8].reference_id = 1u;
     operands[9].kind = OIR_OPERAND_VALUE;
-    operands[9].reference_id = independent_mul ? 2u : 4u;
+    operands[9].reference_id = (independent_mul || float_add) ? 2u : 4u;
     operands[10].kind = OIR_OPERAND_VALUE; operands[10].reference_id = 7u;
 
     memset(signatures, 0, sizeof(signatures));
