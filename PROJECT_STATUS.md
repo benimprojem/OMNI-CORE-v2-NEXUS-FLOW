@@ -977,3 +977,12 @@ Güncel ayrıntı: [O2 SCCP Design](docs/compiler/optimizer/O2_SCCP_DESIGN.md), 
 - `test_native_profile.c` ve `native_host_profile_generation_and_stale_guard` CTest kaydı eklendi; x86/AArch64 baseline, CPU identity yokken host-family fallback, stale fingerprint, manuel dosya değişikliği koruması ve etkileşimli kullanıcı beyanı kabulü kapsanır. Testler/build/CI çalıştırılmadı.
 - Field-level provenance ve tüm core'lardan otomatik güvenli feature intersection sonraki işlerdir. Manual profile keep akışı, kullanıcının optional ISA uzantılarının tüm execution core'larda bulunduğunu açıkça beyan etmesini gerektirir. Native profil O4 scheduling evidence yerine geçmez; O4 schema 2.2 kapısı fail-closed kalır.
 - Normatif belge: [NATIVE_HOST_PROFILE_CREATION.md](docs/compiler/targets/NATIVE_HOST_PROFILE_CREATION.md).
+
+## 23 Aralık 2026 — O4 OIR-to-machine lowering contract
+
+- [x] Normatif [O4 OIR-to-Machine Lowering Contract](docs/compiler/optimizer/O4_OIR_MACHINE_LOWERING_CONTRACT.md) eklendi. Schema 2.2 Pass 13 maliyetleri yalnızca tek makine talimatına karşılık gelen register-register i64 işlemler için tanımlanır: ADD, SUB, MUL, NEG, BIT_AND, BIT_OR, BIT_XOR ve BIT_NOT.
+- [x] Karşılaştırmalar Pass 13 kapsamından çıkarıldı. CMP OIR sonucu boolean üretir; mevcut x86-64 lowering compare + SETcc + MOVZX dizisidir. Schema 2.2 tek OIR opcode için bu bağımlı multi-instruction bundle'ı temsil edemediğinden karşılaştırmalar değiştirilmeden bırakılır.
+- [x] Scheduler required-opcode gate sekiz opcode'a daraltıldı; non-constant operasyonların operandları yalnızca 64-bit integer SSA VALUE olmalı. Immediate form, float, dar integer ve comparison shape'leri no-change kalır.
+- [x] Scheduler testine comparison no-change fixture'ı eklendi; synthetic O4 CPU profile fixture'ı sekiz opcode'a indirildi. CTest kayıtları güncellendi, çalıştırılmadı.
+- Register allocation, stack-slot load/store, spill/reload ve constant materialization mevcut Pass 13 maliyet alanının dışındadır; sözleşme toplam fonksiyon çevrimi tahmini iddiası taşımaz.
+- O4 için gerçek CPU scheduling değerleri hâlâ onaylanmadı. i5-7300HQ için i7-7700 ölçümleri yalnızca açıkça işaretlenmiş Kaby Lake proxy kanıtı olarak değerlendirilebilir. Build/test/CI çalıştırılmadı.
