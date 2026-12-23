@@ -86,7 +86,7 @@ Consequently, no scheduling values may be added to these five family profiles by
 5. Specify how opcode costs map to the exact OIR opcode wire registry and to execution-resource classes. An opcode without a source-backed mapping remains unschedulable; do not use a guessed catch-all class.
 6. Only then create schema 2.1 CPU implementation profiles with `issue_width`, functional-unit capacities and complete opcode latency/initiation-interval mappings. Set `scheduling_complete = true` only after every opcode in the declared Pass 13 scheduling subset is accounted for.
 
-The current parser accepts only one `[cpu]` section and rejects `profile_kind = "exact_machine"`; therefore the next implementation increment must first design and implement the family-to-CPU-profile binding and provenance contract. Do not work around this by adding a second unvalidated text file or by pretending an architecture-family profile is an exact CPU. The profile registry remains the single `targets/` directory and each file remains a `.target` file.
+The parser accepts one `[cpu]` section and reserves `profile_kind = "exact_machine"` for a future physically bound machine descriptor. Family-to-CPU profile binding and per-fact evidence provenance are implemented for the initial Pass 13 subset. The remaining work is source-backed population of a concrete CPU profile and consolidated validation; do not substitute family-level guesses or detached sidecars. The profile registry remains the single `targets/` directory and each file remains a `.target` file.
 
 ## 4.2 Family-to-CPU composition contract
 
@@ -135,7 +135,7 @@ The resolved profile carries:
 - the scheduling tables copied from the CPU implementation profile;
 - a deterministic composition version/hash over both input profiles and the compatibility rules.
 
-This is a new resolved-profile payload contract. It must be versioned independently from the existing schema 2.0 family text payload. The current OIR artifact kind 13 remains append-only; its payload schema must be advanced rather than changing the meaning of existing schema 2.0 bytes. O1–O3 retain their current optional third-input behavior and continue to accept a family-only profile. O4 requires the resolved-profile form and rejects a family-only artifact.
+This is a separately versioned resolved-profile payload contract. OIR artifact kind 13 remains append-only: schema 2.0 retains its original single-descriptor meaning, while resolved family/CPU composition uses payload schema 2.1. O1–O3 retain their current optional third-input behavior and continue to accept a family-only profile. O4 requires the resolved-profile form and rejects a family-only artifact.
 
 The Codegen compatibility adapter continues to consume the original family profile, not the resolved scheduling profile. This prevents CPU microarchitecture data from accidentally changing OS, ABI, binary-format or backend selection.
 
