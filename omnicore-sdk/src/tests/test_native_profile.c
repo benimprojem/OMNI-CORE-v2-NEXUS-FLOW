@@ -24,7 +24,8 @@ int main(int argc, char** argv) {
     (void)snprintf(cpu.brand,sizeof(cpu.brand),"%s",arm_target?"Synthetic AArch64 Test CPU":"Synthetic x86_64 Test CPU");
     cpu.family=6u; cpu.model=0x9eu; cpu.stepping=1u;
     cpu.physical_core_count=4u; cpu.logical_processor_count=8u;
-    cpu.feature_flags=arm_target ? OCC_CPU_FEATURE_NEON :\n        (OCC_CPU_FEATURE_SSE2|OCC_CPU_FEATURE_AVX|OCC_CPU_FEATURE_AVX2);
+    cpu.feature_flags=arm_target ? OCC_CPU_FEATURE_NEON :
+        (OCC_CPU_FEATURE_SSE2|OCC_CPU_FEATURE_AVX|OCC_CPU_FEATURE_AVX2);
     if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
             message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
     if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
