@@ -21,7 +21,7 @@ Target Profile schema 2.1 now adds CPU `issue_width`, a bounded functional-unit 
 
 Before O4 scheduling:
 
-1. The driver loads one target-family profile for the compilation job and validates it with `occ_target_profile_validate`. If `--target` is omitted, or `--native`/`-native` is selected, the family is resolved from the compiler running host OS/architecture; an explicit `--target` selects a cross-target family and cannot be combined with native selection.
+1. The driver loads one target-family profile for the compilation job and validates it with `occ_target_profile_validate`. If `--target` is omitted, or `--native`/`-native` is selected, the family is resolved from the running system's OS and machine architecture; an explicit `--target` selects a cross-target family and cannot be combined with native selection.
 2. The profile is serialized into a versioned, bounded artifact. The artifact is immutable for the duration of the optimizer pipeline and bound to the compilation job ID.
 3. The host passes the target-profile artifact as a distinct Optimizer input. It must not be packed into reserved Optimizer Config flags or inferred from process hardware.
 4. O1–O3 remain target-independent and must continue to work without a target scheduling model. O4 requires the target artifact and fails closed when it is absent, unsupported, incomplete or mismatched.
