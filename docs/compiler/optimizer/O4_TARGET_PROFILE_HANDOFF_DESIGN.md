@@ -71,7 +71,7 @@ The resolved envelope schema version is distinct from the embedded CPU descripto
 
 The Optimizer DLL does not trust host validation flags as a substitute for parsing. It reparses the exact family and CPU byte sequences, validates profile roles, calls family/CPU compatibility validation and independently checks schema 2.2 scheduling coverage and evidence before invoking Pass 13.
 
-Pass 13 currently accepts only the 14-opcode 64-bit integer domain: integer arithmetic, bitwise operations and integer comparisons (which produce boolean results). Floating-point arithmetic, narrower integer widths and mixed-width operations remain unchanged until they have separately scoped target cost facts. Every required opcode must have valid latency, initiation interval and one or more eligible resource alternatives. The scheduler:
+Pass 13 currently accepts only eight single-instruction 64-bit integer operations with register operands: ADD, SUB, MUL, NEG, BIT_AND, BIT_OR, BIT_XOR and BIT_NOT. Comparisons remain unchanged because boolean materialization is a multi-instruction bundle not representable by schema 2.2; floating-point, narrower and mixed-width operations also remain unchanged. See [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md). Every required opcode must have valid latency, initiation interval and one or more eligible resource alternatives. The scheduler:
 
 1. builds the same-block SSA dependency DAG;
 2. computes deterministic critical-path priority, with original instruction order as tie-break;
@@ -81,7 +81,7 @@ Pass 13 currently accepts only the 14-opcode 64-bit integer domain: integer arit
 6. tracks shared resource occupancy across every opcode naming the resource;
 7. uses checked cycle arithmetic and leaves ineligible blocks unchanged.
 
-The scheduler is deterministic first-feasible, not a globally optimal port-assignment solver. CPU evidence for an OIR opcode must describe its canonical target lowering, not merely a similarly named x86 instruction; the lowering contract and operand domain must be reviewed before importing uops.info measurements. The independent Verifier remains a separate gate after the pass.
+The scheduler is deterministic first-feasible, not a globally optimal port-assignment solver. CPU evidence for an OIR opcode must describe its canonical target lowering, not merely a similarly named x86 instruction; the exact lowering contract and operand domain in [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md) must be followed before importing uops.info measurements. The independent Verifier remains a separate gate after the pass.
 
 ## 7. Current implementation record
 
