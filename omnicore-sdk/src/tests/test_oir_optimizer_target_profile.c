@@ -286,7 +286,7 @@ int main(int argc, char** argv) {
         "opcode_24_eligibility = \"vendor_published|Test Fixture|rev-1|opcode row 24|eligible execution resource alternatives|resource IDs|scalar pipeline|synthetic fixture only\"\n"
         "opcode_25_latency = \"vendor_published|Test Fixture|rev-1|opcode row 25|result latency|cycles|scalar pipeline|synthetic fixture only\"\n"
         "opcode_25_initiation_interval = \"vendor_published|Test Fixture|rev-1|opcode row 25|per-lane independent operation initiation interval|cycles|scalar pipeline|synthetic fixture only\"\n"
-        "opcode_25_eligibility = \"vendor_published|Test Fixture|rev-1|opcode row 25|eligible execution resource alternatives|resource IDs|scalar pipeline|synthetic fixture only\";
+        "opcode_25_eligibility = \"vendor_published|Test Fixture|rev-1|opcode row 25|eligible execution resource alternatives|resource IDs|scalar pipeline|synthetic fixture only\"";
     static const uint8_t invalid_profile[] = "not a Target Profile\n";
     const OccStageModuleV1* stage = occ_get_stage_module_v1();
     uint8_t module_bytes[128], config_bytes[128], profile_bytes[8192], output[8192];
