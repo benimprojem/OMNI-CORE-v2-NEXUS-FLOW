@@ -1082,6 +1082,7 @@ target_link_libraries(occ PRIVATE
     occ_compilation
     occ_failure_store
     occ_module_loader
+    occ_project_config
     occ_oir_optimizer_config
     occ_target_profile_handoff
     occ_oir
