@@ -1311,6 +1311,33 @@ if(BUILD_TESTING)
         PASS_REGULAR_EXPRESSION "Verifier cikisinda duruldu"
     )
 
+    add_test(NAME occ_cli_native_target_mutual_exclusion
+        COMMAND occ --native --target Linux64
+            "${C_RUNTIME_DIR}/tests/test_oir_optimizer_cli.nxf")
+    set_tests_properties(occ_cli_native_target_mutual_exclusion PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        WILL_FAIL TRUE
+        PASS_REGULAR_EXPRESSION "--native/-native ile --target birlikte kullanilamaz"
+    )
+
+    add_test(NAME occ_cli_cross_target_o4_requires_cpu
+        COMMAND occ --target Linux64 --o4
+            "${C_RUNTIME_DIR}/tests/test_oir_optimizer_cli.nxf")
+    set_tests_properties(occ_cli_cross_target_o4_requires_cpu PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        WILL_FAIL TRUE
+        PASS_REGULAR_EXPRESSION "O4 icin --cpu"
+    )
+
+    add_test(NAME occ_cli_cross_target_o4_rejects_unknown_cpu
+        COMMAND occ --target Linux64 --o4 --cpu UnknownCPU
+            "${C_RUNTIME_DIR}/tests/test_oir_optimizer_cli.nxf")
+    set_tests_properties(occ_cli_cross_target_o4_rejects_unknown_cpu PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        WILL_FAIL TRUE
+        PASS_REGULAR_EXPRESSION "Cozulmus Target Profile"
+    )
+
     add_test(NAME occ_rejects_missing_source
         COMMAND occ "${C_RUNTIME_DIR}/tests/does_not_exist.nxf"
     )
@@ -1529,6 +1556,9 @@ if(BUILD_TESTING)
     set_tests_properties(
         occ_native_o4_fails_closed_without_scheduling_profile
         occ_native_without_optimizer_reaches_verifier
+        occ_cli_native_target_mutual_exclusion
+        occ_cli_cross_target_o4_requires_cpu
+        occ_cli_cross_target_o4_rejects_unknown_cpu
         occ_cli_target_profile_registry
         PROPERTIES RESOURCE_LOCK occ_native_target_profile
     )
