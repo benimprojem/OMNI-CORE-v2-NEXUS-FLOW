@@ -1,7 +1,7 @@
 # O4 Pass 13 — Resource Eligibility Model
 
 **Document ID:** OC2-OIR-O4-RESOURCE-001  
-**Version:** 1.0.00  
+**Version:** 1.1.00  
 **Status:** Normative model implemented in the host Target Profile parser/validator, Optimizer reparse gate and Pass 13 scheduler. Static source-consistency review of the Pass 13 eight-opcode scope and comparison exclusion is complete. Tests/build/CI are registered or available but remain unrun under the current test hold; concrete CPU scheduling evidence is still missing.
 **Compatibility policy:** Pre-release project; schema replacement is permitted and no legacy scheduling compatibility is required.  
 **Branch:** `refactor/c-core-roadmap`
@@ -110,7 +110,7 @@ Implementation is complete only when all layers agree on the same schema and sem
 2. Compatibility validation continues to validate family/CPU pairing independently of scheduling eligibility.
 3. Resolved job-bound artifact carries the exact family and CPU descriptor bytes and composition hash; no host C struct is serialized.
 4. Optimizer DLL independently reopens and parses the exact family/CPU descriptor bytes using its own invocation path, then validates evidence, resource tables, opcode alternatives and compatibility facts. It must not trust host validation flags alone.
-5. Pass 13 consumes the validated schema 2.2 resource model and reserves each selected resource group atomically; only schema 2.2 can enter the Pass 13 scheduler path. The scheduler implementation has been converted; integration review remains.
+5. Pass 13 consumes the validated schema 2.2 resource model and reserves each selected resource group atomically; only schema 2.2 can enter the Pass 13 scheduler path. The scheduler implementation has been converted and included in the completed static cross-layer source review; runtime integration tests remain pending.
 6. Independent OIR Verifier remains responsible for OIR correctness after the pass. Target-profile validation remains a separate responsibility and must not be moved into Codegen.
 7. All serializers/parsers use bounded fixed-width records or bounded text views; no raw pointer or compiler-struct layout crosses the DLL boundary.
 
@@ -154,6 +154,7 @@ Do not mark Pass 13/O4 complete or enable O4 for the i5-7300HQ until:
 - deterministic shared-resource scheduler uses atomic alternative/group reservations;
 - independent Verifier handoff remains intact;
 - positive and negative tests are registered;
-- one static cross-layer review is complete;
+- [x] one static cross-layer source review is complete;
+- concrete CPU issue-width, resource-capacity and all eight opcode evidence is complete;
 - the consolidated test window later passes.
 
