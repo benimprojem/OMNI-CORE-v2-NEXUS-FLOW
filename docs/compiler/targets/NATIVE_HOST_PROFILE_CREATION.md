@@ -39,7 +39,7 @@ The source family template is never modified. Unsupported host families remain e
 - The current detector samples the calling logical processor and does not aggregate heterogeneous cores. Therefore generated profiles enable only the architecture baseline: x86-64 SSE2 or AArch64 NEON. Optional extensions such as AVX2 and AVX-512 remain disabled even if visible on the calling core.
 - Unknown capabilities are never promoted from a marketing name or CPU database identity.
 - If a user edits a schema-valid native.target on the same host, an interactive invocation offers keep/recreate/cancel. Keeping requires explicit confirmation that listed optional ISA extensions are available on every execution core; OCC records an aggregate user-assertion marker and refreshes the content-integrity hash. Non-interactive invocations never silently accept edited profiles. Per-field provenance remains pending.
-- The fingerprint includes host family, available CPU identity/features and the exact family-template contents. A change triggers stale-profile handling.
+- The host fingerprint includes host family, available CPU identity/topology and the exact family-template contents. The calling-core feature mask is diagnostic metadata only. A change triggers stale-profile handling.
 
 ### Manual completion when runtime data is insufficient
 
@@ -67,7 +67,7 @@ The content-integrity hash is refreshed only after the user explicitly accepts t
 - `occ --native-profile` creates, validates or refreshes the host profile without compiling a source file.
 - Normal implicit-native selection and explicit `--native` / `-native` automatically create `targets/native.target` when absent, then use it as the selected target.
 - A current valid profile is reused without prompting.
-- A stale or malformed profile requires interactive replacement confirmation. In non-interactive mode OCC fails with an instruction to run `occ --native-profile` from a terminal.
+- A stale or malformed profile requires interactive replacement confirmation. Schema-valid manual edits on the same host offer keep/recreate/cancel; keeping them requires explicit all-cores ISA confirmation. In non-interactive mode OCC fails with an instruction to run `occ --native-profile` from a terminal.
 - Explicit `--target <name>` remains independent and does not consume `native.target`.
 - `--native` does not enable optimization. Native O4 still requires a separate evidence-complete schema 2.2 CPU implementation profile; native.target cannot satisfy that requirement.
 
@@ -83,7 +83,7 @@ The content-integrity hash is refreshed only after the user explicitly accepts t
 
 The first C implementation uses the existing host-family .target file as its ABI/OS template, then writes a validated host-specific copy to targets/native.target. It fills the profile identity, detected vendor/model when available, core count, architecture baseline ISA, vector-register shape and conservative baseline feature list. The source template itself is never modified.
 
-The generated file carries comments recording the host-family template, CPU detection status, identity availability, family/model/stepping, calling-core feature mask, core-count source, and the conservative feature scope. A content-integrity hash detects manual edits. Its host fingerprint includes host-family identity, available CPU identity/topology and the complete source-template contents. The calling-core feature mask is retained as a diagnostic snapshot only; it is not used to enable optional features or to claim process-wide support. A separate content-integrity hash detects manual edits. A changed host identity or changed template makes the profile stale.
+The generated file carries comments recording the host-family template, CPU detection status, identity availability, family/model/stepping, calling-core feature mask, core count, cache sizes and conservative feature scope. Its host fingerprint includes host-family identity, available CPU identity/topology and the complete source-template contents. The calling-core feature mask is retained as a diagnostic snapshot only; it is not used to enable optional features or claim process-wide support. A separate content-integrity hash detects manual edits. A changed host identity or changed template makes the profile stale.
 
 Normal implicit-native selection and explicit --native create the file automatically when absent and then use it as the target profile. occ --native-profile performs the same create/validate/update operation without compiling a source file. A current valid profile is reused. A stale or malformed profile is replaced only after interactive confirmation; non-interactive invocations fail clearly instead of waiting for input.
 
