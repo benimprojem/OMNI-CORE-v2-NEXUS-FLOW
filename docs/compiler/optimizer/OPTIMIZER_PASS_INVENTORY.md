@@ -233,7 +233,7 @@ O2 is enabled: Passes 6–9, cumulative host Pass 1–9 ordering and independent
 
 ## O4 target-aware scheduling prerequisite
 
-Before Pass 13, the Optimizer must receive an explicit, validated Target Profile artifact. The current host Optimizer request contains only OIR_MODULE plus a 16-byte config; the structured Target Profile v2 model is not yet handed to the Optimizer and does not yet define opcode latency/throughput or issue/resource capacities. See [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md). O4 remains unavailable until this prerequisite and its tests are implemented.
+Before Pass 13, the Optimizer must receive an explicit, validated Target Profile artifact from the unified `targets/` registry. The host passes the same validated `.target` profile as a distinct job-bound input, and the Optimizer DLL independently parses it. Schema 2.1 defines issue width, functional-unit capacities and opcode latency/initiation interval; checked-in profiles remain schema 2.0 until evidence-backed scheduling data is available. See [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md). O4 remains unavailable until complete scheduling data and its tests are in place.
 
 ## O3 shared rewrite infrastructure status — 2026-12-22
 
