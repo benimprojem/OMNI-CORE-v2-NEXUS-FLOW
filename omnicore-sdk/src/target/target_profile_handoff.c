@@ -145,7 +145,8 @@ static uint64_t target_composition_hash(const uint8_t* family, size_t family_len
 }
 
 int occ_target_profile_artifact_load_pair(
-    const char* family_path, const char* cpu_path, uint64_t job_id,
+    const char* family_path, const char* cpu_path,
+    int require_o4_schedule, uint64_t job_id,
     uint8_t** out_artifact, size_t* out_artifact_length,
     char* error, size_t error_size) {
     uint8_t *family_text = NULL, *cpu_text = NULL, *artifact = NULL;
@@ -158,7 +159,8 @@ int occ_target_profile_artifact_load_pair(
     if (out_artifact_length) *out_artifact_length = 0u;
     if (error && error_size) error[0] = '\0';
     if (!family_path || !cpu_path || !out_artifact ||
-        !out_artifact_length || job_id == 0u) return 0;
+        !out_artifact_length || job_id == 0u ||
+        (require_o4_schedule != 0 && require_o4_schedule != 1)) return 0;
     if (!read_target_text(family_path, &family_text, &family_length,
             error, error_size) ||
         !read_target_text(cpu_path, &cpu_text, &cpu_length,
@@ -169,14 +171,17 @@ int occ_target_profile_artifact_load_pair(
             &cpu_profile, error, error_size)) goto cleanup;
     if (family_profile.profile_kind != OCC_TARGET_PROFILE_FAMILY ||
         cpu_profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
-        cpu_profile.schema_minor != 1u ||
+        (require_o4_schedule && cpu_profile.schema_minor != 1u) ||
         strcmp(family_profile.profile_id, cpu_profile.profile_id) == 0 ||
         occ_target_profile_validate_compatibility(&family_profile,
             &cpu_profile, error, error_size) != OCC_TARGET_PROFILE_OK ||
-        !oir_optimizer_schedule_validate_cpu_profile(&cpu_profile.devices[0])) {
+        (require_o4_schedule &&
+            !oir_optimizer_schedule_validate_cpu_profile(&cpu_profile.devices[0]))) {
         if (error && error_size && !error[0])
             (void)snprintf(error, error_size,
-                "O4 requires a compatible family profile and a complete, evidence-backed Pass 13 CPU opcode table.");
+                require_o4_schedule ?
+                    "O4 requires a compatible CPU schema 2.1 profile with complete, evidence-backed Pass 13 opcode coverage." :
+                    "The optional CPU profile is not compatible with the selected platform family.");
         goto cleanup;
     }
     if (family_length > SIZE_MAX - cpu_length ||
