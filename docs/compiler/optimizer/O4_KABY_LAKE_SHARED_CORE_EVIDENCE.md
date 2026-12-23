@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-KBL-CORE-001  
 **Version:** 1.5.00  
-**Status:** Eight-opcode scheduling facts and shared Kaby Lake proxy provenance are source-reviewed; both schema 2.2 candidate profiles are populated; runtime validation remains pending. Runtime validation remains pending.  
+**Status:** Eight-opcode scheduling facts and shared Kaby Lake proxy provenance are source-reviewed; both schema 2.2 candidate profiles are populated; runtime validation remains pending.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Scope and interpretation
