@@ -200,6 +200,7 @@ int main(void) {
         "fp_formats = fp32,fp64\n"
         "features = atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector\n"
         "isa_extensions = sse,sse2,sse3,ssse3,sse4.1,sse4.2,avx,avx2\n";
+    /* Synthetic fixture only: never use these values as a real CPU profile. */
     static const uint8_t o4_cpu_profile[] =
         "[target_info]\n"
         "schema_major = 2\n"
