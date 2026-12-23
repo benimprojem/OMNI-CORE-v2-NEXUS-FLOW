@@ -3,10 +3,9 @@
 **Status:** Exact CPU identity and explicit Kaby Lake proxy scheduling evidence are recorded. Candidate schema 2.2 profile is populated; runtime validation remains pending.  
 **Intended profile ID:** `Intel_Core_i5_7300HQ`  
 **Profile role:** `cpu_implementation`  
-**Current identity descriptor schema:** 2.0  
-**Required O4 scheduling descriptor schema:** 2.2  
+**Current candidate descriptor schema:** 2.2  
 **Target registry:** unified `targets/` registry  
-**Evidence policy:** shared Kaby Lake client-core measurements from the i7-7700 may be used as explicitly caveated microarchitecture proxy evidence; SKU-specific properties remain separate. See [shared Kaby Lake core evidence](O4_KABY_LAKE_SHARED_CORE_EVIDENCE.md).
+**Evidence policy:** direct Kaby Lake i7-7700 measurements and Skylake-family instruction-table/model evidence may be used as explicitly caveated Kaby Lake core-design proxies; SKU-specific properties remain separate. See [shared Kaby Lake core evidence](O4_KABY_LAKE_SHARED_CORE_EVIDENCE.md).
 
 ## 1. Exact processor identity
 
@@ -31,19 +30,19 @@ The CPU implementation descriptor must use the exact SKU identity above. It must
 
 ## 2. Scheduling evidence availability
 
-The uops.info project publishes independently measured instruction latency, throughput and execution-port usage for Intel microarchitectures. Its Kaby Lake measurements are documented as measurements on a Core i7-7700, not on an i5-7300HQ.
+uops.info publishes independently measured Kaby Lake instruction data on a Core i7-7700. Agner Fog's Skylake-family instruction tables and LLVM's Skylake Client scheduling model provide explicitly caveated core-design proxy evidence for the six remaining simple ALU forms. None of these sources is represented as a direct i5-7300HQ measurement.
 
 Sources:
 - https://www.uops.info/
 - https://www.uops.info/xml.html
 - https://www.uops.info/background.html
 
-This dataset is accepted as Kaby Lake client-core proxy evidence for the i5-7300HQ because both products use the Kaby Lake client-core microarchitecture. It remains an i7-7700 measurement, not a direct i5-7300HQ measurement. The proxy is appropriate only for core-local instruction execution facts after exact instruction-form and lowering review; clocks, cache, core/thread topology, power and platform behavior remain SKU-specific. It reports x86 instruction-form latency, throughput, micro-op counts and port usage; these are not automatically OIR opcode costs. Before importing any value, OCC must define the canonical machine-instruction lowering represented by each scheduled OIR opcode and operand domain. Comparisons are excluded from the current Pass 13 set because their boolean result requires a multi-instruction lowering bundle; see [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md). Every imported proxy fact must explicitly record:
+These sources are accepted only as Kaby Lake client-core proxy evidence for the i5-7300HQ. ADD/IMUL remain i7-7700 measurements; SUB/NEG/AND/OR/XOR use Skylake client measurements; NOT uses a Skylake-X measurement with an LLVM Skylake Client cross-check. None is a direct i5-7300HQ measurement. The proxy is appropriate only for core-local instruction execution facts after exact instruction-form and lowering review; clocks, cache, core/thread topology, power and platform behavior remain SKU-specific. It reports x86 instruction-form latency, throughput, micro-op counts and port usage; these are not automatically OIR opcode costs. Before importing any value, OCC must define the canonical machine-instruction lowering represented by each scheduled OIR opcode and operand domain. Comparisons are excluded from the current Pass 13 set because their boolean result requires a multi-instruction lowering bundle; see [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md). Every imported proxy fact must explicitly record:
 
 - source class: `independently_measured`;
-- measured processor: Core i7-7700;
-- measured microarchitecture: Kaby Lake;
-- applicability: microarchitecture-level proxy, not an i5-7300HQ-specific measurement;
+- measured processor/source: explicitly recorded per fact (Core i7-7700, Skylake client, or Skylake-X);
+- measured microarchitecture: explicitly recorded per fact;
+- applicability: Kaby Lake client-core design proxy, not an i5-7300HQ-specific measurement;
 - caveat: SKU-level equivalence has not been independently measured on the i5-7300HQ.
 
 All eight opcode costs now have traceable facts. ADD and IMUL use direct Kaby Lake measurements on the i7-7700 as explicitly caveated core-level proxies for this i5 SKU. SUB, NEG, AND, OR, XOR and NOT use Skylake-family measurements/model cross-checks as Kaby Lake core-design proxies; none are represented as direct i5-7300HQ measurements. The Kaby Lake backend single-µop dispatch ceiling is 8; the four p0/p1/p5/p6 resources each have capacity 1 and cap this Pass 13 integer subset at four issues/cycle.
@@ -81,7 +80,7 @@ The current Pass 13 subset is limited to eight 64-bit integer arithmetic/bitwise
 
 ## 4. Eligibility decision
 
-The exact identity and vendor-published feature facts can be recorded now. A schema 2.0 family profile continues to be used for platform-family selection; the CPU implementation profile must use schema 2.2 when O4 scheduling is requested.
+The exact identity and vendor-published feature facts remain SKU-specific. The current i5 CPU implementation candidate descriptor is schema 2.2; family profile selection remains separate.
 
 The CPU must remain **O4-ineligible** until:
 
