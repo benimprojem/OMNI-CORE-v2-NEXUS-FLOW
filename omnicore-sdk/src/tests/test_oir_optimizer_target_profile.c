@@ -307,8 +307,8 @@ int main(int argc, char** argv) {
         "opcode_36_initiation_interval = \"vendor_published|Test Fixture|rev-1|opcode row 36|per-lane independent operation initiation interval|cycles|scalar pipeline|synthetic fixture only\"\n"
         "opcode_36_eligibility = \"vendor_published|Test Fixture|rev-1|opcode row 36|eligible execution resource alternatives|resource IDs|scalar pipeline|synthetic fixture only\"\n"
         "opcode_37_latency = \"vendor_published|Test Fixture|rev-1|opcode row 37|result latency|cycles|scalar pipeline|synthetic fixture only\"\n"
-        "opcode_37_initiation_interval = \"vendor_published|Test Fixture|rev-1|opcode row 37|per-lane independent operation initiation interval|cycles|scalar pipeline|synthetic fixture only\"\n";
-        "opcode_37_eligibility = \"vendor_published|Test Fixture|rev-1|opcode row 37|eligible execution resource alternatives|resource IDs|scalar pipeline|synthetic fixture only\"\n"
+        "opcode_37_initiation_interval = \"vendor_published|Test Fixture|rev-1|opcode row 37|per-lane independent operation initiation interval|cycles|scalar pipeline|synthetic fixture only\"\n"
+        "opcode_37_eligibility = \"vendor_published|Test Fixture|rev-1|opcode row 37|eligible execution resource alternatives|resource IDs|scalar pipeline|synthetic fixture only\"\n";
     static const uint8_t invalid_profile[] = "not a Target Profile\n";
     const OccStageModuleV1* stage = occ_get_stage_module_v1();
     uint8_t module_bytes[128], config_bytes[128], profile_bytes[8192], output[8192];
