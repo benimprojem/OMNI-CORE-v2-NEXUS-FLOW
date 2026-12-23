@@ -967,3 +967,13 @@ Güncel ayrıntı: [O2 SCCP Design](docs/compiler/optimizer/O2_SCCP_DESIGN.md), 
 - Mevcut algılama çağıran logical processor ile sınırlı olduğundan, heterogeneous sistemlerde per-core feature intersection tamamlanana kadar tek çekirdek gözlemi process-wide garanti sayılmayacak. Bilinmeyen özellikler otomatik etkinleştirilmeyecek.
 - Normatif tasarım: [NATIVE_HOST_PROFILE_CREATION.md](docs/compiler/targets/NATIVE_HOST_PROFILE_CREATION.md). CLI sihirbazı, profile parser/validator, stale fingerprint ve atomik persistence henüz uygulanmadı; görevler `TASKS.md` içine eklendi.
 - Build, test ve CI çalıştırılmadı.
+
+## 23 Aralık 2026 — Native host target otomasyonu
+
+- `omnicore-sdk/src/target/native_profile.c/.h` eklendi. Mevcut host-family target şablonundan host-specific `targets/native.target` üretir; kaynak şablon değiştirilmez.
+- CPU vendor/model kimliği ve core count algılanabildiği ölçüde doldurulur. CPU detector henüz tüm logical processor'ları birleştirmediğinden profile yalnızca güvenli mimari baseline yazılır: x86-64 için SSE2, AArch64 için NEON. AVX/AVX2/AVX-512 ve diğer optional ISA uzantıları heterogeneous-core güvenliği için etkinleştirilmez.
+- Profil, target schema parser ile doğrulandıktan sonra aynı dizindeki geçici dosyadan atomik rename/replace ile kaydedilir. Fingerprint host family, CPU identity/features ve şablon içeriğini kapsar. Stale/invalid profil etkileşimli onay olmadan değiştirilmez; non-interactive kullanım hata verir.
+- `occ --native-profile` komutu eklendi. Normal implicit-native ve `--native` akışı da profili otomatik oluşturup `target_name=native` olarak kullanır. Explicit `--target` davranışı değişmedi.
+- `test_native_profile.c` ve `native_host_profile_generation_and_stale_guard` CTest kaydı eklendi. Testler/build/CI çalıştırılmadı.
+- Field-level provenance, kullanıcı tarafından optional ISA feature onayı ve tüm core'lardan güvenli feature intersection sonraki işlerdir. Native profil O4 scheduling evidence yerine geçmez; O4 schema 2.2 kapısı fail-closed kalır.
+- Normatif belge: [NATIVE_HOST_PROFILE_CREATION.md](docs/compiler/targets/NATIVE_HOST_PROFILE_CREATION.md).
