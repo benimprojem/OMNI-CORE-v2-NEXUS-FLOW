@@ -820,7 +820,7 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 ## 2026-12-23 — Native target and independent optimization selection
 
 - [x] Record the CLI contract: `--native` selects the running host OS/architecture target and is independent of optimization level.
-- [x] Record native compilation without optimization: `occ --native program.nxf` skips the Optimizer and continues through the normal verification/Codegen path.
+- [x] Record the native no-optimizer Verifier path: `occ --native --stop-after-verify program.nxf` skips the Optimizer and stops before the currently unsupported native OS Codegen backend.
 - [x] Record that `--native` does not imply `--o4`; O4 remains an explicit optimization request.
 - [ ] Implement and test runtime CPU detection plus CPU-database profile resolution for native O4. Until then, native O4 fails closed after identity lookup, while cross-target O4 requires an explicit evidence-complete `--cpu <cpu_profile>`.
 - [ ] Add CLI regression fixtures for native-without-optimization, native + each supported optimization level, native/cross-target mutual exclusion, and missing/unknown CPU profile behavior. Tests remain deferred to the consolidated validation window.
@@ -837,4 +837,5 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [ ] Add evidence-complete CPU schema 2.2 scheduling-profile registrations and enable only independently validated identity mappings.
 - [ ] Add detailed ARM64 identity, non-Linux ARM feature providers and heterogeneous-core topology.
 - [ ] Expand CPU identity mappings with source-backed vendor/family/model evidence.
-\n- [ ] Implement native Windows/Linux/macOS Codegen backends; until then, `--native --stop-after-verify` validates the no-optimizer frontend/Verifier path, while full native output is not supported by the current BareMetal64-only backend.\n
+
+- [ ] Implement native Windows/Linux/macOS Codegen backends; until then, `--native --stop-after-verify` validates the no-optimizer frontend/Verifier path, while full native output is not supported by the current BareMetal64-only backend.
