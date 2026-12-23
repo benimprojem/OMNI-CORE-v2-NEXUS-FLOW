@@ -37,6 +37,7 @@ int main(void) {
         OCC_CPU_DATABASE_MATCH);
     assert(strcmp(match.microarchitecture, "KabyLake") == 0);
     assert(strcmp(match.profile_id, "Intel_Core_i7_7700") == 0);
+    assert(match.database_revision == 2u);
     assert(match.matched != 0u);
     /* Profile exists, but automatic O4 activation remains disabled until
      * the consolidated runtime validation gate is passed. */
