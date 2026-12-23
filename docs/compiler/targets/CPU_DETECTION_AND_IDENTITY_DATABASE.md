@@ -86,6 +86,7 @@ Pending:
 - Add Windows/macOS ARM64 feature and CPU identity providers.
 - Add detailed ARM64 MIDR identity and heterogeneous-core topology, including per-core feature visibility and safe process-wide feature intersection.
 - Expand the database only with traceable vendor/family/model evidence.
-- Add CLI regression tests for known, unknown and partially detected CPUs.\n- Implement the native host profile wizard and `targets/native.target` persistence described in `NATIVE_HOST_PROFILE_CREATION.md`.
+- Add CLI regression tests for known, unknown and partially detected CPUs.
+- Implement the native host profile wizard and `targets/native.target` persistence described in `NATIVE_HOST_PROFILE_CREATION.md`.
 
 No build, test or CI execution is claimed. Native O4 now calls runtime detection and identity lookup when no explicit CPU profile is supplied. It fails closed unless the database entry is explicitly marked as having a validated scheduling profile. No current identity mapping is marked eligible. The registered test is awaiting the consolidated validation window.
