@@ -68,6 +68,9 @@ int main(int argc, char** argv) {
     CHECK(strcmp(config.target, "Linux64") == 0);
     CHECK(strcmp(config.optimization, "o3") == 0);
     CHECK(config.stop_after_verify == 1u);
+    CHECK((config.present_fields & OCC_PROJECT_CONFIG_PRESENT_TARGET) != 0u);
+    CHECK((config.present_fields & OCC_PROJECT_CONFIG_PRESENT_OPTIMIZATION) != 0u);
+    CHECK((config.present_fields & OCC_PROJECT_CONFIG_PRESENT_STOP_AFTER_VERIFY) != 0u);
     CHECK(strcmp(config.output_file, "bin/sample.nx64") == 0);
     CHECK(strcmp(config.header_abi, "NXABI") == 0);
     CHECK(strcmp(config.header_entry_point, "_start") == 0);
