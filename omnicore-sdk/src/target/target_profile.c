@@ -25,6 +25,10 @@ static int device_index(const OccTargetProfile* profile, const char* id) {
 
 static int memory_index(const OccTargetProfile* profile, const char* id) {
     uint32_t i;
+    if (profile->schema_minor >= 1u &&
+        !evidence_records_validate(profile, error_message, error_message_size))
+        return OCC_TARGET_PROFILE_INVALID_DEVICE;
+
     for (i = 0u; i < profile->memory_count; ++i) {
         if (strcmp(profile->memories[i].id, id) == 0) return (int)i;
     }
@@ -76,6 +80,127 @@ static int duplicate_link_id(const OccTargetProfile* profile, uint32_t at) {
     return 0;
 }
 
+
+static const char* evidence_text_at(const OccTargetProfile* profile, uint32_t offset) {
+    const char* value;
+    if (!profile || offset >= profile->evidence_text_pool_size ||
+        profile->evidence_text_pool_size > OCC_TARGET_EVIDENCE_POOL_SIZE)
+        return NULL;
+    value = profile->evidence_text_pool + offset;
+    if (!memchr(value, '\\0', profile->evidence_text_pool_size - offset) || !value[0])
+        return NULL;
+    return value;
+}
+
+static int evidence_text_valid(const OccTargetProfile* profile, uint32_t offset,
+                               size_t max_length) {
+    const char* value = evidence_text_at(profile, offset);
+    size_t i, n;
+    if (!value || !(n = strlen(value)) || n > max_length) return 0;
+    for (i = 0u; i < n; ++i) {
+        unsigned char ch = (unsigned char)value[i];
+        if (ch < 0x20u || ch > 0x7eu || ch == '|') return 0;
+    }
+    return 1;
+}
+
+static int evidence_key_count(const OccTargetProfile* profile,
+                              const char* key,
+                              OccTargetEvidenceFactKind kind) {
+    uint32_t i;
+    int count = 0;
+    for (i = 0u; i < profile->evidence_record_count; ++i) {
+        const OccTargetEvidenceRecord* record = &profile->evidence_records[i];
+        const char* actual = evidence_text_at(profile, record->fact_key_offset);
+        if (actual && strcmp(actual, key) == 0 && record->fact_kind == kind)
+            ++count;
+    }
+    return count;
+}
+
+static int evidence_records_validate(const OccTargetProfile* profile,
+                                     char* error, size_t error_size) {
+    const OccTargetDevice* cpu;
+    uint32_t i;
+    char key[OCC_TARGET_OPERATION_ID_SIZE + 48u];
+    int written;
+    if (!profile || profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+        profile->device_count != 1u) {
+        set_error(error, error_size, "Scheduling evidence is only valid for one-CPU implementation profiles.");
+        return 0;
+    }
+    cpu = &profile->devices[0];
+    if (profile->evidence_text_pool_size > OCC_TARGET_EVIDENCE_POOL_SIZE ||
+        profile->evidence_record_count > OCC_TARGET_MAX_EVIDENCE_RECORDS ||
+        profile->evidence_record_count != 1u + cpu->functional_unit_count +
+            (2u * cpu->opcode_cost_count)) {
+        set_error(error, error_size, "Scheduling evidence count or text-pool bounds are invalid.");
+        return 0;
+    }
+    for (i = 0u; i < profile->evidence_record_count; ++i) {
+        const OccTargetEvidenceRecord* record = &profile->evidence_records[i];
+        uint32_t j;
+        if (record->source_class != OCC_TARGET_EVIDENCE_SOURCE_VENDOR_PUBLISHED &&
+            record->source_class != OCC_TARGET_EVIDENCE_SOURCE_INDEPENDENTLY_MEASURED) {
+            set_error(error, error_size, "Scheduling evidence has an unknown source class.");
+            return 0;
+        }
+        if (!evidence_text_valid(profile, record->fact_key_offset, 95u) ||
+            !evidence_text_valid(profile, record->document_offset, 96u) ||
+            !evidence_text_valid(profile, record->revision_offset, 32u) ||
+            !evidence_text_valid(profile, record->locator_offset, 96u) ||
+            !evidence_text_valid(profile, record->metric_definition_offset, 128u) ||
+            !evidence_text_valid(profile, record->units_offset, 32u) ||
+            !evidence_text_valid(profile, record->execution_domain_offset, 64u) ||
+            !evidence_text_valid(profile, record->caveats_offset, 96u)) {
+            set_error(error, error_size, "Scheduling evidence contains an invalid or out-of-pool text field.");
+            return 0;
+        }
+        for (j = 0u; j < i; ++j) {
+            const char* a = evidence_text_at(profile, record->fact_key_offset);
+            const char* b = evidence_text_at(profile,
+                profile->evidence_records[j].fact_key_offset);
+            if (a && b && strcmp(a, b) == 0) {
+                set_error(error, error_size, "Scheduling evidence contains duplicate fact keys.");
+                return 0;
+            }
+        }
+    }
+    if (evidence_key_count(profile, "issue_width",
+            OCC_TARGET_EVIDENCE_ISSUE_WIDTH) != 1) {
+        set_error(error, error_size, "Issue width requires exactly one evidence record.");
+        return 0;
+    }
+    for (i = 0u; i < cpu->functional_unit_count; ++i) {
+        written = snprintf(key, sizeof(key), "fu_%s", cpu->functional_units[i].id);
+        if (written <= 0 || (size_t)written >= sizeof(key) ||
+            evidence_key_count(profile, key,
+                OCC_TARGET_EVIDENCE_FUNCTIONAL_UNIT_CAPACITY) != 1) {
+            set_error(error, error_size, "Every functional-unit capacity requires exactly one matching evidence record.");
+            return 0;
+        }
+    }
+    for (i = 0u; i < cpu->opcode_cost_count; ++i) {
+        const OccTargetOpcodeCost* cost = &cpu->opcode_costs[i];
+        written = snprintf(key, sizeof(key), "opcode_%u_latency", cost->opcode_id);
+        if (written <= 0 || (size_t)written >= sizeof(key) ||
+            evidence_key_count(profile, key, OCC_TARGET_EVIDENCE_OPCODE_LATENCY) != 1) {
+            set_error(error, error_size, "Every opcode latency requires exactly one matching evidence record.");
+            return 0;
+        }
+        written = snprintf(key, sizeof(key), "opcode_%u_initiation_interval",
+            cost->opcode_id);
+        if (written <= 0 || (size_t)written >= sizeof(key) ||
+            evidence_key_count(profile, key,
+                OCC_TARGET_EVIDENCE_OPCODE_INITIATION_INTERVAL) != 1) {
+            set_error(error, error_size, "Every opcode initiation interval requires exactly one matching evidence record.");
+            return 0;
+        }
+    }
+    return 1;
+}
+
+
 OccTargetProfileStatus occ_target_profile_validate(
     const OccTargetProfile* profile,
     char* error_message,
@@ -90,8 +215,8 @@ OccTargetProfileStatus occ_target_profile_validate(
     }
     if (profile->schema_major != OCC_TARGET_PROFILE_SCHEMA_MAJOR ||
         profile->schema_minor > OCC_TARGET_PROFILE_SCHEMA_MINOR ||
-        (profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
-         profile->schema_minor >= 1u)) {
+        (profile->schema_minor >= 1u &&
+         profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION)) {
         set_error(error_message, error_message_size, "Unsupported target profile schema version.");
         return OCC_TARGET_PROFILE_UNSUPPORTED_SCHEMA;
     }
@@ -123,6 +248,13 @@ OccTargetProfileStatus occ_target_profile_validate(
          profile->machine_binding.mode != OCC_TARGET_BINDING_NONE)) {
         set_error(error_message, error_message_size,
             "CPU implementation profile must contain one CPU and no platform or physical-machine binding fields.");
+        return OCC_TARGET_PROFILE_INVALID_ARGUMENT;
+    }
+    if (profile->schema_minor == 0u &&
+        (profile->evidence_record_count != 0u ||
+         profile->evidence_text_pool_size != 0u)) {
+        set_error(error_message, error_message_size,
+            "Schema 2.0 profiles cannot carry scheduling evidence.");
         return OCC_TARGET_PROFILE_INVALID_ARGUMENT;
     }
     if (profile->device_count == 0u ||
