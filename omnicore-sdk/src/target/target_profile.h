@@ -21,6 +21,8 @@ extern "C" {
 #define OCC_TARGET_MAX_ISSUE_WIDTH 64u
 #define OCC_TARGET_MAX_FU_CAPACITY 64u
 #define OCC_TARGET_MAX_OPCODE_CYCLES 1000000u
+#define OCC_TARGET_MAX_EVIDENCE_RECORDS (1u + OCC_TARGET_MAX_FUNCTIONAL_UNITS + (2u * OCC_TARGET_MAX_OPCODE_COSTS))
+#define OCC_TARGET_EVIDENCE_POOL_SIZE (128u * 1024u)
 #define OCC_TARGET_ISA_EXTENSION_SIZE 32u
 #define OCC_TARGET_ID_SIZE 32u
 #define OCC_TARGET_NAME_SIZE 64u
@@ -103,6 +105,33 @@ typedef struct OccTargetOpcodeCost {
     uint32_t latency_cycles;
     uint32_t initiation_interval_cycles;
 } OccTargetOpcodeCost;
+
+typedef enum OccTargetEvidenceFactKind {
+    OCC_TARGET_EVIDENCE_ISSUE_WIDTH = 1,
+    OCC_TARGET_EVIDENCE_FUNCTIONAL_UNIT_CAPACITY = 2,
+    OCC_TARGET_EVIDENCE_OPCODE_LATENCY = 3,
+    OCC_TARGET_EVIDENCE_OPCODE_INITIATION_INTERVAL = 4
+} OccTargetEvidenceFactKind;
+
+typedef enum OccTargetEvidenceSourceClass {
+    OCC_TARGET_EVIDENCE_SOURCE_VENDOR_PUBLISHED = 1,
+    OCC_TARGET_EVIDENCE_SOURCE_INDEPENDENTLY_MEASURED = 2
+} OccTargetEvidenceSourceClass;
+
+/* All text members are offsets into OccTargetProfile.evidence_text_pool.
+ * No parser scratch-buffer or heap pointers survive normalization. */
+typedef struct OccTargetEvidenceRecord {
+    OccTargetEvidenceFactKind fact_kind;
+    OccTargetEvidenceSourceClass source_class;
+    uint32_t fact_key_offset;
+    uint32_t document_offset;
+    uint32_t revision_offset;
+    uint32_t locator_offset;
+    uint32_t metric_definition_offset;
+    uint32_t units_offset;
+    uint32_t execution_domain_offset;
+    uint32_t caveats_offset;
+} OccTargetEvidenceRecord;
 
 typedef struct OccTargetDevice {
     char id[OCC_TARGET_ID_SIZE];
@@ -198,6 +227,10 @@ typedef struct OccTargetProfile {
     OccTargetInterconnect interconnects[OCC_TARGET_MAX_INTERCONNECTS];
     uint32_t interconnect_count;
     OccTargetMachineBinding machine_binding;
+    uint32_t evidence_record_count;
+    uint32_t evidence_text_pool_size;
+    OccTargetEvidenceRecord evidence_records[OCC_TARGET_MAX_EVIDENCE_RECORDS];
+    char evidence_text_pool[OCC_TARGET_EVIDENCE_POOL_SIZE];
 } OccTargetProfile;
 
 typedef enum OccTargetProfileStatus {
