@@ -151,7 +151,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
     char header[512];
     if(!input||!family||!out_text||!out_size) return 0;
     output=(char*)malloc(cap); if(!output) return 0; output[0]='\0';
-    (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_FEATURES=runtime-detected; unknown extensions remain disabled\n# OCC_NATIVE_BASE=%s\n",
+    (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_CALLING_CORE_FEATURES=%s\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_BASE=%s\n",
         (unsigned long long)id, status==OCC_CPU_STATUS_OK?"complete":status==OCC_CPU_STATUS_PARTIAL?"partial":"unavailable",
         have_identity?"available":"unavailable",cpu?"observed":"unavailable",family);
     if(!append_text(output,cap,&used,header)) { free(output); return 0; }
@@ -175,7 +175,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
            !replace_number(output,cap,&used,line,section,"cpu","vector_width_bits",vector_width,&r_vector) ||
            !replace_raw_assignment(output,cap,&used,line,section,"cpu","isa_extensions",extensions,&r_ext)) { free(output); return 0; }
         /* Keep the target's generic architectural feature flags. ISA extensions above are the runtime-gated set. */
-        if(!replace_assignment(output,cap,&used,line,section,"cpu","features",
+        if(!replace_raw_assignment(output,cap,&used,line,section,"cpu","features",
              "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector",&r_features)) { free(output); return 0; }
         offset=end;
     }
