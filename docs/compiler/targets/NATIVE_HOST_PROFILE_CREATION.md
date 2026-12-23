@@ -71,7 +71,7 @@ If CPU identity is unavailable but the host family is known, the compiler can st
 
 The first C implementation uses the existing host-family .target file as its ABI/OS template, then writes a validated host-specific copy to targets/native.target. It fills the profile identity, detected vendor/model when available, core count, architecture baseline ISA, vector-register shape and conservative baseline feature list. The source template itself is never modified.
 
-The generated file carries comments recording the host-family template, CPU detection status, identity availability, core-count source, and the conservative feature scope. Its fingerprint includes host-family identity, available CPU identity/features and the complete source-template contents. A changed host identity or changed template makes the profile stale.
+The generated file carries comments recording the host-family template, CPU detection status, identity availability, family/model/stepping, calling-core feature mask, core-count source, and the conservative feature scope. A content-integrity hash detects manual edits. Its host fingerprint includes host-family identity, available CPU identity/features and the complete source-template contents. A changed host identity or changed template makes the profile stale.
 
 Normal implicit-native selection and explicit --native create the file automatically when absent and then use it as the target profile. occ --native-profile performs the same create/validate/update operation without compiling a source file. A current valid profile is reused. A stale or malformed profile is replaced only after interactive confirmation; non-interactive invocations fail clearly instead of waiting for input.
 
