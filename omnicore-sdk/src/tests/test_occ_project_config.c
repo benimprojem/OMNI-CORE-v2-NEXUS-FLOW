@@ -22,6 +22,7 @@ static int write_text(const char* path, const char* text) {
 int main(int argc, char** argv) {
     OccProjectConfig config;
     char malformed_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
+    char invalid_format_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
     char duplicate_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
     char missing_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
     const char* valid =
@@ -75,6 +76,17 @@ int main(int argc, char** argv) {
         OCC_PROJECT_CONFIG_SYNTAX_ERROR);
     CHECK(config.project_root == NULL && config.include_count == 0u);
     (void)remove(malformed_path);
+
+    CHECK(snprintf(invalid_format_path, sizeof(invalid_format_path),
+        "%s.invalid-format", argv[1]) > 0);
+    CHECK(write_text(invalid_format_path,
+        "[project]\\nschema = 1\\nname = \\"sample\\"\\n"
+        "[output]\\nkind = \\"application\\"\\nformat = \\"NX64\\"\\n"
+        "file = \\"sample.nx64\\"\\n"));
+    CHECK(occ_project_config_load(invalid_format_path, &config) ==
+        OCC_PROJECT_CONFIG_INVALID_VALUE);
+    CHECK(config.project_root == NULL);
+    (void)remove(invalid_format_path);
 
     CHECK(snprintf(duplicate_path, sizeof(duplicate_path),
         "%s.duplicate", argv[1]) > 0);
