@@ -81,7 +81,7 @@ Pass 13 currently accepts only the 14-opcode 64-bit integer domain: integer arit
 6. tracks shared resource occupancy across every opcode naming the resource;
 7. uses checked cycle arithmetic and leaves ineligible blocks unchanged.
 
-The scheduler is deterministic first-feasible, not a globally optimal port-assignment solver. The independent Verifier remains a separate gate after the pass.
+The scheduler is deterministic first-feasible, not a globally optimal port-assignment solver. CPU evidence for an OIR opcode must describe its canonical target lowering, not merely a similarly named x86 instruction; the lowering contract and operand domain must be reviewed before importing uops.info measurements. The independent Verifier remains a separate gate after the pass.
 
 ## 7. Current implementation record
 
