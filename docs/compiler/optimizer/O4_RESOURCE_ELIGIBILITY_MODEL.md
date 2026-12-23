@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-RESOURCE-001  
 **Version:** 1.0.00  
-**Status:** Normative model implemented in the host Target Profile parser/validator and Pass 13 scheduler; Optimizer integration and static cross-layer review remain. Tests are registered but not run under the current test hold.
+**Status:** Normative model implemented in the host Target Profile parser/validator, Optimizer reparse gate and Pass 13 scheduler. Static source-consistency review is complete. Tests/build/CI are registered or available but remain unrun under the current test hold; concrete CPU scheduling evidence is still missing.
 **Compatibility policy:** Pre-release project; schema replacement is permitted and no legacy scheduling compatibility is required.  
 **Branch:** `refactor/c-core-roadmap`
 
