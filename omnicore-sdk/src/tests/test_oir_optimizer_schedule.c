@@ -94,6 +94,14 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
 }
 
 static void make_cpu(OccTargetDevice* cpu) {
+    static const uint16_t required_opcodes[] = {
+        OIR_OP_CONST_INT, OIR_OP_CONST_FLOAT, OIR_OP_CONST_BOOL,
+        OIR_OP_ADD, OIR_OP_SUB, OIR_OP_MUL, OIR_OP_NEG,
+        OIR_OP_BIT_AND, OIR_OP_BIT_OR, OIR_OP_BIT_XOR, OIR_OP_BIT_NOT,
+        OIR_OP_CMP_EQ, OIR_OP_CMP_NE, OIR_OP_CMP_LT,
+        OIR_OP_CMP_LE, OIR_OP_CMP_GT, OIR_OP_CMP_GE
+    };
+    uint32_t i;
     memset(cpu, 0, sizeof(*cpu));
     cpu->issue_width = 3u;
     cpu->scheduling_complete = 1u;
@@ -102,23 +110,18 @@ static void make_cpu(OccTargetDevice* cpu) {
     cpu->functional_units[0].capacity_per_cycle = 3u;
     strcpy(cpu->functional_units[1].id, "alu");
     cpu->functional_units[1].capacity_per_cycle = 2u;
-    cpu->opcode_cost_count = 4u;
-    cpu->opcode_costs[0].opcode_id = OIR_OP_CONST_INT;
-    strcpy(cpu->opcode_costs[0].functional_unit_id, "const");
-    cpu->opcode_costs[0].latency_cycles = 1u;
-    cpu->opcode_costs[0].initiation_interval_cycles = 1u;
-    cpu->opcode_costs[1].opcode_id = OIR_OP_CONST_FLOAT;
-    strcpy(cpu->opcode_costs[1].functional_unit_id, "const");
-    cpu->opcode_costs[1].latency_cycles = 1u;
-    cpu->opcode_costs[1].initiation_interval_cycles = 1u;
-    cpu->opcode_costs[2].opcode_id = OIR_OP_CONST_BOOL;
-    strcpy(cpu->opcode_costs[2].functional_unit_id, "const");
-    cpu->opcode_costs[2].latency_cycles = 1u;
-    cpu->opcode_costs[2].initiation_interval_cycles = 1u;
-    cpu->opcode_costs[3].opcode_id = OIR_OP_ADD;
-    strcpy(cpu->opcode_costs[3].functional_unit_id, "alu");
-    cpu->opcode_costs[3].latency_cycles = 3u;
-    cpu->opcode_costs[3].initiation_interval_cycles = 1u;
+    cpu->opcode_cost_count = (uint32_t)(sizeof(required_opcodes) /
+        sizeof(required_opcodes[0]));
+    for (i = 0u; i < cpu->opcode_cost_count; ++i) {
+        OccTargetOpcodeCost* cost = &cpu->opcode_costs[i];
+        cost->opcode_id = required_opcodes[i];
+        strcpy(cost->functional_unit_id, i < 3u ? "const" : "alu");
+        cost->latency_cycles =
+            (required_opcodes[i] == OIR_OP_ADD ||
+             required_opcodes[i] == OIR_OP_SUB ||
+             required_opcodes[i] == OIR_OP_MUL) ? 3u : 1u;
+        cost->initiation_interval_cycles = 1u;
+    }
 }
 
 int main(void) {
@@ -164,12 +167,12 @@ int main(void) {
 
     free(output); free(id_map); free(repeated); free(repeated_map);
     output = NULL; id_map = NULL;
-    cpu.opcode_cost_count = 3u; /* Missing ADD cost leaves the block unchanged. */
+    cpu.opcode_cost_count = 3u; /* Incomplete Pass 13 coverage is rejected. */
     assert(oir_optimizer_schedule_basic_blocks(input, input_length, &cpu,
         &output, &output_length, &id_map, &map_count,
         &reordered_blocks, &moved) == OIR_OPTIMIZER_PASS_NO_CHANGE);
     assert(output == NULL && id_map == NULL);
-    cpu.opcode_cost_count = 4u;
+    cpu.opcode_cost_count = 17u;
     cpu.scheduling_complete = 0u;
     assert(oir_optimizer_schedule_basic_blocks(input, input_length, &cpu,
         &output, &output_length, &id_map, &map_count,
