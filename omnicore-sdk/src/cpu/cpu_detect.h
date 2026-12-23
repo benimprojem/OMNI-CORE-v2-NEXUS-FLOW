@@ -92,6 +92,8 @@ OccCpuDatabaseStatus occ_cpu_database_resolve(
     OccCpuDatabaseMatch* out_match
 );
 
+/* True means every requested feature was positively detected. False means
+ * availability was not established; it is not a universal hardware-negative claim. */
 int occ_cpu_supports(const OccCpuInfo* info, uint64_t feature_mask);
 
 #ifdef __cplusplus
