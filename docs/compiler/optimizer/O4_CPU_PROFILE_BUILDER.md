@@ -47,14 +47,14 @@ A successfully emitted file is not thereby an eligible O4 profile. The caller mu
 
 ## 5. Current data limitation
 
-The shared Kaby Lake ledger now supplies all eight Pass 13 opcode costs, backend issue_width=8 and p0/p1/p5/p6 capacities. ADD/IMUL use direct i7-7700 Kaby Lake measurements; the six simple ALU forms use explicitly caveated Skylake-family measurements plus LLVM Skylake Client scheduling-model cross-checks. Both candidate descriptors are populated with 29 evidence records each. The builder still does not discover or invent these facts; callers must supply the recorded evidence.
+The shared Kaby Lake ledger now supplies all eight Pass 13 opcode costs, Pass13 issue_width=4 and p0/p1/p5/p6 capacities. ADD/IMUL use direct i7-7700 Kaby Lake measurements; the six simple ALU forms use explicitly caveated Skylake-family measurements plus LLVM Skylake Client scheduling-model cross-checks. Both candidate descriptors are populated with 29 evidence records each. The builder still does not discover or invent these facts; callers must supply the recorded evidence.
 
 ## 6. Current candidate descriptors
 
 - `targets/Intel_Core_i7_7700.target`
 - `targets/Intel_Core_i5_7300HQ.target`
 
-Both descriptors use schema 2.2, four shared ALU resources, eight opcode costs, issue_width=8 and 29 provenance records. Exact-SKU native identity mapping is registered, but `scheduling_profile_available` remains disabled until the consolidated validation window. The registered `o4_kaby_lake_cpu_profiles_schema22_evidence` C test parses and structurally validates both descriptors.
+Both descriptors use schema 2.2, four shared ALU resources, eight opcode costs, issue_width=4 and 29 provenance records. Exact-SKU native identity mapping is registered, but `scheduling_profile_available` remains disabled until the consolidated validation window. The registered `o4_kaby_lake_cpu_profiles_schema22_evidence` C test parses and structurally validates both descriptors.
 
 ## 7. Validation work deferred
 
