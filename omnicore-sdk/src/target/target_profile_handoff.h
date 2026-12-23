@@ -20,8 +20,10 @@ int occ_target_profile_artifact_load_file(
 );
 
 
-/* Loads and validates a platform family plus an evidence-complete CPU
- * implementation profile, then emits an immutable resolved job artifact. */
+/* Loads and validates a platform family plus a compatible CPU implementation
+ * profile, then emits an immutable resolved job artifact. Set require_o4_schedule
+ * to 1 for CPU schema 2.1 and complete Pass 13 opcode/evidence coverage; set it
+ * to 0 for optional O1-O3 CPU identity/compatibility selection. */
 int occ_target_profile_artifact_load_pair(
     const char* family_path,
     const char* cpu_path,
