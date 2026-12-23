@@ -11,7 +11,7 @@ O4 remains unavailable. OIR artifact kind 13 and its bounded job-bound Target Pr
 
 The five checked-in profiles (Linux64, Win64, BareMetal64, macOS_AArch64 and RV32IMC) are platform/ISA **family** profiles with generic CPU identities, not concrete microarchitectures. ISA compatibility does not determine issue width, execution-unit capacity or opcode latency. Do not insert representative or guessed hardware values into them. Keep them at schema 2.0 and preserve their O1–O3 compatibility.
 
-**Next O4 prerequisite:** implement a validated binding between a platform family profile and a separate, concrete CPU implementation profile, plus per-fact source provenance (document/revision/location, units and whether vendor-published or measured). Both profile files remain in the single `targets/` directory. The current parser accepts one `[cpu]` section and rejects `exact_machine`, so the binding/profile-kind and evidence model must be designed before any schema 2.1 scheduling data is authored. Only a concrete CPU profile with complete, source-backed mappings for the Pass 13 opcode subset may set `scheduling_complete = true`. See [O4 Target Profile Handoff](O4_TARGET_PROFILE_HANDOFF_DESIGN.md), §4.1.
+**Next O4 prerequisite:** implement the now-defined per-job family-to-CPU composition contract. The intended selection is `--target <family>` plus `--cpu <cpu_implementation_profile>`; both `.target` files remain in the single `targets/` directory. The resolved job profile must preserve both identities, compatibility facts and deterministic composition provenance, while Codegen continues to consume only the family profile. Per-fact evidence remains embedded in the CPU profile. Only a concrete CPU profile with complete, source-backed mappings for the Pass 13 opcode subset may set `scheduling_complete = true`. See [O4 Target Profile Handoff](O4_TARGET_PROFILE_HANDOFF_DESIGN.md), §§4.1–4.2.
 
 ## 1. Purpose and stage boundary
 
@@ -241,7 +241,7 @@ O2 is enabled: Passes 6–9, cumulative host Pass 1–9 ordering and independent
 
 ## O4 target-aware scheduling prerequisite
 
-Before Pass 13, the Optimizer must receive an explicit, validated Target Profile artifact from the unified `targets/` registry. The host passes the same validated `.target` profile as a distinct job-bound input, and the Optimizer DLL independently parses it. Schema 2.1 defines issue width, functional-unit capacities and opcode latency/initiation interval; checked-in profiles remain schema 2.0 until evidence-backed scheduling data is available. See [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md). O4 remains unavailable until complete scheduling data and its tests are in place.
+Before Pass 13, the Optimizer must receive an explicit, validated Target Profile artifact from the unified `targets/` registry. The host passes the same validated `.target` profile as a distinct job-bound input, and the Optimizer DLL independently parses it. Schema 2.1 defines issue width, functional-unit capacities and opcode latency/initiation interval; checked-in profiles remain schema 2.0 until evidence-backed scheduling data is available. The planned `--cpu` selection composes a separate CPU implementation profile with the platform family for O4 only; Codegen remains family-bound. See [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md), §§4.1–4.2. O4 remains unavailable until complete scheduling data and its tests are in place.
 
 ## O3 shared rewrite infrastructure status — 2026-12-22
 
