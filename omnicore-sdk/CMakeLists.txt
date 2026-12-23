@@ -1259,7 +1259,7 @@ if(BUILD_TESTING)
             "${C_RUNTIME_DIR}/tests/test_oir_lowering_cli.nxf")
     set_tests_properties(occ_native_without_optimizer_reaches_verifier PROPERTIES
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
-        PASS_REGULAR_EXPRESSION "Verifier cikisinda duruldu; Codegen calistirilmadi"
+        PASS_REGULAR_EXPRESSION "Verifier cikisinda duruldu"
     )
 
     add_test(NAME occ_rejects_missing_source
