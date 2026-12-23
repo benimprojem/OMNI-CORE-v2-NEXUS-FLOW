@@ -857,11 +857,11 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [x] Add platform-neutral C API for calling-core CPU identity and ISA features.
 - [x] Add x86 CPUID identity/cache/feature detection, including OSXSAVE/XCR0 gating for AVX-family features.
 - [x] Add initial AArch64 baseline and Linux HWCAP feature detection.
-- [x] Add identity-only Intel Kaby Lake family/model lookup; do not store guessed scheduling values.
+- [x] Add Intel Kaby Lake family/model lookup plus exact i7-7700/i5-7300HQ brand-bound identity mapping; unknown SKUs fall back to generic Kaby Lake with O4 disabled.
 - [x] Register the CPU detection library and identity-database CTest fixture (not executed).
 - [x] Register a native no-optimizer Verifier-path CLI fixture (not executed).
 - [x] Wire runtime detection and identity lookup into native O4 when `--cpu` is omitted; fail closed unless the database entry is marked as having an evidence-complete scheduling profile.
-- [ ] Add evidence-complete CPU schema 2.2 scheduling-profile registrations and enable only independently validated identity mappings.
+- [x] Register exact i7-7700/i5-7300HQ schema 2.2 profile IDs using CPUID family/model plus boundary-checked brand tokens; leave scheduling_profile_available=0 until consolidated validation passes. [ ] Enable native O4 only after the runtime profile test gate passes.
 - [ ] Add detailed ARM64 identity, non-Linux ARM feature providers and heterogeneous-core topology.
 - [ ] Expand CPU identity mappings with source-backed vendor/family/model evidence.
 
@@ -893,4 +893,5 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [x] Separate backend single-µop issue ceiling=8 from LLVM/front-end decode width=6 and from the four-port Pass 13 ALU ceiling.
 - [x] Exclude same-SSA SUB and BIT_XOR zero idioms from ordinary ALU scheduling; add unrun negative fixtures.
 - [x] Populate i7-7700 and i5-7300HQ schema 2.2 candidate profiles with four shared ALU resources, eight opcode costs and 29 provenance records each.
+- [x] Add a registered C parser/validator test for both candidate profiles; it checks resource alternatives, costs, issue width and evidence count (not executed).
 - [ ] Run consolidated parser/validator/scheduler/CLI/Optimizer-DLL/independent-Verifier tests; build and CI remain deferred.
