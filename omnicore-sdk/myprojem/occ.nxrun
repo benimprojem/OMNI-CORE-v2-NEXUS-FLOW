@@ -1,12 +1,18 @@
-# Derleme direktifleri: 
-# Komut:  occ -nexus  tüm derlemeleri birkerede yapabilirsin.
+# OCC project manifest — schema 1
+# Run from this project directory with: occ -nexus
+# Each source is compiled as an independent OCC job, in listed order.
+# Paths are relative to the directory containing this manifest.
 
-!!=[occ-nexus]
-occ source_file.nx -olib -dll
-&& source_file2.nx -olib -dll
-&& source_file3.nx -olib -dll
-&& source_file4.nx -olib -dll -t win64 --release
-&& main.nx -lsource_file -lsource_file2 -lsource_file3 -lsource_file4 -o file.exe -t win64 --release
+[project]
+schema = 1
+name = "myprojem"
+target = "Linux64"
+optimization = "o3"
+stop_after_verify = true
 
-
-
+[sources]
+source = "source_file.nx"
+source = "source_file2.nx"
+source = "source_file3.nx"
+source = "source_file4.nx"
+source = "main.nx"
