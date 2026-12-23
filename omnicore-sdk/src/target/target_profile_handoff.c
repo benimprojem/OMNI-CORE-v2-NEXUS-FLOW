@@ -152,7 +152,7 @@ int occ_target_profile_artifact_load_pair(
     uint8_t *family_text = NULL, *cpu_text = NULL, *artifact = NULL;
     size_t family_length = 0u, cpu_length = 0u;
     size_t artifact_capacity, artifact_length = 0u;
-    OccTargetProfile family_profile, cpu_profile;
+    OccTargetProfile *family_profile = NULL, *cpu_profile = NULL;
     uint64_t composition_hash;
     int ok = 0;
     if (out_artifact) *out_artifact = NULL;
@@ -165,18 +165,26 @@ int occ_target_profile_artifact_load_pair(
             error, error_size) ||
         !read_target_text(cpu_path, &cpu_text, &cpu_length,
             error, error_size)) goto cleanup;
+    family_profile = (OccTargetProfile*)malloc(sizeof(*family_profile));
+    cpu_profile = (OccTargetProfile*)malloc(sizeof(*cpu_profile));
+    if (!family_profile || !cpu_profile) {
+        if (error && error_size)
+            (void)snprintf(error, error_size,
+                "Out of memory while validating resolved Target Profile.");
+        goto cleanup;
+    }
     if (!occ_target_profile_parse_text(family_text, family_length,
-            &family_profile, error, error_size) ||
+            family_profile, error, error_size) ||
         !occ_target_profile_parse_text(cpu_text, cpu_length,
-            &cpu_profile, error, error_size)) goto cleanup;
-    if (family_profile.profile_kind != OCC_TARGET_PROFILE_FAMILY ||
-        cpu_profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
-        (require_o4_schedule && cpu_profile.schema_minor != 1u) ||
-        strcmp(family_profile.profile_id, cpu_profile.profile_id) == 0 ||
-        occ_target_profile_validate_compatibility(&family_profile,
-            &cpu_profile, error, error_size) != OCC_TARGET_PROFILE_OK ||
+            cpu_profile, error, error_size)) goto cleanup;
+    if (family_profile->profile_kind != OCC_TARGET_PROFILE_FAMILY ||
+        cpu_profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+        (require_o4_schedule && cpu_profile->schema_minor != 1u) ||
+        strcmp(family_profile->profile_id, cpu_profile->profile_id) == 0 ||
+        occ_target_profile_validate_compatibility(family_profile,
+            cpu_profile, error, error_size) != OCC_TARGET_PROFILE_OK ||
         (require_o4_schedule &&
-            !oir_optimizer_schedule_validate_cpu_profile(&cpu_profile.devices[0]))) {
+            !oir_optimizer_schedule_validate_cpu_profile(&cpu_profile->devices[0]))) {
         if (error && error_size && !error[0])
             (void)snprintf(error, error_size,
                 require_o4_schedule ?
@@ -218,6 +226,8 @@ int occ_target_profile_artifact_load_pair(
 cleanup:
     free(family_text);
     free(cpu_text);
+    free(family_profile);
+    free(cpu_profile);
     free(artifact);
     return ok;
 }
