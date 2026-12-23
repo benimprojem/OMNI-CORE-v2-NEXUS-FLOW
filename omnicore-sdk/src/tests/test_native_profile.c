@@ -11,16 +11,20 @@ int main(int argc, char** argv) {
     OccTargetProfile* profile;
     char message[256];
     char path[4096];
+    int arm_target;
+    const char* expected_extension;
     if (argc != 3) return 2;
+    arm_target = strstr(argv[2],"AArch64") != NULL;
+    expected_extension = arm_target ? "neon" : "sse2";
     memset(&cpu,0,sizeof(cpu));
-    cpu.architecture=OCC_CPU_ARCH_X86_64;
+    cpu.architecture=arm_target ? OCC_CPU_ARCH_ARM64 : OCC_CPU_ARCH_X86_64;
     cpu.identity_available=1u;
     cpu.feature_data_available=1u;
-    (void)snprintf(cpu.vendor,sizeof(cpu.vendor),"GenuineIntel");
-    (void)snprintf(cpu.brand,sizeof(cpu.brand),"Synthetic x86_64 Test CPU");
+    (void)snprintf(cpu.vendor,sizeof(cpu.vendor),"%s",arm_target?"Apple":"GenuineIntel");
+    (void)snprintf(cpu.brand,sizeof(cpu.brand),"%s",arm_target?"Synthetic AArch64 Test CPU":"Synthetic x86_64 Test CPU");
     cpu.family=6u; cpu.model=0x9eu; cpu.stepping=1u;
     cpu.physical_core_count=4u; cpu.logical_processor_count=8u;
-    cpu.feature_flags=OCC_CPU_FEATURE_SSE2|OCC_CPU_FEATURE_AVX|OCC_CPU_FEATURE_AVX2;
+    cpu.feature_flags=arm_target ? OCC_CPU_FEATURE_NEON :\n        (OCC_CPU_FEATURE_SSE2|OCC_CPU_FEATURE_AVX|OCC_CPU_FEATURE_AVX2);
     if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
             message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
     if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
@@ -36,8 +40,9 @@ int main(int argc, char** argv) {
         profile->devices[0].core_count!=4u ||
         profile->devices[0].vector_width_bits!=128u ||
         profile->devices[0].predicate_register_count!=0u ||
+        profile->devices[0].vector_register_count!=(arm_target?32u:16u) ||
         profile->devices[0].isa_extension_count!=1u ||
-        strcmp(profile->devices[0].isa_extensions[0],"sse2")!=0) {
+        strcmp(profile->devices[0].isa_extensions[0],expected_extension)!=0) {
         free(profile); return 1;
     }
     free(profile);
