@@ -47,7 +47,7 @@ Bu SDK henüz tamamlanmış, çoklu hedef destekli bir derleyici değildir. Mod�
 - `occ --native-profile`: Çalışan host'un OS/ABI şablonundan `targets/native.target` oluşturur veya doğrular.
 - Kaynak dosya belirtilmeden çalışır; normal `--native` ve varsayılan host hedefi de profili otomatik oluşturup kullanır.
 - CPU algılama eksikse güvenli mimari baseline korunur. Optional ISA özellikleri tüm çekirdekler için güvenli oldukları doğrulanana kadar etkinleştirilmez.
-- Stale/bozuk profil etkileşimli onay olmadan değiştirilmez.
+- Stale/bozuk profil etkileşimli onay olmadan değiştirilmez. Şema uyumlu manuel düzenlemeler için `k` (koru), `r` (baseline ile yenile) veya `c` (iptal) seçilir; `k`, optional ISA özelliklerinin tüm çekirdeklerde bulunduğuna dair açık kullanıcı beyanıdır.
 
 ## Hedef derleyici akışı
 
