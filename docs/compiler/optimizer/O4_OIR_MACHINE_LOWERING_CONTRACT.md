@@ -9,7 +9,7 @@
 
 Pass 13 consumes OIR instructions, while the CPU evidence sources describe machine-instruction forms and micro-operations. An OIR opcode may therefore receive a CPU scheduling cost only when its canonical lowering and operand domain are explicit.
 
-The current schema 2.2 model describes one OIR operation as one canonical register-register machine instruction. Its latency is the register-input to destination-result latency of that instruction form. Its initiation interval and resource alternatives describe the same exact form. These facts are execution-core instruction costs, not a prediction of total compiled function cycles.
+The current schema 2.2 model describes one OIR operation as one canonical register-register machine instruction. Its latency is the register-input to destination-result latency of that instruction form. Its initiation interval and resource alternatives describe the same exact form. These facts are execution-core instruction costs, not a prediction of total compiled function cycles. The instruction mapping in this document is specifically the x86-64/Kaby Lake mapping for the i5-7300HQ evidence track. Another target architecture or microarchitecture must define and evidence its own canonical forms; these x86 facts must not be reused for ARM64 or unrelated CPUs.
 
 The current Codegen implementation uses stack slots and emits loads/stores around operations. Those data-movement instructions, register allocation, spills, ABI prologues/epilogues and constant materialization are outside the current Pass 13 cost domain. The contract assumes operands are available in registers when the scheduled operation issues. This boundary must remain explicit in evidence and release claims.
 
