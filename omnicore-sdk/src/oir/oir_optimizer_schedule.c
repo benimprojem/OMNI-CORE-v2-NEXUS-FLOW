@@ -60,7 +60,7 @@ static int schedule_cpu_valid(const OccTargetDevice* cpu) {
         cpu->opcode_cost_count > OCC_TARGET_MAX_OPCODE_COSTS) return 0;
     for (i = 0u; i < cpu->functional_unit_count; ++i) {
         const OccTargetFunctionalUnit* unit = &cpu->functional_units[i];
-        if (!unit->id[0] || !memchr(unit->id, '\\0', sizeof(unit->id)) ||
+        if (!unit->id[0] || !memchr(unit->id, '\0', sizeof(unit->id)) ||
             unit->capacity_per_cycle == 0u ||
             unit->capacity_per_cycle > OCC_TARGET_MAX_OPCODE_CYCLES) return 0;
         for (j = 0u; j < i; ++j)
@@ -71,7 +71,7 @@ static int schedule_cpu_valid(const OccTargetDevice* cpu) {
         if (cost->opcode_id == 0u || !oir_opcode_lookup((uint16_t)cost->opcode_id) ||
             cost->opcode_id > UINT16_MAX ||
             !cost->functional_unit_id[0] ||
-            !memchr(cost->functional_unit_id, '\\0',
+            !memchr(cost->functional_unit_id, '\0',
                 sizeof(cost->functional_unit_id)) ||
             cost->latency_cycles == 0u ||
             cost->latency_cycles > OCC_TARGET_MAX_OPCODE_CYCLES ||
