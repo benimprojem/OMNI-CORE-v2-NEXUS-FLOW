@@ -25,6 +25,7 @@ int occ_target_profile_artifact_load_file(
 int occ_target_profile_artifact_load_pair(
     const char* family_path,
     const char* cpu_path,
+    int require_o4_schedule,
     uint64_t job_id,
     uint8_t** out_artifact,
     size_t* out_artifact_length,
