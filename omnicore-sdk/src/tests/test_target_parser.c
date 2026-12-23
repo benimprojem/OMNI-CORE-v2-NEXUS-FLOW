@@ -79,19 +79,19 @@ static int test_cpu_implementation_profile(void) {
         "isa_extensions = sse,sse2\n";
     if (!occ_target_profile_parse_text((const uint8_t*)valid_cpu_implementation_descriptor,
             strlen(valid_cpu_implementation_descriptor), &profile, error, sizeof(error))) {
-        fprintf(stderr, "Valid CPU implementation profile rejected: %s\\n", error);
+        fprintf(stderr, "Valid CPU implementation profile rejected: %s\n", error);
         return 0;
     }
     if (profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
         strcmp(profile.devices[0].vendor, "ExampleVendor") != 0 ||
         strcmp(profile.devices[0].model, "ExampleCore") != 0 ||
         profile.devices[0].scheduling_complete != 0u) {
-        fprintf(stderr, "CPU implementation profile identity or incomplete scheduling state was not preserved.\\n");
+        fprintf(stderr, "CPU implementation profile identity or incomplete scheduling state was not preserved.\n");
         return 0;
     }
     if (occ_target_profile_parse_text((const uint8_t*)missing_vendor,
             strlen(missing_vendor), &profile, error, sizeof(error))) {
-        fprintf(stderr, "CPU implementation profile without vendor identity was accepted.\\n");
+        fprintf(stderr, "CPU implementation profile without vendor identity was accepted.\n");
         return 0;
     }
     return 1;
