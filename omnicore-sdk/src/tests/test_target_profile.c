@@ -132,7 +132,7 @@ static int remove_line(char* text, const char* prefix) {
 }
 
 static int expect_rejected(const char* path, const char* text) {
-    OccTargetProfile profile;
+    static OccTargetProfile profile;
     char error[256];
     if (!write_text(path, text)) {
         fprintf(stderr, "Could not write test descriptor: %s\n", path);
