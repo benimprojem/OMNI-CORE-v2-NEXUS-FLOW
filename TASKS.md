@@ -893,5 +893,5 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [x] Separate Pass13 issue_width=4 from the eight physical execution ports and LLVM/front-end decode width=6.
 - [x] Exclude same-SSA SUB and BIT_XOR zero idioms from ordinary ALU scheduling; add unrun negative fixtures.
 - [x] Populate i7-7700 and i5-7300HQ schema 2.2 candidate profiles with four shared ALU resources, eight opcode costs and 29 provenance records each.
-- [x] Add a registered C parser/validator test for both candidate profiles; it checks resource alternatives, costs, issue width and evidence count (not executed).
+- [x] Add a registered C parser/validator test for both candidate profiles and a builder-to-parser schema 2.2 round-trip test; they check resource alternatives, costs, issue width, evidence count and invalid evidence-count rejection (not executed).
 - [ ] Run consolidated parser/validator/scheduler/CLI/Optimizer-DLL/independent-Verifier tests; build and CI remain deferred.
