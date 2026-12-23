@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-CPU-DETECT-001  
 **Version:** 1.0.00  
-**Status:** Initial C API implemented; CLI/native-O4 integration and expanded platform identity remain pending.  
+**Status:** Initial C API and native-O4 identity lookup are implemented; evidence-backed scheduling-profile registration and expanded platform identity remain pending.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Responsibility boundary
@@ -42,7 +42,7 @@ Logical processor count is obtained from the operating system. Physical-core cou
 
 AArch64 is recognized separately. NEON is treated as an architectural baseline; Linux builds additionally query process-visible HWCAP bits for optional ASIMD, AES, SHA and CRC32 features when the platform headers expose them.
 
-Detailed MIDR implementer/part/model identity, per-core heterogeneous topology, and non-Linux optional-feature APIs are pending. The initial generic ARM64 brand string is not a marketing CPU name.
+Detailed MIDR implementer/part/model identity, per-core heterogeneous topology, and non-Linux optional-feature APIs are pending. The initial generic ARM64 brand string is not a marketing CPU name. On x86, CPUID is sampled on the calling logical processor; this initial version does not enumerate and aggregate every heterogeneous core. Do not treat the feature mask as a process-wide dispatch guarantee on heterogeneous systems until that topology work is complete.
 
 ## 4. Identity database
 
@@ -73,11 +73,11 @@ Implemented:
 - CMake library and a registered detection/database test.
 
 Pending:
-- Wire runtime detection into native target selection and the `--native --o4` path.
+- Add evidence-complete scheduling-profile records and mark them eligible for native O4 only after independent evidence validation.
 - Resolve a database identity to a separately maintained, evidence-complete `.target` CPU scheduling profile; do not equate the identity record with that profile.
 - Add Windows/macOS ARM64 feature and CPU identity providers.
-- Add detailed ARM64 MIDR identity and heterogeneous-core topology.
+- Add detailed ARM64 MIDR identity and heterogeneous-core topology, including per-core feature visibility and safe process-wide feature intersection.
 - Expand the database only with traceable vendor/family/model evidence.
 - Add CLI regression tests for known, unknown and partially detected CPUs.
 
-No build, test or CI execution is claimed. The registered test is awaiting the consolidated validation window.
+No build, test or CI execution is claimed. Native O4 now calls runtime detection and identity lookup when no explicit CPU profile is supplied. It fails closed unless the database entry is explicitly marked as having a validated scheduling profile. No current identity mapping is marked eligible. The registered test is awaiting the consolidated validation window.
