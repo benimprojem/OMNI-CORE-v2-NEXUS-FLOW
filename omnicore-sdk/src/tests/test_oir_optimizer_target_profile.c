@@ -15,6 +15,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int replace_once(char* text, const char* needle,
+                         const char* replacement) {
+    char* at;
+    size_t old_length, new_length;
+    if (!text || !needle || !replacement ||
+        !(at = strstr(text, needle))) return 0;
+    old_length = strlen(needle);
+    new_length = strlen(replacement);
+    if (new_length > old_length) return 0;
+    memcpy(at, replacement, new_length);
+    if (new_length < old_length)
+        memmove(at + new_length, at + old_length,
+            strlen(at + old_length) + 1u);
+    return 1;
+}
+
 static int make_module(uint8_t* out, size_t cap, size_t* length) {
     static const uint8_t payload[] = { 0x4fu, 0x49u, 0x52u, 0x21u };
     OirArtifactHeader header;
@@ -384,6 +400,9 @@ int main(int argc, char** argv) {
             assert(host_view.is_resolved == 1u);
             assert(host_view.compatibility_validated == 1u);
             assert(host_view.compatibility_version == 1u);
+            assert(host_view.cpu_text_length == sizeof(o4_cpu_profile) - 1u);
+            assert(memcmp(host_view.cpu_text, o4_cpu_profile,
+                sizeof(o4_cpu_profile) - 1u) == 0);
             free(host_resolved);
             (void)remove(family_path);
             (void)remove(cpu_path);
@@ -428,6 +447,35 @@ int main(int argc, char** argv) {
                     &output_instruction) == OIR_STATUS_OK);
                 assert(output_instruction.opcode_id == expected_opcodes[k]);
             }
+        }
+
+        /* Bypass the host handoff deliberately: the independent Optimizer DLL
+         * must reject a schema-2.1 profile whose evidence source is invalid,
+         * even when the resolved envelope hash is recomputed correctly. */
+        {
+            char invalid_cpu_profile[sizeof(o4_cpu_profile)];
+            size_t invalid_resolved_length = 0u;
+            uint64_t invalid_hash;
+            memcpy(invalid_cpu_profile, o4_cpu_profile,
+                sizeof(o4_cpu_profile));
+            assert(replace_once(invalid_cpu_profile, "vendor_published",
+                "unknown_source___"));
+            invalid_hash = o4_test_composition_hash(o4_family_profile,
+                sizeof(o4_family_profile) - 1u,
+                (const uint8_t*)invalid_cpu_profile,
+                sizeof(o4_cpu_profile) - 1u);
+            assert(oir_target_profile_artifact_write_resolved(profile_bytes,
+                sizeof(profile_bytes), OCC_STAGE_OCC_HOST, 55u,
+                o4_family_profile, sizeof(o4_family_profile) - 1u,
+                (const uint8_t*)invalid_cpu_profile,
+                sizeof(o4_cpu_profile) - 1u, invalid_hash,
+                &invalid_resolved_length) == OIR_TARGET_PROFILE_ARTIFACT_OK);
+            inputs[2].bytes = profile_bytes;
+            inputs[2].length = invalid_resolved_length;
+            memset(&result, 0, sizeof(result));
+            result.struct_size = (uint32_t)sizeof(result);
+            assert(stage->process(&invocation, &result) ==
+                OCC_MODULE_STATUS_INVALID_INVOCATION);
         }
     }
 
