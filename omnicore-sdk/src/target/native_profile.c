@@ -84,14 +84,14 @@ static int replace_assignment(char* output, size_t output_cap, size_t* used,
     const char* start = line;
     const char* end;
     size_t n;
-    if (!eq || strcmp(section,wanted_section) != 0) return append_text(output,output_cap,used,line);
+    if (!eq || strcmp(section,wanted_section) != 0) return 1;
     while (*start == ' ' || *start == '\t') ++start;
     end = eq;
     while (end > start && (end[-1] == ' ' || end[-1] == '\t')) --end;
     n = (size_t)(end-start);
-    if (n == 0u || n >= sizeof(current_key)) return append_text(output,output_cap,used,line);
+    if (n == 0u || n >= sizeof(current_key)) return 1;
     memcpy(current_key,start,n); current_key[n]='\0';
-    if (strcmp(current_key,key) != 0) return append_text(output,output_cap,used,line);
+    if (strcmp(current_key,key) != 0) return 1;
     if (*replaced) return 0;
     {
         char rebuilt[OCC_NATIVE_LINE_LIMIT];
@@ -111,11 +111,11 @@ static int replace_raw_assignment(char* output, size_t output_cap, size_t* used,
                                   const char* wanted_section, const char* key,
                                   const char* value, int* replaced) {
     char current_key[96]; const char* eq=strchr(line,'='); const char* p=line; const char* end; size_t n;
-    if(!eq || strcmp(section,wanted_section)!=0) return append_text(output,output_cap,used,line);
+    if(!eq || strcmp(section,wanted_section)!=0) return 1;
     while(*p==' '||*p=='\t') ++p; end=eq; while(end>p&&(end[-1]==' '||end[-1]=='\t')) --end;
-    n=(size_t)(end-p); if(n==0u||n>=sizeof(current_key)) return append_text(output,output_cap,used,line);
+    n=(size_t)(end-p); if(n==0u||n>=sizeof(current_key)) return 1;
     memcpy(current_key,p,n); current_key[n]='\0';
-    if(strcmp(current_key,key)!=0) return append_text(output,output_cap,used,line);
+    if(strcmp(current_key,key)!=0) return 1;
     if(*replaced) return 0;
     { char rebuilt[OCC_NATIVE_LINE_LIMIT]; size_t prefix=(size_t)(eq-line+1); int count;
       if(prefix>=sizeof(rebuilt)) return 0; memcpy(rebuilt,line,prefix); rebuilt[prefix]='\0';
@@ -130,9 +130,9 @@ static int replace_number(char* output, size_t cap, size_t* used,
     (void)snprintf(number,sizeof(number),"%u",value);
     {
         char current_key[96]; const char* eq=strchr(line,'='); const char* p=line; const char* end; size_t n;
-        if (!eq || strcmp(section,wanted_section)!=0) return append_text(output,cap,used,line);
+        if (!eq || strcmp(section,wanted_section)!=0) return 1;
         while (*p==' '||*p=='\t') ++p; end=eq; while(end>p&&(end[-1]==' '||end[-1]=='\t')) --end;
-        n=(size_t)(end-p); if(n==0u||n>=sizeof(current_key)) return append_text(output,cap,used,line);
+        n=(size_t)(end-p); if(n==0u||n>=sizeof(current_key)) return 1;
         memcpy(current_key,p,n); current_key[n]='\0';
         if(strcmp(current_key,key)!=0) return append_text(output,cap,used,line);
         if(*replaced) return 0;
@@ -174,7 +174,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
     (void)snprintf(model,sizeof(model),"%s",have_identity&&cpu->brand[0]?cpu->brand:"host-cpu-identity-unavailable");
     if(cpu) core_count=cpu->physical_core_count?cpu->physical_core_count:cpu->logical_processor_count;
     while(offset<input_size) {
-        size_t end=offset; char line[OCC_NATIVE_LINE_LIMIT]; size_t n;
+        size_t end=offset; char line[OCC_NATIVE_LINE_LIMIT]; size_t n, before_line=used;
         while(end<input_size&&input[end]!='\n') ++end;
         n=end-offset; if(end<input_size) ++end;
         if(n>=sizeof(line)) { free(output); return 0; }
@@ -193,6 +193,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
         /* Keep the target's generic architectural feature flags. ISA extensions above are the runtime-gated set. */
         if(!replace_raw_assignment(output,cap,&used,line,section,"cpu","features",
              generic_features,&r_features)) { free(output); return 0; }
+        if(used==before_line && !append_text(output,cap,&used,line)) { free(output); return 0; }
         offset=end;
     }
     if(!r_id||!r_vendor||!r_model||!r_isa||!r_core||!r_vector||!r_vregs||!r_pregs||!r_ext||!r_features) { free(output); return 0; }
