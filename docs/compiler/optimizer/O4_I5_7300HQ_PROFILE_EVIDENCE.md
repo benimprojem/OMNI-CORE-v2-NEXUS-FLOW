@@ -46,7 +46,7 @@ This dataset is accepted as Kaby Lake client-core proxy evidence for the i5-7300
 - applicability: microarchitecture-level proxy, not an i5-7300HQ-specific measurement;
 - caveat: SKU-level equivalence has not been independently measured on the i5-7300HQ.
 
-ADD and MUL evidence below is source-reviewed and may be referenced by both Kaby Lake profiles with explicit proxy provenance. The six remaining opcode facts, issue width and resource capacities are not yet approved. Values must be extracted from a traceable measurement/document locator, mapped through the canonical OIR-to-machine lowering contract, and reviewed against the schema 2.2 metric definitions before inclusion.
+ADD and MUL evidence below is source-reviewed and may be referenced by both Kaby Lake profiles with explicit proxy provenance. The six remaining opcode facts and global issue width are not yet approved. The uops.info Intel Core port model supports a capacity of one µop per cycle for each individual physical port; for the current scalar ALU resources p0/p1/p5/p6, this supports capacity=1 per port, with the actual opcode-to-port eligibility still requiring exact-form Kaby Lake records. Values must be extracted from a traceable measurement/document locator, mapped through the canonical OIR-to-machine lowering contract, and reviewed against the schema 2.2 metric definitions before inclusion.
 
 ### Source-reviewed Kaby Lake instruction forms
 
