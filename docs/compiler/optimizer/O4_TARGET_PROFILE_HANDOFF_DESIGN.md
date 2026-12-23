@@ -61,6 +61,33 @@ opcode_22 = integer,1,1
 Each `fu_<id>` value is a positive issue capacity per cycle. Each `opcode_<wire_id>` value is `functional_unit_id,latency_cycles,initiation_interval_cycles`. The parser rejects zero values, duplicate IDs/opcodes, malformed tuples, unresolved functional-unit references, missing tables and a false/missing completeness marker. Numeric bounds are fixed in the schema implementation: issue width ≤64, each functional-unit capacity ≤64 per cycle, and latency/initiation interval ≤1,000,000 cycles. Omitted `schema_minor` remains schema 2.0 for backward compatibility; O4 scheduling requires explicit schema 2.1. This is a fragment illustrating syntax only, not a complete profile or hardware claim; a usable profile must map every schedulable opcode before setting `scheduling_complete = true`.
 
 
+## 4.1 Existing profile classification and scheduling-data blocker
+
+The five checked-in profiles are **platform/ISA family profiles**, not concrete CPU microarchitecture profiles:
+
+| Profile | Current CPU identity | What it identifies | Scheduling status |
+|---|---|---|---|
+| `Linux64` | `generic / x86_64-compatible` | Linux + SysV AMD64 + x86-64 ISA family | Not attributable to one CPU |
+| `Win64` | `generic / x86_64-compatible` | Windows + Microsoft x64 ABI + x86-64 ISA family | Not attributable to one CPU |
+| `BareMetal64` | `generic / x86_64-compatible` | Bare-metal raw x86-64 family | Not attributable to one CPU |
+| `macOS_AArch64` | `generic / aarch64-compatible` | macOS + AArch64/ARMv8-A ISA family | Not attributable to one CPU |
+| `RV32IMC` | `generic / RV32IMC-compatible` | RISC-V 32-bit base + M + C ISA family | Not attributable to one CPU |
+
+These records describe ABI, object format, OS/runtime and ISA compatibility. They do **not** identify a core implementation. ISA names such as AVX2, AVX-512, NEON or RV32IMC do not determine issue width, execution-port topology, functional-unit throughput or operation latency. Those properties vary among implementations that share the same ISA.
+
+Consequently, no scheduling values may be added to these five family profiles by selecting a plausible representative CPU or by copying values from a different microarchitecture. Doing so would silently turn a portable family target into a machine-specific performance claim. Keep all five at schema 2.0 and leave O4 unavailable until the profile composition model can distinguish platform/ABI selection from a concrete CPU implementation.
+
+### Required profile-model refinement before populating scheduling tables
+
+1. Preserve the five existing profile IDs and their current family semantics for compatibility with O1–O3 and the Codegen adapter.
+2. Introduce a separately identified CPU implementation profile, stored directly in the existing `targets/` registry (no versioned or nested registry). It must identify vendor, exact microarchitecture/model, revision/stepping where relevant, ISA baseline/extensions, and the source set used.
+3. Define an explicit, validated binding/composition between a platform family profile and a CPU implementation profile. A family profile alone must never satisfy O4's scheduling-target requirement.
+4. Add evidence provenance for each scheduling fact or a clearly versioned evidence manifest: source document and revision, section/table/page, operation/measurement definition, units, and any known caveats. Distinguish vendor-published latency/throughput from independently measured values; do not mix them without labeling.
+5. Specify how opcode costs map to the exact OIR opcode wire registry and to execution-resource classes. An opcode without a source-backed mapping remains unschedulable; do not use a guessed catch-all class.
+6. Only then create schema 2.1 CPU implementation profiles with `issue_width`, functional-unit capacities and complete opcode latency/initiation-interval mappings. Set `scheduling_complete = true` only after every opcode in the declared Pass 13 scheduling subset is accounted for.
+
+The current parser accepts only one `[cpu]` section and rejects `profile_kind = "exact_machine"`; therefore the next implementation increment must first design and implement the family-to-CPU-profile binding and provenance contract. Do not work around this by adding a second unvalidated text file or by pretending an architecture-family profile is an exact CPU. The profile registry remains the single `targets/` directory and each file remains a `.target` file.
+
 ## 5. Pass 13 initial scope
 
 **Pass ID 13 — deterministic target-aware basic-block scheduling.**
@@ -98,7 +125,7 @@ Register-pressure-aware scheduling is a separate later pass. It requires verifie
 - Add schema 2.1 parser fixtures for valid scheduling tables, missing completeness data, unknown functional-unit references, zero issue width/capacity/latency and TODO placeholders.
 - Add an Optimizer DLL fixture that passes a valid Target Profile as input 3 and confirms malformed profile text is rejected after envelope validation; add CLI fixtures for `--target list` and single-file `--target new`. These CTests are registered but not run.
 
-Remaining handoff work: populate checked-in hardware profiles with sourced scheduling values and complete opcode maps; add broader parser/adapter integration coverage. The Optimizer parser is linked independently against the Target Profile parser library. Schema 2.1 scheduling facts are represented by `issue_width`, `scheduling_complete`, `fu_<id>` and `opcode_<wire_id>` entries; schema 2.0 profiles remain parseable but are not eligible for Pass 13.
+Remaining handoff work: implement the platform-family-to-CPU-implementation profile binding and scheduling-evidence provenance contract described in §4.1, then add source-backed scheduling tables and complete opcode maps for concrete CPU implementations. The Optimizer parser is linked independently against the Target Profile parser library. Schema 2.1 scheduling facts are represented by `issue_width`, `scheduling_complete`, `fu_<id>` and `opcode_<wire_id>` entries; the five current family profiles remain schema 2.0 and are intentionally not eligible for Pass 13.
 
 ## 8. Required tests
 
