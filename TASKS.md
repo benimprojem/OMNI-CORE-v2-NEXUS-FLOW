@@ -15,6 +15,11 @@
 - `--o3` public CLI profili etkinleştirildi; `--o4` artık Pass 1→13 kümülatif dizisini seçer; açık --target ve --cpu ile kanıtı tam CPU profili gerektirir.
 - `--o3` doğrudan public CLI profili oldu; gizli test seçeneği kaldırıldı. `verify_occ_optimizer_o3_pipeline.cmake` public `--o3` ile Pass 1→12 sırasını, her pass sonrası bağımsız Verifier kabulünü, doğrulanmış OIR_MODULE çıktısını ve Codegen'in durdurulmasını denetler. O4 pass sırası ve resolved-profile koşulları için test kayıtları eklendi; build/test/CI çalıştırılmadı. Build/test/CI çalıştırılmadı.
 
+### Native host target selection
+
+- [x] Hedef belirtilmediğinde host OS/architecture ailesini otomatik seç; `--native` ve `-native` ile aynı seçimi açıkça iste; açık `--target` ile native seçiminin çakışmasını reddet. CLI regresyon fixture'ı eklendi, çalıştırılmadı.
+- [x] O4 native aile seçimini destekler; CPU mikro-mimari profili ve Pass 13 kanıtları için açık `--cpu` zorunluluğu korunur.
+
 ### OCC proje manifesti — occ.nxrun
 
 - [x] Eski `occ.nxrun` taslağını incele; mevcut sürücüde bulunmayan `-olib`, `-dll`, `-lsource` ve `--release` komutlarını yürütülebilir özellik gibi taşımadan kapsamını ayır.
