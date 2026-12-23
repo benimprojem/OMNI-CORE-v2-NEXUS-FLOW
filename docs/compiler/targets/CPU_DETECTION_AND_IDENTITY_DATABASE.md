@@ -64,21 +64,11 @@ Unknown CPUs resolve to the explicit `generic` identity with an unknown microarc
 
 ## 6. Native host profile fallback
 
-The C driver now automatically creates targets/native.target from the matching host-family target template when implicit-native or --native selection is used. It also exposes occ --native-profile for profile creation/validation without compilation. The generated profile is structurally validated before atomic persistence, stores a host/template fingerprint and reuses an unchanged valid profile. Stale or malformed profiles require interactive replacement confirmation; non-interactive use fails closed.
+The C driver automatically creates `targets/native.target` from the matching host-family target template when implicit-native or `--native` selection is used. It also exposes `occ --native-profile` for profile creation/validation without compilation. The generated profile is structurally validated before atomic persistence, stores a host/template fingerprint and reuses an unchanged valid profile. Stale or malformed profiles require interactive replacement confirmation; non-interactive use fails closed.
 
 CPU identity/vendor/model and available topology are filled automatically. Since the current detector samples only the calling logical processor, the generated target enables only the architecture baseline (x86-64 SSE2 or AArch64 NEON); optional per-core features are deliberately disabled until process-wide feature intersection exists. When CPU identity is unavailable but the host family is known, OCC still creates the safe baseline profile and records the detection limitation. This avoids asking users for nonessential details.
 
-This file remains separate from CPU scheduling profiles: native profile generation does not add issue width, resource capacity, opcode latency/II or O4 evidence.
-
-Normative design and current boundary: [Native Host Profile Creation](NATIVE_HOST_PROFILE_CREATION.md).
-
-## 8. Current implementation and next work
-
-If runtime detection cannot establish all host CPU identity/capability fields, OCC should offer an interactive profile wizard and save the reviewed host description to `targets/native.target`. The wizard pre-fills positive runtime observations, asks only for unresolved fields, records per-field provenance (runtime-detected versus user-asserted), validates through the canonical target-profile parser and persists atomically. A missing/stale/malformed profile must not be silently trusted; non-interactive use must fail clearly rather than hang.
-
-The native host profile is distinct from the CPU identity database and from the CPU-implementation scheduling profile. It may describe host OS/architecture/ABI and declared ISA capabilities, but it cannot create O4 scheduling evidence or bypass schema 2.2. The current detector samples the calling logical processor; until safe process-wide feature intersection is implemented, this observation must not be represented as a guarantee for every core. Unknown capabilities stay disabled unless explicitly asserted, and assertions must remain labeled as such.
-
-See [Native Host Profile Creation](NATIVE_HOST_PROFILE_CREATION.md) for the normative wizard, stale-profile and atomic-save design.
+The native target profile is separate from CPU scheduling profiles: generation does not add issue width, resource capacity, opcode latency/II or O4 evidence. Normative design: [Native Host Profile Creation](NATIVE_HOST_PROFILE_CREATION.md).
 
 ## 7. Current implementation and next work
 
@@ -88,15 +78,18 @@ Implemented:
 - Initial AArch64 baseline/Linux HWCAP feature detection.
 - OS logical-processor count.
 - Identity-only Intel Kaby Lake lookup.
-- CMake library and a registered detection/database test.
+- Native host profile generation, schema validation, host/template fingerprint, atomic persistence and `--native-profile` CLI.
+- Implicit-native and explicit `--native` selection now use `targets/native.target`.
+- Registered CPU detection/database and native profile CTests.
 
 Pending:
 - Add evidence-complete scheduling-profile records and mark them eligible for native O4 only after independent evidence validation.
 - Resolve a database identity to a separately maintained, evidence-complete `.target` CPU scheduling profile; do not equate the identity record with that profile.
-- Add Windows/macOS ARM64 feature and CPU identity providers.\n- Add per-core CPU enumeration and process-wide feature intersection before enabling optional ISA extensions in native.target.\n- Add field-level provenance and an explicit user assertion workflow for optional native features.
+- Add Windows/macOS ARM64 feature and CPU identity providers.
+- Add per-core CPU enumeration and process-wide feature intersection before enabling optional ISA extensions in `native.target`.
+- Add field-level provenance and explicit user-asserted optional-feature editing.
 - Add detailed ARM64 MIDR identity and heterogeneous-core topology, including per-core feature visibility and safe process-wide feature intersection.
 - Expand the database only with traceable vendor/family/model evidence.
-- Add CLI regression tests for known, unknown and partially detected CPUs.
-- Implement the native host profile wizard and `targets/native.target` persistence described in `NATIVE_HOST_PROFILE_CREATION.md`.
+- Add CLI regression tests for known, unknown and partially detected CPUs; build/test/CI remain in the consolidated validation window.
 
-No build, test or CI execution is claimed. Native O4 now calls runtime detection and identity lookup when no explicit CPU profile is supplied. It fails closed unless the database entry is explicitly marked as having a validated scheduling profile. No current identity mapping is marked eligible. The registered test is awaiting the consolidated validation window.
+No build, test or CI execution is claimed. Native O4 still fails closed unless the database entry has a validated schema 2.2 scheduling profile. No current identity mapping is marked eligible.
