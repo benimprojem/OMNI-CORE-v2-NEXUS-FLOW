@@ -1,0 +1,158 @@
+# O4 Pass 13 — Resource Eligibility Model
+
+**Document ID:** OC2-OIR-O4-RESOURCE-001  
+**Version:** 1.0.00  
+**Status:** Normative design; implementation and validation pending.  
+**Branch:** `refactor/c-core-roadmap`
+
+## 1. Problem and compatibility boundary
+
+Target Profile schema 2.1 currently gives each opcode exactly one `functional_unit_id`. Pass 13 consequently reserves a lane in one exclusive unit class. This cannot model an instruction that may issue on any one of several execution ports, nor contention when different opcodes share some eligible ports.
+
+Schema 2.1 remains unchanged and retains its current meaning. Its single-unit tuple is not reinterpreted as a port set. Existing schema 2.0/2.1 profiles remain readable for their existing purposes. The new model is explicitly schema 2.2 and is required for O4 scheduling with alternative/shared resources. A schema 2.1 CPU profile is not promoted by inference.
+
+## 2. Resource model
+
+The model separates physical issue resources from instruction eligibility:
+
+- **Resource:** one schedulable execution resource/port, with a stable ID and positive per-cycle capacity.
+- **Opcode scheduling record:** stable OIR opcode wire ID, result latency, initiation interval, and one or more eligible resource alternatives.
+- **Alternative:** one resource on which the operation may issue.
+- **Resource group:** a set of resources that must be reserved together for one operation. Groups are alternatives; resources within a group are conjunctive.
+- **Capacity:** resource capacity is shared globally by every opcode that names that resource. It is never copied per opcode.
+- **Issue width:** independent upper bound on total issued instructions per cycle.
+- **Latency:** earliest dependent-use cycle offset from issue, in cycles.
+- **Initiation interval:** minimum cycle distance between successive issues using the same operation reservation on a given resource/group. It is not interchangeable with latency.
+
+A simple one-port operation has one alternative containing one resource. An operation eligible on ports 0, 1, or 5 has three single-resource alternatives. A multi-resource operation has an alternative group containing every resource it must reserve atomically.
+
+## 3. Bounded schema 2.2 text representation
+
+The CPU profile uses a single `[cpu]` section. Schema 2.2 adds a resource table and bounded opcode alternative records; it does not change the syntax or interpretation of schema 2.1 keys.
+
+Illustrative grammar (values are examples only, not hardware facts):
+
+```ini
+schema_major = 2
+schema_minor = 2
+profile_kind = "cpu_implementation"
+issue_width = <positive integer>
+scheduling_complete = true
+
+[resources]
+resource_<id> = <capacity_per_cycle>
+
+[scheduling]
+opcode_<wire_id> = <latency_cycles>,<initiation_interval_cycles>,<alternative-list>
+```
+
+The alternative-list grammar is:
+
+- alternatives separated by `|`;
+- resources within one alternative separated by `+`;
+- resource IDs follow the existing bounded ASCII identifier grammar.
+
+For example, `opcode_16 = 1,1,p0|p1|p5` means one operation may choose one of three resources. `opcode_23 = 4,1,p0+p1|p5+p6` means it must reserve either the pair `p0+p1` or the pair `p5+p6`. These examples define syntax only.
+
+No whitespace-sensitive escaping, implicit wildcard, default resource, or unknown-resource fallback is permitted. Duplicate resources inside an alternative, duplicate alternatives, empty alternatives, unknown IDs, duplicate opcode IDs, malformed delimiters, trailing separators, and overlong records are rejected.
+
+## 4. Hard bounds
+
+The initial bounded implementation shall use explicit compile-time limits, reviewed together across host parser, Optimizer parser, artifact and scheduler:
+
+- at most 64 resources per CPU profile;
+- at most 128 opcode records;
+- at most 8 alternatives per opcode;
+- at most 8 resources per alternative;
+- at most 1,000,000 cycles for latency and initiation interval;
+- resource capacity in the range 1–64;
+- issue width in the range 1–64;
+- bounded evidence records and text pool, with checked arithmetic before every allocation/index calculation.
+
+If a limit is reached or exceeded, parsing fails closed. No truncation is allowed.
+
+## 5. Evidence contract
+
+Every scheduling fact must have one matching evidence record, with no duplicates or orphans:
+
+- issue width;
+- each resource capacity;
+- each opcode latency;
+- each opcode initiation interval;
+- each opcode eligibility declaration (including the exact alternative/group expression).
+
+Eligibility evidence must support the resource mapping itself, not merely a generic statement about the CPU. Evidence preserves source class, measured/published processor identity, document, revision, exact locator, metric definition, units, execution domain and caveats. Independently measured proxy data must identify the actual measured SKU and clearly state applicability limits. A proxy is never described as an exact-SKU measurement.
+
+The completeness marker is accepted only when every opcode in the declared Pass 13 subset has a latency, initiation interval, nonempty eligible alternatives and evidence for each fact. An unknown opcode or incomplete evidence keeps the profile O4-ineligible.
+
+## 6. Deterministic scheduling and reservation
+
+At each issue cycle, Pass 13 considers ready instructions in the existing deterministic priority order (critical-path length descending, then original instruction order). For each candidate:
+
+1. Enumerate its alternatives in canonical profile order.
+2. For each alternative, check that every resource in the group has available capacity for the current cycle and satisfies its initiation-interval reservation.
+3. Select the first feasible alternative. Do not partially reserve a group.
+4. Reserve all resources in that alternative atomically and consume one issue slot.
+5. If no alternative is feasible, leave the instruction ready for a later cycle.
+
+The implementation must not greedily reserve a resource for a candidate until all members of its chosen group are confirmed available. Shared resource occupancy is global across opcodes. Distinct alternatives for the same instruction are not additive capacity.
+
+To avoid profile-order dependence, canonical ordering is lexicographic by stable resource ID, then by the serialized alternative tuple. A deterministic tie-breaker is mandatory. The scheduler must use checked 64-bit cycle arithmetic and reject overflow.
+
+The current conservative policy is to select one feasible alternative deterministically; global optimal port assignment is not claimed. Any future lookahead/search algorithm requires a separately versioned scheduling policy and reproducibility contract.
+
+## 7. Host, artifact, Optimizer and Verifier boundaries
+
+Implementation is complete only when all layers agree on the same schema and semantics:
+
+1. Host Target Profile parser and structural validator parse schema 2.2, validate all references/bounds, and reject mixed legacy/new scheduling tables.
+2. Compatibility validation continues to validate family/CPU pairing independently of scheduling eligibility.
+3. Resolved job-bound artifact carries the exact family and CPU descriptor bytes and composition hash; no host C struct is serialized.
+4. Optimizer DLL independently parses schema 2.2 and validates evidence, resource tables, opcode alternatives and compatibility facts. It must not trust host validation flags alone.
+5. Pass 13 consumes the validated schema 2.2 resource model; schema 2.1 cannot silently enter the new scheduler path.
+6. Independent OIR Verifier remains responsible for OIR correctness after the pass. Target-profile validation remains a separate responsibility and must not be moved into Codegen.
+7. All serializers/parsers use bounded fixed-width records or bounded text views; no raw pointer or compiler-struct layout crosses the DLL boundary.
+
+## 8. Required tests (register only; do not run during the current test hold)
+
+Positive cases:
+- one resource / one alternative;
+- multiple single-resource alternatives;
+- multi-resource conjunctive alternative;
+- two opcodes sharing one resource;
+- alternative assignment allowing independent parallel issue;
+- deterministic output across repeated runs and permuted input record order after canonical normalization;
+- exact resolved-artifact round trip and Optimizer-side independent parse.
+
+Negative cases:
+- unknown resource reference;
+- duplicate resource, alternative, opcode or evidence key;
+- empty/trailing alternative and group;
+- capacity, count, text-pool and cycle overflow;
+- incomplete evidence or orphan evidence;
+- schema 2.1 record presented as schema 2.2;
+- schema 2.2 record missing eligibility facts;
+- group reservation where only a subset of resources is available;
+- two opcodes attempting to exceed shared resource capacity;
+- incompatible family/CPU pair;
+- altered artifact bytes or composition hash.
+
+Tests are added/registered but remain unexecuted until the user's consolidated validation window.
+
+## 9. i5-7300HQ evidence gate
+
+The exact processor identity remains Intel Core i5-7300HQ. The currently referenced uops.info Kaby Lake measurements identify Core i7-7700 as the measured processor. They may only be considered as explicitly caveated microarchitecture-level proxy evidence after the eligibility model is implemented and the evidence scope is reviewed. This document approves no numerical scheduling facts and does not authorize an O4 profile.
+
+## 10. Completion gate
+
+Do not mark Pass 13/O4 complete or enable O4 for the i5-7300HQ until:
+
+- schema 2.2 host and Optimizer parsers are implemented;
+- validation and evidence matching are implemented end-to-end;
+- resolved artifact preserves the complete schema 2.2 descriptors;
+- deterministic shared-resource scheduler uses atomic alternative/group reservations;
+- independent Verifier handoff remains intact;
+- positive and negative tests are registered;
+- one static cross-layer review is complete;
+- the consolidated test window later passes.
+
