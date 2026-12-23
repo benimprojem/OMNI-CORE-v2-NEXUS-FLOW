@@ -48,10 +48,10 @@ The six exact-form records have not been source-reviewed and remain unapproved.
 
 Per-opcode port usage does not alone establish global issue width or all per-cycle resource capacities. Intel's Optimization Reference Manual gives front-end delivery rates separately from the backend execution-port diagram; neither front-end delivery rate is the scheduler issue-width value required by Pass 13. See the shared Kaby Lake evidence ledger for the source and scope distinction.
 
-Per-port capacity is supported at one µop per cycle for each modeled physical execution port by the uops.info Intel Core port model. The current p0/p1/p5/p6 resource capacities can therefore be represented as 1 each; this does not establish the global issue_width, which remains unapproved.
+Per-port capacity is supported at one µop per cycle for each modeled physical execution port. The Kaby Lake MFENCE port mask spans p0–p7, and the uops.info port model states that each port accepts at most one µop/cycle; this supports issue_width=8 as the global single-µop backend dispatch ceiling. The current Pass 13 scalar integer subset uses only p0/p1/p5/p6, each capacity 1, so its effective resource ceiling is four issues/cycle. This is not a sustained-throughput claim.
 
 ## 5. O4 eligibility
 
-The i7-7700 is the direct measured SKU for the shared Kaby Lake ledger, but that does not by itself make the profile O4 eligible. The concrete schema 2.2 descriptor still requires global issue width and its evidence; latency, initiation interval and exact eligibility evidence for all eight Pass 13 opcodes; complete provenance records; and independent host/Optimizer parser acceptance with static cross-layer review. The individual physical-port capacity=1 fact is documented, but each opcode's eligible port set remains a separate unclosed fact.
+The i7-7700 is the direct measured SKU for the shared Kaby Lake ledger, but that does not by itself make the profile O4 eligible. The concrete schema 2.2 descriptor still requires latency, initiation interval and exact eligibility evidence for all eight Pass 13 opcodes; complete provenance records; and independent host/Optimizer parser acceptance with static cross-layer review. The individual physical-port capacity=1 fact is documented, but each opcode's eligible port set remains a separate unclosed fact.
 
 Until all requirements are met, this profile remains O4-ineligible. The identity facts can be used for O1–O3 CPU compatibility independently of scheduling eligibility.
