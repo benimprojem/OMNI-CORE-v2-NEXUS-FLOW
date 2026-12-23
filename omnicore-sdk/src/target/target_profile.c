@@ -89,7 +89,9 @@ OccTargetProfileStatus occ_target_profile_validate(
         return OCC_TARGET_PROFILE_INVALID_ARGUMENT;
     }
     if (profile->schema_major != OCC_TARGET_PROFILE_SCHEMA_MAJOR ||
-        profile->schema_minor > OCC_TARGET_PROFILE_SCHEMA_MINOR) {
+        profile->schema_minor > OCC_TARGET_PROFILE_SCHEMA_MINOR ||
+        (profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
+         profile->schema_minor >= 1u)) {
         set_error(error_message, error_message_size, "Unsupported target profile schema version.");
         return OCC_TARGET_PROFILE_UNSUPPORTED_SCHEMA;
     }
