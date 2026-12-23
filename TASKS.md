@@ -155,6 +155,12 @@ Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonrak
 
   > AST field-level round-trip matrisi Windows/Ubuntu/macOS'ta; ASan/UBSan ve Valgrind Ubuntu'da doğrulandı. Daha geniş semantic allocation-failure ve ownership testleri açık.
 
+## P0 — Nexus Flow DLL / EXTERN / Macro dil katmanları
+
+- [ ] **DLL export/import sözleşmesini tamamla:** `dllexp:` fonksiyon bildiriminin AST/Parser temsili, export visibility metadata'sı, EXE `main` zorunluluğu ile DLL giriş kuralının target/build doğrulaması, Module Interface üretimi, ABI ve sembol isim eşlemesi, `import(path)` runtime yükleme/handle/release yaşam döngüsü. Mevcut syntax referansı §11 esas alınır; `dllexp:` sözdizimi korunur.
+- [ ] **EXTERN directive katmanını tamamla:** mevcut `exf:` ve `!!=linkname` desteğini koru; `!!=[target ...]` koşullu bloklarının Lexer/Parser/AST/Preprocessor veya Directive katmanındaki gerçek sahibi belirlenip uygulanmalı; target'a göre link girdisi seçimi, `!!=link` metadata'sı, ABI/pointer doğrulaması ve platformlar arası negatif/pozitif testler tamamlanmalı. Syntax referansı §12 ve §15 birlikte güncellenecek.
+- [ ] **Macro/Preprocessor katmanını tamamla:** `:macro!` tanımı ve `!!=Name!` çağrısı için ayrı, sınırlandırılmış expansion aşaması; token-tree/typed parameter kuralları, recursion/expansion limitleri, hygiene ve name collision politikası, source-map/diagnostic provenance, AST öncesi/sonrası pipeline konumu ve C test matrisi. Syntax referansı §13'teki örnekler uygulanıp doğrulanana kadar tasarım örneği olarak kalacak.
+- [ ] DLL, EXTERN directive ve Macro özellikleri için birbirinden bağımsız feature gates ve tamamlanma ölçütleri tanımla; birinin tamamlanması diğerini otomatik tamamlanmış saydırmasın.
 ## P0 — Dil ve semantik
 
 - [ ] Token envanterini dil spesifikasyonuyla karşılaştır.
