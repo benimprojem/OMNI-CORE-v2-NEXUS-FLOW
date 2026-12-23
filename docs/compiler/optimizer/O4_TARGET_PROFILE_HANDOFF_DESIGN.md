@@ -197,6 +197,19 @@ Schema 2.0 is intentionally used for this identity-only first increment: it perm
 
 The host regression now checks acceptance of a structurally valid CPU implementation profile, preservation of vendor/model identity, preservation of the incomplete scheduling state, rejection when vendor identity is absent, and fail-closed rejection of CPU schema 2.1 before evidence support. The test is registered in the existing target-parser test executable and has not been run.
 
+#### Per-fact scheduling evidence contract
+
+CPU implementation scheduling facts are not accepted as a single profile-wide assertion. Each independently sourced fact carries its own provenance record. The required fact cardinality is:
+
+- one evidence record for `issue_width`;
+- one evidence record for every `fu_<id>` functional-unit capacity;
+- two separate evidence records for every `opcode_<id>`: `latency_cycles` and `initiation_interval_cycles`.
+
+Each record contains all of the following fields: source class (`vendor_published` or `independently_measured`), document/publication name, document revision or date, exact locator (page/table/figure/section/URL fragment), metric definition, units, core/execution domain, and caveats. A source citation without the metric definition or execution domain is insufficient. Latency and initiation interval must never share one evidence record because they describe different measurements.
+
+Evidence belongs in the same CPU `.target` descriptor as the fact it supports; detached sidecars are not authoritative. The parser must reject missing, duplicate, malformed, truncated, unknown-source-class and unbound evidence records. A scheduling fact is O4-eligible only when its value and its own evidence both validate. `scheduling_complete=true` is a summary assertion, not a substitute for per-fact provenance.
+
+The host Target Profile model, bounded text parser, structural validator, Optimizer-side independent parser, and OIR artifact codec must all preserve the same evidence records byte-for-byte or through a deterministic canonical encoding. Until every boundary supports the evidence schema, CPU schema 2.1 remains fail-closed and O4 remains disabled. No real CPU model or scheduling number is introduced by this design step.
 #### Family/CPU compatibility validator
 
 The host API `occ_target_profile_validate_compatibility(family, cpu, ...)` validates both descriptors before comparing them. The initial supported contract is deliberately conservative:
