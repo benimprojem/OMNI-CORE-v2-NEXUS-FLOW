@@ -62,7 +62,7 @@ int occ_o4_profile_build_text(const char* identity_text, size_t identity_length,
     char* error_message, size_t error_message_size) {
     char* output;
     size_t cap, used = 0u, offset = 0u, i;
-    int in_cpu = 0, saw_target_info = 0, saw_cpu = 0;
+    int in_cpu = 0, in_target_info = 0, saw_target_info = 0, saw_cpu = 0;
     int schema_minor_replaced = 0, cpu_fields_inserted = 0;
 
     if (error_message && error_message_size) error_message[0] = '\0';
@@ -109,10 +109,11 @@ int occ_o4_profile_build_text(const char* identity_text, size_t identity_length,
                     cpu_fields_inserted = 1;
                 }
                 in_cpu = strcmp(p, "[cpu]") == 0;
-                if (strcmp(p, "[target_info]") == 0) saw_target_info = 1;
+                in_target_info = strcmp(p, "[target_info]") == 0;
+                if (in_target_info) saw_target_info = 1;
                 if (in_cpu) saw_cpu = 1;
             }
-            if (in_cpu && !strncmp(p, "schema_minor", 12u)) {
+            if (in_target_info && !strncmp(p, "schema_minor", 12u)) {
                 char* eq = strchr(p, '=');
                 if (eq && !schema_minor_replaced) {
                     char replacement[64];
