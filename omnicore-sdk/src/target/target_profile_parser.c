@@ -235,6 +235,109 @@ static int add_opcode_cost(OccTargetDevice* cpu, const char* key, const char* va
     return 1;
 }
 
+
+static int evidence_append_text(OccTargetProfile* profile, const char* value,
+                                uint32_t max_length, uint32_t* out_offset) {
+    size_t n;
+    uint32_t next;
+    if (!profile || !value || !out_offset || !(n = strlen(value)) ||
+        n > max_length || n + 1u > UINT32_MAX ||
+        profile->evidence_text_pool_size > OCC_TARGET_EVIDENCE_POOL_SIZE ||
+        (uint32_t)(n + 1u) > OCC_TARGET_EVIDENCE_POOL_SIZE -
+            profile->evidence_text_pool_size) return 0;
+    next = profile->evidence_text_pool_size;
+    memcpy(profile->evidence_text_pool + next, value, n + 1u);
+    profile->evidence_text_pool_size = next + (uint32_t)n + 1u;
+    *out_offset = next;
+    return 1;
+}
+
+static int add_evidence_record(OccTargetProfile* profile,
+                               const char* key, const char* value) {
+    char copy[TARGET_V2_LINE_SIZE];
+    char* fields[8];
+    char* cursor;
+    size_t n;
+    uint32_t i, old_pool_size, opcode_id;
+    OccTargetEvidenceRecord record;
+    OccTargetEvidenceFactKind kind;
+    const char* suffix = NULL;
+    if (!profile || !key || !value ||
+        profile->evidence_record_count >= OCC_TARGET_MAX_EVIDENCE_RECORDS ||
+        (n = strlen(value)) >= sizeof(copy) ||
+        !read_string(value, copy, sizeof(copy))) return 0;
+
+    memset(&record, 0, sizeof(record));
+    if (!strcmp(key, "issue_width")) {
+        kind = OCC_TARGET_EVIDENCE_ISSUE_WIDTH;
+    } else if (!strncmp(key, "fu_", 3u) &&
+               valid_profile_key_id(key + 3u)) {
+        kind = OCC_TARGET_EVIDENCE_FUNCTIONAL_UNIT_CAPACITY;
+    } else if (!strncmp(key, "opcode_", 7u)) {
+        const char* id_start = key + 7u;
+        const char* p = id_start;
+        while (*p >= '0' && *p <= '9') ++p;
+        if (p == id_start || !read_u32(id_start, &opcode_id) || opcode_id == 0u)
+            return 0;
+        if (!strcmp(p, "_latency"))
+            kind = OCC_TARGET_EVIDENCE_OPCODE_LATENCY;
+        else if (!strcmp(p, "_initiation_interval"))
+            kind = OCC_TARGET_EVIDENCE_OPCODE_INITIATION_INTERVAL;
+        else return 0;
+        {
+            char canonical[32];
+            int written = snprintf(canonical, sizeof(canonical), "%u", opcode_id);
+            if (written <= 0 || (size_t)written != (size_t)(p - id_start) ||
+                memcmp(canonical, id_start, (size_t)(p - id_start)) != 0)
+                return 0;
+        }
+    } else {
+        return 0;
+    }
+    (void)suffix;
+    cursor = copy;
+    for (i = 0u; i < 8u; ++i) {
+        char* separator;
+        if (!cursor || !*cursor) return 0;
+        fields[i] = cursor;
+        separator = strchr(cursor, '|');
+        if (i < 7u) {
+            if (!separator) return 0;
+            *separator = '\\0';
+            cursor = separator + 1u;
+        } else if (separator) {
+            return 0;
+        }
+        if (!*fields[i]) return 0;
+    }
+    if (strcmp(fields[0], "vendor_published") == 0)
+        record.source_class = OCC_TARGET_EVIDENCE_SOURCE_VENDOR_PUBLISHED;
+    else if (strcmp(fields[0], "independently_measured") == 0)
+        record.source_class = OCC_TARGET_EVIDENCE_SOURCE_INDEPENDENTLY_MEASURED;
+    else return 0;
+    if (strcmp(fields[7], "-") == 0) fields[7][0] = '-';
+    if (strchr(fields[1], '|') || strchr(fields[2], '|') ||
+        strchr(fields[3], '|') || strchr(fields[4], '|') ||
+        strchr(fields[5], '|') || strchr(fields[6], '|') ||
+        strchr(fields[7], '|')) return 0;
+
+    old_pool_size = profile->evidence_text_pool_size;
+    record.fact_kind = kind;
+    if (!evidence_append_text(profile, key, 95u, &record.fact_key_offset) ||
+        !evidence_append_text(profile, fields[1], 96u, &record.document_offset) ||
+        !evidence_append_text(profile, fields[2], 32u, &record.revision_offset) ||
+        !evidence_append_text(profile, fields[3], 96u, &record.locator_offset) ||
+        !evidence_append_text(profile, fields[4], 128u, &record.metric_definition_offset) ||
+        !evidence_append_text(profile, fields[5], 32u, &record.units_offset) ||
+        !evidence_append_text(profile, fields[6], 64u, &record.execution_domain_offset) ||
+        !evidence_append_text(profile, fields[7], 96u, &record.caveats_offset)) {
+        profile->evidence_text_pool_size = old_pool_size;
+        return 0;
+    }
+    profile->evidence_records[profile->evidence_record_count++] = record;
+    return 1;
+}
+
 static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile,
                             char* error, size_t error_size) {
     char line[TARGET_V2_LINE_SIZE], section[32]="";
@@ -277,6 +380,7 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
             uint32_t section_bit;
             if (!strcmp(text+1,"target_info")) section_bit=1u;
             else if (!strcmp(text+1,"cpu")) section_bit=2u;
+            else if (!strcmp(text+1,"scheduling_evidence")) section_bit=4u;
             else { fail(error,error_size,"Unknown section at line %lu.",line_no); ok=0; break; }
             if (sections_seen & section_bit) {
                 fail(error,error_size,"Duplicate section at line %lu.",line_no); ok=0; break;
@@ -321,6 +425,8 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
                 else if(!strcmp(key,"stack_alignment_bytes")) { if(!read_u32(value,&number)) ok=0; else { profile->stack_alignment_bytes=number; required_target|=T_STACK; } }
                 else if(!strcmp(key,"page_size_bytes")) { if(!read_u32(value,&profile->page_size_bytes)) ok=0; }
                 else ok=0;
+            } else if (!strcmp(section,"scheduling_evidence")) {
+                if (!add_evidence_record(profile, key, value)) ok = 0;
             } else {
                 OccTargetDevice* cpu=&profile->devices[0];
                 char str[OCC_TARGET_NAME_SIZE];
@@ -376,19 +482,19 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
         (!profile->devices[0].vendor[0] || !profile->devices[0].model[0])) {
         fail(error,error_size,"CPU implementation profile requires explicit CPU vendor and model identity."); ok=0;
     }
-    if (ok && profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
-        profile->schema_minor >= 1u) {
-        fail(error,error_size,"CPU implementation schema 2.1 is unavailable until per-fact scheduling evidence is supported.");
-        ok=0;
-    }
     if (ok && profile->schema_minor >= 1u) {
-        if (profile->devices[0].issue_width == 0u ||
+        if (profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+            !(sections_seen & 4u) ||
+            profile->devices[0].issue_width == 0u ||
             profile->devices[0].scheduling_complete != 1u ||
             profile->devices[0].functional_unit_count == 0u ||
             profile->devices[0].opcode_cost_count == 0u) {
-            fail(error,error_size,"Target Profile 2.1 requires issue_width, functional units, opcode costs and scheduling_complete=true.");
+            fail(error,error_size,"Target Profile 2.1 requires a CPU implementation profile with scheduling facts and [scheduling_evidence].");
             ok=0;
         }
+    } else if (ok && (sections_seen & 4u)) {
+        fail(error,error_size,"[scheduling_evidence] is only valid for CPU implementation schema 2.1.");
+        ok=0;
     }
     if(ok && profile->profile_kind == OCC_TARGET_PROFILE_EXACT_MACHINE) {
         fail(error,error_size,"The initial Target v2 parser does not load physically bound exact_machine profiles.");
