@@ -93,7 +93,7 @@ Register-pressure-aware scheduling is a separate later pass. It requires verifie
 - Add `occ_target_profile_parse_text`, sharing the existing parser grammar and validator through a bounded standard C temporary stream; path and in-memory parsing use the same parser implementation.
 - Add `occ_target_profile_artifact_load_file`: bounded 1 MiB read, parse/validate the exact read bytes, then create the job-bound artifact without a second file read.
 - Use one fixed `targets/` registry and one `.target` extension for every target profile. `--target <profile_name>`, `--target list` and `--target new` all operate on that registry; no user-supplied profile path or versioned subdirectory is used.
-- Migrate Linux64, Win64, macOS_AArch64, BareMetal64 and RV32IMC in place from the retired `spec_version=1.0` syntax to unified Target Profile schema 2.0. Remove the duplicate `targets/v2/*.target2` files.
+- Migrate Linux64, Win64, macOS_AArch64, BareMetal64 and RV32IMC in place from the retired `spec_version=1.0` syntax to unified Target Profile schema 2.0. Remove the duplicate profile files from the former versioned subdirectory.
 - Replace the old parser with a compatibility adapter: Codegen receives a `TargetConfig` mapped from the validated unified profile. The legacy text grammar is no longer accepted.
 - Add schema 2.1 parser fixtures for valid scheduling tables, missing completeness data, unknown functional-unit references, zero issue width/capacity/latency and TODO placeholders.
 - Add an Optimizer DLL fixture that passes a valid Target Profile as input 3 and confirms malformed profile text is rejected after envelope validation; add CLI fixtures for `--target list` and single-file `--target new`. These CTests are registered but not run.
