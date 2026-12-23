@@ -65,7 +65,7 @@ The Intel 64 and IA-32 Optimization Reference Manual, document 248966-050US (Apr
 Primary source:
 - Intel, *64 and IA-32 Architectures Optimization Reference Manual: Volume 1*, document 248966-050US, §2.7.1–2.7.2, Table 2-13, pp. 2-34–2-35: https://cdrdv2-public.intel.com/821612/248966-Optimization-Reference-Manual-V1-050.pdf
 
-The 5/6 µops figures are **front-end delivery rates**, not backend issue width. The manual's Skylake Client port map is architectural context only; it does not establish the exact Kaby Lake per-cycle capacity for each resource declaration in schema 2.2. Do not copy 5 or 6 into `issue_width`, do not count four ALU-capable ports as an issue-width value, and do not automatically assign capacity 1 to a resource merely from its port number.
+The 5/6 µops figures are **front-end delivery rates**, not backend issue width. The manual's Skylake Client port map is architectural context only; by itself it does not establish the exact Kaby Lake per-cycle capacity for each resource declaration in schema 2.2. The separate uops.info port model below supports capacity 1 per physical port. Do not copy 5 or 6 into `issue_width`, and do not count four ALU-capable ports as an issue-width value.
 
 The manual describes Skylake Client, not a direct Kaby Lake measurement. It is therefore retained as corroborating architectural context, not substituted for the uops.info Kaby Lake records. The distinction also prevents confusion with the manual's other microarchitectures: for example, the same document describes Golden Cove as a 6-wide allocation / 8-wide retirement machine with 12 execution ports, which is not applicable to these Kaby Lake profiles.
 
