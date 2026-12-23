@@ -94,7 +94,8 @@ Because the current CPU detector samples only the calling logical processor, the
 - [x] Reuse the existing host-family Target Profile schema and add generated-profile provenance comments/fingerprint. Field-level provenance remains pending.
 - [x] Add native-profile validation, stale fingerprint, source-template fingerprint and atomic save in C.
 - [x] Add --native-profile management command; normal native target selection creates the profile automatically. Stale/invalid profiles require interactive replacement confirmation.
-- [x] Add an interactive keep/recreate/cancel path for schema-valid manual profile edits with explicit all-cores ISA assertion and an aggregate provenance marker.\n- [ ] Add field-level provenance for individual detected and user-asserted fields.
+- [x] Add an interactive keep/recreate/cancel path for schema-valid manual profile edits with explicit all-cores ISA assertion and an aggregate provenance marker.
+- [ ] Add field-level provenance for individual detected and user-asserted fields.
 - [x] Add non-interactive stale-profile diagnostics and the explicit `--native-profile` management command.
 - [x] Route implicit-native and `--native` through `targets/native.target` without changing explicit `--target` behavior.
 - [x] Keep native O4 scheduling-profile evidence gate independent and fail-closed.
