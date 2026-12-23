@@ -11,6 +11,7 @@ extern "C" {
 
 #define OIR_TARGET_PROFILE_ARTIFACT_SCHEMA_MAJOR 2u
 #define OIR_TARGET_PROFILE_ARTIFACT_SCHEMA_MINOR 0u
+#define OIR_TARGET_PROFILE_RESOLVED_SCHEMA_MINOR 1u
 #define OIR_TARGET_PROFILE_ARTIFACT_MAX_TEXT_SIZE (1024u * 1024u)
 
 typedef enum OirTargetProfileArtifactStatus {
@@ -31,12 +32,30 @@ typedef struct OirTargetProfileArtifactView {
     OirArtifactHeader header;
     const uint8_t* text;
     size_t text_length;
+    const uint8_t* family_text;
+    size_t family_text_length;
+    const uint8_t* cpu_text;
+    size_t cpu_text_length;
+    uint64_t composition_hash;
+    uint8_t is_resolved;
 } OirTargetProfileArtifactView;
 
 OirTargetProfileArtifactStatus oir_target_profile_artifact_write(
     uint8_t* output, size_t output_capacity,
     uint32_t producer_stage_id, uint64_t job_id,
     const uint8_t* text, size_t text_length,
+    size_t* out_written
+);
+
+
+/* Schema 2.1 payload: bounded ASCII envelope containing the exact family
+ * and CPU descriptor bytes plus a deterministic composition hash. */
+OirTargetProfileArtifactStatus oir_target_profile_artifact_write_resolved(
+    uint8_t* output, size_t output_capacity,
+    uint32_t producer_stage_id, uint64_t job_id,
+    const uint8_t* family_text, size_t family_text_length,
+    const uint8_t* cpu_text, size_t cpu_text_length,
+    uint64_t composition_hash,
     size_t* out_written
 );
 
