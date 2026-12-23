@@ -82,10 +82,17 @@ static uint64_t xgetbv0(void) {
 }
 
 static uint32_t cache_size_bytes(uint32_t ebx, uint32_t ecx) {
-    uint64_t size = (uint64_t)((ebx & 0xfffu) + 1u) *
-        (((ebx >> 12) & 0x3ffu) + 1u) *
-        (((ebx >> 22) & 0x3ffu) + 1u) *
-        ((uint64_t)ecx + 1u);
+    uint64_t factors[4];
+    uint64_t size = 1u;
+    size_t i;
+    factors[0] = (uint64_t)((ebx & 0xfffu) + 1u);
+    factors[1] = (uint64_t)(((ebx >> 12) & 0x3ffu) + 1u);
+    factors[2] = (uint64_t)(((ebx >> 22) & 0x3ffu) + 1u);
+    factors[3] = (uint64_t)ecx + 1u;
+    for (i = 0u; i < 4u; ++i) {
+        if (factors[i] != 0u && size > UINT64_MAX / factors[i]) return 0u;
+        size *= factors[i];
+    }
     return size > UINT32_MAX ? 0u : (uint32_t)size;
 }
 
@@ -110,7 +117,7 @@ static int detect_x86(OccCpuInfo* info) {
     if (cpuid_ex(0x80000000u, 0u, registers))
         max_extended = registers[0];
     if (max_extended >= 0x80000004u) {
-        char brand[49];
+        char brand[49] = {0};
         for (i = 0u; i < 3u; ++i) {
             if (!cpuid_ex(0x80000002u + i, 0u, registers)) break;
             memcpy(brand + i * 16u, registers, 16u);
