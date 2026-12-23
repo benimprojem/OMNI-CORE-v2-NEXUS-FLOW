@@ -30,7 +30,8 @@ extern "C" {
 
 typedef enum OccTargetProfileKind {
     OCC_TARGET_PROFILE_FAMILY = 1,
-    OCC_TARGET_PROFILE_EXACT_MACHINE = 2
+    OCC_TARGET_PROFILE_EXACT_MACHINE = 2,
+    OCC_TARGET_PROFILE_CPU_IMPLEMENTATION = 3
 } OccTargetProfileKind;
 
 typedef enum OccTargetDeviceKind {
