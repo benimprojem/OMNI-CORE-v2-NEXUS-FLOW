@@ -303,6 +303,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     const OccModuleArtifactInputV1* module_input = NULL;
     const OccModuleArtifactInputV1* config_input = NULL;
     const OccModuleArtifactInputV1* target_profile_input = NULL;
+    int target_profile_resolved = 0;
     OirArtifactView module_artifact;
     OirOptimizerConfigArtifactView config_artifact;
     OirArtifactHeader output_header;
@@ -365,17 +366,38 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             config_input = input;
         } else if (view.header.artifact_kind == OIR_KIND_TARGET_PROFILE) {
             OirTargetProfileArtifactView target_view;
-            OccTargetProfile parsed_profile;
             char target_error[256];
             if (target_profile_input ||
                 oir_target_profile_artifact_open(input->bytes, (size_t)input->length,
                     OCC_STAGE_OCC_HOST, invocation->job_id, &target_view) !=
-                    OIR_TARGET_PROFILE_ARTIFACT_OK ||
-                !occ_target_profile_parse_text(target_view.text, target_view.text_length,
-                    &parsed_profile, target_error, sizeof(target_error)) ||
-                occ_target_profile_validate(&parsed_profile, target_error,
-                    sizeof(target_error)) != OCC_TARGET_PROFILE_OK)
+                    OIR_TARGET_PROFILE_ARTIFACT_OK)
                 return OCC_MODULE_STATUS_INVALID_INVOCATION;
+            if (target_view.is_resolved) {
+                OccTargetProfile family_profile, cpu_profile;
+                if (!occ_target_profile_parse_text(target_view.family_text,
+                        target_view.family_text_length, &family_profile,
+                        target_error, sizeof(target_error)) ||
+                    !occ_target_profile_parse_text(target_view.cpu_text,
+                        target_view.cpu_text_length, &cpu_profile,
+                        target_error, sizeof(target_error)) ||
+                    family_profile.profile_kind != OCC_TARGET_PROFILE_FAMILY ||
+                    cpu_profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+                    cpu_profile.schema_minor != 1u ||
+                    occ_target_profile_validate_compatibility(&family_profile,
+                        &cpu_profile, target_error, sizeof(target_error)) !=
+                        OCC_TARGET_PROFILE_OK)
+                    return OCC_MODULE_STATUS_INVALID_INVOCATION;
+                target_profile_resolved = 1;
+            } else {
+                OccTargetProfile parsed_profile;
+                if (!occ_target_profile_parse_text(target_view.text,
+                        target_view.text_length, &parsed_profile,
+                        target_error, sizeof(target_error)) ||
+                    parsed_profile.profile_kind != OCC_TARGET_PROFILE_FAMILY ||
+                    occ_target_profile_validate(&parsed_profile, target_error,
+                        sizeof(target_error)) != OCC_TARGET_PROFILE_OK)
+                    return OCC_MODULE_STATUS_INVALID_INVOCATION;
+            }
             target_profile_input = input;
         } else {
             return OCC_MODULE_STATUS_INVALID_INVOCATION;
@@ -396,6 +418,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         config_input->bytes, (size_t)config_input->length,
         OCC_STAGE_OCC_HOST, invocation->job_id, &config_artifact);
     if (status != (uint32_t)OIR_OPTIMIZER_CONFIG_OK)
+        return OCC_MODULE_STATUS_INVALID_INVOCATION;
+    if (config_artifact.config.optimization_level >= 4u &&
+        (!target_profile_input || !target_profile_resolved))
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
     if ((config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION ||
