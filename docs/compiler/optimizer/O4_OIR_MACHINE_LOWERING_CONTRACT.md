@@ -28,7 +28,7 @@ Pass 13 schema 2.2 currently schedules only these eight OIR opcodes, with every 
 | `BIT_XOR` | `XOR r64, r64` |
 | `BIT_NOT` | `NOT r64` |
 
-These are register-register/register unary forms only. OIR operands must be SSA VALUE operands of the same 64-bit integer type. Immediate operands on scheduled operations are rejected until operand-form-specific evidence can be represented. Signed and unsigned variants share the same low-64-bit instruction behavior for this subset; no divide, shift, overflow-trapping or mixed-width operation is included.
+These are register-register/register unary forms only. OIR operands must be SSA VALUE operands of the same 64-bit integer type. Immediate operands on scheduled operations are rejected until operand-form-specific evidence can be represented. Signed and unsigned variants share the same low-64-bit instruction behavior for this subset; no divide, shift, overflow-trapping or mixed-width operation is included. The x86 forms are destructive two-operand instructions: the destination is coalesced with the first source for binary operations, or with the sole source for unary operations. If register allocation cannot coalesce those values, any required copy is an additional machine operation outside this Pass 13 cost. The scheduler does not model those copies.
 
 `CONST_INT`, `CONST_FLOAT` and `CONST_BOOL` remain compile-time values placed before runtime operations. Their eventual materialization cost is not represented by the current schema 2.2 Pass 13 profile. A future machine-lowering stage must account for materialization and immediate-encoding choices before claiming whole-code performance estimates.
 
