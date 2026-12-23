@@ -5,6 +5,7 @@ Compiler architecture, frontend implementation, build constraints, diagnostics, 
 - [Architecture](architecture/COMPILER_PIPELINE.md) — compiler pipeline and stage boundaries.
 - [Frontend](frontend/README.md) — AST, parser, syntax coverage and frontend audits.
 - [Build](build/COMPILER_RESOURCE_LIMITS.md) — build constraints and resource limits.
+- [OCC project manifest](OCC_NXRUN_PROJECT_MANIFEST.md) — `occ.nxrun` schema, ordered batch compilation and current linker boundary.
 - [Errors](errors/DIAGNOSTICS_AND_CONTEXT.md) — diagnostics and compilation context.
 - [Targets](targets/TARGET_MODEL.md) — target model, hardware profile and pipeline contract.
 - [Optimizer](optimizer/README.md) — OIR pass inventory, optimization levels and safety contract.
