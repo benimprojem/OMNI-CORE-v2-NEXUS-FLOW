@@ -17,7 +17,7 @@
 
 ### Native host target selection
 
-- [x] Hedef belirtilmediğinde çalışan sistemin OS/mimari ailesini otomatik seç; `--native` ve `-native` ile aynı seçimi açıkça iste; açık `--target` ile native seçiminin çakışmasını reddet. CLI regresyon fixture'ı eklendi, çalıştırılmadı.
+- [x] Hedef belirtilmediğinde çalışan sistemin OS/mimari ailesini otomatik seç; `--native` ve `-native` ile aynı seçimi açıkça iste; açık `--target` ile native seçiminin çakışmasını reddet. CLI regresyon fixture'ı eklendi (implicit/explicit native, alias çakışması ve O4 CPU profili yokken fail-closed; çalıştırılmadı).
 - [x] O4 native aile seçimini destekler; CPU mikro-mimari profili ve Pass 13 kanıtları için açık `--cpu` zorunluluğu korunur.
 
 ### OCC proje manifesti — occ.nxrun
