@@ -1,7 +1,7 @@
 # Kaby Lake Client Core — Shared O4 Evidence
 
 **Document ID:** OC2-OIR-O4-KBL-CORE-001  
-**Version:** 1.5.00  
+**Version:** 1.6.00  
 **Status:** Eight-opcode scheduling facts and shared Kaby Lake proxy provenance are source-reviewed; both schema 2.2 candidate profiles are populated; runtime validation remains pending.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -95,21 +95,19 @@ Source: https://www.uops.info/background.html (pipeline/port model and supported
 
 This closes only the individual-port capacity fact. It does not establish that every opcode can use every port; per-opcode eligibility is separately established in §4 by the exact register-form lowering and the Skylake Client WriteALU model. The capacity fact is represented once per shared physical port, not duplicated per opcode.
 
-### 5.2 Kaby Lake backend dispatch upper bound
+### 5.2 Pass 13 issue width
 
-The Kaby Lake section of the uops.info MFENCE record reports the port-usage expression:
+Agner Fog's Skylake pipeline analysis states that the design targets four instructions per clock and that the common integer instruction set has four execution units available. The same reference explicitly states that subsequent Kaby Lake client models are based on the same design. For the declared Pass 13 domain of single-µop scalar integer operations, record **issue_width = 4**.
 
-1*p0156 + 2*p06 + 1*p237 + 1*p4
+Source: Agner Fog, *The microarchitecture of Intel, AMD and VIA CPUs*, §11.1 and §11.9, pp. 151 and 154–160: https://www.agner.org/optimize/microarchitecture.pdf
 
-The uops.info port notation defines a mask such as p237 as the alternatives ports 2, 3 and 7; p0156 means ports 0, 1, 5 and 6. The union of the Kaby Lake port identifiers present in this record is therefore p0 through p7: eight physical dispatch ports. The same methodology states that each Intel Core execution port can accept at most one µop per cycle.
+The uops.info Kaby Lake MFENCE record also identifies physical ports p0 through p7. Those eight physical ports include load/store and other execution resources; they are not eight general integer ALU issue slots. The Pass 13 scalar integer subset uses p0, p1, p5 and p6 only, each with capacity 1. Thus both the declared domain throughput and the four shared ALU resource lanes cap Pass 13 at four issues per cycle.
 
 Sources:
-- Kaby Lake MFENCE measurements: https://www.uops.info/html-instr/MFENCE.html (Kaby Lake section).
-- Port-mask notation and per-port acceptance rule: https://www.uops.info/background.html.
+- Kaby Lake MFENCE port usage: https://www.uops.info/html-instr/MFENCE.html (Kaby Lake section).
+- Port-mask notation and one-µop-per-port rule: https://www.uops.info/background.html.
 
-This supports a backend dispatch ceiling of **8 single-µop issues per cycle** for the Kaby Lake client core. Agner's microarchitecture reference independently describes eight execution ports and an eight-µop theoretical execution-unit ceiling. Therefore record issue_width = 8 as the global upper bound for this single-µop scheduling domain. This is not sustained application throughput; Pass 13's scalar integer operations are capped at four/cycle by the four p0/p1/p5/p6 ALU resources.
-
-The Pass 13 subset is narrower: its scalar integer operations are eligible only on p0, p1, p5 and p6. With capacity 1 per port, these four shared resources impose the effective maximum of four such integer operations per cycle. The other four dispatch ports do not increase this subset's integer ALU throughput.
+Do not infer issue_width from the count of all physical ports, and do not copy LLVM's six-wide front-end decode limit into this backend scheduling field.
 
 ### 5.3 Allocation and front-end values are separate
 
@@ -136,5 +134,5 @@ A shared source ledger is not itself a Target Profile descriptor. Both schema 2.
 - ADD and MUL evidence is source-reviewed.
 - SUB, NEG, BIT_AND, BIT_OR, BIT_XOR and BIT_NOT use explicit Skylake/Kaby Lake microarchitecture proxy provenance; identical-input SUB/XOR zero idioms are excluded.
 - Front-end delivery facts are documented but explicitly excluded from backend issue-width inference.
-- Kaby Lake's eight-port backend dispatch ceiling supports issue_width=8 for the current single-µop scheduling domain; p0/p1/p5/p6 each have capacity 1 and cap the current scalar integer subset at four issues/cycle. All eight opcode records now have source-reviewed latency, per-port II and eligibility mappings.
+- Kaby Lake's Pass 13 single-µop scalar integer issue_width is 4; p0/p1/p5/p6 each have capacity 1 and independently cap the current subset at four issues/cycle. All eight opcode records now have source-reviewed latency, per-port II and eligibility mappings.
 - Both schema 2.2 candidate profiles are populated with complete evidence; runtime O4 validation remains pending the consolidated test window.
