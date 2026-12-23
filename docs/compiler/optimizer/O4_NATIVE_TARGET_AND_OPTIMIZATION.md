@@ -67,5 +67,5 @@ The initial C CPU detection API and identity-only database are implemented under
 
 ## 5. Implementation and validation status
 
-The existing CLI already supports explicit native family selection and defaults to native target resolution when no target is supplied. The existing O4 implementation still requires an explicit CPU profile. The initial runtime CPU detection/database module, native-O4 identity lookup and registered CTest fixtures are implemented. Evidence-complete scheduling-profile registration and additional platform/identity coverage remain pending. No build, test or CI result is claimed by this document.
+The existing CLI already supports explicit native family selection and defaults to native target resolution when no target is supplied. Native O4 performs automatic runtime CPU identity lookup but currently has no eligible scheduling-profile mapping; cross-target O4 still requires an explicit CPU profile. The initial runtime CPU detection/database module, native-O4 identity lookup and registered CTest fixtures are implemented. Evidence-complete scheduling-profile registration and additional platform/identity coverage remain pending. No build, test or CI result is claimed by this document.
 
