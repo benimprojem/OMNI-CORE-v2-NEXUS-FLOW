@@ -52,6 +52,17 @@ set_target_properties(occ_cpu_detect PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(NOT MSVC)
     target_compile_definitions(occ_cpu_detect PRIVATE _GNU_SOURCE _POSIX_C_SOURCE=200809L)
 endif()
+
+# Host-specific native target profile generation; scheduling facts remain excluded.
+add_library(occ_native_profile STATIC
+    "${C_SOURCE_DIR}/target/native_profile.c"
+)
+target_include_directories(occ_native_profile PUBLIC
+    "${C_TARGET_DIR}"
+    "${C_SOURCE_DIR}/cpu"
+)
+target_link_libraries(occ_native_profile PUBLIC occ_target_profile occ_cpu_detect)
+set_target_properties(occ_native_profile PROPERTIES POSITION_INDEPENDENT_CODE ON)
 set(C_RUNTIME_DIR "${CMAKE_BINARY_DIR}/bin")
 
 # Keep all generators (including Visual Studio multi-config) on one runtime path.
@@ -1055,6 +1066,7 @@ target_link_libraries(occ PRIVATE
     occ_frontend
     occ_target_profile
     occ_cpu_detect
+    occ_native_profile
     occ_compilation
     occ_failure_store
     occ_module_loader
