@@ -7,11 +7,13 @@
 
 ## O4 prerequisite — Target Profile handoff
 
-O4 code is integrated, but release eligibility remains gated on source-backed concrete CPU data and consolidated tests. OIR artifact kind 13 supports legacy family schema 2.0 input and resolved family/CPU schema 2.1 input. The host selects a family with --target and a CPU implementation with --cpu from the same fixed targets/ registry. It binds both exact profile byte sequences into a job-scoped resolved artifact; the Optimizer independently verifies the composition fingerprint, reparses both profiles and reruns compatibility validation. CPU schema 2.1 requires per-fact evidence for issue width, each functional-unit capacity and separate opcode latency/initiation interval.
+O4 code is integrated, but release eligibility remains gated on source-backed concrete CPU data and consolidated tests. OIR artifact kind 13 supports legacy family schema 2.0 input and resolved family/CPU schema 2.2 input. The host selects a family with --target and a CPU implementation with --cpu from the same fixed targets/ registry. It binds both exact profile byte sequences into a job-scoped resolved artifact; the Optimizer independently verifies the composition fingerprint, reparses both profiles and reruns compatibility validation. CPU schema 2.2 requires per-fact evidence for issue width, every shared execution-resource capacity, separate opcode latency/initiation interval and every opcode eligibility alternative.
 
 The five checked-in profiles (Linux64, Win64, BareMetal64, macOS_AArch64 and RV32IMC) are platform/ISA **family** profiles with generic CPU identities, not concrete microarchitectures. ISA compatibility does not determine issue width, execution-unit capacity or opcode latency. Do not insert representative or guessed hardware values into them. Keep them at schema 2.0 and preserve their O1–O3 compatibility. A separate CPU implementation .target must be selected with --cpu for O4.
 
 **O4 release gate:** the resolved family/CPU artifact, --cpu CLI, Optimizer-side independent validation, Pass 13 deterministic basic-block scheduler and Pass 1→13 host/Verifier pipeline are implemented. The remaining data gate is at least one concrete CPU implementation profile with independently traceable per-fact evidence for the Pass 13 opcode subset. See [O4 Target Profile Handoff](O4_TARGET_PROFILE_HANDOFF_DESIGN.md), §§4.4–4.6.
+
+See [O4 Native Target and Optimization Independence](O4_NATIVE_TARGET_AND_OPTIMIZATION.md) for the normative CLI contract separating native target selection from optimization level.
 
 ## 1. Purpose and stage boundary
 
@@ -31,7 +33,7 @@ Semantic AST -> OIR Lowering -> Independent Verifier
                                Codegen
 ```
 
-No optimization is requested by default; the Optimizer is skipped. `--o1`, `--o2` and `--o3` are supported. The host runs O3 Pass 1→12 cumulatively with per-pass independent verification. The CMake fixture exercises it and verifies each pass in order; build/test/CI remains pending. `--o4` selects Pass 1→13 and requires explicit --target family plus --cpu cpu_implementation_profile; it fails closed without an evidence-complete CPU schema 2.1 profile. The optimizer stage is optional, but its verification boundary is not.
+No optimization is requested by default; the Optimizer is skipped. `--o1`, `--o2` and `--o3` are supported. The host runs O3 Pass 1→12 cumulatively with per-pass independent verification. The CMake fixture exercises it and verifies each pass in order; build/test/CI remains pending. `--o4` selects Pass 1→13 for the resolved target; native target selection is independent (`--native`, or native by default), and cross-target selection uses `--target <family>`. The current O4 CLI requires explicit `--cpu <cpu_implementation_profile>` and fails closed without an evidence-complete CPU schema 2.2 profile. `--native` alone does not enable optimization; without `--o1`…`--o4`, the Optimizer is skipped while independent OIR verification remains mandatory. The optimizer stage is optional, but its verification boundary is not.
 
 ## 2. Non-negotiable safety rules
 
