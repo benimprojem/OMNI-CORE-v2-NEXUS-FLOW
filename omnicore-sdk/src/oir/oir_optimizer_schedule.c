@@ -7,7 +7,6 @@
 #include <string.h>
 
 static const uint16_t g_pass13_required_opcode_ids[] = {
-    OIR_OP_CONST_INT, OIR_OP_CONST_FLOAT, OIR_OP_CONST_BOOL,
     OIR_OP_ADD, OIR_OP_SUB, OIR_OP_MUL, OIR_OP_NEG,
     OIR_OP_BIT_AND, OIR_OP_BIT_OR, OIR_OP_BIT_XOR, OIR_OP_BIT_NOT,
     OIR_OP_CMP_EQ, OIR_OP_CMP_NE, OIR_OP_CMP_LT,
@@ -105,6 +104,12 @@ static int schedule_cpu_valid(const OccTargetDevice* cpu) {
 
 int oir_optimizer_schedule_validate_cpu_profile(const OccTargetDevice* cpu) {
     return schedule_cpu_valid(cpu);
+}
+
+static int schedule_is_compile_time_constant(uint16_t opcode_id) {
+    return opcode_id == OIR_OP_CONST_INT ||
+        opcode_id == OIR_OP_CONST_FLOAT ||
+        opcode_id == OIR_OP_CONST_BOOL;
 }
 
 static int schedule_instruction_shape(const OirModuleView* module,
@@ -223,18 +228,26 @@ static int schedule_one_block(
                 block->first_instruction + i, instruction) != OIR_STATUS_OK ||
             instruction->block_id != block->id ||
             instruction->id == 0u ||
-            !schedule_instruction_shape(module, instruction) ||
-            !schedule_find_cost(cpu, instruction->opcode_id, &cost_index))
+            !schedule_instruction_shape(module, instruction))
             goto cleanup;
-        cost = &cpu->opcode_costs[cost_index];
-        if (cost->latency_cycles == 0u ||
-            cost->initiation_interval_cycles == 0u ||
-            !schedule_find_unit(cpu, cost->functional_unit_id, &unit_index))
-            goto cleanup;
-        facts[i].cost_index = cost_index;
-        facts[i].functional_unit_index = unit_index;
-        facts[i].latency = cost->latency_cycles;
-        facts[i].initiation_interval = cost->initiation_interval_cycles;
+        if (schedule_is_compile_time_constant(instruction->opcode_id)) {
+            facts[i].cost_index = UINT32_MAX;
+            facts[i].functional_unit_index = UINT32_MAX;
+            facts[i].latency = 0u;
+            facts[i].initiation_interval = 0u;
+        } else {
+            if (!schedule_find_cost(cpu, instruction->opcode_id, &cost_index))
+                goto cleanup;
+            cost = &cpu->opcode_costs[cost_index];
+            if (cost->latency_cycles == 0u ||
+                cost->initiation_interval_cycles == 0u ||
+                !schedule_find_unit(cpu, cost->functional_unit_id, &unit_index))
+                goto cleanup;
+            facts[i].cost_index = cost_index;
+            facts[i].functional_unit_index = unit_index;
+            facts[i].latency = cost->latency_cycles;
+            facts[i].initiation_interval = cost->initiation_interval_cycles;
+        }
         local_by_id[instruction->id] = i + 1u;
     }
 
@@ -279,6 +292,17 @@ static int schedule_one_block(
 
     while (scheduled_count < body_count) {
         uint32_t issued_this_cycle = 0u;
+        /* Compile-time constants consume no execution resource or issue slot.
+         * Place all block-local constants before runtime operations so their
+         * SSA values are available at cycle zero. */
+        for (i = 0u; i < body_count; ++i) {
+            if (!scheduled[i] &&
+                schedule_is_compile_time_constant(instructions[i].opcode_id)) {
+                scheduled[i] = 1u;
+                order[scheduled_count++] = i;
+            }
+        }
+        if (scheduled_count >= body_count) break;
         memset(unit_used, 0,
             (size_t)cpu->functional_unit_count * sizeof(*unit_used));
         for (;;) {
@@ -288,7 +312,9 @@ static int schedule_one_block(
                 int ready = 1;
                 uint32_t fu = facts[i].functional_unit_index;
                 uint32_t ci = facts[i].cost_index;
-                if (scheduled[i] || ready_cycle[i] > cycle ||
+                if (scheduled[i] ||
+                    schedule_is_compile_time_constant(instructions[i].opcode_id) ||
+                    ready_cycle[i] > cycle ||
                     unit_used[fu] >= cpu->functional_units[fu].capacity_per_cycle)
                     continue;
                 if (last_issue_cycle[ci] != UINT64_MAX &&
@@ -328,7 +354,9 @@ static int schedule_one_block(
                 uint64_t candidate_cycle;
                 int dependencies_ready = 1;
                 uint32_t cost_index_for_next;
-                if (scheduled[i]) continue;
+                if (scheduled[i] ||
+                    schedule_is_compile_time_constant(instructions[i].opcode_id))
+                    continue;
                 for (predecessor = 0u; predecessor < body_count; ++predecessor) {
                     if (dependencies[(size_t)predecessor * body_count + i] &&
                         !scheduled[predecessor]) {
