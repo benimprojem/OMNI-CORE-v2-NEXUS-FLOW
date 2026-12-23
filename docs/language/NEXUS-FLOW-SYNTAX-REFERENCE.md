@@ -1938,9 +1938,9 @@ pup f:myfunction(){...}
 ### 11. DLL export ve yükleme — API / target sözleşmesi
 ** Bu fonksiyon dışarıdan alınan dll ler için geçerli değildir. Kendi yazdığınız dll ler için geçerlidir.
 
-`dllexp:` ve prefix DLL export bildirimi mevcut C Parser gramerinde tanımlı değildir; DLL artifact/export metadata'sı target/build katmanında ayrıca tanımlanmalıdır. 
+`dllexp:` bu dil sözleşmesinde DLL dışa aktarma bildiriminin ayrılmış yazımıdır; örnekteki `dllexp: run_optimizer(...) { ... }` biçimi DLL'in dışarı sunduğu fonksiyonu tanımlar. EXE tarafında `f:main()` giriş noktası gerekir; DLL tarafında `main` giriş noktası kullanılmaz, dışa aktarılan fonksiyon `dllexp:` ile bildirilir. Bu ayrım normatif tasarım sözleşmesidir; `dllexp:` henüz mevcut C Parser gramerinde uygulanmış değildir. AST export metadata'sı, target/build doğrulaması ve gerçek DLL export tablosu ayrıca tamamlanmalıdır.
 
-`import(path)` örneği özel bir dil anahtar kelimesi veya AST intrinsic'i değildir; sıradan fonksiyon çağrısı biçimindedir. DLL yükleme API/runtime sözleşmesi henüz tamamlanmamıştır.
+`import(path)` örneği özel bir dil anahtar kelimesi veya AST intrinsic'i değildir; sıradan fonksiyon çağrısı biçimindedir. Örnekteki `(Optimizer) <- import(...)` kullanımının dinamik yükleme, sembol tablosu/Module Interface üretimi, hata yolu ve kaynak-release yaşam döngüsü henüz tamamlanmamıştır.
 
 ```
 #DLL olarak derliyor iseniz f: main(){} yerine aşağıdaki şekilde kullanılır.
