@@ -21,7 +21,7 @@ OIR -> Independent Verifier
 Codegen -> Target artifact
 ```
 
-Each stage has a separate responsibility and explicit C interface. The implementation order is AST → Semantic → OIR → independent Verifier → Optimizer → Codegen. `--o1`, cumulative `--o2` and `--o3` are enabled. The O4 code path runs Pass 1–13 and accepts the automatically resolved native host family or an explicit `--target <family>`; it accepts the native host family by default (or an explicit `--target <family>`), always requires an explicit `--cpu <cpu_implementation_profile>`, and fails closed until an evidence-complete CPU schema 2.2 profile is added. O2 executes Pass 1–9 in numeric order and the host independently verifies every pass output before continuing. O3 Passes 10–12 have conservative C implementations and O3-gated DLL dispatch with direct/stage fixtures. The host now contains a cumulative Pass 1–12 sequence using the same per-pass independent-Verifier loop. The public `--o3` option now executes cumulative Pass 1–12 with independent verification after every pass. A CMake fixture covers the host path and keeps Codegen suppressed during verifier-only validation. O3 fixtures are authored but await consolidated validation. O4 scheduling code and the resolved family/CPU handoff are integrated, but no concrete CPU scheduling values are guessed or shipped yet; O4 remains fail-closed pending source-backed i5-7300HQ scheduling facts and consolidated validation. Target Profile selection uses one fixed `targets/` registry. If `--target` is omitted, OCC automatically selects the running host OS/architecture profile (`--native` or `-native` makes this choice explicit); `--target <profile_name>` selects a cross-target profile, `--target list` lists profiles, and `--target new` creates one editable unified `.target` profile scaffold. Native selection and explicit `--target` are mutually exclusive. Native mode selects only the running host OS/architecture family; it does not guess the CPU microarchitecture or O4 scheduling evidence. O4 additionally uses `--cpu <cpu_profile>` to select a separate CPU implementation profile from that same registry. The host validates the bounded descriptor and forwards it as job-bound OIR artifact kind 13; the Optimizer DLL independently parses and validates the profile. CPU implementation schema 2.2 carries per-fact evidence for issue width, every shared execution-resource capacity, each opcode latency/initiation interval and every opcode eligibility alternative. Pass 13 deterministically schedules the supported 64-bit integer block subset under SSA dependencies and issue width, choosing eligible resource alternatives and reserving multi-resource groups atomically; floating-point and narrower integer operations remain unchanged. The old schema 2.1 single-functional-unit CPU representation is rejected. A source-backed concrete CPU profile and consolidated end-to-end tests remain the O4 release gate. The same `.target` file is now the sole profile source for host validation, Optimizer handoff and the current Codegen target adapter. Target Profile parser, Optimizer DLL and CLI regression fixtures are registered but have not been run; they remain for the consolidated validation window. See [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](docs/compiler/optimizer/O4_TARGET_PROFILE_HANDOFF_DESIGN.md). Optimizer is optional at compile time.
+Each stage has a separate responsibility and explicit C interface. The implementation order is AST → Semantic → OIR → independent Verifier → Optimizer → Codegen. `--o1`, cumulative `--o2` and `--o3` are enabled. The O4 code path runs Pass 1–13 and accepts the automatically resolved native host family or an explicit `--target <family>`; it accepts the native host family by default (or an explicit `--target <family>`), always requires an explicit `--cpu <cpu_implementation_profile>`, and fails closed until an evidence-complete CPU schema 2.2 profile is added. O2 executes Pass 1–9 in numeric order and the host independently verifies every pass output before continuing. O3 Passes 10–12 have conservative C implementations and O3-gated DLL dispatch with direct/stage fixtures. The host now contains a cumulative Pass 1–12 sequence using the same per-pass independent-Verifier loop. The public `--o3` option now executes cumulative Pass 1–12 with independent verification after every pass. A CMake fixture covers the host path and keeps Codegen suppressed during verifier-only validation. O3 fixtures are authored but await consolidated validation. O4 scheduling code and the resolved family/CPU handoff are integrated, but no concrete CPU scheduling values are guessed or shipped yet; O4 remains fail-closed pending source-backed i5-7300HQ scheduling facts and consolidated validation. Target Profile selection uses one fixed `targets/` registry. If `--target` is omitted, OCC automatically selects the running host OS/architecture profile (`--native` or `-native` makes this choice explicit); `--target <profile_name>` selects a cross-target profile, `--target list` lists profiles, and `--target new` creates one editable unified `.target` profile scaffold. Native selection and explicit `--target` are mutually exclusive. Native mode selects only the running host OS/architecture family; it does not guess the CPU microarchitecture or O4 scheduling evidence. O4 additionally uses `--cpu <cpu_profile>` to select a separate CPU implementation profile from that same registry. The host validates the bounded descriptor and forwards it as job-bound OIR artifact kind 13; the Optimizer DLL independently parses and validates the profile. CPU implementation schema 2.2 carries per-fact evidence for issue width, every shared execution-resource capacity, each opcode latency/initiation interval and every opcode eligibility alternative. Pass 13 deterministically schedules the supported 64-bit integer block subset under SSA dependencies and issue width, choosing eligible resource alternatives and reserving multi-resource groups atomically; floating-point and narrower integer operations remain unchanged. The old schema 2.1 single-functional-unit CPU representation is rejected. A source-backed concrete CPU profile and consolidated end-to-end tests remain the O4 release gate. The same `.target` file is now the sole profile source for host validation, Optimizer handoff and the current Codegen target adapter. Target Profile parser, Optimizer DLL and CLI regression fixtures are registered but have not been run; they remain for the consolidated validation window. See [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](docs/compiler/optimizer/O4_TARGET_PROFILE_HANDOFF_DESIGN.md). Optimizer is optional at compile time and is not required for native compilation. `--native` selects the host OS/architecture target independently of optimization; with no `--o1`…`--o4` option, the verified OIR proceeds to Codegen without running the Optimizer. `--native` therefore does not imply `--o4`. Native O4 is a separate target-aware optimization request; automatic CPU detection/database resolution is a planned extension, and O4 must remain fail-closed when no evidence-complete CPU schema 2.2 profile can be resolved.
 
 ## Compiler backend design
 
@@ -94,18 +94,18 @@ Windows'ta çalıştırılabilir dosyanın adı genellikle `occ.exe`, Linux ve m
 | `--help`, `-h` | Yardım metnini ve kayıtlı hedef profillerini gösterir. |
 | `-nexus`, `--nexus` | Çalışma dizinindeki `occ.nxrun` proje manifestini okuyup listedeki kaynakları sırayla, ayrı derleme işleri olarak işler. |
 | `--target <profil>` | `targets/<profil>.target` dosyasındaki hedef profili seçer. |
-| `--native`, `-native` | Çalışan sistemin native OS/mimari ailesini açıkça seçer. `--target` verilmezse bu seçim zaten varsayılandır; ikisi birlikte kullanılamaz. |
+| `--native` | Çalışan sistemin native OS/mimari ailesini açıkça seçer. Hedef belirtilmezse native zaten varsayılandır. Optimizasyonu etkinleştirmez; `--o1`…`--o4` verilmedikçe Optimizer atlanır. `--target` ile birlikte kullanılamaz. |
 | `--target list` | `targets/` dizinindeki kayıtlı `.target` profillerini listeler. |
 | `--target new` | Yeni profil adı sorarak `targets/` altında tek bir `.target` taslağı oluşturur. Taslaktaki TODO alanları tamamlanmadan kullanılamaz. |
 | `--o1` | O1 optimizasyon seviyesini etkinleştirir. |
 | `--o2` | O1 ve O2 kapsamındaki kümülatif optimizasyonları (Pass 1–9) etkinleştirir. |
 | `--o3` | O1, O2 ve O3 kapsamındaki kümülatif optimizasyonları (Pass 1–12) etkinleştirir. Her pass çıktısı sonraki pass'e geçmeden önce bağımsız Verifier'dan geçirilir. |
-| `--o4` | Pass 1–13 kümülatif O4 akışını çalıştırır. Native host ailesini varsayılan kullanır veya açık `--target <family>` kabul eder; `--cpu <cpu_profile>` ile kanıtı tam CPU schema 2.2 profili gerektirir. |
+| `--o4` | Pass 1–13 kümülatif O4 akışını çalıştırır. Native hedefle veya açık `--target <family>` ile kullanılabilir. Mevcut O4 yolu açık `--cpu <cpu_profile>` ve kanıtı tam CPU schema 2.2 profili gerektirir; CPU algılama/veritabanından otomatik profil çözümleme ayrıca planlanmıştır. |
 | `--cpu <cpu_profile>` | O1–O3 için isteğe bağlı uyumluluk profili; O4 için zorunlu ve kanıtı tam CPU schema 2.2 profili olmalıdır. |
 | `--stop-after-verify` | OIR doğrulaması ve seçilmiş optimizasyon seviyesi tamamlandıktan sonra durur; Codegen çalıştırılmaz. |
 | `<kaynak-dosya.nxf>` | Derlenecek tek NEXUS Flow kaynak dosyasıdır. |
 
-Bir tekil derleme çağrısında yalnızca **bir** optimizasyon seviyesi seçilebilir. Örneğin `--o1 --o3` birlikte kullanılamaz. Tekil CLI çağrısı bir kaynak dosyası alır; çoklu kaynak derlemesi için proje manifestindeki `-nexus` komutunu kullanın.
+`--native` hedef seçeneğidir; optimizasyon seviyesi değildir. `--native` tek başına optimizasyonsuz native derleme yapar. Bir tekil derleme çağrısında yalnızca **bir** optimizasyon seviyesi seçilebilir. Örneğin `--o1 --o3` birlikte kullanılamaz. Tekil CLI çağrısı bir kaynak dosyası alır; çoklu kaynak derlemesi için proje manifestindeki `-nexus` komutunu kullanın.
 
 ### Örnekler
 
@@ -127,11 +127,25 @@ Yeni hedef profili taslağı oluşturma:
 occ --target new
 ```
 
-O4 hedefe bağlı optimizasyon:
+O4 hedefe bağlı optimizasyon (açık native seçim):
+
+```sh
+occ --native --o4 --cpu <cpu_profile> program.nxf
+```
+
+Açık cross-target O4:
 
 ```sh
 occ --o4 --target Linux64 --cpu <cpu_profile> program.nxf
 ```
+
+Native hedefte optimizasyonsuz derleme:
+
+```sh
+occ --native program.nxf
+```
+
+`--native` yalnızca hedefi seçer. `--o4` verilmediği için son örnekte Optimizer çalıştırılmaz.
 
 Not: Depoda henüz kaynak kanıtları tamamlanmış somut CPU profili bulunmuyor; O4, böyle bir schema 2.2 profili eklenene kadar fail-closed davranır.
 
