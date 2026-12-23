@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
 **Version:** 1.1.00  
-**Status:** Partial implementation. The append-only artifact, bounded codec, host loader and independent Optimizer-side Target Profile parser/validator are implemented. CLI selection uses the single fixed `targets/` registry. The host Target Profile model/parser/validator recognizes the distinct `cpu_implementation` role, enforces vendor/model identity without fake OS/ABI fields, and validates explicit family/CPU compatibility (architecture, word/address width, endianness, known ABI contracts, ISA base and required extension subset). Resolved-profile composition, evidence records and `--cpu` remain pending. Tests are authored but not run.  
+**Status:** Partial implementation. The append-only artifact, bounded codec, host loader and Optimizer-side Target Profile parsing/validation are implemented. CLI selection uses the single fixed `targets/` registry. The host model/parser/validator recognizes the distinct `cpu_implementation` role, validates family/CPU compatibility, and now parses bounded schema 2.1 per-fact provenance for issue width, each functional-unit capacity, and each opcode latency/initiation interval. Evidence is stored in a profile-level offset table/string pool and validated for exact cardinality, unique fact keys, source class, field bounds and references. Family profiles are restricted to schema 2.0; CPU schema 2.1 is accepted only with complete evidence. Resolved-profile composition, `--cpu`, and source-backed concrete CPU profiles remain pending. Regression fixtures are registered but not run.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
