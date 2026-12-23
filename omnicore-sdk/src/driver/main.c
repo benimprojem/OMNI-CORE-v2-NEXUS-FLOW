@@ -40,6 +40,8 @@
 
 #define OCC_PATH_BUFFER 4096
 
+static int occ_execute_nxrun(const char* manifest_path, const char* executable_name);
+
 typedef int (*CodegenRunFn)(const char*, const char*, const char*);
 
 #define OCC_TOKEN_OUTPUT_MAX (64u * 1024u * 1024u)
@@ -1241,6 +1243,15 @@ int main(int argc, char **argv) {
     }
     msg_init(lang_path);
 
+    if (argc > 1 && (strcmp(argv[1], "-nexus") == 0 ||
+        strcmp(argv[1], "--nexus") == 0)) {
+        if (argc != 2) {
+            fprintf(stderr, "Hata: -nexus komutu baska argumanlarla kullanilamaz.\\n");
+            return 1;
+        }
+        return occ_execute_nxrun("occ.nxrun", argv[0]);
+    }
+
     if (argc < 2) {
         printf("%s\n", msg_get(MSG_USAGE));
         printf("  --target <profile_name> : hedef sec\n");
@@ -1552,4 +1563,191 @@ int main(int argc, char **argv) {
     if (ctx) parser_destroy(ctx);
     occ_compilation_destroy(&job);
     return exit_code;
+}
+
+
+/* OCC project manifest runner. Paths are relative to the caller's project
+ * directory; each source receives an independent compilation job. */
+#define OCC_NXRUN_MAX_SOURCES 128u
+#define OCC_NXRUN_SOURCE_SIZE 1024u
+#define OCC_NXRUN_LINE_SIZE 2048u
+
+static char* occ_nxrun_trim(char* text) {
+    char* end;
+    while (*text == ' ' || *text == '\t' || *text == '\r' || *text == '\n') ++text;
+    end = text + strlen(text);
+    while (end > text && (end[-1] == ' ' || end[-1] == '\t' ||
+        end[-1] == '\r' || end[-1] == '\n')) --end;
+    *end = '\0';
+    return text;
+}
+
+static int occ_nxrun_string(const char* value, char* out, size_t out_size) {
+    size_t n;
+    if (!value || !out || out_size < 2u) return 0;
+    n = strlen(value);
+    if (n < 2u || value[0] != '"' || value[n - 1u] != '"') return 0;
+    if (n - 2u >= out_size) return 0;
+    if (memchr(value + 1u, '"', n - 2u) ||
+        memchr(value + 1u, '\\', n - 2u)) return 0;
+    memcpy(out, value + 1u, n - 2u);
+    out[n - 2u] = '\0';
+    return out[0] != '\0';
+}
+
+static int occ_nxrun_relative_source(const char* path) {
+    const char* p;
+    if (!path || !path[0] || path[0] == '/' || path[0] == '\\' ||
+        (path[0] && path[1] == ':')) return 0;
+    p = path;
+    while (*p) {
+        const char* start;
+        size_t n;
+        while (*p == '/' || *p == '\\') ++p;
+        start = p;
+        while (*p && *p != '/' && *p != '\\') ++p;
+        n = (size_t)(p - start);
+        if (n == 2u && start[0] == '.' && start[1] == '.') return 0;
+        if (n == 0u) break;
+    }
+    return 1;
+}
+
+static int occ_execute_nxrun(const char* manifest_path, const char* executable_name) {
+    FILE* file;
+    char line[OCC_NXRUN_LINE_SIZE];
+    char section[16] = "";
+    char project_name[128] = "";
+    char target_name[64] = "";
+    char sources[OCC_NXRUN_MAX_SOURCES][OCC_NXRUN_SOURCE_SIZE];
+    size_t source_count = 0u, i, j;
+    unsigned int schema = 0u;
+    int schema_seen = 0, project_seen = 0, target_seen = 0;
+    int optimization_seen = 0, stop_seen = 0, stop_after_verify = 0;
+    const char* optimization_flag = NULL;
+    unsigned long line_number = 0u;
+    int failed = 0;
+
+    memset(sources, 0, sizeof(sources));
+    file = fopen(manifest_path, "rb");
+    if (!file) {
+        fprintf(stderr, "Hata: Proje manifesti acilamadi: %s\n", manifest_path);
+        return 1;
+    }
+
+    while (fgets(line, sizeof(line), file)) {
+        char* text;
+        char* eq;
+        ++line_number;
+        if (!strchr(line, '\n') && !feof(file)) {
+            fprintf(stderr, "Hata: occ.nxrun satiri cok uzun (satir %lu).\n", line_number);
+            failed = 1;
+            break;
+        }
+        text = occ_nxrun_trim(line);
+        if (!*text || *text == '#') continue;
+        if (*text == '[') {
+            size_t n = strlen(text);
+            if (n < 3u || text[n - 1u] != ']') { failed = 1; break; }
+            text[n - 1u] = '\0';
+            if (strcmp(text + 1u, "project") == 0) strcpy(section, "project");
+            else if (strcmp(text + 1u, "sources") == 0) strcpy(section, "sources");
+            else { failed = 1; break; }
+            continue;
+        }
+        eq = strchr(text, '=');
+        if (!eq || !section[0]) { failed = 1; break; }
+        *eq = '\0';
+        {
+            char* key = occ_nxrun_trim(text);
+            char* value = occ_nxrun_trim(eq + 1u);
+            if (strcmp(section, "project") == 0) {
+                char parsed[128];
+                if (strcmp(key, "schema") == 0) {
+                    char* end = NULL;
+                    unsigned long v;
+                    if (schema_seen) { failed = 1; break; }
+                    v = strtoul(value, &end, 10);
+                    if (!end || *end || v != 1u) { failed = 1; break; }
+                    schema = (unsigned int)v;
+                    schema_seen = 1;
+                } else if (strcmp(key, "name") == 0) {
+                    if (project_seen || !occ_nxrun_string(value, parsed, sizeof(parsed))) { failed = 1; break; }
+                    strcpy(project_name, parsed);
+                    project_seen = 1;
+                } else if (strcmp(key, "target") == 0) {
+                    if (target_seen || !occ_nxrun_string(value, parsed, sizeof(parsed)) ||
+                        !valid_target_profile_name(parsed)) { failed = 1; break; }
+                    strcpy(target_name, parsed);
+                    target_seen = 1;
+                } else if (strcmp(key, "optimization") == 0) {
+                    if (optimization_seen || !occ_nxrun_string(value, parsed, sizeof(parsed))) { failed = 1; break; }
+                    if (strcmp(parsed, "none") == 0) optimization_flag = NULL;
+                    else if (strcmp(parsed, "o1") == 0) optimization_flag = "--o1";
+                    else if (strcmp(parsed, "o2") == 0) optimization_flag = "--o2";
+                    else if (strcmp(parsed, "o3") == 0) optimization_flag = "--o3";
+                    else { failed = 1; break; }
+                    optimization_seen = 1;
+                } else if (strcmp(key, "stop_after_verify") == 0) {
+                    if (stop_seen) { failed = 1; break; }
+                    if (strcmp(value, "true") == 0) stop_after_verify = 1;
+                    else if (strcmp(value, "false") == 0) stop_after_verify = 0;
+                    else { failed = 1; break; }
+                    stop_seen = 1;
+                } else { failed = 1; break; }
+            } else {
+                char parsed[OCC_NXRUN_SOURCE_SIZE];
+                if (strcmp(key, "source") != 0 ||
+                    source_count >= OCC_NXRUN_MAX_SOURCES ||
+                    !occ_nxrun_string(value, parsed, sizeof(parsed)) ||
+                    !occ_nxrun_relative_source(parsed)) { failed = 1; break; }
+                for (i = 0u; i < source_count; ++i)
+                    if (strcmp(sources[i], parsed) == 0) { failed = 1; break; }
+                if (failed) break;
+                strcpy(sources[source_count++], parsed);
+            }
+        }
+        (void)schema;
+    }
+    if (ferror(file)) failed = 1;
+    if (fclose(file) != 0) failed = 1;
+    if (failed || !schema_seen || !project_seen || source_count == 0u) {
+        fprintf(stderr,
+            "Hata: occ.nxrun gecersiz. schema=1, project.name ve en az bir sources.source gereklidir (satir %lu).\n",
+            line_number);
+        return 1;
+    }
+
+    printf("[OCC] Proje: %s | Kaynak dosya: %u\n",
+        project_name, (unsigned int)source_count);
+    if (target_seen) printf("[OCC] Target: %s\n", target_name);
+    if (optimization_seen) printf("[OCC] Optimization: %s\n",
+        optimization_flag ? optimization_flag + 2 : "none");
+    if (stop_after_verify) printf("[OCC] Codegen kapali: stop_after_verify=true\n");
+
+    for (i = 0u; i < source_count; ++i) {
+        char* child_argv[8];
+        int child_argc = 1;
+        int result;
+        child_argv[0] = (char*)executable_name;
+        if (target_seen) {
+            child_argv[child_argc++] = "--target";
+            child_argv[child_argc++] = target_name;
+        }
+        if (optimization_flag) child_argv[child_argc++] = (char*)optimization_flag;
+        if (stop_after_verify) child_argv[child_argc++] = "--stop-after-verify";
+        child_argv[child_argc++] = sources[i];
+        child_argv[child_argc] = NULL;
+        printf("\n[OCC] (%u/%u) %s\n",
+            (unsigned int)(i + 1u), (unsigned int)source_count, sources[i]);
+        result = main(child_argc, child_argv);
+        if (result != 0) {
+            fprintf(stderr, "[OCC] Kaynak derlemesi basarisiz: %s (kod=%d)\n",
+                sources[i], result);
+            failed = 1;
+        }
+    }
+    for (j = 0u; j < source_count; ++j) sources[j][0] = '\0';
+    printf("\n[OCC] Toplu derleme %s.\n", failed ? "hatalarla tamamlandi" : "tamamlandi");
+    return failed ? 1 : 0;
 }
