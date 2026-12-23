@@ -849,7 +849,7 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [x] Record that `--native` does not imply `--o4`; O4 remains an explicit optimization request.
 - [x] Implement runtime CPU detection and identity lookup in native O4; fail closed unless the identity mapping is marked with an evidence-complete scheduling profile.
 - [x] Register evidence-complete schema 2.2 candidate profiles for both exact SKUs and brand-bound identity mappings. [ ] Enable native O4 scheduling only after the consolidated validation gate passes.
-- [ ] Add CLI regression fixtures for native-without-optimization, native + each supported optimization level, native/cross-target mutual exclusion, and missing/unknown CPU profile behavior. Tests remain deferred to the consolidated validation window.
+- [x] Register CLI regression fixtures for native/cross-target mutual exclusion, cross-target O4 without --cpu, and unknown CPU profile rejection; existing tests cover native without optimization and native O4 fail-closed behavior. [ ] Native O1/O2/O3 matrix and all runtime execution remain deferred to the consolidated validation window.
 
 
 ## 2026-12-23 — Runtime CPU detection foundation
