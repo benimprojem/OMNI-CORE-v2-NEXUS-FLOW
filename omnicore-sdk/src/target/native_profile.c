@@ -57,48 +57,22 @@ static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, OccCpuSta
 static int make_features(const OccCpuInfo* cpu, char* out, size_t cap,
                          char* isa_profile, size_t isa_cap,
                          uint32_t* vector_width) {
-    size_t used = 0u;
-    uint64_t f = cpu ? cpu->feature_flags : 0u;
-    int x86 = cpu && (cpu->architecture == OCC_CPU_ARCH_X86 || cpu->architecture == OCC_CPU_ARCH_X86_64);
-    int arm = cpu && cpu->architecture == OCC_CPU_ARCH_ARM64;
-    const char* base;
     if (!out || !cap || !isa_profile || !isa_cap || !vector_width) return 0;
-    out[0] = '\0';
-    if (x86) {
-        base = "sse2"; *vector_width = 128u;
-        if (f & OCC_CPU_FEATURE_SSE3) { if (!append_text(out,cap,&used,"sse3,")) return 0; }
-        if (f & OCC_CPU_FEATURE_SSSE3) { if (!append_text(out,cap,&used,"ssse3,")) return 0; }
-        if (f & OCC_CPU_FEATURE_SSE41) { if (!append_text(out,cap,&used,"sse4.1,")) return 0; }
-        if (f & OCC_CPU_FEATURE_SSE42) { if (!append_text(out,cap,&used,"sse4.2,")) return 0; }
-        if (f & OCC_CPU_FEATURE_AES) { if (!append_text(out,cap,&used,"aes,")) return 0; }
-        if (f & OCC_CPU_FEATURE_AVX) { if (!append_text(out,cap,&used,"avx,")) return 0; *vector_width = 256u; }
-        if (f & OCC_CPU_FEATURE_AVX2) { if (!append_text(out,cap,&used,"avx2,")) return 0; }
-        if (f & OCC_CPU_FEATURE_FMA) { if (!append_text(out,cap,&used,"fma,")) return 0; }
-        if (f & OCC_CPU_FEATURE_BMI1) { if (!append_text(out,cap,&used,"bmi1,")) return 0; }
-        if (f & OCC_CPU_FEATURE_BMI2) { if (!append_text(out,cap,&used,"bmi2,")) return 0; }
-        if (f & OCC_CPU_FEATURE_AVX512F) { if (!append_text(out,cap,&used,"avx512f,")) return 0; *vector_width = 512u; }
-        if (!append_text(out,cap,&used,base)) return 0;
-        if (f & OCC_CPU_FEATURE_AVX512F) (void)snprintf(isa_profile,isa_cap,"x86-64+avx512f");
-        else if (f & OCC_CPU_FEATURE_AVX2) (void)snprintf(isa_profile,isa_cap,"x86-64+avx2");
-        else if (f & OCC_CPU_FEATURE_AVX) (void)snprintf(isa_profile,isa_cap,"x86-64+avx");
-        else (void)snprintf(isa_profile,isa_cap,"x86-64-baseline");
-    } else if (arm) {
-        base = (f & OCC_CPU_FEATURE_NEON) ? "neon" : "armv8-a";
-        *vector_width = (f & OCC_CPU_FEATURE_NEON) ? 128u : 0u;
-        if (f & OCC_CPU_FEATURE_ARM_AES) { if (!append_text(out,cap,&used,"aes,")) return 0; }
-        if (f & OCC_CPU_FEATURE_ARM_SHA1) { if (!append_text(out,cap,&used,"sha1,")) return 0; }
-        if (f & OCC_CPU_FEATURE_ARM_SHA2) { if (!append_text(out,cap,&used,"sha2,")) return 0; }
-        if (f & OCC_CPU_FEATURE_ARM_CRC32) { if (!append_text(out,cap,&used,"crc32,")) return 0; }
-        if (!append_text(out,cap,&used,base)) return 0;
-        (void)snprintf(isa_profile,isa_cap,"%s",(f & OCC_CPU_FEATURE_NEON) ? "armv8-a+neon" : "armv8-a-baseline");
+    *vector_width = 0u;
+    if (cpu && cpu->architecture == OCC_CPU_ARCH_X86_64) {
+        (void)snprintf(out,cap,"sse2");
+        (void)snprintf(isa_profile,isa_cap,"x86-64-baseline");
+        *vector_width = 128u;
+    } else if (cpu && cpu->architecture == OCC_CPU_ARCH_ARM64) {
+        (void)snprintf(out,cap,"neon");
+        (void)snprintf(isa_profile,isa_cap,"armv8-a+neon");
+        *vector_width = 128u;
     } else {
         (void)snprintf(out,cap,"baseline");
         (void)snprintf(isa_profile,isa_cap,"generic-baseline");
-        *vector_width = 0u;
     }
     return 1;
 }
-
 static int replace_assignment(char* output, size_t output_cap, size_t* used,
                                const char* line, const char* section,
                                const char* wanted_section, const char* key,
@@ -130,6 +104,22 @@ static int replace_assignment(char* output, size_t output_cap, size_t* used,
     }
 }
 
+static int replace_raw_assignment(char* output, size_t output_cap, size_t* used,
+                                  const char* line, const char* section,
+                                  const char* wanted_section, const char* key,
+                                  const char* value, int* replaced) {
+    char current_key[96]; const char* eq=strchr(line,'='); const char* p=line; const char* end; size_t n;
+    if(!eq || strcmp(section,wanted_section)!=0) return append_text(output,output_cap,used,line);
+    while(*p==' '||*p=='\t') ++p; end=eq; while(end>p&&(end[-1]==' '||end[-1]=='\t')) --end;
+    n=(size_t)(end-p); if(n==0u||n>=sizeof(current_key)) return append_text(output,output_cap,used,line);
+    memcpy(current_key,p,n); current_key[n]='\0';
+    if(strcmp(current_key,key)!=0) return append_text(output,output_cap,used,line);
+    if(*replaced) return 0;
+    { char rebuilt[OCC_NATIVE_LINE_LIMIT]; size_t prefix=(size_t)(eq-line+1); int count;
+      if(prefix>=sizeof(rebuilt)) return 0; memcpy(rebuilt,line,prefix); rebuilt[prefix]='\0';
+      count=snprintf(rebuilt+prefix,sizeof(rebuilt)-prefix," %s\n",value);
+      if(count<0||(size_t)count>=sizeof(rebuilt)-prefix) return 0; *replaced=1; return append_text(output,output_cap,used,rebuilt); }
+}
 static int replace_number(char* output, size_t cap, size_t* used,
                           const char* line, const char* section,
                           const char* wanted_section, const char* key,
@@ -163,7 +153,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
     output=(char*)malloc(cap); if(!output) return 0; output[0]='\0';
     (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_FEATURES=runtime-detected; unknown extensions remain disabled\n# OCC_NATIVE_BASE=%s\n",
         (unsigned long long)id, status==OCC_CPU_STATUS_OK?"complete":status==OCC_CPU_STATUS_PARTIAL?"partial":"unavailable",
-        have_identity?"available":"unavailable",family);
+        have_identity?"available":"unavailable",cpu?"observed":"unavailable",family);
     if(!append_text(output,cap,&used,header)) { free(output); return 0; }
     if(!make_features(cpu,extensions,sizeof(extensions),isa,sizeof(isa),&vector_width)) { free(output); return 0; }
     (void)snprintf(vendor,sizeof(vendor),"%s",have_identity&&cpu->vendor[0]?cpu->vendor:"generic");
@@ -183,7 +173,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
            !replace_assignment(output,cap,&used,line,section,"cpu","isa_profile",isa,&r_isa) ||
            !replace_number(output,cap,&used,line,section,"cpu","core_count",core_count,&r_core) ||
            !replace_number(output,cap,&used,line,section,"cpu","vector_width_bits",vector_width,&r_vector) ||
-           !replace_assignment(output,cap,&used,line,section,"cpu","isa_extensions",extensions,&r_ext)) { free(output); return 0; }
+           !replace_raw_assignment(output,cap,&used,line,section,"cpu","isa_extensions",extensions,&r_ext)) { free(output); return 0; }
         /* Keep the target's generic architectural feature flags. ISA extensions above are the runtime-gated set. */
         if(!replace_assignment(output,cap,&used,line,section,"cpu","features",
              "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector",&r_features)) { free(output); return 0; }
