@@ -19,6 +19,19 @@ int occ_target_profile_artifact_load_file(
     size_t error_message_size
 );
 
+
+/* Loads and validates a platform family plus an evidence-complete CPU
+ * implementation profile, then emits an immutable resolved job artifact. */
+int occ_target_profile_artifact_load_pair(
+    const char* family_path,
+    const char* cpu_path,
+    uint64_t job_id,
+    uint8_t** out_artifact,
+    size_t* out_artifact_length,
+    char* error_message,
+    size_t error_message_size
+);
+
 #ifdef __cplusplus
 }
 #endif
