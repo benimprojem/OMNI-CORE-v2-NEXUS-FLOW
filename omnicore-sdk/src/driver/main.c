@@ -1304,7 +1304,7 @@ int main(int argc, char **argv) {
     // CLI argümanlarını sıradan bağımsız ayrıştır.
     const char* project_config_path = NULL;
     OccProjectConfig project_config;
-    int project_config_loaded = 0;
+    char project_target_name[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES] = {0};
     memset(&project_config, 0, sizeof(project_config));
     const char* target_name = NULL;
     const char* cpu_name = NULL;
@@ -1412,6 +1412,15 @@ int main(int argc, char **argv) {
         }
     }
 
+    if (native_requested && target_name) {
+        fprintf(stderr, "Hata: --native/-native ile --target birlikte kullanilamaz.\\n");
+        return 1;
+    }
+    if ((target_list_requested || target_new_requested || native_profile_requested) && project_config_path) {
+        fprintf(stderr, "Hata: --project-config normal kaynak derleme akisi disindaki komutlarla kullanilamaz.\\n");
+        return 1;
+    }
+
     if (project_config_path) {
         OccProjectConfigStatus config_status =
             occ_project_config_load(project_config_path, &project_config);
@@ -1420,7 +1429,6 @@ int main(int argc, char **argv) {
                 project_config_path, occ_project_config_status_string(config_status));
             return 1;
         }
-        project_config_loaded = 1;
         /* Never silently ignore settings that are not wired into the driver yet. */
         if (project_config.include_count != 0u ||
             project_config.dependency_count != 0u) {
@@ -1432,7 +1440,14 @@ int main(int argc, char **argv) {
         }
         if (!target_name && !native_requested &&
             (project_config.present_fields & OCC_PROJECT_CONFIG_PRESENT_TARGET)) {
-            target_name = project_config.target;
+            if (snprintf(project_target_name, sizeof(project_target_name), "%s",
+                    project_config.target) < 0 ||
+                strlen(project_config.target) >= sizeof(project_target_name)) {
+                fprintf(stderr, "Hata: occ.ocf target alani cok uzun.\\n");
+                occ_project_config_destroy(&project_config);
+                return 1;
+            }
+            target_name = project_target_name;
         }
         if (!optimization_option_seen) {
             if (strcmp(project_config.optimization, "o1") == 0) optimization_level = 1u;
@@ -1471,7 +1486,7 @@ int main(int argc, char **argv) {
         OccCpuInfo detected_cpu;
         OccCpuStatus detect_status;
         char profile_message[256];
-        if (source_file || target_name || cpu_name || native_requested || project_config_loaded ||
+        if (source_file || target_name || cpu_name || native_requested || project_config_path ||
             optimization_level != 0u || stop_after_verify) {
             fprintf(stderr, "Hata: --native-profile tek basina kullanilmalidir.\n");
             return 1;
@@ -1801,7 +1816,6 @@ int main(int argc, char **argv) {
     free(module_artifact);
     free(semantic_artifact);
     free(target_profile_artifact);
-    if (project_config_loaded) occ_project_config_destroy(&project_config);
     if (ctx) parser_destroy(ctx);
     occ_compilation_destroy(&job);
     return exit_code;
