@@ -385,6 +385,21 @@ static int occ_run_optimizer_pipeline(
         OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION,
         OIR_OPTIMIZER_PASS_LOOP_UNROLLING
     };
+    const uint32_t pass_ids_o4[] = {
+        OIR_OPTIMIZER_PASS_CONSTANT_FOLD_UNSIGNED_INTEGER,
+        OIR_OPTIMIZER_PASS_LOCAL_ALGEBRAIC_SIMPLIFICATION_UNSIGNED_INTEGER,
+        OIR_OPTIMIZER_PASS_LOCAL_SSA_VALUE_FORWARDING,
+        OIR_OPTIMIZER_PASS_LOCAL_CFG_CLEANUP,
+        OIR_OPTIMIZER_PASS_DEAD_PURE_VALUE_ELIMINATION,
+        OIR_OPTIMIZER_PASS_LOCAL_COMMON_SUBEXPRESSION_ELIMINATION,
+        OIR_OPTIMIZER_PASS_BLOCK_PARAMETER_COPY_PROPAGATION,
+        OIR_OPTIMIZER_PASS_SPARSE_CONDITIONAL_CONSTANT_PROPAGATION,
+        OIR_OPTIMIZER_PASS_REDUNDANT_BRANCH_SIMPLIFICATION,
+        OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION,
+        OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION,
+        OIR_OPTIMIZER_PASS_LOOP_UNROLLING,
+        OIR_OPTIMIZER_PASS_TARGET_AWARE_BASIC_BLOCK_SCHEDULING
+    };
     const uint32_t* pass_ids = NULL;
     size_t pass_count = 0u;
     size_t pass_index;
@@ -397,7 +412,8 @@ static int occ_run_optimizer_pipeline(
         !semantic_artifact || semantic_artifact_length == 0u || !job ||
         !out_verified_module || !out_verified_module_length ||
         (job->optimization_level != 1u && job->optimization_level != 2u &&
-         job->optimization_level != 3u)) {
+         job->optimization_level != 3u &&
+         job->optimization_level != 4u)) {
         if (job) occ_add_host_diagnostic(job, OCC_STAGE_OCC_HOST, 6030u,
             "The requested optimizer profile or its input evidence is invalid.");
         return 0;
@@ -454,15 +470,23 @@ static int occ_run_optimizer_pipeline(
     } else if (job->optimization_level == 2u) {
         pass_ids = pass_ids_o2;
         pass_count = sizeof(pass_ids_o2) / sizeof(pass_ids_o2[0]);
-    } else {
+    } else if (job->optimization_level == 3u) {
         pass_ids = pass_ids_o3;
         pass_count = sizeof(pass_ids_o3) / sizeof(pass_ids_o3[0]);
+    } else {
+        if (!target_profile_artifact || target_profile_artifact_length == 0u) {
+            occ_add_host_diagnostic(job, OCC_STAGE_OIR_OPTIMIZER, 6030u,
+                "O4 requires a resolved family/CPU Target Profile artifact.");
+            goto cleanup;
+        }
+        pass_ids = pass_ids_o4;
+        pass_count = sizeof(pass_ids_o4) / sizeof(pass_ids_o4[0]);
     }
 
     /* Profiles are cumulative host-owned ordered sequences:
-       O2 runs Pass 1-9; O3 runs Pass 1-12. Every pass consumes only the
-       previous pass's independently verified output. O3 is exposed as a public
-       profile; its conservative pass subsets remain independently verified. */
+       O2 runs Pass 1-9; O3 runs Pass 1-12; O4 runs Pass 1-13 with explicit
+       family/CPU evidence. Every pass consumes only the previous independently
+       verified output. */
     for (pass_index = 0u;
          pass_index < pass_count;
          ++pass_index) {
