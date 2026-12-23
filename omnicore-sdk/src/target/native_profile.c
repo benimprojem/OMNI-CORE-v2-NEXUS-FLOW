@@ -172,7 +172,8 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
            !replace_assignment(output,cap,&used,line,section,"cpu","model",model,&r_model) ||
            !replace_assignment(output,cap,&used,line,section,"cpu","isa_profile",isa,&r_isa) ||
            !replace_number(output,cap,&used,line,section,"cpu","core_count",core_count,&r_core) ||
-           !replace_number(output,cap,&used,line,section,"cpu","vector_width_bits",vector_width,&r_vector) ||\n           !replace_number(output,cap,&used,line,section,"cpu","vector_register_count",cpu->architecture==OCC_CPU_ARCH_ARM64?32u:16u,&r_vregs) ||\n           !replace_number(output,cap,&used,line,section,"cpu","predicate_register_count",0u,&r_pregs) ||
+           !replace_number(output,cap,&used,line,section,"cpu","vector_width_bits",vector_width,&r_vector) ||
+           !replace_number(output,cap,&used,line,section,"cpu","vector_register_count",cpu->architecture==OCC_CPU_ARCH_ARM64?32u:16u,&r_vregs) ||\n           !replace_number(output,cap,&used,line,section,"cpu","predicate_register_count",0u,&r_pregs) ||
            !replace_raw_assignment(output,cap,&used,line,section,"cpu","isa_extensions",extensions,&r_ext)) { free(output); return 0; }
         /* Keep the target's generic architectural feature flags. ISA extensions above are the runtime-gated set. */
         if(!replace_raw_assignment(output,cap,&used,line,section,"cpu","features",
