@@ -5,7 +5,15 @@
 **Branch:** `refactor/c-core-roadmap`  
 **Scope:** Architecture-independent OIR transformations before target-specific Codegen.
 
-## O4 prerequisite — Target Profile handoff\n\nO4 remains unavailable. OIR artifact kind 13 (`OIR_KIND_TARGET_PROFILE`) and its bounded job-bound v2.0 text-envelope codec are implemented. The host `--target-profile` path reads at most 1 MiB, parses and structurally validates those exact bytes, packages them with the compilation job ID, and forwards the artifact as an optional third Optimizer input. The Optimizer stage validates the envelope and preserves the existing two-input O1–O3 path when no profile is supplied; it does not yet parse/normalize the profile payload itself. Issue width, functional-unit capacities and operation latency/throughput are also absent from `OccTargetProfile`; Pass 13 must remain blocked until those facts and Optimizer-side profile validation are implemented. See [O4 Target Profile Handoff](O4_TARGET_PROFILE_HANDOFF_DESIGN.md).\n\n## 1. Purpose and stage boundary
+## O4 prerequisite — Target Profile handoff
+
+O4 remains unavailable. OIR artifact kind 13 and its bounded job-bound Target Profile text-envelope codec are implemented. The host selects one profile from the fixed `targets/` registry with `--target <profile_name>`; `--target list` and `--target new` operate on the same registry. The host validates the selected profile and forwards it as an optional third Optimizer input; the Optimizer DLL independently parses and validates the profile text. Schema 2.1 represents issue width, functional-unit capacities, opcode wire-ID costs, latency and initiation interval with structural bounds.
+
+The five checked-in profiles (Linux64, Win64, BareMetal64, macOS_AArch64 and RV32IMC) are platform/ISA **family** profiles with generic CPU identities, not concrete microarchitectures. ISA compatibility does not determine issue width, execution-unit capacity or opcode latency. Do not insert representative or guessed hardware values into them. Keep them at schema 2.0 and preserve their O1–O3 compatibility.
+
+**Next O4 prerequisite:** implement a validated binding between a platform family profile and a separate, concrete CPU implementation profile, plus per-fact source provenance (document/revision/location, units and whether vendor-published or measured). Both profile files remain in the single `targets/` directory. The current parser accepts one `[cpu]` section and rejects `exact_machine`, so the binding/profile-kind and evidence model must be designed before any schema 2.1 scheduling data is authored. Only a concrete CPU profile with complete, source-backed mappings for the Pass 13 opcode subset may set `scheduling_complete = true`. See [O4 Target Profile Handoff](O4_TARGET_PROFILE_HANDOFF_DESIGN.md), §4.1.
+
+## 1. Purpose and stage boundary
 
 The Optimizer consumes only an OIR artifact accepted by the independent OIR Verifier. It emits a new OIR artifact and never emits machine code. The host must run the independent Verifier again after every pass that changes the artifact. A failed pass or failed post-pass verification prevents the artifact from reaching Codegen.
 
