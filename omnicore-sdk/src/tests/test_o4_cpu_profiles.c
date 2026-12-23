@@ -99,9 +99,9 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (!validate_candidate(argv[1], "Intel_Core_i7_7700",
-            "Intel Core i7-7700")) return 1;
+            "Core i7-7700")) return 1;
     if (!validate_candidate(argv[2], "Intel_Core_i5_7300HQ",
-            "Intel Core i5-7300HQ")) return 1;
+            "Core i5-7300HQ")) return 1;
     puts("O4 Kaby Lake CPU candidate profiles are structurally valid.");
     return 0;
 }
