@@ -1490,6 +1490,20 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_SOURCE_DIR}/targets/BareMetal64.target"
             "${CMAKE_CURRENT_BINARY_DIR}/target_profile_parser_baremetal.target")
 
+    add_executable(test_o4_cpu_profiles
+        "${C_SOURCE_DIR}/tests/test_o4_cpu_profiles.c"
+    )
+    target_link_libraries(test_o4_cpu_profiles PRIVATE occ_target_profile)
+    if(MSVC)
+        target_compile_options(test_o4_cpu_profiles PRIVATE /W4)
+    else()
+        target_compile_options(test_o4_cpu_profiles PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME o4_kaby_lake_cpu_profiles_schema22_evidence
+        COMMAND test_o4_cpu_profiles
+            "${CMAKE_CURRENT_SOURCE_DIR}/targets/Intel_Core_i7_7700.target"
+            "${CMAKE_CURRENT_SOURCE_DIR}/targets/Intel_Core_i5_7300HQ.target")
+
     add_test(NAME occ_cli_target_profile_registry
         COMMAND ${CMAKE_COMMAND}
             "-DOCC_EXE=$<TARGET_FILE:occ>"
