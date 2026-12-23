@@ -104,6 +104,15 @@ static int evidence_text_valid(const OccTargetProfile* profile, uint32_t offset,
     return 1;
 }
 
+static int evidence_reference_text_valid(const OccTargetProfile* profile,
+                                              uint32_t offset,
+                                              size_t max_length) {
+    const char* value = evidence_text_at(profile, offset);
+    return evidence_text_valid(profile, offset, max_length) &&
+        strcmp(value, "-") != 0 && strcmp(value, "TODO") != 0 &&
+        strcmp(value, "unknown") != 0;
+}
+
 static int evidence_key_count(const OccTargetProfile* profile,
                               const char* key,
                               OccTargetEvidenceFactKind kind) {
@@ -146,14 +155,14 @@ static int evidence_records_validate(const OccTargetProfile* profile,
             return 0;
         }
         if (!evidence_text_valid(profile, record->fact_key_offset, 95u) ||
-            !evidence_text_valid(profile, record->document_offset, 96u) ||
-            !evidence_text_valid(profile, record->revision_offset, 32u) ||
-            !evidence_text_valid(profile, record->locator_offset, 96u) ||
-            !evidence_text_valid(profile, record->metric_definition_offset, 128u) ||
-            !evidence_text_valid(profile, record->units_offset, 32u) ||
-            !evidence_text_valid(profile, record->execution_domain_offset, 64u) ||
+            !evidence_reference_text_valid(profile, record->document_offset, 96u) ||
+            !evidence_reference_text_valid(profile, record->revision_offset, 32u) ||
+            !evidence_reference_text_valid(profile, record->locator_offset, 96u) ||
+            !evidence_reference_text_valid(profile, record->metric_definition_offset, 128u) ||
+            !evidence_reference_text_valid(profile, record->units_offset, 32u) ||
+            !evidence_reference_text_valid(profile, record->execution_domain_offset, 64u) ||
             !evidence_text_valid(profile, record->caveats_offset, 96u)) {
-            set_error(error, error_size, "Scheduling evidence contains an invalid or out-of-pool text field.");
+            set_error(error, error_size, "Scheduling evidence requires concrete document, revision, locator, metric, units and execution-domain provenance; placeholders are not accepted.");
             return 0;
         }
         for (j = 0u; j < i; ++j) {
