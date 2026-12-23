@@ -1155,6 +1155,30 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME cpu_runtime_detection_and_identity_database COMMAND test_cpu_detect)
 
+    add_executable(test_native_profile "${C_SOURCE_DIR}/tests/test_native_profile.c")
+    target_link_libraries(test_native_profile PRIVATE occ_native_profile)
+    if(MSVC)
+        target_compile_options(test_native_profile PRIVATE /W4)
+    else()
+        target_compile_options(test_native_profile PRIVATE -Wall -Wextra)
+    endif()
+    set(OCC_NATIVE_PROFILE_FIXTURE_DIR "${CMAKE_CURRENT_BINARY_DIR}/native-profile-fixture")
+    file(MAKE_DIRECTORY "${OCC_NATIVE_PROFILE_FIXTURE_DIR}")
+    if(WIN32)
+        set(OCC_NATIVE_PROFILE_FAMILY "Win64")
+    elseif(APPLE)
+        set(OCC_NATIVE_PROFILE_FAMILY "macOS_AArch64")
+    else()
+        set(OCC_NATIVE_PROFILE_FAMILY "Linux64")
+    endif()
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/targets/${OCC_NATIVE_PROFILE_FAMILY}.target"
+        "${OCC_NATIVE_PROFILE_FIXTURE_DIR}/${OCC_NATIVE_PROFILE_FAMILY}.target"
+        COPYONLY
+    )
+    add_test(NAME native_host_profile_generation_and_stale_guard
+        COMMAND test_native_profile "${OCC_NATIVE_PROFILE_FIXTURE_DIR}" "${OCC_NATIVE_PROFILE_FAMILY}")
+
     add_test(NAME occ_predefined_standard_libraries_staged_for_runtime
         COMMAND ${CMAKE_COMMAND}
             -DOCC_PACKAGE_DIR=${CMAKE_BINARY_DIR}
