@@ -33,7 +33,7 @@ static int append_text(char* out, size_t cap, size_t* used, const char* text) {
     return 1;
 }
 
-static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, OccCpuStatus status) {
+static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, OccCpuStatus status, const char* template_text, size_t template_size) {
     uint64_t h = UINT64_C(14695981039346656037);
     const unsigned char* p;
     uint32_t values[7];
@@ -53,6 +53,7 @@ static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, OccCpuSta
     values[5] = cpu ? (uint32_t)(cpu->feature_flags >> 32) : 0u;
     values[6] = (uint32_t)status;
     for (i = 0u; i < sizeof(values); ++i) { h ^= ((const unsigned char*)values)[i]; h *= UINT64_C(1099511628211); }
+    for (i = 0u; template_text && i < template_size; ++i) { h ^= (unsigned char)template_text[i]; h *= UINT64_C(1099511628211); }
     return h;
 }
 
@@ -254,16 +255,16 @@ int occ_native_profile_prepare(const char* directory, const char* family,
     { int a=snprintf(template_path,sizeof(template_path),"%s/%s.target",directory,family);
       int b=snprintf(native_path,sizeof(native_path),"%s/native.target",directory);
       if(a<0||b<0||(size_t)a>=sizeof(template_path)||(size_t)b>=sizeof(native_path)) { set_message(message,message_size,"Native profil yolu cok uzun."); return 0; } }
-    id=fingerprint(family,cpu,status);
+    if(!read_file(template_path,&template_text,&template_size)) { set_message(message,message_size,"Host family target sablonu okunamadi."); return 0; }
+    id=fingerprint(family,cpu,status,template_text,template_size);
     { FILE* f=fopen(native_path,"rb"); exists=f!=NULL; if(f) fclose(f); }
     if(exists) {
         valid=profile_is_valid(native_path); same=existing_fingerprint(native_path,&old_id)&&old_id==id;
-        if(valid&&same) { set_message(message,message_size,"targets/native.target guncel; mevcut profil kullaniliyor."); return 1; }
-        if(!interactive) { set_message(message,message_size,"targets/native.target gecersiz veya host kimligi degismis. Etkilesimli occ --native-profile ile yeniden olusturun."); return 0; }
+        if(valid&&same) { free(template_text); set_message(message,message_size,"targets/native.target guncel; mevcut profil kullaniliyor."); return 1; }
+        if(!interactive) { free(template_text); set_message(message,message_size,"targets/native.target gecersiz veya host kimligi degismis. Etkilesimli occ --native-profile ile yeniden olusturun."); return 0; }
         fprintf(stderr,"[OCC] native.target %s. Runtime bilgileriyle yeniden olusturulsun mu? [y/N]: ",valid?"eskimis":"gecersiz");
-        { char answer[16]; if(!fgets(answer,sizeof(answer),stdin) || (answer[0]!='y'&&answer[0]!='Y')) { set_message(message,message_size,"Native profil guncellemesi kullanici tarafindan iptal edildi."); return 0; } }
+        { char answer[16]; if(!fgets(answer,sizeof(answer),stdin) || (answer[0]!='y'&&answer[0]!='Y')) { free(template_text); set_message(message,message_size,"Native profil guncellemesi kullanici tarafindan iptal edildi."); return 0; } }
     }
-    if(!read_file(template_path,&template_text,&template_size)) { set_message(message,message_size,"Host family target sablonu okunamadi."); return 0; }
     if(!rewrite_profile(template_text,template_size,family,cpu,status,id,&new_text,&new_size)) { free(template_text); set_message(message,message_size,"Native target profili otomatik olusturulamadi; sablon alanlari beklenen semayla uyusmuyor."); return 0; }
     free(template_text);
     { char* temp_validate=(char*)malloc(new_size+1u); OccTargetProfile* profile=(OccTargetProfile*)malloc(sizeof(*profile)); char error[256]; int ok=0;
