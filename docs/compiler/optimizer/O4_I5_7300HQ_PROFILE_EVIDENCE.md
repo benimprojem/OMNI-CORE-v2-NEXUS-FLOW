@@ -59,7 +59,7 @@ Two exact register-register forms have now been checked against the Kaby Lake se
 
 Sources: [uops.info ADD_01 (R64, R64)](https://www.uops.info/html-instr/ADD_01_R64_R64.html) and [uops.info IMUL (R64, R64)](https://www.uops.info/html-instr/IMUL_R64_R64.html). The ADD page reports one executed µop with eligibility on ports 0/1/5/6; the IMUL page reports one executed µop on port 1. The unrolled ADD measurement differs from its port-derived and loop measurement, so that discrepancy is retained rather than silently normalized.
 
-These are source-reviewed Kaby Lake client-core facts measured on Core i7-7700. They may be shared with the i5-7300HQ profile as microarchitecture proxy evidence, but are not direct measurements made on that SKU. They are not yet approved scheduling-profile values. SUB, NEG, AND, OR, XOR and NOT still require their own exact-form source review, and the complete issue-width/resource-capacity evidence and schema 2.2 cross-check remain open.
+These are source-reviewed Kaby Lake client-core facts measured on Core i7-7700. They may be shared with the i5-7300HQ profile as microarchitecture proxy evidence, but are not direct measurements made on that SKU. They are not yet approved scheduling-profile values. SUB, NEG, AND, OR, XOR and NOT still require their own exact-form source review, and global issue-width evidence, exact per-opcode port eligibility for the six remaining operations and the schema 2.2 cross-check remain open. Individual physical-port capacity=1 is supported by the shared evidence ledger.
 
 ## 3. Schema 2.2 resource model
 
