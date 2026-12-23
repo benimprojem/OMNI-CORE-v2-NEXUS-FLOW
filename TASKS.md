@@ -837,3 +837,4 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [ ] Add evidence-complete CPU schema 2.2 scheduling-profile registrations and enable only independently validated identity mappings.
 - [ ] Add detailed ARM64 identity, non-Linux ARM feature providers and heterogeneous-core topology.
 - [ ] Expand CPU identity mappings with source-backed vendor/family/model evidence.
+\n- [ ] Implement native Windows/Linux/macOS Codegen backends; until then, `--native --stop-after-verify` validates the no-optimizer frontend/Verifier path, while full native output is not supported by the current BareMetal64-only backend.\n
