@@ -866,3 +866,13 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [ ] Expand CPU identity mappings with source-backed vendor/family/model evidence.
 
 - [ ] Implement native Windows/Linux/macOS Codegen backends; until then, `--native --stop-after-verify` validates the no-optimizer frontend/Verifier path, while full native output is not supported by the current BareMetal64-only backend.
+
+
+## 2026-12-23 — O4 Kaby Lake resource-capacity evidence refinement
+
+- [x] Review the uops.info methodology and supported-microarchitecture list: Kaby Lake measurements are from Core i7-7700, and each Intel Core execution port accepts at most one µop per cycle. Record capacity=1 for each individual modeled physical port; do not duplicate capacity per opcode.
+- [x] Separate physical-port capacity from global schema 2.2 issue width in the shared evidence ledger and both CPU evidence documents.
+- [x] Review the Intel-authored Skylake microarchitecture paper: four µops/cycle are allocated into the scheduler/ROB, while scheduler dispatch is a distinct pipeline stage. Record the allocation figure as context only; do not infer Kaby Lake issue_width from it.
+- [ ] Review exact Kaby Lake machine forms and per-opcode port eligibility for SUB, NEG, AND, OR, XOR and NOT.
+- [ ] Establish a directly applicable global issue-width fact and finish independent schema 2.2 evidence validation. Both CPU profiles remain O4-ineligible.
+- [ ] Consolidated build/tests/CI remain deferred; no tests were run in this increment.
