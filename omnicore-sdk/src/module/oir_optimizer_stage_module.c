@@ -23,6 +23,51 @@ enum {
 };
 
 
+
+/* Keep the large evidence pools off the DLL call stack. The returned device
+ * record is a compact immutable copy used by Pass 13 after this validation. */
+static int optimizer_validate_resolved_profile(
+    const OirTargetProfileArtifactView* view,
+    OccTargetDevice* out_cpu_device,
+    uint16_t* out_cpu_schema_minor,
+    int* out_cpu_schedule_valid,
+    char* error,
+    size_t error_size) {
+    OccTargetProfile* family_profile;
+    OccTargetProfile* cpu_profile;
+    int valid = 0;
+    if (!view || !out_cpu_device || !out_cpu_schema_minor ||
+        !out_cpu_schedule_valid || !view->is_resolved ||
+        view->compatibility_validated != 1u ||
+        view->compatibility_version != 1u) return 0;
+    family_profile = (OccTargetProfile*)malloc(sizeof(*family_profile));
+    cpu_profile = (OccTargetProfile*)malloc(sizeof(*cpu_profile));
+    if (!family_profile || !cpu_profile) {
+        free(family_profile);
+        free(cpu_profile);
+        return -1;
+    }
+    if (!occ_target_profile_parse_text(view->family_text,
+            view->family_text_length, family_profile, error, error_size) ||
+        !occ_target_profile_parse_text(view->cpu_text,
+            view->cpu_text_length, cpu_profile, error, error_size) ||
+        family_profile->profile_kind != OCC_TARGET_PROFILE_FAMILY ||
+        cpu_profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+        occ_target_profile_validate_compatibility(family_profile,
+            cpu_profile, error, error_size) != OCC_TARGET_PROFILE_OK) {
+        valid = 0;
+    } else {
+        *out_cpu_device = cpu_profile->devices[0];
+        *out_cpu_schema_minor = cpu_profile->schema_minor;
+        *out_cpu_schedule_valid =
+            oir_optimizer_schedule_validate_cpu_profile(&cpu_profile->devices[0]);
+        valid = 1;
+    }
+    free(family_profile);
+    free(cpu_profile);
+    return valid;
+}
+
 static int optimizer_source_entity_compare(const void* left, const void* right) {
     const OirSourceMapEntity* a = (const OirSourceMapEntity*)left;
     const OirSourceMapEntity* b = (const OirSourceMapEntity*)right;
@@ -308,6 +353,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     uint16_t target_profile_cpu_schema_minor = 0u;
     int target_profile_cpu_schedule_valid = 0;
     int target_profile_view_valid = 0;
+    OccTargetDevice target_profile_cpu_device;
     OirTargetProfileArtifactView target_profile_view;
     OirArtifactView module_artifact;
     OirOptimizerConfigArtifactView config_artifact;
@@ -352,6 +398,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
     memset(&module_artifact, 0, sizeof(module_artifact));
     memset(&target_profile_view, 0, sizeof(target_profile_view));
+    memset(&target_profile_cpu_device, 0, sizeof(target_profile_cpu_device));
     memset(&sccp_analysis, 0, sizeof(sccp_analysis));
 
     for (i = 0u; i < invocation->input_count; ++i) {
@@ -381,26 +428,15 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                     OIR_TARGET_PROFILE_ARTIFACT_OK)
                 return OCC_MODULE_STATUS_INVALID_INVOCATION;
             if (target_view.is_resolved) {
-                OccTargetProfile family_profile, cpu_profile;
-                if (target_view.compatibility_validated != 1u ||
-                    target_view.compatibility_version != 1u)
-                    return OCC_MODULE_STATUS_INVALID_INVOCATION;
-                if (!occ_target_profile_parse_text(target_view.family_text,
-                        target_view.family_text_length, &family_profile,
-                        target_error, sizeof(target_error)) ||
-                    !occ_target_profile_parse_text(target_view.cpu_text,
-                        target_view.cpu_text_length, &cpu_profile,
-                        target_error, sizeof(target_error)) ||
-                    family_profile.profile_kind != OCC_TARGET_PROFILE_FAMILY ||
-                    cpu_profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
-                    occ_target_profile_validate_compatibility(&family_profile,
-                        &cpu_profile, target_error, sizeof(target_error)) !=
-                        OCC_TARGET_PROFILE_OK)
+                int resolved_status = optimizer_validate_resolved_profile(
+                    &target_view, &target_profile_cpu_device,
+                    &target_profile_cpu_schema_minor,
+                    &target_profile_cpu_schedule_valid,
+                    target_error, sizeof(target_error));
+                if (resolved_status < 0) return OCC_MODULE_STATUS_OUT_OF_MEMORY;
+                if (resolved_status == 0)
                     return OCC_MODULE_STATUS_INVALID_INVOCATION;
                 target_profile_resolved = 1;
-                target_profile_cpu_schema_minor = cpu_profile.schema_minor;
-                target_profile_cpu_schedule_valid =
-                    oir_optimizer_schedule_validate_cpu_profile(&cpu_profile.devices[0]);
             } else {
                 OccTargetProfile parsed_profile;
                 if (!occ_target_profile_parse_text(target_view.text,
@@ -895,23 +931,17 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         } else if (config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_TARGET_AWARE_BASIC_BLOCK_SCHEDULING &&
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
-            OccTargetProfile cpu_profile;
             OirOptimizerPassStatus schedule_status;
             if (!target_profile_view_valid || !target_profile_view.is_resolved ||
-                !occ_target_profile_parse_text(target_profile_view.cpu_text,
-                    target_profile_view.cpu_text_length, &cpu_profile,
-                    NULL, 0u) ||
-                cpu_profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
-                cpu_profile.schema_minor != 1u ||
-                !oir_optimizer_schedule_validate_cpu_profile(
-                    &cpu_profile.devices[0])) {
+                target_profile_cpu_schema_minor != 1u ||
+                !target_profile_cpu_schedule_valid) {
                 return optimizer_fail(invocation, result,
                     OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
                     "Pass 13 requires a validated resolved CPU implementation profile");
             }
             schedule_status = oir_optimizer_schedule_basic_blocks(
                 payload_section.data, (size_t)payload_section.length,
-                &cpu_profile.devices[0], &optimized_payload,
+                &target_profile_cpu_device, &optimized_payload,
                 &optimized_payload_length, &licm_instruction_id_map,
                 &licm_instruction_id_map_count, &schedule_reordered_block_count,
                 &schedule_moved_instruction_count);
