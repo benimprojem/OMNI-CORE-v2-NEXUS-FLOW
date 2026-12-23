@@ -380,6 +380,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 return OCC_MODULE_STATUS_INVALID_INVOCATION;
             if (target_view.is_resolved) {
                 OccTargetProfile family_profile, cpu_profile;
+                if (target_view.compatibility_validated != 1u ||
+                    target_view.compatibility_version != 1u)
+                    return OCC_MODULE_STATUS_INVALID_INVOCATION;
                 if (!occ_target_profile_parse_text(target_view.family_text,
                         target_view.family_text_length, &family_profile,
                         target_error, sizeof(target_error)) ||
