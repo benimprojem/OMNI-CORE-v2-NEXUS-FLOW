@@ -57,7 +57,7 @@ int main(void) {
     assert(strcmp(match.profile_id, "Intel_KabyLake") == 0);
     assert(match.scheduling_profile_available == 0u);
 
-    synthetic.brand[0] = '\\0';
+    synthetic.brand[0] = '\0';
     assert(occ_cpu_database_resolve(&synthetic, &match) ==
         OCC_CPU_DATABASE_MATCH);
     assert(strcmp(match.profile_id, "Intel_KabyLake") == 0);
