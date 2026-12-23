@@ -1,0 +1,277 @@
+#include "native_profile.h"
+
+#include "target_profile_parser.h"
+#include "target_profile.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <errno.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
+#define OCC_NATIVE_TEXT_LIMIT (1024u * 1024u)
+#define OCC_NATIVE_LINE_LIMIT 2048u
+
+static void set_message(char* out, size_t cap, const char* value) {
+    if (out && cap) (void)snprintf(out, cap, "%s", value ? value : "");
+}
+
+static int append_text(char* out, size_t cap, size_t* used, const char* text) {
+    size_t n;
+    if (!out || !used || !text || *used >= cap) return 0;
+    n = strlen(text);
+    if (n > cap - *used - 1u) return 0;
+    memcpy(out + *used, text, n);
+    *used += n;
+    out[*used] = '\0';
+    return 1;
+}
+
+static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, OccCpuStatus status) {
+    uint64_t h = UINT64_C(14695981039346656037);
+    const unsigned char* p;
+    uint32_t values[7];
+    size_t i;
+    const char* identity = cpu && cpu->identity_available ? cpu->vendor : "unknown";
+    p = (const unsigned char*)family;
+    while (*p) { h ^= *p++; h *= UINT64_C(1099511628211); }
+    p = (const unsigned char*)identity;
+    while (*p) { h ^= *p++; h *= UINT64_C(1099511628211); }
+    p = (const unsigned char*)(cpu && cpu->identity_available ? cpu->brand : "");
+    while (*p) { h ^= *p++; h *= UINT64_C(1099511628211); }
+    values[0] = cpu ? (uint32_t)cpu->architecture : 0u;
+    values[1] = cpu ? cpu->family : 0u;
+    values[2] = cpu ? cpu->model : 0u;
+    values[3] = cpu ? cpu->stepping : 0u;
+    values[4] = cpu ? (uint32_t)cpu->feature_flags : 0u;
+    values[5] = cpu ? (uint32_t)(cpu->feature_flags >> 32) : 0u;
+    values[6] = (uint32_t)status;
+    for (i = 0u; i < sizeof(values); ++i) { h ^= ((const unsigned char*)values)[i]; h *= UINT64_C(1099511628211); }
+    return h;
+}
+
+static int make_features(const OccCpuInfo* cpu, char* out, size_t cap,
+                         char* isa_profile, size_t isa_cap,
+                         uint32_t* vector_width) {
+    if (!out || !cap || !isa_profile || !isa_cap || !vector_width) return 0;
+    *vector_width = 0u;
+    if (cpu && cpu->architecture == OCC_CPU_ARCH_X86_64) {
+        (void)snprintf(out,cap,"sse2");
+        (void)snprintf(isa_profile,isa_cap,"x86-64-baseline");
+        *vector_width = 128u;
+    } else if (cpu && cpu->architecture == OCC_CPU_ARCH_ARM64) {
+        (void)snprintf(out,cap,"neon");
+        (void)snprintf(isa_profile,isa_cap,"armv8-a+neon");
+        *vector_width = 128u;
+    } else {
+        (void)snprintf(out,cap,"baseline");
+        (void)snprintf(isa_profile,isa_cap,"generic-baseline");
+    }
+    return 1;
+}
+static int replace_assignment(char* output, size_t output_cap, size_t* used,
+                               const char* line, const char* section,
+                               const char* wanted_section, const char* key,
+                               const char* value, int* replaced) {
+    char current_key[96];
+    const char* eq = strchr(line, '=');
+    const char* start = line;
+    const char* end;
+    size_t n;
+    if (!eq || strcmp(section,wanted_section) != 0) return 1;
+    while (*start == ' ' || *start == '\t') ++start;
+    end = eq;
+    while (end > start && (end[-1] == ' ' || end[-1] == '\t')) --end;
+    n = (size_t)(end-start);
+    if (n == 0u || n >= sizeof(current_key)) return 1;
+    memcpy(current_key,start,n); current_key[n]='\0';
+    if (strcmp(current_key,key) != 0) return 1;
+    if (*replaced) return 0;
+    {
+        char rebuilt[OCC_NATIVE_LINE_LIMIT];
+        size_t prefix = (size_t)(eq-line+1);
+        int count;
+        if (prefix >= sizeof(rebuilt)) return 0;
+        memcpy(rebuilt,line,prefix); rebuilt[prefix]='\0';
+        count = snprintf(rebuilt+prefix,sizeof(rebuilt)-prefix," \"%s\"\n",value);
+        if (count < 0 || (size_t)count >= sizeof(rebuilt)-prefix) return 0;
+        *replaced = 1;
+        return append_text(output,output_cap,used,rebuilt);
+    }
+}
+
+static int replace_raw_assignment(char* output, size_t output_cap, size_t* used,
+                                  const char* line, const char* section,
+                                  const char* wanted_section, const char* key,
+                                  const char* value, int* replaced) {
+    char current_key[96]; const char* eq=strchr(line,'='); const char* p=line; const char* end; size_t n;
+    if(!eq || strcmp(section,wanted_section)!=0) return 1;
+    while(*p==' '||*p=='\t') ++p; end=eq; while(end>p&&(end[-1]==' '||end[-1]=='\t')) --end;
+    n=(size_t)(end-p); if(n==0u||n>=sizeof(current_key)) return 1;
+    memcpy(current_key,p,n); current_key[n]='\0';
+    if(strcmp(current_key,key)!=0) return 1;
+    if(*replaced) return 0;
+    { char rebuilt[OCC_NATIVE_LINE_LIMIT]; size_t prefix=(size_t)(eq-line+1); int count;
+      if(prefix>=sizeof(rebuilt)) return 0; memcpy(rebuilt,line,prefix); rebuilt[prefix]='\0';
+      count=snprintf(rebuilt+prefix,sizeof(rebuilt)-prefix," %s\n",value);
+      if(count<0||(size_t)count>=sizeof(rebuilt)-prefix) return 0; *replaced=1; return append_text(output,output_cap,used,rebuilt); }
+}
+static int replace_number(char* output, size_t cap, size_t* used,
+                          const char* line, const char* section,
+                          const char* wanted_section, const char* key,
+                          uint32_t value, int* replaced) {
+    char number[32];
+    (void)snprintf(number,sizeof(number),"%u",value);
+    {
+        char current_key[96]; const char* eq=strchr(line,'='); const char* p=line; const char* end; size_t n;
+        if (!eq || strcmp(section,wanted_section)!=0) return 1;
+        while (*p==' '||*p=='\t') ++p; end=eq; while(end>p&&(end[-1]==' '||end[-1]=='\t')) --end;
+        n=(size_t)(end-p); if(n==0u||n>=sizeof(current_key)) return 1;
+        memcpy(current_key,p,n); current_key[n]='\0';
+        if(strcmp(current_key,key)!=0) return 1;
+        if(*replaced) return 0;
+        { char rebuilt[OCC_NATIVE_LINE_LIMIT]; size_t prefix=(size_t)(eq-line+1); int count;
+          if(prefix>=sizeof(rebuilt)) return 0; memcpy(rebuilt,line,prefix); rebuilt[prefix]='\0';
+          count=snprintf(rebuilt+prefix,sizeof(rebuilt)-prefix," %s\n",number);
+          if(count<0||(size_t)count>=sizeof(rebuilt)-prefix) return 0; *replaced=1; return append_text(output,cap,used,rebuilt); }
+    }
+}
+
+static int rewrite_profile(const char* input, size_t input_size, const char* family,
+                           const OccCpuInfo* cpu, OccCpuStatus status,
+                           uint64_t id, char** out_text, size_t* out_size) {
+    char* output; size_t cap=input_size+2048u, used=0u, offset=0u;
+    char section[64]="", extensions[512], isa[96], vendor[64], model[64], generic_features[160];
+    OccCpuInfo normalized_cpu;
+    const OccCpuInfo* effective_cpu=cpu;
+    uint32_t vector_width=0u, core_count=0u; int have_identity=cpu&&cpu->identity_available;
+    int r_id=0,r_vendor=0,r_model=0,r_isa=0,r_core=0,r_vector=0,r_vregs=0,r_pregs=0,r_ext=0,r_features=0;
+    char header[512];
+    if(!input||!family||!out_text||!out_size) return 0;
+    output=(char*)malloc(cap); if(!output) return 0; output[0]='\0';
+    if(cpu->architecture==OCC_CPU_ARCH_UNKNOWN) {
+        normalized_cpu=*cpu;
+        if(strstr(family,"AArch64") || strstr(family,"aarch64")) normalized_cpu.architecture=OCC_CPU_ARCH_ARM64;
+        else if(strcmp(family,"Win64")==0 || strcmp(family,"Linux64")==0) normalized_cpu.architecture=OCC_CPU_ARCH_X86_64;
+        effective_cpu=&normalized_cpu;
+    }
+    (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_CORE_COUNT_SOURCE=%s\n# OCC_NATIVE_BASE=%s\n",
+        (unsigned long long)id, status==OCC_CPU_STATUS_OK?"complete":status==OCC_CPU_STATUS_PARTIAL?"partial":"unavailable",
+        have_identity?"available":"unavailable",cpu->physical_core_count?"physical":cpu->logical_processor_count?"logical-fallback":"unavailable",family);
+    if(!append_text(output,cap,&used,header)) { free(output); return 0; }
+    if(!make_features(effective_cpu,extensions,sizeof(extensions),isa,sizeof(isa),&vector_width)) { free(output); return 0; }
+    (void)snprintf(generic_features,sizeof(generic_features),"%s",
+        (effective_cpu->architecture==OCC_CPU_ARCH_X86_64 || effective_cpu->architecture==OCC_CPU_ARCH_ARM64) ?
+        "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector" :
+        "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels");
+    (void)snprintf(vendor,sizeof(vendor),"%s",have_identity&&cpu->vendor[0]?cpu->vendor:"generic");
+    (void)snprintf(model,sizeof(model),"%s",have_identity&&cpu->brand[0]?cpu->brand:"host-cpu-identity-unavailable");
+    if(cpu) core_count=cpu->physical_core_count?cpu->physical_core_count:cpu->logical_processor_count;
+    while(offset<input_size) {
+        size_t end=offset; char line[OCC_NATIVE_LINE_LIMIT]; size_t n, before_line=used;
+        while(end<input_size&&input[end]!='\n') ++end;
+        n=end-offset; if(end<input_size) ++end;
+        if(n>=sizeof(line)) { free(output); return 0; }
+        memcpy(line,input+offset,n); line[n]='\0'; if(end>offset+n) { line[n]='\n'; line[n+1]='\0'; }
+        { char* p=line; while(*p==' '||*p=='\t') ++p;
+          if(*p=='[') { size_t sn=strcspn(p+1,"]\r\n"); if(sn>=sizeof(section)) { free(output); return 0; } memcpy(section,p+1,sn); section[sn]='\0'; } }
+        if(!replace_assignment(output,cap,&used,line,section,"target_info","profile_id","native",&r_id) ||
+           !replace_assignment(output,cap,&used,line,section,"cpu","vendor",vendor,&r_vendor) ||
+           !replace_assignment(output,cap,&used,line,section,"cpu","model",model,&r_model) ||
+           !replace_assignment(output,cap,&used,line,section,"cpu","isa_profile",isa,&r_isa) ||
+           !replace_number(output,cap,&used,line,section,"cpu","core_count",core_count,&r_core) ||
+           !replace_number(output,cap,&used,line,section,"cpu","vector_width_bits",vector_width,&r_vector) ||
+           !replace_number(output,cap,&used,line,section,"cpu","vector_register_count",effective_cpu->architecture==OCC_CPU_ARCH_ARM64?32u:16u,&r_vregs) ||
+           !replace_number(output,cap,&used,line,section,"cpu","predicate_register_count",0u,&r_pregs) ||
+           !replace_raw_assignment(output,cap,&used,line,section,"cpu","isa_extensions",extensions,&r_ext)) { free(output); return 0; }
+        /* Keep the target's generic architectural feature flags. ISA extensions above are the runtime-gated set. */
+        if(!replace_raw_assignment(output,cap,&used,line,section,"cpu","features",
+             generic_features,&r_features)) { free(output); return 0; }
+        if(used==before_line && !append_text(output,cap,&used,line)) { free(output); return 0; }
+        offset=end;
+    }
+    if(!r_id||!r_vendor||!r_model||!r_isa||!r_core||!r_vector||!r_vregs||!r_pregs||!r_ext||!r_features) { free(output); return 0; }
+    *out_text=output; *out_size=used; return 1;
+}
+
+static int atomic_write(const char* path, const char* text, size_t length) {
+    char temp[4096]; FILE* f; int ok;
+    { int n=snprintf(temp,sizeof(temp),"%s.tmp",path); if(n<0||(size_t)n>=sizeof(temp)) return 0; }
+    f=fopen(temp,"wb"); if(!f) return 0;
+    ok=fwrite(text,1u,length,f)==length && fflush(f)==0;
+    if(fclose(f)!=0) ok=0;
+    if(!ok) { remove(temp); return 0; }
+#ifdef _WIN32
+    if(!MoveFileExA(temp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) { remove(temp); return 0; }
+#else
+    if(rename(temp,path)!=0) { remove(temp); return 0; }
+#endif
+    return 1;
+}
+
+static int read_file(const char* path, char** out, size_t* out_size) {
+    FILE* f=fopen(path,"rb"); long length; char* data;
+    if(!f) return 0;
+    if(fseek(f,0,SEEK_END)!=0 || (length=ftell(f))<0 || (unsigned long)length>OCC_NATIVE_TEXT_LIMIT || fseek(f,0,SEEK_SET)!=0) { fclose(f); return 0; }
+    data=(char*)malloc((size_t)length+1u); if(!data) { fclose(f); return 0; }
+    { int read_ok=fread(data,1u,(size_t)length,f)==(size_t)length; int close_ok=fclose(f)==0; if(!read_ok||!close_ok) { free(data); return 0; } }
+    data[length]='\0'; *out=data; *out_size=(size_t)length; return 1;
+}
+
+static int profile_is_valid(const char* path) {
+    OccTargetProfile* profile=(OccTargetProfile*)malloc(sizeof(*profile)); char error[256]; int ok;
+    if(!profile) return 0;
+    ok=occ_target_profile_load(path,profile,error,sizeof(error)) &&
+        profile->profile_kind==OCC_TARGET_PROFILE_FAMILY &&
+        strcmp(profile->profile_id,"native")==0;
+    free(profile); return ok;
+}
+
+static int existing_fingerprint(const char* path, uint64_t* value) {
+    FILE* f=fopen(path,"rb"); char line[160]; unsigned long long parsed;
+    if(!f) return 0;
+    while(fgets(line,sizeof(line),f)) {
+        if(sscanf(line,"# OCC_NATIVE_FINGERPRINT=%llx",&parsed)==1) { fclose(f); *value=(uint64_t)parsed; return 1; }
+        if(line[0]!='#') break;
+    }
+    fclose(f); return 0;
+}
+
+int occ_native_profile_prepare(const char* directory, const char* family,
+                               const OccCpuInfo* cpu, OccCpuStatus status,
+                               int interactive, char* message, size_t message_size) {
+    char template_path[4096], native_path[4096], *template_text=NULL, *new_text=NULL;
+    size_t template_size=0u, new_size=0u; uint64_t id, old_id=0u;
+    int exists, valid, same;
+    if(message&&message_size) message[0]='\0';
+    if(!directory||!family||!cpu||!*directory||!*family) { set_message(message,message_size,"Native profil parametreleri gecersiz."); return 0; }
+    { int a=snprintf(template_path,sizeof(template_path),"%s/%s.target",directory,family);
+      int b=snprintf(native_path,sizeof(native_path),"%s/native.target",directory);
+      if(a<0||b<0||(size_t)a>=sizeof(template_path)||(size_t)b>=sizeof(native_path)) { set_message(message,message_size,"Native profil yolu cok uzun."); return 0; } }
+    id=fingerprint(family,cpu,status);
+    { FILE* f=fopen(native_path,"rb"); exists=f!=NULL; if(f) fclose(f); }
+    if(exists) {
+        valid=profile_is_valid(native_path); same=existing_fingerprint(native_path,&old_id)&&old_id==id;
+        if(valid&&same) { set_message(message,message_size,"targets/native.target guncel; mevcut profil kullaniliyor."); return 1; }
+        if(!interactive) { set_message(message,message_size,"targets/native.target gecersiz veya host kimligi degismis. Etkilesimli occ --native-profile ile yeniden olusturun."); return 0; }
+        fprintf(stderr,"[OCC] native.target %s. Runtime bilgileriyle yeniden olusturulsun mu? [y/N]: ",valid?"eskimis":"gecersiz");
+        { char answer[16]; if(!fgets(answer,sizeof(answer),stdin) || (answer[0]!='y'&&answer[0]!='Y')) { set_message(message,message_size,"Native profil guncellemesi kullanici tarafindan iptal edildi."); return 0; } }
+    }
+    if(!read_file(template_path,&template_text,&template_size)) { set_message(message,message_size,"Host family target sablonu okunamadi."); return 0; }
+    if(!rewrite_profile(template_text,template_size,family,cpu,status,id,&new_text,&new_size)) { free(template_text); set_message(message,message_size,"Native target profili otomatik olusturulamadi; sablon alanlari beklenen semayla uyusmuyor."); return 0; }
+    free(template_text);
+    { char* temp_validate=(char*)malloc(new_size+1u); OccTargetProfile* profile=(OccTargetProfile*)malloc(sizeof(*profile)); char error[256]; int ok=0;
+      if(temp_validate&&profile) { memcpy(temp_validate,new_text,new_size); temp_validate[new_size]='\0'; ok=occ_target_profile_parse_text((const uint8_t*)temp_validate,new_size,profile,error,sizeof(error)); }
+      free(temp_validate); free(profile);
+      if(!ok) { free(new_text); set_message(message,message_size,"Otomatik native profil sema dogrulamasindan gecmedi."); return 0; } }
+    if(!atomic_write(native_path,new_text,new_size)) { free(new_text); set_message(message,message_size,"native.target atomik olarak kaydedilemedi."); return 0; }
+    free(new_text);
+    set_message(message,message_size,status==OCC_CPU_STATUS_OK?"targets/native.target otomatik algilanan host bilgileriyle olusturuldu.":"targets/native.target guvenli mimari baseline ile olusturuldu; bilinmeyen CPU uzantilari kapali birakildi.");
+    return 1;
+}
