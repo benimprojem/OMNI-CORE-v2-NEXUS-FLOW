@@ -203,7 +203,8 @@ static int schedule_one_block(
     ready_cycle = (uint64_t*)calloc(body_count, sizeof(*ready_cycle));
     critical_path = (uint64_t*)calloc(body_count, sizeof(*critical_path));
     last_issue_cycle = (uint64_t*)malloc(
-        (size_t)cpu->opcode_cost_count * sizeof(*last_issue_cycle));
+        (size_t)cpu->opcode_cost_count * cpu->issue_width *
+        sizeof(*last_issue_cycle));
     order = (uint32_t*)malloc((size_t)body_count * sizeof(*order));
     unit_used = (uint32_t*)calloc(cpu->functional_unit_count,
         sizeof(*unit_used));
@@ -213,7 +214,7 @@ static int schedule_one_block(
         result = -1;
         goto cleanup;
     }
-    for (i = 0u; i < cpu->opcode_cost_count; ++i)
+    for (i = 0u; i < cpu->opcode_cost_count * cpu->issue_width; ++i)
         last_issue_cycle[i] = UINT64_MAX;
     memset(local_by_id, 0,
         ((size_t)module->instruction_count + 1u) * sizeof(*local_by_id));
@@ -307,8 +308,10 @@ static int schedule_one_block(
             (size_t)cpu->functional_unit_count * sizeof(*unit_used));
         for (;;) {
             uint32_t best = UINT32_MAX;
+            uint32_t best_lane = UINT32_MAX;
             for (i = 0u; i < body_count; ++i) {
                 uint32_t predecessor;
+                uint32_t lane, lane_count, available_lane = UINT32_MAX;
                 int ready = 1;
                 uint32_t fu = facts[i].functional_unit_index;
                 uint32_t ci = facts[i].cost_index;
@@ -317,9 +320,19 @@ static int schedule_one_block(
                     ready_cycle[i] > cycle ||
                     unit_used[fu] >= cpu->functional_units[fu].capacity_per_cycle)
                     continue;
-                if (last_issue_cycle[ci] != UINT64_MAX &&
-                    cycle - last_issue_cycle[ci] <
-                        facts[i].initiation_interval) continue;
+                lane_count = cpu->functional_units[fu].capacity_per_cycle;
+                if (lane_count > cpu->issue_width) lane_count = cpu->issue_width;
+                for (lane = 0u; lane < lane_count; ++lane) {
+                    uint64_t last = last_issue_cycle[
+                        (size_t)ci * cpu->issue_width + lane];
+                    if (last == UINT64_MAX ||
+                        (cycle >= last &&
+                         cycle - last >= facts[i].initiation_interval)) {
+                        available_lane = lane;
+                        break;
+                    }
+                }
+                if (available_lane == UINT32_MAX) continue;
                 for (predecessor = 0u; predecessor < body_count; ++predecessor) {
                     if (dependencies[(size_t)predecessor * body_count + i] &&
                         !scheduled[predecessor]) {
@@ -332,6 +345,7 @@ static int schedule_one_block(
                     critical_path[i] > critical_path[best] ||
                     (critical_path[i] == critical_path[best] && i < best))
                     best = i;
+                    best_lane = available_lane;
             }
             if (best == UINT32_MAX || issued_this_cycle >= cpu->issue_width)
                 break;
@@ -339,7 +353,8 @@ static int schedule_one_block(
             order[scheduled_count++] = best;
             ++issued_this_cycle;
             ++unit_used[facts[best].functional_unit_index];
-            last_issue_cycle[facts[best].cost_index] = cycle;
+            last_issue_cycle[(size_t)facts[best].cost_index *
+                cpu->issue_width + best_lane] = cycle;
             for (j = best + 1u; j < body_count; ++j) {
                 if (dependencies[(size_t)best * body_count + j] &&
                     ready_cycle[j] < cycle + facts[best].latency)
@@ -365,17 +380,27 @@ static int schedule_one_block(
                     }
                 }
                 if (!dependencies_ready) continue;
+                uint32_t lane, lane_count;
+                uint64_t earliest_issue = UINT64_MAX;
+                uint32_t fu = facts[i].functional_unit_index;
                 candidate_cycle = ready_cycle[i];
                 cost_index_for_next = facts[i].cost_index;
-                if (last_issue_cycle[cost_index_for_next] != UINT64_MAX) {
-                    uint64_t interval = facts[i].initiation_interval;
-                    if (last_issue_cycle[cost_index_for_next] >
-                        UINT64_MAX - interval) goto cleanup;
-                    if (candidate_cycle <
-                        last_issue_cycle[cost_index_for_next] + interval)
-                        candidate_cycle =
-                            last_issue_cycle[cost_index_for_next] + interval;
+                lane_count = cpu->functional_units[fu].capacity_per_cycle;
+                if (lane_count > cpu->issue_width) lane_count = cpu->issue_width;
+                for (lane = 0u; lane < lane_count; ++lane) {
+                    uint64_t last = last_issue_cycle[
+                        (size_t)cost_index_for_next * cpu->issue_width + lane];
+                    uint64_t lane_ready;
+                    if (last == UINT64_MAX) lane_ready = 0u;
+                    else {
+                        uint64_t interval = facts[i].initiation_interval;
+                        if (last > UINT64_MAX - interval) goto cleanup;
+                        lane_ready = last + interval;
+                    }
+                    if (lane_ready < earliest_issue) earliest_issue = lane_ready;
                 }
+                if (candidate_cycle < earliest_issue)
+                    candidate_cycle = earliest_issue;
                 if (candidate_cycle <= cycle) candidate_cycle = cycle + 1u;
                 if (candidate_cycle < next_cycle) next_cycle = candidate_cycle;
             }
