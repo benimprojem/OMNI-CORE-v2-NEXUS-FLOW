@@ -181,7 +181,7 @@ int occ_target_profile_artifact_load_pair(
     }
     if (family_length > SIZE_MAX - cpu_length ||
         family_length + cpu_length >
-            OIR_TARGET_PROFILE_ARTIFACT_MAX_TEXT_SIZE - 160u) {
+            OIR_TARGET_PROFILE_ARTIFACT_MAX_TEXT_SIZE - OIR_TARGET_PROFILE_RESOLVED_HEADER_MAX) {
         if (error && error_size)
             (void)snprintf(error, error_size,
                 "Resolved Target Profile exceeds the artifact size limit.");
