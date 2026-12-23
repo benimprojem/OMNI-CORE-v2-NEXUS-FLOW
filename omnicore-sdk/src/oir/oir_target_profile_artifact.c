@@ -164,6 +164,33 @@ static int parse_hash_field(const char* line, uint64_t* out_hash) {
     return 1;
 }
 
+
+static uint64_t resolved_hash_bytes(uint64_t hash, const uint8_t* bytes,
+                                    size_t length) {
+    size_t i;
+    for (i = 0u; i < length; ++i) {
+        hash ^= bytes[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
+static uint64_t resolved_composition_hash(const uint8_t* family,
+    size_t family_length, const uint8_t* cpu, size_t cpu_length) {
+    static const uint8_t version[] = "OCC-TARGET-COMPOSITION-v1";
+    uint8_t lengths[16];
+    uint64_t hash = UINT64_C(14695981039346656037);
+    unsigned i;
+    for (i = 0u; i < 8u; ++i) {
+        lengths[i] = (uint8_t)((uint64_t)family_length >> (i * 8u));
+        lengths[8u + i] = (uint8_t)((uint64_t)cpu_length >> (i * 8u));
+    }
+    hash = resolved_hash_bytes(hash, version, sizeof(version));
+    hash = resolved_hash_bytes(hash, lengths, sizeof(lengths));
+    hash = resolved_hash_bytes(hash, family, family_length);
+    return resolved_hash_bytes(hash, cpu, cpu_length);
+}
+
 static int open_resolved_payload(const uint8_t* text, size_t length,
                                  OirTargetProfileArtifactView* view) {
     char line[OIR_TARGET_RESOLVED_HEADER_MAX];
@@ -183,7 +210,9 @@ static int open_resolved_payload(const uint8_t* text, size_t length,
     remaining = length - cursor;
     if (remaining != family_length + cpu_length) return 0;
     if (!target_profile_text_valid(text + cursor, family_length) ||
-        !target_profile_text_valid(text + cursor + family_length, cpu_length))
+        !target_profile_text_valid(text + cursor + family_length, cpu_length) ||
+        resolved_composition_hash(text + cursor, family_length,
+            text + cursor + family_length, cpu_length) != composition_hash)
         return 0;
     view->family_text = text + cursor;
     view->family_text_length = family_length;
