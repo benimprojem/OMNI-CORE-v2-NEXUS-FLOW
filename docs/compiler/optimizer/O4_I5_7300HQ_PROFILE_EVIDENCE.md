@@ -37,7 +37,7 @@ Sources:
 - https://www.uops.info/xml.html
 - https://www.uops.info/background.html
 
-This dataset is useful as Kaby Lake microarchitecture evidence, but it is not an exact-SKU measurement of the i5-7300HQ. It reports x86 instruction-form latency, throughput, micro-op counts and port usage; these are not automatically OIR opcode costs. Before importing any value, OCC must define the canonical machine-instruction lowering represented by each scheduled OIR opcode and operand domain. This is especially important for comparisons whose boolean result may require more than a single compare instruction. Any future proxy use must explicitly record:
+This dataset is useful as Kaby Lake microarchitecture evidence, but it is not an exact-SKU measurement of the i5-7300HQ. It reports x86 instruction-form latency, throughput, micro-op counts and port usage; these are not automatically OIR opcode costs. Before importing any value, OCC must define the canonical machine-instruction lowering represented by each scheduled OIR opcode and operand domain. Comparisons are excluded from the current Pass 13 set because their boolean result requires a multi-instruction lowering bundle; see [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md). Any future proxy use must explicitly record:
 
 - source class: `independently_measured`;
 - measured processor: Core i7-7700;
@@ -63,7 +63,7 @@ The schema 2.2 model is now implemented in the Target Profile C data model, host
 
 The host and Optimizer independently parse and validate the same exact descriptor bytes through the resolved job-bound artifact. The artifact carries bounded text descriptors and a composition hash; it does not serialize C structs.
 
-The current Pass 13 subset is limited to 64-bit integer arithmetic, bitwise operations and integer comparisons; floating-point arithmetic and narrower integer widths remain unscheduled. The schema and scheduling policy are specified in [O4_RESOURCE_ELIGIBILITY_MODEL.md](O4_RESOURCE_ELIGIBILITY_MODEL.md), with the host/Optimizer handoff in [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md).
+The current Pass 13 subset is limited to eight 64-bit integer arithmetic/bitwise operations with register operands: ADD, SUB, MUL, NEG, BIT_AND, BIT_OR, BIT_XOR and BIT_NOT. Comparisons, floating-point arithmetic and narrower integer widths remain unscheduled. The OIR lowering contract is specified in [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md); the schema and scheduling policy are specified in [O4_RESOURCE_ELIGIBILITY_MODEL.md](O4_RESOURCE_ELIGIBILITY_MODEL.md), with the host/Optimizer handoff in [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md).
 
 ## 4. Eligibility decision
 
