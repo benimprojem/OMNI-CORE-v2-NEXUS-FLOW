@@ -100,7 +100,7 @@ static int test_cpu_implementation_profile(const char* family_path) {
         minor[strlen("schema_minor = ")] = '1';
         if (occ_target_profile_parse_text((const uint8_t*)schema21, strlen(schema21),
                 &incompatible, error, sizeof(error))) {
-            fprintf(stderr, "CPU schema 2.1 was accepted without evidence support.\\n");
+            fprintf(stderr, "CPU schema 2.1 was accepted without evidence support.\n");
             return 0;
         }
     }
