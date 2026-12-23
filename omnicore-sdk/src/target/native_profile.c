@@ -24,7 +24,7 @@ static void set_message(char* out, size_t cap, const char* value) {
 
 static int append_text(char* out, size_t cap, size_t* used, const char* text) {
     size_t n;
-    if (!out || !used || !text) return 0;
+    if (!out || !used || !text || *used >= cap) return 0;
     n = strlen(text);
     if (n > cap - *used - 1u) return 0;
     memcpy(out + *used, text, n);
@@ -148,6 +148,8 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
                            uint64_t id, char** out_text, size_t* out_size) {
     char* output; size_t cap=input_size+2048u, used=0u, offset=0u;
     char section[64]="", extensions[512], isa[96], vendor[64], model[64], generic_features[160];
+    OccCpuInfo normalized_cpu;
+    const OccCpuInfo* effective_cpu=cpu;
     uint32_t vector_width=0u, core_count=0u; int have_identity=cpu&&cpu->identity_available;
     int r_id=0,r_vendor=0,r_model=0,r_isa=0,r_core=0,r_vector=0,r_vregs=0,r_pregs=0,r_ext=0,r_features=0;
     char header[512];
@@ -157,9 +159,9 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
         (unsigned long long)id, status==OCC_CPU_STATUS_OK?"complete":status==OCC_CPU_STATUS_PARTIAL?"partial":"unavailable",
         have_identity?"available":"unavailable",family);
     if(!append_text(output,cap,&used,header)) { free(output); return 0; }
-    if(!make_features(cpu,extensions,sizeof(extensions),isa,sizeof(isa),&vector_width)) { free(output); return 0; }
+    if(!make_features(effective_cpu,extensions,sizeof(extensions),isa,sizeof(isa),&vector_width)) { free(output); return 0; }
     (void)snprintf(generic_features,sizeof(generic_features),"%s",
-        (cpu->architecture==OCC_CPU_ARCH_X86_64 || cpu->architecture==OCC_CPU_ARCH_ARM64) ?
+        (effective_cpu->architecture==OCC_CPU_ARCH_X86_64 || effective_cpu->architecture==OCC_CPU_ARCH_ARM64) ?
         "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector" :
         "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels");
     (void)snprintf(vendor,sizeof(vendor),"%s",have_identity&&cpu->vendor[0]?cpu->vendor:"generic");
@@ -179,7 +181,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
            !replace_assignment(output,cap,&used,line,section,"cpu","isa_profile",isa,&r_isa) ||
            !replace_number(output,cap,&used,line,section,"cpu","core_count",core_count,&r_core) ||
            !replace_number(output,cap,&used,line,section,"cpu","vector_width_bits",vector_width,&r_vector) ||
-           !replace_number(output,cap,&used,line,section,"cpu","vector_register_count",cpu->architecture==OCC_CPU_ARCH_ARM64?32u:16u,&r_vregs) ||
+           !replace_number(output,cap,&used,line,section,"cpu","vector_register_count",effective_cpu->architecture==OCC_CPU_ARCH_ARM64?32u:16u,&r_vregs) ||
            !replace_number(output,cap,&used,line,section,"cpu","predicate_register_count",0u,&r_pregs) ||
            !replace_raw_assignment(output,cap,&used,line,section,"cpu","isa_extensions",extensions,&r_ext)) { free(output); return 0; }
         /* Keep the target's generic architectural feature flags. ISA extensions above are the runtime-gated set. */
