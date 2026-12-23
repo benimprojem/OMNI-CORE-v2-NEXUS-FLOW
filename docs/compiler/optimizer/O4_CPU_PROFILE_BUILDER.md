@@ -54,8 +54,8 @@ The shared Kaby Lake ledger now supplies all eight Pass 13 opcode costs, Pass13 
 - `targets/Intel_Core_i7_7700.target`
 - `targets/Intel_Core_i5_7300HQ.target`
 
-Both descriptors use schema 2.2, four shared ALU resources, eight opcode costs, issue_width=4 and 29 provenance records. Exact-SKU native identity mapping is registered, but `scheduling_profile_available` remains disabled until the consolidated validation window. The registered `o4_kaby_lake_cpu_profiles_schema22_evidence` C test parses and structurally validates both descriptors.
+Both descriptors use schema 2.2, four shared ALU resources, eight opcode costs, issue_width=4 and 29 provenance records. Exact-SKU native identity mapping is registered, but `scheduling_profile_available` remains disabled until the consolidated validation window. The registered `o4_kaby_lake_cpu_profiles_schema22_evidence` C test parses and structurally validates both descriptors; `o4_profile_builder_schema22_roundtrip` checks the builder-to-parser path and incomplete-evidence rejection. Both tests are registered but unrun.
 
 ## 7. Validation work deferred
 
-No build, test, parser round-trip, Optimizer integration or CI execution is claimed in this implementation increment. Those checks are reserved for the consolidated validation window after the remaining profile assembly and related work are complete.
+No build, test, parser round-trip, Optimizer integration or CI execution is claimed in this implementation increment. Those checks are reserved for the consolidated validation window; the candidate profile assembly is complete, and only runtime validation remains.
