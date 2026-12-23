@@ -1413,11 +1413,11 @@ int main(int argc, char **argv) {
     }
 
     if (native_requested && target_name) {
-        fprintf(stderr, "Hata: --native/-native ile --target birlikte kullanilamaz.\\n");
+        fprintf(stderr, "Hata: --native/-native ile --target birlikte kullanilamaz.\n");
         return 1;
     }
     if ((target_list_requested || target_new_requested || native_profile_requested) && project_config_path) {
-        fprintf(stderr, "Hata: --project-config normal kaynak derleme akisi disindaki komutlarla kullanilamaz.\\n");
+        fprintf(stderr, "Hata: --project-config normal kaynak derleme akisi disindaki komutlarla kullanilamaz.\n");
         return 1;
     }
 
@@ -1443,7 +1443,7 @@ int main(int argc, char **argv) {
             if (snprintf(project_target_name, sizeof(project_target_name), "%s",
                     project_config.target) < 0 ||
                 strlen(project_config.target) >= sizeof(project_target_name)) {
-                fprintf(stderr, "Hata: occ.ocf target alani cok uzun.\\n");
+                fprintf(stderr, "Hata: occ.ocf target alani cok uzun.\n");
                 occ_project_config_destroy(&project_config);
                 return 1;
             }
@@ -1464,12 +1464,9 @@ int main(int argc, char **argv) {
             occ_project_config_destroy(&project_config);
             return 1;
         }
+        occ_project_config_destroy(&project_config);
     }
 
-    if (native_requested && target_name) {
-        fprintf(stderr, "Hata: --native/-native ile --target birlikte kullanilamaz.\n");
-        return 1;
-    }
 
     if (target_list_requested) {
         if (source_file || cpu_name || native_requested || native_profile_requested || optimization_level != 0u) { fprintf(stderr, "Hata: --target list kaynak dosyayla kullanilamaz ve --native ile birlestirilemez.\n"); return 1; }
