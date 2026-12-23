@@ -163,8 +163,9 @@ int main(void) {
         assert(oir_module_get_instruction(&view, i, &instruction) == OIR_STATUS_OK);
         assert(instruction.opcode_id == expected[i]);
     }
-    /* ADD and SUB share one ALU lane. ADD has II=2, so independent MUL work
-     * on its own unit must issue before SUB; a per-opcode lane tracker would
+    /* ADD and SUB share one ALU lane. ADD has II=2; the dependent MUL becomes
+     * ready after ADD on its own unit, so it must issue before independent SUB.
+     * A per-opcode lane tracker would
      * incorrectly allow SUB into the ALU lane in the immediately following cycle. */
     assert(id_map[4] > id_map[5]);
     assert(id_map[3] != id_map[5]);
