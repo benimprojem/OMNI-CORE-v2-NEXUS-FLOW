@@ -1,7 +1,7 @@
 # Kaby Lake Client Core — Shared O4 Evidence
 
 **Document ID:** OC2-OIR-O4-KBL-CORE-001  
-**Version:** 1.2.00  
+**Version:** 1.3.00  
 **Status:** Shared microarchitecture evidence reviewed; complete O4 scheduling evidence remains open.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -69,7 +69,21 @@ The 5/6 µops figures are **front-end delivery rates**, not backend issue width.
 
 The manual describes Skylake Client, not a direct Kaby Lake measurement. It is therefore retained as corroborating architectural context, not substituted for the uops.info Kaby Lake records. The distinction also prevents confusion with the manual's other microarchitectures: for example, the same document describes Golden Cove as a 6-wide allocation / 8-wide retirement machine with 12 execution ports, which is not applicable to these Kaby Lake profiles.
 
-No issue-width or resource-capacity number is approved by this document. Issue width and every capacity remain open until an exact, applicable source establishes the metric required by schema 2.2.
+### 5.1 Per-port capacity evidence
+
+The uops.info background methodology states that an Intel Core execution port accepts at most one µop in each cycle, and its supported-microarchitecture list identifies the Kaby Lake measurements as measurements on a Core i7-7700. This supports a per-cycle capacity of **1** for each physical execution port represented as an individual resource in the Kaby Lake client-core model. For the current Pass 13 scalar integer subset, the relevant ALU-capable ports are p0, p1, p5 and p6; the Kaby Lake instruction records already reviewed identify eligibility on these ports.
+
+Source: https://www.uops.info/background.html (pipeline/port model and supported-microarchitecture list).
+
+This closes only the individual-port capacity fact: each named port can accept at most one µop per cycle. It does not establish that every opcode can use every port, nor does it establish a global issue-width value. Per-opcode eligibility still requires the exact-form Kaby Lake measurement for each of the six outstanding operations. The capacity fact must be represented once per shared physical port, not duplicated per opcode.
+
+### 5.2 Why issue width remains unresolved
+
+The Intel-authored Skylake microarchitecture paper states that Skylake allocates four µops per cycle into the instruction scheduler and reorder buffer. This is an allocation/rename-stage bandwidth statement. The same paper separately describes the scheduler as dispatching µops to execution units. Therefore the four-µop allocation figure is not, by itself, evidence for the schema 2.2 issue_width, which this model defines as the independent upper bound on total issued instructions per cycle.
+
+Source: Jack Doweck et al., “Inside 6th-Generation Intel Core: New Microarchitecture Code-Named Skylake,” IEEE Micro, March/April 2017, pp. 52–57, https://06531297335271639104.googlegroups.com/attach/4788ca44c1b22/skylake_paper.pdf
+
+The Intel paper describes Skylake, not a direct Kaby Lake dispatch measurement. The four-wide allocation fact is retained as corroborating pipeline context only. It must not be copied into issue_width. No global issue-width value is approved; this remains an O4 eligibility blocker.
 
 ## 6. Profile derivation
 
@@ -88,5 +102,5 @@ A shared source ledger is not itself a Target Profile descriptor. O4 eligibility
 - ADD and MUL evidence is source-reviewed.
 - SUB, NEG, BIT_AND, BIT_OR, BIT_XOR and BIT_NOT exact-form evidence remains open.
 - Front-end delivery facts are documented but explicitly excluded from backend issue-width inference.
-- Issue-width and resource-capacity evidence remains open.
+- Individual p0/p1/p5/p6 per-port capacity is supported at one µop per cycle by the uops.info core-port model; exact opcode eligibility is still pending for six operations. Global issue-width evidence remains open.
 - Both CPU profiles remain O4-ineligible until the schema 2.2 evidence gate is complete.
