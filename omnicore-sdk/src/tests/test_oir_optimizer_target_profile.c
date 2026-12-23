@@ -378,6 +378,8 @@ int main(int argc, char** argv) {
                 host_resolved_length, OCC_STAGE_OCC_HOST, 55u,
                 &host_view) == OIR_TARGET_PROFILE_ARTIFACT_OK);
             assert(host_view.is_resolved == 1u);
+            assert(host_view.compatibility_validated == 1u);
+            assert(host_view.compatibility_version == 1u);
             free(host_resolved);
             (void)remove(family_path);
             (void)remove(cpu_path);
