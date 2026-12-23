@@ -145,7 +145,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
                            const OccCpuInfo* cpu, OccCpuStatus status,
                            uint64_t id, char** out_text, size_t* out_size) {
     char* output; size_t cap=input_size+2048u, used=0u, offset=0u;
-    char section[64]="", extensions[512], isa[96], vendor[64], model[64];
+    char section[64]="", extensions[512], isa[96], vendor[64], model[64], generic_features[160];
     uint32_t vector_width=0u, core_count=0u; int have_identity=cpu&&cpu->identity_available;
     int r_id=0,r_vendor=0,r_model=0,r_isa=0,r_core=0,r_vector=0,r_vregs=0,r_pregs=0,r_ext=0,r_features=0;
     char header[512];
@@ -156,7 +156,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
         have_identity?"available":"unavailable",family);
     if(!append_text(output,cap,&used,header)) { free(output); return 0; }
     if(!make_features(cpu,extensions,sizeof(extensions),isa,sizeof(isa),&vector_width)) { free(output); return 0; }
-    (void)snprintf(vendor,sizeof(vendor),"%s",have_identity&&cpu->vendor[0]?cpu->vendor:"generic");
+    (void)snprintf(generic_features,sizeof(generic_features),"%s",\n        (cpu->architecture==OCC_CPU_ARCH_X86_64 || cpu->architecture==OCC_CPU_ARCH_ARM64) ?\n        "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector" :\n        "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels");\n    (void)snprintf(vendor,sizeof(vendor),"%s",have_identity&&cpu->vendor[0]?cpu->vendor:"generic");
     (void)snprintf(model,sizeof(model),"%s",have_identity&&cpu->brand[0]?cpu->brand:"host-cpu-identity-unavailable");
     if(cpu) core_count=cpu->physical_core_count?cpu->physical_core_count:cpu->logical_processor_count;
     while(offset<input_size) {
@@ -178,7 +178,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
            !replace_raw_assignment(output,cap,&used,line,section,"cpu","isa_extensions",extensions,&r_ext)) { free(output); return 0; }
         /* Keep the target's generic architectural feature flags. ISA extensions above are the runtime-gated set. */
         if(!replace_raw_assignment(output,cap,&used,line,section,"cpu","features",
-             "atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector",&r_features)) { free(output); return 0; }
+             generic_features,&r_features)) { free(output); return 0; }
         offset=end;
     }
     if(!r_id||!r_vendor||!r_model||!r_isa||!r_core||!r_vector||!r_vregs||!r_pregs||!r_ext||!r_features) { free(output); return 0; }
