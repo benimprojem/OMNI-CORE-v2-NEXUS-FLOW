@@ -115,7 +115,7 @@ occ --cpu <cpu_implementation_profile> --o4 source.nxf  # native family is the d
 
 --cpu is optional for O1–O3 and mandatory for O4. It accepts a profile ID, never a filesystem path. The family profile continues to select Codegen's platform/ABI adapter; the CPU profile is used only as the hardware scheduling authority. A family-only request must fail closed for O4.
 
-The host validates the two profiles independently, then checks compatibility before composition:
+The host resolves both profiles by registry ID, requires each embedded `profile_id` to equal the selected CLI ID, validates the two profiles independently, then checks compatibility before composition:
 
 1. CPU architecture must match the family's architecture contract.
 2. CPU word size and endianness must be compatible with the platform ABI.
@@ -317,7 +317,7 @@ The host model stores evidence in a profile-level bounded table, not in every de
 
 ## 4.5 Resolved family/CPU artifact and job binding
 
-The host profile-pair loader reads the selected family and CPU .target files once, parses and validates both exact byte sequences, checks role and compatibility, and emits artifact kind 13 with payload schema 2.1. CPU selection is optional for O1–O3 (identity/compatibility validation is sufficient) and mandatory for O4 (CPU schema 2.1 plus complete Pass 13 opcode/evidence coverage). The payload is a bounded ASCII envelope containing a version marker, decimal family and CPU byte lengths, compatibility rule version 1, the explicit validated compatibility dimensions (architecture, word width, address width, endianness, ABI, ISA base and required ISA extensions), a compatible result marker, a 16-digit lowercase composition fingerprint, then the exact family descriptor bytes followed immediately by the exact CPU descriptor bytes. The declared lengths are authoritative; no delimiter is interpreted inside either descriptor.
+The host profile-pair loader reads the selected family and CPU .target files once, requires their embedded IDs to match the selected registry names, parses and validates both exact byte sequences, checks role and compatibility, and emits artifact kind 13 with payload schema 2.1. CPU selection is optional for O1–O3 (identity/compatibility validation is sufficient) and mandatory for O4 (CPU schema 2.1 plus complete Pass 13 opcode/evidence coverage). The payload is a bounded ASCII envelope containing a version marker, decimal family and CPU byte lengths, compatibility rule version 1, the explicit validated compatibility dimensions (architecture, word width, address width, endianness, ABI, ISA base and required ISA extensions), a compatible result marker, a 16-digit lowercase composition fingerprint, then the exact family descriptor bytes followed immediately by the exact CPU descriptor bytes. The declared lengths are authoritative; no delimiter is interpreted inside either descriptor.
 
 The Optimizer checks envelope bounds and the compatibility contract version/result, verifies the composition fingerprint, independently parses both descriptors, requires family/CPU roles and CPU schema 2.1, and reruns the compatibility validator against the recorded dimensions. The fingerprint covers a version tag, both lengths and exact profile bytes. It is a deterministic FNV-1a 64-bit content identity, not a cryptographic authentication primitive; OIR artifact integrity and job/producer binding remain separate checks.
 
