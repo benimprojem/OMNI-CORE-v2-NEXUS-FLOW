@@ -166,6 +166,7 @@ static int schedule_instruction_shape(const OirModuleView* module,
                 &result) != OIR_STATUS_OK) return 0;
         result_type_id = result.type_id;
     }
+    if (result_type_id == 0u) return 0;
     if (is_constant) {
         if (!schedule_scalar_type(module, result_type_id)) return 0;
     } else if (is_comparison) {
