@@ -25,10 +25,6 @@ static int device_index(const OccTargetProfile* profile, const char* id) {
 
 static int memory_index(const OccTargetProfile* profile, const char* id) {
     uint32_t i;
-    if (profile->schema_minor >= 1u &&
-        !evidence_records_validate(profile, error_message, error_message_size))
-        return OCC_TARGET_PROFILE_INVALID_DEVICE;
-
     for (i = 0u; i < profile->memory_count; ++i) {
         if (strcmp(profile->memories[i].id, id) == 0) return (int)i;
     }
@@ -51,10 +47,10 @@ static int duplicate_memory_id(const OccTargetProfile* profile, uint32_t at) {
     return 0;
 }
 
-static int functional_unit_index(const OccTargetDevice* device, const char* id) {
+static int execution_resource_index(const OccTargetDevice* device, const char* id) {
     uint32_t i;
-    for (i = 0u; i < device->functional_unit_count; ++i)
-        if (strcmp(device->functional_units[i].id, id) == 0) return (int)i;
+    for (i = 0u; i < device->execution_resource_count; ++i)
+        if (strcmp(device->execution_resources[i].id, id) == 0) return (int)i;
     return -1;
 }
 
@@ -62,13 +58,6 @@ static int duplicate_opcode_cost(const OccTargetDevice* device, uint32_t at) {
     uint32_t i;
     for (i = 0u; i < at; ++i)
         if (device->opcode_costs[i].opcode_id == device->opcode_costs[at].opcode_id) return 1;
-    return 0;
-}
-
-static int duplicate_functional_unit(const OccTargetDevice* device, uint32_t at) {
-    uint32_t i;
-    for (i = 0u; i < at; ++i)
-        if (strcmp(device->functional_units[i].id, device->functional_units[at].id) == 0) return 1;
     return 0;
 }
 
@@ -141,9 +130,9 @@ static int evidence_records_validate(const OccTargetProfile* profile,
     cpu = &profile->devices[0];
     if (profile->evidence_text_pool_size > OCC_TARGET_EVIDENCE_POOL_SIZE ||
         profile->evidence_record_count > OCC_TARGET_MAX_EVIDENCE_RECORDS ||
-        profile->evidence_record_count != 1u + cpu->functional_unit_count +
-            (2u * cpu->opcode_cost_count)) {
-        set_error(error, error_size, "Scheduling evidence count or text-pool bounds are invalid.");
+        profile->evidence_record_count != 1u + cpu->execution_resource_count +
+            (3u * cpu->opcode_cost_count)) {
+        set_error(error, error_size, "Schema 2.2 evidence count or text-pool bounds are invalid.");
         return 0;
     }
     for (i = 0u; i < profile->evidence_record_count; ++i) {
@@ -162,30 +151,28 @@ static int evidence_records_validate(const OccTargetProfile* profile,
             !evidence_reference_text_valid(profile, record->units_offset, 32u) ||
             !evidence_reference_text_valid(profile, record->execution_domain_offset, 64u) ||
             !evidence_text_valid(profile, record->caveats_offset, 96u)) {
-            set_error(error, error_size, "Scheduling evidence requires concrete document, revision, locator, metric, units and execution-domain provenance; placeholders are not accepted.");
+            set_error(error, error_size, "Scheduling evidence provenance is incomplete or invalid.");
             return 0;
         }
         for (j = 0u; j < i; ++j) {
             const char* a = evidence_text_at(profile, record->fact_key_offset);
-            const char* b = evidence_text_at(profile,
-                profile->evidence_records[j].fact_key_offset);
+            const char* b = evidence_text_at(profile, profile->evidence_records[j].fact_key_offset);
             if (a && b && strcmp(a, b) == 0) {
                 set_error(error, error_size, "Scheduling evidence contains duplicate fact keys.");
                 return 0;
             }
         }
     }
-    if (evidence_key_count(profile, "issue_width",
-            OCC_TARGET_EVIDENCE_ISSUE_WIDTH) != 1) {
+    if (evidence_key_count(profile, "issue_width", OCC_TARGET_EVIDENCE_ISSUE_WIDTH) != 1) {
         set_error(error, error_size, "Issue width requires exactly one evidence record.");
         return 0;
     }
-    for (i = 0u; i < cpu->functional_unit_count; ++i) {
-        written = snprintf(key, sizeof(key), "fu_%s", cpu->functional_units[i].id);
+    for (i = 0u; i < cpu->execution_resource_count; ++i) {
+        written = snprintf(key, sizeof(key), "resource_%s_capacity",
+            cpu->execution_resources[i].id);
         if (written <= 0 || (size_t)written >= sizeof(key) ||
-            evidence_key_count(profile, key,
-                OCC_TARGET_EVIDENCE_FUNCTIONAL_UNIT_CAPACITY) != 1) {
-            set_error(error, error_size, "Every functional-unit capacity requires exactly one matching evidence record.");
+            evidence_key_count(profile, key, OCC_TARGET_EVIDENCE_EXECUTION_RESOURCE_CAPACITY) != 1) {
+            set_error(error, error_size, "Every execution-resource capacity requires exactly one evidence record.");
             return 0;
         }
     }
@@ -194,21 +181,24 @@ static int evidence_records_validate(const OccTargetProfile* profile,
         written = snprintf(key, sizeof(key), "opcode_%u_latency", cost->opcode_id);
         if (written <= 0 || (size_t)written >= sizeof(key) ||
             evidence_key_count(profile, key, OCC_TARGET_EVIDENCE_OPCODE_LATENCY) != 1) {
-            set_error(error, error_size, "Every opcode latency requires exactly one matching evidence record.");
+            set_error(error, error_size, "Every opcode latency requires exactly one evidence record.");
             return 0;
         }
-        written = snprintf(key, sizeof(key), "opcode_%u_initiation_interval",
-            cost->opcode_id);
+        written = snprintf(key, sizeof(key), "opcode_%u_initiation_interval", cost->opcode_id);
         if (written <= 0 || (size_t)written >= sizeof(key) ||
-            evidence_key_count(profile, key,
-                OCC_TARGET_EVIDENCE_OPCODE_INITIATION_INTERVAL) != 1) {
-            set_error(error, error_size, "Every opcode initiation interval requires exactly one matching evidence record.");
+            evidence_key_count(profile, key, OCC_TARGET_EVIDENCE_OPCODE_INITIATION_INTERVAL) != 1) {
+            set_error(error, error_size, "Every opcode initiation interval requires exactly one evidence record.");
+            return 0;
+        }
+        written = snprintf(key, sizeof(key), "opcode_%u_eligibility", cost->opcode_id);
+        if (written <= 0 || (size_t)written >= sizeof(key) ||
+            evidence_key_count(profile, key, OCC_TARGET_EVIDENCE_OPCODE_ELIGIBILITY) != 1) {
+            set_error(error, error_size, "Every opcode resource-eligibility mapping requires exactly one evidence record.");
             return 0;
         }
     }
     return 1;
 }
-
 
 OccTargetProfileStatus occ_target_profile_validate(
     const OccTargetProfile* profile,
@@ -224,8 +214,10 @@ OccTargetProfileStatus occ_target_profile_validate(
     }
     if (profile->schema_major != OCC_TARGET_PROFILE_SCHEMA_MAJOR ||
         profile->schema_minor > OCC_TARGET_PROFILE_SCHEMA_MINOR ||
-        (profile->schema_minor >= 1u &&
-         profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION)) {
+        (profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
+         profile->schema_minor != 2u) ||
+        (profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
+         profile->schema_minor != 0u)) {
         set_error(error_message, error_message_size, "Unsupported target profile schema version.");
         return OCC_TARGET_PROFILE_UNSUPPORTED_SCHEMA;
     }
@@ -259,7 +251,7 @@ OccTargetProfileStatus occ_target_profile_validate(
             "CPU implementation profile must contain one CPU and no platform or physical-machine binding fields.");
         return OCC_TARGET_PROFILE_INVALID_ARGUMENT;
     }
-    if (profile->schema_minor == 0u &&
+    if (profile->schema_minor != 2u &&
         (profile->evidence_record_count != 0u ||
          profile->evidence_text_pool_size != 0u)) {
         set_error(error_message, error_message_size,
@@ -283,7 +275,7 @@ OccTargetProfileStatus occ_target_profile_validate(
             !valid_id(device->architecture, sizeof(device->architecture)) ||
             device->capability_count > OCC_TARGET_MAX_DEVICE_CAPABILITIES ||
             device->isa_extension_count > OCC_TARGET_MAX_ISA_EXTENSIONS ||
-            device->functional_unit_count > OCC_TARGET_MAX_FUNCTIONAL_UNITS ||
+            device->execution_resource_count > OCC_TARGET_MAX_EXECUTION_RESOURCES ||
             device->opcode_cost_count > OCC_TARGET_MAX_OPCODE_COSTS ||
             device->scheduling_complete > 1u) {
             set_error(error_message, error_message_size, "Target device record is invalid.");
@@ -326,35 +318,73 @@ OccTargetProfileStatus occ_target_profile_validate(
                 return OCC_TARGET_PROFILE_INVALID_DEVICE;
             }
         }
-        if (profile->schema_minor >= 1u && device->kind == OCC_TARGET_DEVICE_CPU) {
+        if (profile->schema_minor == 2u && device->kind == OCC_TARGET_DEVICE_CPU) {
             if (device->issue_width == 0u || device->issue_width > OCC_TARGET_MAX_ISSUE_WIDTH ||
                 device->scheduling_complete != 1u ||
-                device->functional_unit_count == 0u || device->opcode_cost_count == 0u) {
-                set_error(error_message, error_message_size, "Target Profile 2.1 scheduling metadata is incomplete.");
+                device->execution_resource_count == 0u || device->opcode_cost_count == 0u) {
+                set_error(error_message, error_message_size, "Target Profile 2.2 scheduling metadata is incomplete.");
                 return OCC_TARGET_PROFILE_INVALID_DEVICE;
             }
-            for (j = 0u; j < device->functional_unit_count; ++j) {
-                const OccTargetFunctionalUnit* unit = &device->functional_units[j];
-                if (!valid_id(unit->id, sizeof(unit->id)) ||
-                    unit->capacity_per_cycle == 0u ||
-                    unit->capacity_per_cycle > OCC_TARGET_MAX_FU_CAPACITY ||
-                    duplicate_functional_unit(device, j)) {
-                    set_error(error_message, error_message_size, "Target functional-unit record is invalid or duplicated.");
+            for (j = 0u; j < device->execution_resource_count; ++j) {
+                const OccTargetExecutionResource* resource = &device->execution_resources[j];
+                uint32_t k;
+                if (!valid_id(resource->id, sizeof(resource->id)) ||
+                    resource->capacity_per_cycle == 0u ||
+                    resource->capacity_per_cycle > OCC_TARGET_MAX_RESOURCE_CAPACITY) {
+                    set_error(error_message, error_message_size, "Target execution-resource record is invalid.");
                     return OCC_TARGET_PROFILE_INVALID_DEVICE;
+                }
+                for (k = 0u; k < j; ++k) {
+                    if (strcmp(resource->id, device->execution_resources[k].id) == 0) {
+                        set_error(error_message, error_message_size, "Target execution-resource ID is duplicated.");
+                        return OCC_TARGET_PROFILE_DUPLICATE_ID;
+                    }
                 }
             }
             for (j = 0u; j < device->opcode_cost_count; ++j) {
                 const OccTargetOpcodeCost* cost = &device->opcode_costs[j];
-                if (cost->opcode_id == 0u ||
-                    !valid_id(cost->functional_unit_id, sizeof(cost->functional_unit_id)) ||
-                    cost->latency_cycles == 0u ||
+                uint32_t a, b;
+                if (cost->opcode_id == 0u || cost->latency_cycles == 0u ||
                     cost->latency_cycles > OCC_TARGET_MAX_OPCODE_CYCLES ||
                     cost->initiation_interval_cycles == 0u ||
                     cost->initiation_interval_cycles > OCC_TARGET_MAX_OPCODE_CYCLES ||
-                    functional_unit_index(device, cost->functional_unit_id) < 0 ||
+                    cost->alternative_count == 0u ||
+                    cost->alternative_count > OCC_TARGET_MAX_OPCODE_ALTERNATIVES ||
                     duplicate_opcode_cost(device, j)) {
-                    set_error(error_message, error_message_size, "Target opcode cost is invalid, duplicated or references an unknown functional unit.");
+                    set_error(error_message, error_message_size, "Target opcode scheduling record is invalid or duplicated.");
                     return OCC_TARGET_PROFILE_INVALID_DEVICE;
+                }
+                for (a = 0u; a < cost->alternative_count; ++a) {
+                    const OccTargetResourceAlternative* alt = &cost->alternatives[a];
+                    if (alt->resource_count == 0u ||
+                        alt->resource_count > OCC_TARGET_MAX_RESOURCES_PER_ALTERNATIVE) {
+                        set_error(error_message, error_message_size, "Opcode resource alternative has an invalid resource count.");
+                        return OCC_TARGET_PROFILE_INVALID_DEVICE;
+                    }
+                    for (b = 0u; b < alt->resource_count; ++b) {
+                        uint32_t c;
+                        if (alt->resource_indices[b] >= device->execution_resource_count) {
+                            set_error(error_message, error_message_size, "Opcode resource alternative references an unknown resource.");
+                            return OCC_TARGET_PROFILE_DANGLING_REFERENCE;
+                        }
+                        for (c = 0u; c < b; ++c) {
+                            if (alt->resource_indices[c] == alt->resource_indices[b]) {
+                                set_error(error_message, error_message_size, "Opcode resource alternative contains a duplicate resource.");
+                                return OCC_TARGET_PROFILE_INVALID_DEVICE;
+                            }
+                        }
+                    }
+                    for (b = 0u; b < a; ++b) {
+                        const OccTargetResourceAlternative* prior = &cost->alternatives[b];
+                        uint32_t c;
+                        if (prior->resource_count != alt->resource_count) continue;
+                        for (c = 0u; c < alt->resource_count; ++c)
+                            if (prior->resource_indices[c] != alt->resource_indices[c]) break;
+                        if (c == alt->resource_count) {
+                            set_error(error_message, error_message_size, "Opcode resource alternatives are duplicated.");
+                            return OCC_TARGET_PROFILE_INVALID_DEVICE;
+                        }
+                    }
                 }
             }
         }
