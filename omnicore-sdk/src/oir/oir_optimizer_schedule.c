@@ -302,6 +302,7 @@ static int schedule_one_block(
                     ready_cycle[j] = cycle + facts[best].latency;
             }
         }
+        if (scheduled_count >= body_count) break;
         {
             uint64_t next_cycle = UINT64_MAX;
             for (i = 0u; i < body_count; ++i) {
