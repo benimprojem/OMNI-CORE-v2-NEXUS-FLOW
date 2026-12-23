@@ -1289,6 +1289,7 @@ int main(int argc, char **argv) {
     // CLI argümanlarını sıradan bağımsız ayrıştır.
     const char* target_name = NULL;
     const char* cpu_name = NULL;
+    int native_requested = 0;
     const char* source_file = NULL;
     int target_list_requested = 0;
     int target_new_requested = 0;
@@ -1302,11 +1303,19 @@ int main(int argc, char **argv) {
             printf("  --target <profile_name> : hedef sec\n");
             printf("  --target list : kayitli profilleri listele\n");
             printf("  --target new : profil taslagi olustur\n");
-            printf("  --cpu <cpu_profile> : O1-O4 icin istege bagli CPU profili; O4 icin zorunlu\n");
+            printf("  --native, -native : calisan host OS/mimarisine gore derle (varsayilan)\n");
+            printf("  --cpu <cpu_profile> : O1-O3 icin istege bagli; O4 icin zorunlu CPU profili\n");
             printf("  --o4 : O1-O3 + Pass 13 hedefe bagimli zamanlama\n");
             printf("  -nexus : occ.nxrun proje manifestini toplu derle\n");
             list_targets(target_dir);
                 return 0;
+        } else if (strcmp(argv[i], "--native") == 0 ||
+                   strcmp(argv[i], "-native") == 0) {
+            if (native_requested) {
+                fprintf(stderr, "Hata: --native yalnizca bir kez belirtilebilir.\n");
+                return 1;
+            }
+            native_requested = 1;
         } else if (strcmp(argv[i], "--stop-after-verify") == 0) {
             stop_after_verify = 1;
         } else if (strcmp(argv[i], "--o1") == 0) {
@@ -1371,21 +1380,21 @@ int main(int argc, char **argv) {
         }
     }
 
+    if (native_requested && target_name) {
+        fprintf(stderr, "Hata: --native/-native ile --target birlikte kullanilamaz.\n");
+        return 1;
+    }
+
     if (target_list_requested) {
-        if (source_file || cpu_name || optimization_level != 0u) { fprintf(stderr, "Hata: --target list kaynak dosyayla kullanilamaz.\n"); return 1; }
+        if (source_file || cpu_name || native_requested || optimization_level != 0u) { fprintf(stderr, "Hata: --target list kaynak dosyayla kullanilamaz ve --native ile birlestirilemez.\n"); return 1; }
         list_targets(target_dir);
         return 0;
     }
     if (target_new_requested) {
-        if (source_file || cpu_name || optimization_level != 0u) { fprintf(stderr, "Hata: --target new kaynak dosyayla kullanilamaz.\n"); return 1; }
+        if (source_file || cpu_name || native_requested || optimization_level != 0u) { fprintf(stderr, "Hata: --target new kaynak dosyayla kullanilamaz ve --native ile birlestirilemez.\n"); return 1; }
         return create_target_profile_scaffold(target_dir) ? 0 : 1;
     }
 
-    if (optimization_level == 4u &&
-        (!target_name || !cpu_name)) {
-        fprintf(stderr, "Hata: O4 icin acik --target <family> ve --cpu <cpu_implementation_profile> secimleri zorunludur.\n");
-        return 1;
-    }
     if (cpu_name && optimization_level == 0u) {
         fprintf(stderr, "Hata: --cpu yalnizca O1-O4 optimizasyon profilleriyle kullanilabilir.\n");
         return 1;
@@ -1408,7 +1417,13 @@ int main(int argc, char **argv) {
             list_targets(target_dir);
             return 1;
         }
-        printf("[OCC] Varsayilan host target secildi: %s\n", target_name);
+        printf("[OCC] %s host target secildi: %s\n",
+            native_requested ? "Acik native" : "Otomatik native", target_name);
+    }
+
+    if (optimization_level == 4u && !cpu_name) {
+        fprintf(stderr, "Hata: O4 icin --cpu <cpu_implementation_profile> zorunludur. Native host target otomatik secilebilir; CPU mikro-mimari profili otomatik tahmin edilmez.\n");
+        return 1;
     }
 
     // Target descriptor path is anchored to the executable's runtime layout.
