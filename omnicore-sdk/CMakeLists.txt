@@ -1242,12 +1242,14 @@ if(BUILD_TESTING)
         WILL_FAIL TRUE
     )
 
-    # O3 is a supported public profile; O4 remains unavailable.
-    add_test(NAME occ_keeps_o4_profile_disabled COMMAND occ --o4)
-    set_tests_properties(occ_keeps_o4_profile_disabled PROPERTIES
+    # Native O4 must identify the host CPU and fail closed until an
+    # evidence-complete schema 2.2 scheduling profile is registered.
+    add_test(NAME occ_native_o4_fails_closed_without_scheduling_profile
+        COMMAND occ --native --o4 "${C_RUNTIME_DIR}/tests/test_oir_optimizer_cli.nxf")
+    set_tests_properties(occ_native_o4_fails_closed_without_scheduling_profile PROPERTIES
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
         WILL_FAIL TRUE
-        PASS_REGULAR_EXPRESSION "O4 profili desteklenmiyor"
+        PASS_REGULAR_EXPRESSION "O4 native CPU profili otomatik cozumlenemedi"
     )
 
     add_test(NAME occ_rejects_missing_source
