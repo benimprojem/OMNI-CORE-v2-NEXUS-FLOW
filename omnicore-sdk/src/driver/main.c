@@ -1293,6 +1293,7 @@ int main(int argc, char **argv) {
     // CLI argümanlarını sıradan bağımsız ayrıştır.
     const char* target_name = NULL;
     const char* cpu_name = NULL;
+    char resolved_cpu_profile_name[OCC_CPU_PROFILE_ID_SIZE] = {0};
     int native_requested = 0;
     const char* source_file = NULL;
     int target_list_requested = 0;
