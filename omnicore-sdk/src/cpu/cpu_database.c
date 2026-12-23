@@ -8,12 +8,13 @@ typedef struct OccCpuIdentityEntry {
     uint32_t model;
     const char* microarchitecture;
     const char* profile_id;
+    uint8_t scheduling_profile_available;
 } OccCpuIdentityEntry;
 
 /* Identity classification only. Performance/scheduling facts are absent. */
 static const OccCpuIdentityEntry g_cpu_identity_database[] = {
-    { "GenuineIntel", 6u, 0x8eu, "KabyLake", "Intel_KabyLake" },
-    { "GenuineIntel", 6u, 0x9eu, "KabyLake", "Intel_KabyLake" }
+    { "GenuineIntel", 6u, 0x8eu, "KabyLake", "Intel_KabyLake", 0u },
+    { "GenuineIntel", 6u, 0x9eu, "KabyLake", "Intel_KabyLake", 0u }
 };
 
 static void copy_field(char* destination, size_t capacity, const char* source) {
@@ -51,7 +52,7 @@ OccCpuDatabaseStatus occ_cpu_database_resolve(
             copy_field(out_match->profile_id,
                 sizeof(out_match->profile_id), entry->profile_id);
             out_match->matched = 1u;
-            out_match->scheduling_profile_available = 0u;
+            out_match->scheduling_profile_available = entry->scheduling_profile_available;
             return OCC_CPU_DATABASE_MATCH;
         }
     }
