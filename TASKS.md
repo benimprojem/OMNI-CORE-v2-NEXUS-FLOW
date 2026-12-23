@@ -15,6 +15,15 @@
 - `--o3` public CLI profili etkinleştirildi; `--o4` ayrı O4 pass seti hazır olana kadar reddediliyor.
 - `--o3` doğrudan public CLI profili oldu; gizli test seçeneği kaldırıldı. `verify_occ_optimizer_o3_pipeline.cmake` public `--o3` ile Pass 1→12 sırasını, her pass sonrası bağımsız Verifier kabulünü, doğrulanmış OIR_MODULE çıktısını ve Codegen'in durdurulmasını denetler. CTest'te O4 reddi regresyonu korunur. Build/test/CI çalıştırılmadı.
 
+### OCC proje manifesti — occ.nxrun
+
+- [x] Eski `occ.nxrun` taslağını incele; mevcut sürücüde bulunmayan `-olib`, `-dll`, `-lsource` ve `--release` komutlarını yürütülebilir özellik gibi taşımadan kapsamını ayır.
+- [x] Schema 1 manifest sözleşmesini ve sınırlarını `docs/compiler/OCC_NXRUN_PROJECT_MANIFEST.md` içinde tanımla.
+- [x] OCC sürücüsüne `-nexus` / `--nexus` ekle; proje dizinindeki `occ.nxrun` dosyasını doğrula ve kaynakları sırayla ayrı compilation job olarak çalıştır.
+- [x] `myprojem/occ.nxrun` dosyasını yeni şemaya geçir; README CLI kullanımını güncelle.
+- [ ] Manifest parser/batch runner için pozitif-negatif CTest matrisi ekle ve toplu doğrulama penceresinde çalıştır. Şu an build/test/CI çalıştırılmadı.
+- [ ] Modül bağımlılık grafiği, object/DLL üretimi ve linker tamamlandıktan sonra manifestte declarative library/link bölümlerini tasarla.
+
 ### Aktif görev sırası
 
 Bu sıra tamamlanma kanıtı geldikçe yukarıdan aşağıya ilerletilir. Sonraki aşamaya ait işler, önceki aşamanın çıkış ölçütleri kapanmadan başlatılmaz.
