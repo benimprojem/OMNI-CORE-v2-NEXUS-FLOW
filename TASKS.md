@@ -21,7 +21,7 @@
 - [x] Native O4 CPU kimliğini otomatik algılayıp identity database üzerinden çözer; schema 2.2 scheduling profili bulunmadığında fail-closed kalır. Açık `--cpu` manuel profil seçimi olarak desteklenir.
 - [x] Runtime CPU bilgileriyle host-family şablonundan `targets/native.target` otomatik oluşturulur; profile ID, CPU kimliği, core count ve güvenli mimari baseline ISA alanları doldurulur. Schema doğrulaması ve atomik kayıt yapılır; mevcut host/template fingerprint eşleşiyorsa profil tekrar kullanılır.
 - [x] `occ --native-profile` komutu eklendi; implicit-native ve `--native` aynı profili otomatik oluşturup kullanır. Eski/bozuk profil etkileşimli onay olmadan değiştirilmez; non-interactive kullanım fail-closed kalır.
-- [x] Native profile generation/reuse/schema/stale-host/manual-edit-integrity CTest kaydı eklendi; henüz çalıştırılmadı.
+- [x] Native profile generation/reuse/schema/x86-AArch64 baseline/unknown-identity fallback/stale-host/manual-edit-integrity CTest kaydı eklendi; henüz çalıştırılmadı.
 - [ ] Per-core CPU feature enumeration/intersection tamamlanana kadar optional ISA uzantılarını native profile içinde etkinleştirme; field-level provenance ve kullanıcı tarafından doğrulanmış feature override akışını tamamla. Native O4 schema 2.2 scheduling evidence kapısı bağımsız ve fail-closed kalır. Normatif tasarım: [NATIVE_HOST_PROFILE_CREATION.md](docs/compiler/targets/NATIVE_HOST_PROFILE_CREATION.md).
 
 ### OCC proje manifesti — occ.nxrun
