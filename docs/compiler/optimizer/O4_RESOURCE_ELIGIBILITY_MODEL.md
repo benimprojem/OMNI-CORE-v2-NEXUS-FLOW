@@ -145,11 +145,11 @@ Tests are added/registered but remain unexecuted until the user's consolidated v
 
 ## 9. i5-7300HQ evidence gate
 
-The exact processor identity remains Intel Core i5-7300HQ. The currently referenced uops.info Kaby Lake measurements identify Core i7-7700 as the measured processor. They may only be considered as explicitly caveated microarchitecture-level proxy evidence after the eligibility model is implemented and the evidence scope is reviewed. The shared ledger supports the single-µop backend issue ceiling and individual p0/p1/p5/p6 capacities, but this document does not authorize an O4 profile: six opcode records and their exact eligibility mappings remain incomplete.
+The exact processor identity remains Intel Core i5-7300HQ. Its schema 2.2 candidate descriptor is populated with traceable core-local proxy evidence: direct Kaby Lake i7-7700 measurements for ADD/IMUL and Skylake-family measurement/model proxies for SUB/NEG/AND/OR/XOR/NOT. The shared ledger supports issue_width=8 and p0/p1/p5/p6 capacity=1. This document does not claim direct i5-7300HQ measurements or runtime validation; those require the consolidated parser/Optimizer/Verifier test window.
 
 ## 10. Completion gate
 
-Do not mark Pass 13/O4 complete or enable O4 for the i5-7300HQ until:
+Do not mark Pass 13/O4 runtime-validated or enable release use for the i5-7300HQ until:
 
 - schema 2.2 host and Optimizer parsers are implemented;
 - validation and evidence matching are implemented end-to-end;
