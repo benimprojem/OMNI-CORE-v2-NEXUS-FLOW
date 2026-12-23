@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
 **Version:** 1.3.00  
-**Status:** O4 remains fail-closed. The existing Pass 13 implementation uses the obsolete single-functional-unit model and must be replaced before O4 can be enabled. The pre-release project does not preserve schema 2.2 CPU scheduling compatibility: schema 2.2 is the sole scheduling representation. The host and Optimizer must independently parse the same resource-eligibility records and evidence, and Pass 13 must reserve shared resources atomically. Existing parser/artifact/scheduler fixtures are registered but not run under the user's test hold. No concrete CPU performance data has been guessed.  
+**Status:** O4 remains fail-closed. The host Target Profile data model, schema 2.2 parser/validator, resolved-profile gate, and Pass 13 scheduler have been converted to resource eligibility and atomic resource-group reservation. Optimizer-side descriptor reparse and scheduler integration are wired; static cross-layer review remains. Fixtures are registered but tests/build/CI remain suspended. No concrete CPU performance data has been guessed.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -11,7 +11,7 @@ O4 is target-aware. The Optimizer must consume explicit, validated target capabi
 
 ## 2. Current architecture audit
 
-The repository now has one target-description format. `OccTargetProfile` and `target_profile_parser.c` are the authoritative schema and validator. `target_parser.c` is only a compatibility adapter that maps the validated profile into the current Codegen `TargetConfig` interface; it no longer parses the retired legacy syntax. The current profile text parser supports `[target_info]`, `[cpu]` and the previous schema 2.1 `[scheduling_evidence]` form; this CPU scheduling representation is obsolete and will be replaced outright by schema 2.2 `[resources]`, `[scheduling]` and `[scheduling_evidence]`.
+The repository now has one target-description format. `OccTargetProfile` and `target_profile_parser.c` are the authoritative schema and validator. `target_parser.c` is only a compatibility adapter that maps the validated profile into the current Codegen `TargetConfig` interface; it no longer parses the retired legacy syntax. The profile text parser supports `[target_info]`, `[cpu]`, `[resources]`, `[scheduling]` and `[scheduling_evidence]`. CPU implementation profiles must use schema 2.2; schema 2.1 CPU scheduling profiles are rejected. `issue_width` and `scheduling_complete` remain in `[cpu]`; resource declarations are in `[resources]`; opcode latency, initiation interval and alternatives are in `[scheduling]`.
 
 Before the handoff implementation, the structured profile was not an Optimizer input; the 16-byte Optimizer Config alone carried request version, optimization level, pass ID and flags. The current host now supplies a separate job-bound Target Profile artifact as input 3 for optimized builds, and the Optimizer DLL independently parses it. The remaining gap is not transport: existing checked-in profiles are still schema 2.0 and do not provide complete scheduling facts.
 
