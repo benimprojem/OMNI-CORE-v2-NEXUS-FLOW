@@ -176,7 +176,7 @@ static int schedule_one_block(
     uint8_t* scheduled = NULL;
     uint64_t* ready_cycle = NULL;
     uint64_t* critical_path = NULL;
-    uint64_t* last_issue_cycle = NULL;
+    uint64_t* lane_available_cycle = NULL;
     uint32_t* order = NULL;
     uint32_t* unit_used = NULL;
     uint32_t scheduled_count = 0u;
@@ -202,20 +202,18 @@ static int schedule_one_block(
     scheduled = (uint8_t*)calloc(body_count, 1u);
     ready_cycle = (uint64_t*)calloc(body_count, sizeof(*ready_cycle));
     critical_path = (uint64_t*)calloc(body_count, sizeof(*critical_path));
-    last_issue_cycle = (uint64_t*)malloc(
-        (size_t)cpu->opcode_cost_count * cpu->issue_width *
-        sizeof(*last_issue_cycle));
+    lane_available_cycle = (uint64_t*)calloc(
+        (size_t)cpu->functional_unit_count * cpu->issue_width,
+        sizeof(*lane_available_cycle));
     order = (uint32_t*)malloc((size_t)body_count * sizeof(*order));
     unit_used = (uint32_t*)calloc(cpu->functional_unit_count,
         sizeof(*unit_used));
     if (!instructions || !facts || !dependencies || !scheduled ||
-        !ready_cycle || !critical_path || !last_issue_cycle || !order ||
+        !ready_cycle || !critical_path || !lane_available_cycle || !order ||
         !unit_used) {
         result = -1;
         goto cleanup;
     }
-    for (i = 0u; i < cpu->opcode_cost_count * cpu->issue_width; ++i)
-        last_issue_cycle[i] = UINT64_MAX;
     memset(local_by_id, 0,
         ((size_t)module->instruction_count + 1u) * sizeof(*local_by_id));
 
@@ -323,11 +321,9 @@ static int schedule_one_block(
                 lane_count = cpu->functional_units[fu].capacity_per_cycle;
                 if (lane_count > cpu->issue_width) lane_count = cpu->issue_width;
                 for (lane = 0u; lane < lane_count; ++lane) {
-                    uint64_t last = last_issue_cycle[
-                        (size_t)ci * cpu->issue_width + lane];
-                    if (last == UINT64_MAX ||
-                        (cycle >= last &&
-                         cycle - last >= facts[i].initiation_interval)) {
+                    uint64_t available_cycle = lane_available_cycle[
+                        (size_t)fu * cpu->issue_width + lane];
+                    if (cycle >= available_cycle) {
                         available_lane = lane;
                         break;
                     }
@@ -354,8 +350,15 @@ static int schedule_one_block(
             order[scheduled_count++] = best;
             ++issued_this_cycle;
             ++unit_used[facts[best].functional_unit_index];
-            last_issue_cycle[(size_t)facts[best].cost_index *
-                cpu->issue_width + best_lane] = cycle;
+            {
+                uint32_t fu = facts[best].functional_unit_index;
+                uint64_t interval = facts[best].initiation_interval;
+                if (cycle > UINT64_MAX - interval ||
+                    cycle > UINT64_MAX - facts[best].latency)
+                    goto cleanup;
+                lane_available_cycle[(size_t)fu * cpu->issue_width +
+                    best_lane] = cycle + interval;
+            }
             for (j = best + 1u; j < body_count; ++j) {
                 if (dependencies[(size_t)best * body_count + j] &&
                     ready_cycle[j] < cycle + facts[best].latency)
@@ -389,20 +392,16 @@ static int schedule_one_block(
                 lane_count = cpu->functional_units[fu].capacity_per_cycle;
                 if (lane_count > cpu->issue_width) lane_count = cpu->issue_width;
                 for (lane = 0u; lane < lane_count; ++lane) {
-                    uint64_t last = last_issue_cycle[
-                        (size_t)cost_index_for_next * cpu->issue_width + lane];
-                    uint64_t lane_ready;
-                    if (last == UINT64_MAX) lane_ready = 0u;
-                    else {
-                        uint64_t interval = facts[i].initiation_interval;
-                        if (last > UINT64_MAX - interval) goto cleanup;
-                        lane_ready = last + interval;
-                    }
+                    uint64_t lane_ready = lane_available_cycle[
+                        (size_t)fu * cpu->issue_width + lane];
                     if (lane_ready < earliest_issue) earliest_issue = lane_ready;
                 }
                 if (candidate_cycle < earliest_issue)
                     candidate_cycle = earliest_issue;
-                if (candidate_cycle <= cycle) candidate_cycle = cycle + 1u;
+                if (candidate_cycle <= cycle) {
+                    if (cycle == UINT64_MAX) goto cleanup;
+                    candidate_cycle = cycle + 1u;
+                }
                 if (candidate_cycle < next_cycle) next_cycle = candidate_cycle;
             }
             if (next_cycle == UINT64_MAX) goto cleanup;
@@ -426,7 +425,7 @@ cleanup:
     free(scheduled);
     free(ready_cycle);
     free(critical_path);
-    free(last_issue_cycle);
+    free(lane_available_cycle);
     free(order);
     free(unit_used);
     return result;
