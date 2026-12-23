@@ -90,11 +90,11 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
 
 static void make_cpu(OccTargetDevice* cpu) {
     memset(cpu, 0, sizeof(*cpu));
-    cpu->issue_width = 2u;
+    cpu->issue_width = 4u;
     cpu->scheduling_complete = 1u;
     cpu->functional_unit_count = 2u;
     strcpy(cpu->functional_units[0].id, "const");
-    cpu->functional_units[0].capacity_per_cycle = 2u;
+    cpu->functional_units[0].capacity_per_cycle = 4u;
     strcpy(cpu->functional_units[1].id, "alu");
     cpu->functional_units[1].capacity_per_cycle = 2u;
     cpu->opcode_cost_count = 2u;
