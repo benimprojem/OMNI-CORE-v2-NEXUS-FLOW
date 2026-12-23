@@ -7,7 +7,7 @@
 
 ## 1. Responsibility boundary
 
-The CPU detection module reports properties visible to the running OCC process. It does not choose an output target family, grant execution permission to unsupported instructions, or manufacture O4 scheduling facts.
+The CPU detection module reports properties observed on the logical processor currently executing the detection call. This is not yet a process-wide feature intersection across every core. It does not choose an output target family, grant execution permission to unsupported instructions, or manufacture O4 scheduling facts.
 
 The module is separate from the `targets/*.target` family and CPU-implementation profiles:
 
@@ -46,7 +46,7 @@ Detailed MIDR implementer/part/model identity, per-core heterogeneous topology, 
 
 ## 4. Identity database
 
-The first database revision contains Intel family 6 model 0x8E and 0x9E mappings to the Kaby Lake microarchitecture identity. Matching uses vendor + family + model, not the marketing brand string. Stepping is retained in runtime identity and may be added to a mapping when a source-backed distinction is required.
+The first database revision is a compile-time C identity table. It contains Intel family 6 model 0x8E and 0x9E mappings to the Kaby Lake microarchitecture identity. Matching uses vendor + family + model, not the marketing brand string. Stepping is retained in runtime identity and may be added to a mapping when a source-backed distinction is required.
 
 The database currently contains **identity labels only**. It deliberately has no issue width, execution-resource capacity, opcode latency, initiation interval, or throughput values. A match sets `scheduling_profile_available = 0`.
 
