@@ -10,3 +10,8 @@ Compiler architecture, frontend implementation, build constraints, diagnostics, 
 - [Targets](targets/TARGET_MODEL.md) — target model, hardware profile and pipeline contract.
 - [Optimizer](optimizer/README.md) — OIR pass inventory, optimization levels and safety contract.
 - [Reports](reports/CODEBASE_INDEX.md) — source index, progress and migration/specification audits.
+
+
+## Native target and optimization
+
+- [Native Target Selection and Optimization Independence](optimizer/O4_NATIVE_TARGET_AND_OPTIMIZATION.md)
