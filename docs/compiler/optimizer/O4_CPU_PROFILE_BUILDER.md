@@ -1,8 +1,8 @@
 # O4 CPU Target Profile Builder
 
 **Document ID:** OC2-O4-PROFILE-BUILDER-001  
-**Version:** 1.0.00  
-**Status:** C schema 2.2 text emitter implemented; final parser/validator and runtime integration intentionally deferred.  
+**Version:** 1.1.00  
+**Status:** C schema 2.2 text emitter implemented. Evidence-complete i7-7700 and i5-7300HQ candidate descriptors are populated; canonical parser/validator and runtime integration tests are registered but unrun.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -47,8 +47,15 @@ A successfully emitted file is not thereby an eligible O4 profile. The caller mu
 
 ## 5. Current data limitation
 
-The builder is ready to receive complete evidence inputs, but the concrete Kaby Lake evidence ledger still lacks approved SUB, NEG, AND, OR, XOR and NOT measurements, backend issue width, and per-resource capacities. No fabricated defaults are supplied. Until those facts are assembled, no concrete schema 2.2 i7-7700 or i5-7300HQ profile is emitted or marked eligible.
+The shared Kaby Lake ledger now supplies all eight Pass 13 opcode costs, backend issue_width=8 and p0/p1/p5/p6 capacities. ADD/IMUL use direct i7-7700 Kaby Lake measurements; the six simple ALU forms use explicitly caveated Skylake-family measurements plus LLVM Skylake Client scheduling-model cross-checks. Both candidate descriptors are populated with 29 evidence records each. The builder still does not discover or invent these facts; callers must supply the recorded evidence.
 
-## 6. Validation work deferred
+## 6. Current candidate descriptors
+
+- `targets/Intel_Core_i7_7700.target`
+- `targets/Intel_Core_i5_7300HQ.target`
+
+Both descriptors use schema 2.2, four shared ALU resources, eight opcode costs, issue_width=8 and 29 provenance records. Exact-SKU native identity mapping is registered, but `scheduling_profile_available` remains disabled until the consolidated validation window. The registered `o4_kaby_lake_cpu_profiles_schema22_evidence` C test parses and structurally validates both descriptors.
+
+## 7. Validation work deferred
 
 No build, test, parser round-trip, Optimizer integration or CI execution is claimed in this implementation increment. Those checks are reserved for the consolidated validation window after the remaining profile assembly and related work are complete.
