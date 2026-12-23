@@ -1,7 +1,7 @@
 # Kaby Lake Client Core — Shared O4 Evidence
 
 **Document ID:** OC2-OIR-O4-KBL-CORE-001  
-**Version:** 1.3.00  
+**Version:** 1.4.00  
 **Status:** Shared microarchitecture evidence reviewed; complete O4 scheduling evidence remains open.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -77,13 +77,29 @@ Source: https://www.uops.info/background.html (pipeline/port model and supported
 
 This closes only the individual-port capacity fact: each named port can accept at most one µop per cycle. It does not establish that every opcode can use every port, nor does it establish a global issue-width value. Per-opcode eligibility still requires the exact-form Kaby Lake measurement for each of the six outstanding operations. The capacity fact must be represented once per shared physical port, not duplicated per opcode.
 
-### 5.2 Why issue width remains unresolved
+### 5.2 Kaby Lake backend dispatch upper bound
 
-The Intel-authored Skylake microarchitecture paper states that Skylake allocates four µops per cycle into the instruction scheduler and reorder buffer. This is an allocation/rename-stage bandwidth statement. The same paper separately describes the scheduler as dispatching µops to execution units. Therefore the four-µop allocation figure is not, by itself, evidence for the schema 2.2 issue_width, which this model defines as the independent upper bound on total issued instructions per cycle.
+The Kaby Lake section of the uops.info MFENCE record reports the port-usage expression:
+
+1*p0156 + 2*p06 + 1*p237 + 1*p4
+
+The uops.info port notation defines a mask such as p237 as the alternatives ports 2, 3 and 7; p0156 means ports 0, 1, 5 and 6. The union of the Kaby Lake port identifiers present in this record is therefore p0 through p7: eight physical dispatch ports. The same methodology states that each Intel Core execution port can accept at most one µop per cycle.
+
+Sources:
+- Kaby Lake MFENCE measurements: https://www.uops.info/html-instr/MFENCE.html (Kaby Lake section).
+- Port-mask notation and per-port acceptance rule: https://www.uops.info/background.html.
+
+This supports a backend dispatch ceiling of **8 single-µop issues per cycle** for the Kaby Lake client core. For schema 2.2 Pass 13, every admitted OIR operation is explicitly one canonical machine instruction and the reviewed ADD/MUL forms each execute as one µop. Therefore record issue_width = 8 as the global upper bound for this single-µop scheduling domain. This is a port-derived architectural ceiling, not a claim that eight arbitrary instructions can execute together or that eight instructions/cycle is sustained application throughput.
+
+The Pass 13 subset is narrower: its scalar integer operations are eligible only on p0, p1, p5 and p6. With capacity 1 per port, these four shared resources impose the effective maximum of four such integer operations per cycle. The other four dispatch ports do not increase this subset's integer ALU throughput.
+
+### 5.3 Allocation and front-end values are separate
+
+The Intel-authored Skylake microarchitecture paper states that Skylake allocates four µops per cycle into the instruction scheduler and reorder buffer. This is an allocation/rename-stage bandwidth statement; the scheduler dispatches µops to execution units in a later stage. It must not replace the port-derived Kaby Lake backend dispatch ceiling.
 
 Source: Jack Doweck et al., “Inside 6th-Generation Intel Core: New Microarchitecture Code-Named Skylake,” IEEE Micro, March/April 2017, pp. 52–57, https://06531297335271639104.googlegroups.com/attach/4788ca44c1b22/skylake_paper.pdf
 
-The Intel paper describes Skylake, not a direct Kaby Lake dispatch measurement. The four-wide allocation fact is retained as corroborating pipeline context only. It must not be copied into issue_width. No global issue-width value is approved; this remains an O4 eligibility blocker.
+Likewise, the Intel Optimization Reference Manual's 5/6 µops-per-cycle decode/DSB values are front-end delivery rates, not backend issue width. Neither number is imported into issue_width.
 
 ## 6. Profile derivation
 
@@ -102,5 +118,5 @@ A shared source ledger is not itself a Target Profile descriptor. O4 eligibility
 - ADD and MUL evidence is source-reviewed.
 - SUB, NEG, BIT_AND, BIT_OR, BIT_XOR and BIT_NOT exact-form evidence remains open.
 - Front-end delivery facts are documented but explicitly excluded from backend issue-width inference.
-- Individual p0/p1/p5/p6 per-port capacity is supported at one µop per cycle by the uops.info core-port model; exact opcode eligibility is still pending for six operations. Global issue-width evidence remains open.
+- Kaby Lake's eight-port backend dispatch ceiling supports issue_width=8 for the current single-µop scheduling domain; p0/p1/p5/p6 each have capacity 1 and cap the current scalar integer subset at four issues/cycle. Exact opcode eligibility remains pending for six operations.
 - Both CPU profiles remain O4-ineligible until the schema 2.2 evidence gate is complete.
