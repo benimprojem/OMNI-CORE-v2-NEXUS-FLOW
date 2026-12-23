@@ -73,6 +73,15 @@ int main(int argc, char** argv) {
             message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
     if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
             message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
+    {
+        FILE* accepted=fopen(path,"rb");
+        char line[256];
+        int marker_found=0;
+        if(!accepted) return 1;
+        while(fgets(line,sizeof(line),accepted))
+            if(strstr(line,"OCC_NATIVE_USER_ASSERTIONS=")!=NULL) marker_found=1;
+        if(fclose(accepted)!=0 || !marker_found) return 1;
+    }
 
     (void)remove(path);
     memset(&cpu,0,sizeof(cpu));
