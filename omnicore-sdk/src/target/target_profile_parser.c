@@ -361,7 +361,8 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
     }
     if (ok && profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
         ((required_target & (T_SCHEMA|T_ID|T_KIND)) != (T_SCHEMA|T_ID|T_KIND) ||
-         (required_target & (T_OS|T_RUNTIME|T_PACKAGE|T_ABI|T_BINARY|T_ENTRY|T_STACK)) != 0u)) {
+         ((required_target & (T_OS|T_RUNTIME|T_PACKAGE|T_ABI|T_BINARY|T_ENTRY|T_STACK)) != 0u ||
+         profile->page_size_bytes != 0u)) {
         fail(error,error_size,"CPU implementation profile requires only schema, identity and profile kind; platform fields belong to a family profile."); ok=0;
     }
     if (ok && profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
