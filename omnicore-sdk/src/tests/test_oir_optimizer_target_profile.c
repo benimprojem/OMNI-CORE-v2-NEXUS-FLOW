@@ -6,6 +6,7 @@
 #include "oir_target_profile_artifact.h"
 #include "oir_module.h"
 #include "oir_module_opcode.h"
+#include "target_profile_handoff.h"
 #include "diagnostics.h"
 
 #include <assert.h>
@@ -141,7 +142,7 @@ static int make_o4_module_artifact(uint8_t* output, size_t capacity,
         out_length) == OIR_STATUS_OK;
 }
 
-int main(void) {
+int main(int argc, char** argv) {
     static const uint8_t valid_profile[] =
         "[target_info]\n"
         "schema_major = 2\n"
@@ -342,6 +343,39 @@ int main(void) {
             o4_family_profile, sizeof(o4_family_profile) - 1u,
             o4_cpu_profile, sizeof(o4_cpu_profile) - 1u, hash,
             &resolved_length) == OIR_TARGET_PROFILE_ARTIFACT_OK);
+
+        {
+            const char* directory = argc > 1 ? argv[1] : ".";
+            char family_path[1024], cpu_path[1024], pair_error[256];
+            FILE* file;
+            uint8_t* host_resolved = NULL;
+            size_t host_resolved_length = 0u;
+            OirTargetProfileArtifactView host_view;
+            assert(snprintf(family_path, sizeof(family_path), "%s/O4FamilyFixture.target",
+                directory) > 0);
+            assert(snprintf(cpu_path, sizeof(cpu_path), "%s/O4CPUFixture.target",
+                directory) > 0);
+            file = fopen(family_path, "wb"); assert(file != NULL);
+            assert(fwrite(o4_family_profile, 1u,
+                sizeof(o4_family_profile) - 1u, file) ==
+                sizeof(o4_family_profile) - 1u);
+            assert(fclose(file) == 0);
+            file = fopen(cpu_path, "wb"); assert(file != NULL);
+            assert(fwrite(o4_cpu_profile, 1u,
+                sizeof(o4_cpu_profile) - 1u, file) ==
+                sizeof(o4_cpu_profile) - 1u);
+            assert(fclose(file) == 0);
+            assert(occ_target_profile_artifact_load_pair(family_path, cpu_path,
+                55u, &host_resolved, &host_resolved_length,
+                pair_error, sizeof(pair_error)));
+            assert(oir_target_profile_artifact_open(host_resolved,
+                host_resolved_length, OCC_STAGE_OCC_HOST, 55u,
+                &host_view) == OIR_TARGET_PROFILE_ARTIFACT_OK);
+            assert(host_view.is_resolved == 1u);
+            free(host_resolved);
+            (void)remove(family_path);
+            (void)remove(cpu_path);
+        }
         memset(&config, 0, sizeof(config));
         config.request_version = OIR_OPTIMIZER_CONFIG_REQUEST_VERSION;
         config.optimization_level = 4u;
