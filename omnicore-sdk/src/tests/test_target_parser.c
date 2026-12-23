@@ -52,10 +52,12 @@ static const char* valid_cpu_implementation_descriptor =
     "atomic_widths = 8,16,32,64\n"
     "fp_formats = fp32,fp64\n"
     "features = atomics,hardware_float\n"
-    "isa_extensions = sse,sse2\n";
+    "isa_extensions = sse,sse2,sse3,ssse3,sse4.1,sse4.2,avx,avx2\n";
 
-static int test_cpu_implementation_profile(void) {
+static int test_cpu_implementation_profile(const char* family_path) {
     OccTargetProfile profile;
+    OccTargetProfile family;
+    OccTargetProfile incompatible;
     char error[256];
     static const char* missing_vendor =
         "[target_info]\n"
@@ -87,6 +89,32 @@ static int test_cpu_implementation_profile(void) {
         strcmp(profile.devices[0].model, "ExampleCore") != 0 ||
         profile.devices[0].scheduling_complete != 0u) {
         fprintf(stderr, "CPU implementation profile identity or incomplete scheduling state was not preserved.\n");
+        return 0;
+    }
+    if (!occ_target_profile_load(family_path, &family, error, sizeof(error))) {
+        fprintf(stderr, "Could not load family profile for compatibility test: %s\\n", error);
+        return 0;
+    }
+    if (occ_target_profile_validate_compatibility(&family, &profile, error, sizeof(error)) != OCC_TARGET_PROFILE_OK) {
+        fprintf(stderr, "Compatible family/CPU profiles were rejected: %s\\n", error);
+        return 0;
+    }
+    incompatible = profile;
+    strcpy(incompatible.devices[0].architecture, "aarch64");
+    if (occ_target_profile_validate_compatibility(&family, &incompatible, error, sizeof(error)) != OCC_TARGET_PROFILE_INCOMPATIBLE) {
+        fprintf(stderr, "Architecture-incompatible CPU profile was accepted.\\n");
+        return 0;
+    }
+    incompatible = profile;
+    incompatible.devices[0].isa_extension_count = 1u;
+    if (occ_target_profile_validate_compatibility(&family, &incompatible, error, sizeof(error)) != OCC_TARGET_PROFILE_INCOMPATIBLE) {
+        fprintf(stderr, "CPU profile missing family ISA extensions was accepted.\\n");
+        return 0;
+    }
+    incompatible = family;
+    strcpy(incompatible.abi, "unknown_abi");
+    if (occ_target_profile_validate_compatibility(&incompatible, &profile, error, sizeof(error)) != OCC_TARGET_PROFILE_INCOMPATIBLE) {
+        fprintf(stderr, "Unknown family ABI was accepted.\\n");
         return 0;
     }
     if (occ_target_profile_parse_text((const uint8_t*)missing_vendor,
@@ -195,7 +223,7 @@ int main(int argc, char** argv) {
     if (!expect_valid_target(argv[4], "macOS_AArch64", "aarch64", "macos", 64u, ABI_AAPCS64, "macho", 0)) return 5;
     if (!expect_valid_target(argv[5], "RV32IMC", "riscv32", "none", 32u, ABI_ILP32, "bin", 0)) return 6;
     if (!test_invalid_profiles(argv[6])) return 7;
-    if (!test_cpu_implementation_profile()) return 9;
+    if (!test_cpu_implementation_profile(argv[2])) return 9;
     {
         char missing_path[1024];
         int length = snprintf(missing_path, sizeof(missing_path), "%s.missing", argv[6]);
