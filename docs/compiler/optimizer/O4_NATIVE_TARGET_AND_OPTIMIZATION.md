@@ -55,7 +55,7 @@ The intended native O4 flow is:
 4. Admit O4 only if the selected schema 2.2 profile contains complete, traceable evidence for every required scheduling fact.
 5. If detection is unavailable, the CPU is unknown, the profile is missing, or evidence is incomplete, fail closed for O4. Do not invent scheduling facts or silently substitute another SKU.
 
-The CPU detection/database resolver is planned work. Until it is implemented, the current O4 CLI requires explicit `--cpu <cpu_profile>`. This planned native resolution must not weaken the existing host and Optimizer independent profile validation.
+The initial C CPU detection API and identity-only database are now implemented under `omnicore-sdk/src/cpu/`. They are not yet wired into the CLI or target-profile resolver. Until that integration is complete, the current O4 CLI requires explicit `--cpu <cpu_profile>`. Runtime detection must resolve to a separate evidence-complete schema 2.2 scheduling profile; an identity database match is not sufficient and must not weaken the existing host and Optimizer independent profile validation.
 
 ## 4. Stage invariants
 
@@ -67,5 +67,5 @@ The CPU detection/database resolver is planned work. Until it is implemented, th
 
 ## 5. Implementation and validation status
 
-The existing CLI already supports explicit native family selection and defaults to native target resolution when no target is supplied. The existing O4 implementation still requires an explicit CPU profile. Runtime CPU detection/database lookup and the additional CLI regression fixtures are planned; no build, test or CI result is claimed by this document.
+The existing CLI already supports explicit native family selection and defaults to native target resolution when no target is supplied. The existing O4 implementation still requires an explicit CPU profile. The initial runtime CPU detection/database module and its registered CTest fixture are implemented; CLI integration and additional platform/identity coverage remain planned. No build, test or CI result is claimed by this document.
 
