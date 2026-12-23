@@ -4,6 +4,15 @@
 #include <stdio.h>
 #include <string.h>
 
+static int copy_target_field(char* destination, size_t capacity, const char* source) {
+    size_t length;
+    if (!destination || !source || capacity == 0u) return 0;
+    length = strlen(source);
+    if (length >= capacity) return 0;
+    memcpy(destination, source, length + 1u);
+    return 1;
+}
+
 static int map_abi(const char* name, TargetABI* abi) {
     if (!name || !abi) return 0;
     if (strcmp(name, "none") == 0) *abi = ABI_NONE;
@@ -54,14 +63,19 @@ int target_config_load(const char* path, TargetConfig* config,
     }
     cpu = &profile.devices[0];
     memset(config, 0, sizeof(*config));
-    (void)snprintf(config->identifier, sizeof(config->identifier), "%s", profile.profile_id);
-    (void)snprintf(config->arch, sizeof(config->arch), "%s", cpu->architecture);
-    (void)snprintf(config->os, sizeof(config->os), "%s", profile.os);
-    (void)snprintf(config->format, sizeof(config->format), "%s", profile.binary_format);
-    (void)snprintf(config->endian, sizeof(config->endian), "%s",
-        cpu->endian == OCC_TARGET_ENDIAN_LITTLE ? "little" :
-        cpu->endian == OCC_TARGET_ENDIAN_BIG ? "big" : "unknown");
-    (void)snprintf(config->abi_name, sizeof(config->abi_name), "%s", profile.abi);
+    if (!copy_target_field(config->identifier, sizeof(config->identifier), profile.profile_id) ||
+        !copy_target_field(config->arch, sizeof(config->arch), cpu->architecture) ||
+        !copy_target_field(config->os, sizeof(config->os), profile.os) ||
+        !copy_target_field(config->format, sizeof(config->format), profile.binary_format) ||
+        !copy_target_field(config->abi_name, sizeof(config->abi_name), profile.abi) ||
+        !copy_target_field(config->endian, sizeof(config->endian),
+            cpu->endian == OCC_TARGET_ENDIAN_LITTLE ? "little" :
+            cpu->endian == OCC_TARGET_ENDIAN_BIG ? "big" : "unknown")) {
+        if (error_message && error_message_size)
+            (void)snprintf(error_message, error_message_size,
+                "Target Profile field exceeds the current Codegen adapter capacity.");
+        return 0;
+    }
     config->bits = cpu->word_size_bits;
     if (!map_abi(profile.abi, &config->abi)) {
         if (error_message && error_message_size)
