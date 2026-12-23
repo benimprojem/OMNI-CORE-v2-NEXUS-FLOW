@@ -23,6 +23,7 @@ int main(int argc, char** argv) {
     OccProjectConfig config;
     char malformed_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
     char invalid_format_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
+    char invalid_target_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
     char duplicate_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
     char missing_path[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
     const char* valid =
@@ -87,6 +88,18 @@ int main(int argc, char** argv) {
         OCC_PROJECT_CONFIG_INVALID_VALUE);
     CHECK(config.project_root == NULL);
     (void)remove(invalid_format_path);
+
+    CHECK(snprintf(invalid_target_path, sizeof(invalid_target_path),
+        "%s.invalid-target", argv[1]) > 0);
+    CHECK(write_text(invalid_target_path,
+        "[project]\\nschema = 1\\nname = \\"sample\\"\\n"
+        "[build]\\ntarget = \\"../outside\\"\\n"
+        "[output]\\nkind = \\"application\\"\\nformat = \\"auto\\"\\n"
+        "file = \\"sample\\"\\n"));
+    CHECK(occ_project_config_load(invalid_target_path, &config) ==
+        OCC_PROJECT_CONFIG_INVALID_VALUE);
+    CHECK(config.project_root == NULL);
+    (void)remove(invalid_target_path);
 
     CHECK(snprintf(duplicate_path, sizeof(duplicate_path),
         "%s.duplicate", argv[1]) > 0);
