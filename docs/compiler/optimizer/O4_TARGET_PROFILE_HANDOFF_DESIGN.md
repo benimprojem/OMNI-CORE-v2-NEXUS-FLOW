@@ -23,14 +23,14 @@ Responsibilities remain separated:
 One fixed `targets/` registry contains both family and CPU implementation `.target` descriptors.
 
 - Family profiles describe OS, ABI, package/binary format, entry point, stack/page constraints and the family ISA baseline. The five existing family profiles remain schema 2.0.
-- CPU implementation profiles describe a concrete CPU vendor/model, architecture, word/address widths, endianness, register/ISA capabilities and schema 2.2 scheduling facts.
+- CPU implementation profiles describe a concrete CPU vendor/model, architecture, word/address widths, endianness and register/ISA capabilities. Identity-only schema 2.0 CPU profiles remain available for O1–O3 compatibility checks; O4 requires a complete schema 2.2 scheduling profile.
 - Exact-machine physical binding remains a separate profile role and is not part of the initial O4 scheduling path.
 
 The project is pre-release. Schema 2.2 directly replaces the old schema 2.1 single-functional-unit CPU scheduling representation. There is no compatibility parser, translation path or parallel legacy model. Schema 2.1 CPU scheduling profiles are rejected.
 
 ## 3. Schema 2.2 CPU descriptor
 
-A CPU implementation profile uses these sections:
+An O4-eligible CPU implementation profile uses these schema 2.2 sections (identity-only schema 2.0 CPU profiles used by O1–O3 omit all scheduling sections):
 
 - `[target_info]`: `schema_major = 2`, `schema_minor = 2`, profile ID and `profile_kind = "cpu_implementation"`.
 - `[cpu]`: CPU identity and architectural capabilities, plus `issue_width` and `scheduling_complete`.
