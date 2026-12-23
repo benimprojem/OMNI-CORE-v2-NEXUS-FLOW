@@ -1,7 +1,7 @@
 # O4 prerequisite — Target Profile Handoff to Optimizer
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
-**Version:** 1.0.00  
+**Version:** 1.1.00  
 **Status:** Partial implementation. The append-only artifact, bounded codec, host loader and independent Optimizer-side Target Profile parser/validator are implemented. CLI selection now uses the single fixed `targets/` registry (`--target <profile_name>`, `--target list`, `--target new`); path-based `--target-profile` is removed. The schema 2.1 scheduling model and parser/validator are now implemented; checked-in architecture profiles still need evidence-backed values and complete opcode maps. Tests are authored but not run.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -87,6 +87,79 @@ Consequently, no scheduling values may be added to these five family profiles by
 6. Only then create schema 2.1 CPU implementation profiles with `issue_width`, functional-unit capacities and complete opcode latency/initiation-interval mappings. Set `scheduling_complete = true` only after every opcode in the declared Pass 13 scheduling subset is accounted for.
 
 The current parser accepts only one `[cpu]` section and rejects `profile_kind = "exact_machine"`; therefore the next implementation increment must first design and implement the family-to-CPU-profile binding and provenance contract. Do not work around this by adding a second unvalidated text file or by pretending an architecture-family profile is an exact CPU. The profile registry remains the single `targets/` directory and each file remains a `.target` file.
+
+## 4.2 Family-to-CPU composition contract
+
+The binding is a **per-compilation selection**, not a permanent mutation of a platform profile. The same Linux64 family may be paired with different x86-64 CPU implementations without changing its OS/ABI identity.
+
+### Profile roles
+
+| Role | Profile kind | Required identity | Scheduling authority |
+|---|---|---|---|
+| Platform/ISA family | family | OS, runtime, binary format, ABI, architecture and ISA compatibility | None; never sufficient for O4 |
+| CPU implementation | cpu_implementation | Vendor, concrete core/microarchitecture model, revision/stepping when relevant, architecture and ISA baseline/extensions | Owns issue width, functional-unit capacities, opcode costs and their evidence |
+
+exact_machine remains reserved for a future physically bound machine description. A CPU implementation profile is not a serial-numbered physical machine and must not be represented by that kind.
+
+Both profile roles use the existing root targets/ directory and the existing .target extension. Profile IDs are globally unique across both roles. The five current family IDs and files remain unchanged.
+
+### CLI selection and compatibility
+
+The intended explicit form is:
+
+```sh
+occ --target Linux64 --cpu <cpu_implementation_profile> --o4 source.nxf
+```
+
+--cpu is optional for O1–O3 and mandatory for O4. It accepts a profile ID, never a filesystem path. The family profile continues to select Codegen's platform/ABI adapter; the CPU profile is used only as the hardware scheduling authority. A family-only request must fail closed for O4.
+
+The host validates the two profiles independently, then checks compatibility before composition:
+
+1. CPU architecture must match the family's architecture contract.
+2. CPU word size and endianness must be compatible with the platform ABI.
+3. The CPU ISA baseline must satisfy the family's required ISA baseline.
+4. CPU extensions may refine the implementation but cannot weaken the family contract.
+5. Unsupported or ambiguous compatibility is a hard error; no host-CPU detection or implicit CPU fallback is permitted.
+
+### Resolved job profile
+
+The Optimizer must receive one immutable, job-bound **resolved target profile** containing both identities and the exact composed facts. The host must not pass only the CPU file and lose platform identity, nor overwrite the checked-in family file with machine-specific fields.
+
+The resolved profile carries:
+
+- family profile ID and schema version;
+- CPU implementation profile ID and schema version;
+- the compatibility decision and the exact architecture/ABI/ISA facts used;
+- the scheduling tables copied from the CPU implementation profile;
+- a deterministic composition version/hash over both input profiles and the compatibility rules.
+
+This is a new resolved-profile payload contract. It must be versioned independently from the existing schema 2.0 family text payload. The current OIR artifact kind 13 remains append-only; its payload schema must be advanced rather than changing the meaning of existing schema 2.0 bytes. O1–O3 retain their current optional third-input behavior and continue to accept a family-only profile. O4 requires the resolved-profile form and rejects a family-only artifact.
+
+The Codegen compatibility adapter continues to consume the original family profile, not the resolved scheduling profile. This prevents CPU microarchitecture data from accidentally changing OS, ABI, binary-format or backend selection.
+
+### Evidence records
+
+Evidence is embedded in the CPU implementation .target file; no detached, unvalidated sidecar is permitted. Every scheduling fact has its own evidence reference. At minimum each reference records:
+
+- source document title/identifier and revision/date;
+- section plus table/figure/page locator;
+- the exact metric definition (e.g. latency versus reciprocal throughput/initiation interval);
+- units and applicable execution domain/core type;
+- evidence class: vendor_published or independently_measured;
+- caveats, conditions and known applicability limits.
+
+Issue width, each functional-unit capacity, each opcode latency and each opcode initiation interval are separate facts. If latency and initiation interval come from different sources, they require separate evidence references. A profile cannot set scheduling_complete = true while any required fact lacks provenance or its value is outside the evidence's stated applicability.
+
+### Implementation order
+
+1. Extend the Target Profile model/parser/validator with the cpu_implementation role while preserving family-profile schema 2.0 parsing.
+2. Add a bounded CPU-profile loader and cross-profile compatibility validator.
+3. Define and implement deterministic resolved-profile composition and its versioned OIR artifact payload.
+4. Add --cpu selection without changing --target semantics; keep Codegen bound to the family profile.
+5. Add positive/negative tests for profile-role confusion, architecture/ABI mismatch, ISA incompatibility, missing CPU selection, invalid evidence references and job/hash mismatch.
+6. Only then select concrete CPU models and populate scheduling facts from official vendor documents or clearly labeled measurements.
+
+No CPU model or scheduling number is selected by this design. Existing family profiles remain schema 2.0, and O4 remains disabled until this contract is implemented and populated with source-backed facts.
 
 ## 5. Pass 13 initial scope
 
