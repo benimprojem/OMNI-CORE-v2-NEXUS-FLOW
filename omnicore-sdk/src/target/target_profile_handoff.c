@@ -144,8 +144,9 @@ static uint64_t target_composition_hash(const uint8_t* family, size_t family_len
     return hash;
 }
 
-int occ_target_profile_artifact_load_pair(
+int occ_target_profile_artifact_load_pair_named(
     const char* family_path, const char* cpu_path,
+    const char* expected_family_id, const char* expected_cpu_id,
     int require_o4_schedule, uint64_t job_id,
     uint8_t** out_artifact, size_t* out_artifact_length,
     char* error, size_t error_size) {
@@ -160,6 +161,7 @@ int occ_target_profile_artifact_load_pair(
     if (error && error_size) error[0] = '\0';
     if (!family_path || !cpu_path || !out_artifact ||
         !out_artifact_length || job_id == 0u ||
+        ((expected_family_id == NULL) != (expected_cpu_id == NULL)) ||
         (require_o4_schedule != 0 && require_o4_schedule != 1)) return 0;
     if (!read_target_text(family_path, &family_text, &family_length,
             error, error_size) ||
@@ -177,7 +179,11 @@ int occ_target_profile_artifact_load_pair(
             family_profile, error, error_size) ||
         !occ_target_profile_parse_text(cpu_text, cpu_length,
             cpu_profile, error, error_size)) goto cleanup;
-    if (family_profile->profile_kind != OCC_TARGET_PROFILE_FAMILY ||
+    if ((expected_family_id &&
+            strcmp(family_profile->profile_id, expected_family_id) != 0) ||
+        (expected_cpu_id &&
+            strcmp(cpu_profile->profile_id, expected_cpu_id) != 0) ||
+        family_profile->profile_kind != OCC_TARGET_PROFILE_FAMILY ||
         cpu_profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
         (require_o4_schedule && cpu_profile->schema_minor != 1u) ||
         strcmp(family_profile->profile_id, cpu_profile->profile_id) == 0 ||
@@ -230,4 +236,14 @@ cleanup:
     free(cpu_profile);
     free(artifact);
     return ok;
+}
+
+int occ_target_profile_artifact_load_pair(
+    const char* family_path, const char* cpu_path,
+    int require_o4_schedule, uint64_t job_id,
+    uint8_t** out_artifact, size_t* out_artifact_length,
+    char* error, size_t error_size) {
+    return occ_target_profile_artifact_load_pair_named(
+        family_path, cpu_path, NULL, NULL, require_o4_schedule, job_id,
+        out_artifact, out_artifact_length, error, error_size);
 }
