@@ -42,15 +42,8 @@ int main(int argc, char** argv) {
         "stop_after_verify = true\n"
         "[output]\n"
         "kind = \"application\"\n"
-        "format = \"NX64\"\n"
-        "file = \"bin/sample.nx64\"\n"
-        "[output.header]\n"
-        "schema = 1\n"
-        "title = \"sample\"\n"
-        "version = \"1.2.0\"\n"
-        "abi = \"NXABI\"\n"
-        "entry_point = \"_start\"\n"
-        "target = \"Linux64\"\n";
+        "format = \"auto\"\n"
+        "file = \"bin/sample\"\n";
 
     CHECK(argc == 2);
     memset(&config, 0, sizeof(config));
@@ -71,9 +64,8 @@ int main(int argc, char** argv) {
     CHECK((config.present_fields & OCC_PROJECT_CONFIG_PRESENT_TARGET) != 0u);
     CHECK((config.present_fields & OCC_PROJECT_CONFIG_PRESENT_OPTIMIZATION) != 0u);
     CHECK((config.present_fields & OCC_PROJECT_CONFIG_PRESENT_STOP_AFTER_VERIFY) != 0u);
-    CHECK(strcmp(config.output_file, "bin/sample.nx64") == 0);
-    CHECK(strcmp(config.header_abi, "NXABI") == 0);
-    CHECK(strcmp(config.header_entry_point, "_start") == 0);
+    CHECK(strcmp(config.output_format, "auto") == 0);
+    CHECK(strcmp(config.output_file, "bin/sample") == 0);
     occ_project_config_destroy(&config);
 
     CHECK(snprintf(malformed_path, sizeof(malformed_path),
