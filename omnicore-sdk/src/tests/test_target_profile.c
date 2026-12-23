@@ -79,6 +79,22 @@ static int write_text(const char* path, const char* text) {
 }
 
 
+static int replace_once(char* text, const char* needle,
+                         const char* replacement) {
+    char* at;
+    size_t old_length, new_length;
+    if (!text || !needle || !replacement ||
+        !(at = strstr(text, needle))) return 0;
+    old_length = strlen(needle);
+    new_length = strlen(replacement);
+    if (new_length > old_length) return 0;
+    memcpy(at, replacement, new_length);
+    if (new_length < old_length)
+        memmove(at + new_length, at + old_length,
+            strlen(at + old_length) + 1u);
+    return 1;
+}
+
 static int remove_line(char* text, const char* prefix) {
     char* start;
     char* end;
@@ -127,6 +143,7 @@ int main(int argc, char** argv) {
     char too_latency[4096];
     char missing_evidence[4096];
     char bad_evidence_source[4096];
+    char placeholder_evidence[4096];
 
     if (argc != 3) {
         fprintf(stderr, "Usage: test_target_profile <known-good-profile> <temp-file>\n");
@@ -273,6 +290,11 @@ int main(int argc, char** argv) {
         memcpy(p + strlen("issue_width = \""), "unknown_source", 14u);
     }
     if (!expect_rejected(argv[2], bad_evidence_source)) return 1;
+
+    (void)snprintf(placeholder_evidence, sizeof(placeholder_evidence), "%s",
+        cpu_implementation_schema21);
+    if (!replace_once(placeholder_evidence, "Test Architecture Manual", "-") ||
+        !expect_rejected(argv[2], placeholder_evidence)) return 1;
 
     (void)snprintf(missing_evidence, sizeof(missing_evidence), "%s",
         cpu_implementation_schema21);
