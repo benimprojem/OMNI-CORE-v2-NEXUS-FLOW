@@ -14,9 +14,7 @@ endif()
 
 set(profile_name "OccCliProfileFixture")
 set(input_file "${CMAKE_CURRENT_BINARY_DIR}/occ_target_new_input.txt")
-set(profile_file "${PROFILE_DIR}/${profile_name}.target2")
-get_filename_component(target_root "${PROFILE_DIR}" DIRECTORY)
-set(legacy_file "${target_root}/${profile_name}.target")
+set(profile_file "${PROFILE_DIR}/${profile_name}.target")
 file(WRITE "${input_file}" "${profile_name}\n")
 execute_process(
     COMMAND "${OCC_EXE}" --target new
@@ -25,17 +23,13 @@ execute_process(
     OUTPUT_VARIABLE new_output
     ERROR_VARIABLE new_error
 )
-if(NOT new_result EQUAL 0 OR NOT EXISTS "${profile_file}" OR NOT EXISTS "${legacy_file}")
+if(NOT new_result EQUAL 0 OR NOT EXISTS "${profile_file}")
     message(FATAL_ERROR "--target new failed: ${new_error}\n${new_output}")
 endif()
 file(READ "${profile_file}" profile_text)
-if(NOT profile_text MATCHES "schema_major = 0" OR
-   NOT profile_text MATCHES "schema_minor = 1" OR
-   NOT profile_text MATCHES "scheduling_complete = false")
-    message(FATAL_ERROR "New profile scaffold must remain invalid and expose schema 2.1 scheduling fields")
+if(NOT profile_text MATCHES "schema_major = 2" OR
+   NOT profile_text MATCHES "schema_minor = 0" OR
+   NOT profile_text MATCHES "profile_id = \"${profile_name}\"")
+    message(FATAL_ERROR "New unified Target Profile scaffold must use schema 2.0 and its selected ID")
 endif()
-file(READ "${legacy_file}" legacy_text)
-if(NOT legacy_text MATCHES "spec_version = 0.0")
-    message(FATAL_ERROR "Legacy backend scaffold must remain invalid until completed")
-endif()
-file(REMOVE "${profile_file}" "${legacy_file}" "${input_file}")
+file(REMOVE "${profile_file}" "${input_file}")
