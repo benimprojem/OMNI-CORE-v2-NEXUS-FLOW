@@ -1,6 +1,6 @@
 # Intel Core i7-7700 — O4 CPU Profile Evidence
 
-**Status:** Exact SKU identity and shared Kaby Lake core measurements are documented. O4 scheduling profile remains ineligible pending complete schema 2.2 evidence.  
+**Status:** Exact SKU identity, direct ADD/IMUL Kaby Lake measurements and six explicitly caveated Skylake-family proxy mappings are documented. Candidate schema 2.2 profile is populated; runtime validation remains pending.  
 **Intended profile ID:** `Intel_Core_i7_7700`  
 **Profile role:** `cpu_implementation`  
 **Measured reference processor:** Core i7-7700  
@@ -36,13 +36,22 @@ Source-reviewed canonical forms currently recorded:
 
 The ADD unrolled observation differs from the port-derived and loop observations. Preserve all three observations.
 
-## 3. Remaining Pass 13 facts
+## 3. Remaining Pass 13 facts — explicit microarchitecture proxies
 
-The remaining operations are SUB, NEG, BIT_AND, BIT_OR, BIT_XOR and BIT_NOT. Their exact machine instruction forms and Kaby Lake records must be reviewed against [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md).
+| OIR opcode | Canonical form | Latency | µops | Port set | Per-port II | Evidence |
+|---|---|---:|---:|---|---:|---|
+| SUB | SUB64rr | 1 | 1 | p0/p1/p5/p6 | 1 | Skylake client proxy |
+| NEG | NEG64r | 1 | 1 | p0/p1/p5/p6 | 1 | Skylake client proxy |
+| BIT_AND | AND64rr | 1 | 1 | p0/p1/p5/p6 | 1 | Skylake client proxy |
+| BIT_OR | OR64rr | 1 | 1 | p0/p1/p5/p6 | 1 | Skylake client proxy |
+| BIT_XOR | XOR64rr | 1 | 1 | p0/p1/p5/p6 | 1 | Skylake client proxy |
+| BIT_NOT | NOT64r | 1 | 1 | p0/p1/p5/p6 | 1 | Skylake-X proxy; LLVM client cross-check |
 
-For two-input XOR and SUB, avoid accidental same-register zero-idiom measurements when the OIR operation represents a general dependent binary operation. Unary NEG/NOT must use the exact form specified by the lowering contract. No values are inferred from other widths, operand aliases or multi-instruction expansions.
+Agner Fog's instruction tables report one µop, latency 1 and p0156 for SUB/NEG/AND/OR/XOR on the Skylake client design. NOT64r is reported with the same characteristics in the Skylake-X table; LLVM's Skylake Client instruction definitions independently map NOT64r to WriteALU. LLVM's Skylake Client scheduling model maps WriteALU to ports p0/p1/p5/p6, latency 1, resource cycles 1 and one µop. Agner's microarchitecture reference describes Kaby Lake as based on the same Skylake client core design.
 
-The six exact-form records have not been source-reviewed and remain unapproved.
+These are measured microarchitecture-level proxies, not direct i7-7700 measurements. They are explicitly identified as such in each schema 2.2 evidence record. ADD and IMUL remain direct Kaby Lake measurements on the i7-7700. Source references and scope are recorded in [the shared Kaby Lake evidence ledger](O4_KABY_LAKE_SHARED_CORE_EVIDENCE.md).
+
+Zero-idiom exclusion: SUB64rr and XOR64rr with identical SSA inputs are rename-stage zeroing idioms, not ordinary ALU operations. Pass 13 leaves a block containing either form unchanged. Distinct SSA inputs are scheduled using the ordinary p0156 cost.
 
 ## 4. Issue width and execution-resource capacity
 
@@ -52,6 +61,6 @@ Per-port capacity is supported at one µop per cycle for each modeled physical e
 
 ## 5. O4 eligibility
 
-The i7-7700 is the direct measured SKU for the shared Kaby Lake ledger, but that does not by itself make the profile O4 eligible. The concrete schema 2.2 descriptor still requires latency, initiation interval and exact eligibility evidence for all eight Pass 13 opcodes; complete provenance records; and independent host/Optimizer parser acceptance with static cross-layer review. The individual physical-port capacity=1 fact is documented, but each opcode's eligible port set remains a separate unclosed fact.
+The i7-7700 is the direct measured SKU for the shared Kaby Lake ledger, but that does not by itself make the profile O4 eligible. The candidate schema 2.2 descriptor now contains all eight opcode costs, four shared ALU resources and 29 provenance records. The ADD/IMUL facts are direct Kaby Lake measurements; the other six costs carry explicit Skylake-family proxy provenance. The descriptor is not marked runtime-validated until the registered host/Optimizer parser and integration tests are run.
 
-Until all requirements are met, this profile remains O4-ineligible. The identity facts can be used for O1–O3 CPU compatibility independently of scheduling eligibility.
+The profile is an O4 candidate, not a runtime-validated O4 profile. The identity facts remain valid for O1–O3 CPU compatibility independently of scheduling validation.
