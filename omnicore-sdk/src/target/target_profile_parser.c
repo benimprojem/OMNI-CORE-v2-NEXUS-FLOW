@@ -589,7 +589,9 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
     }
     if(ok) {
         if(profile->schema_major != OCC_TARGET_PROFILE_SCHEMA_MAJOR ||
-           profile->schema_minor > OCC_TARGET_PROFILE_SCHEMA_MINOR ||\n           (profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION && profile->schema_minor != 2u) ||\n           (profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION && profile->schema_minor != 0u)) {
+           profile->schema_minor > OCC_TARGET_PROFILE_SCHEMA_MINOR ||
+           (profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION && profile->schema_minor != 2u) ||
+           (profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION && profile->schema_minor != 0u)) {
             fail(error,error_size,"Unsupported Target schema version."); ok=0;
         }
         else if(occ_target_profile_validate(profile,error,error_size)!=OCC_TARGET_PROFILE_OK) ok=0;
