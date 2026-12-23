@@ -54,6 +54,20 @@ static int execution_resource_index(const OccTargetDevice* device, const char* i
     return -1;
 }
 
+static int compare_resource_alternatives(const OccTargetDevice* device,
+                                        const OccTargetResourceAlternative* a,
+                                        const OccTargetResourceAlternative* b) {
+    uint32_t i, common = a->resource_count < b->resource_count ?
+        a->resource_count : b->resource_count;
+    for (i = 0u; i < common; ++i) {
+        int cmp = strcmp(device->execution_resources[a->resource_indices[i]].id,
+            device->execution_resources[b->resource_indices[i]].id);
+        if (cmp != 0) return cmp;
+    }
+    if (a->resource_count == b->resource_count) return 0;
+    return a->resource_count < b->resource_count ? -1 : 1;
+}
+
 static int duplicate_opcode_cost(const OccTargetDevice* device, uint32_t at) {
     uint32_t i;
     for (i = 0u; i < at; ++i)
@@ -362,28 +376,21 @@ OccTargetProfileStatus occ_target_profile_validate(
                         return OCC_TARGET_PROFILE_INVALID_DEVICE;
                     }
                     for (b = 0u; b < alt->resource_count; ++b) {
-                        uint32_t c;
                         if (alt->resource_indices[b] >= device->execution_resource_count) {
                             set_error(error_message, error_message_size, "Opcode resource alternative references an unknown resource.");
                             return OCC_TARGET_PROFILE_DANGLING_REFERENCE;
                         }
-                        for (c = 0u; c < b; ++c) {
-                            if (alt->resource_indices[c] == alt->resource_indices[b]) {
-                                set_error(error_message, error_message_size, "Opcode resource alternative contains a duplicate resource.");
-                                return OCC_TARGET_PROFILE_INVALID_DEVICE;
-                            }
-                        }
-                    }
-                    for (b = 0u; b < a; ++b) {
-                        const OccTargetResourceAlternative* prior = &cost->alternatives[b];
-                        uint32_t c;
-                        if (prior->resource_count != alt->resource_count) continue;
-                        for (c = 0u; c < alt->resource_count; ++c)
-                            if (prior->resource_indices[c] != alt->resource_indices[c]) break;
-                        if (c == alt->resource_count) {
-                            set_error(error_message, error_message_size, "Opcode resource alternatives are duplicated.");
+                        if (b > 0u && strcmp(
+                                device->execution_resources[alt->resource_indices[b - 1u]].id,
+                                device->execution_resources[alt->resource_indices[b]].id) >= 0) {
+                            set_error(error_message, error_message_size, "Resources within an opcode alternative are not in canonical ID order.");
                             return OCC_TARGET_PROFILE_INVALID_DEVICE;
                         }
+                    }
+                    if (a > 0u && compare_resource_alternatives(device,
+                            &cost->alternatives[a - 1u], alt) >= 0) {
+                        set_error(error_message, error_message_size, "Opcode alternatives are duplicated or not in canonical order.");
+                        return OCC_TARGET_PROFILE_INVALID_DEVICE;
                     }
                 }
             }
