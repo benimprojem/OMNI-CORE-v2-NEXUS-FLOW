@@ -958,3 +958,12 @@ Güncel ayrıntı: [O2 SCCP Design](docs/compiler/optimizer/O2_SCCP_DESIGN.md), 
 - Native O4, `--cpu` verilmediğinde CPU kimliğini otomatik algılayıp veritabanında arar. Şu an hiçbir eşleme kanıtı tam schema 2.2 zamanlama profili olarak işaretli değildir; native O4 bu nedenle fail-closed kalır. Cross-target O4 açık `--cpu` ister.
 - CPU detection ve native O4 fail-closed davranışı için CTest kayıtları eklendi. Build, test ve CI çalıştırılmadı; doğrulama toplu test penceresine bırakıldı.
 - Sıradaki O4 işleri: OIR-to-machine-lowering sözleşmesini kapatmak, i5-7300HQ için yalnızca kaynak kanıtı tamamlanmış scheduling profilini eklemek ve statik çapraz-katman incelemeyi tamamlamak. Native OS Codegen, O4 kapandıktan sonraki Codegen aşamasında ele alınacak.
+
+## 23 Aralık 2026 — Native host profile fallback tasarımı
+
+- CPU kimliği veya ISA yetenekleri runtime tarafından tam belirlenemediğinde kullanıcıya etkileşimli profil oluşturma akışı sunulması kararlaştırıldı.
+- Onaylanmış host profili `targets/native.target` olarak saklanacak; algılanan alanlar önceden doldurulacak, eksik alanlar kullanıcıya sorulacak ve her alanın runtime-detected/user-asserted provenance bilgisi korunacak.
+- Profil host OS/architecture/ABI ve CPU capability tanımını kapsar. O4 issue width, execution-resource capacity, opcode latency/II ve scheduling evidence bu dosyadan türetilmeyecek; ayrı schema 2.2 CPU implementation profili ve mevcut bağımsız doğrulama kapısı zorunlu kalacak.
+- Mevcut algılama çağıran logical processor ile sınırlı olduğundan, heterogeneous sistemlerde per-core feature intersection tamamlanana kadar tek çekirdek gözlemi process-wide garanti sayılmayacak. Bilinmeyen özellikler otomatik etkinleştirilmeyecek.
+- Normatif tasarım: [NATIVE_HOST_PROFILE_CREATION.md](docs/compiler/targets/NATIVE_HOST_PROFILE_CREATION.md). CLI sihirbazı, profile parser/validator, stale fingerprint ve atomik persistence henüz uygulanmadı; görevler `TASKS.md` içine eklendi.
+- Build, test ve CI çalıştırılmadı.
