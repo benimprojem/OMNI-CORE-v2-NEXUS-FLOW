@@ -2,7 +2,7 @@
 [target_info]
 schema_major = 2
 schema_minor = 1
-profile_id = "TestCPU"
+profile_id = "O4SyntheticCPU"
 profile_kind = "cpu_implementation"
 [cpu]
 id = "cpu0"
