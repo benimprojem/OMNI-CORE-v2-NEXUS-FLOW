@@ -179,6 +179,20 @@ static int schedule_instruction_shape(const OirModuleView* module,
                 !schedule_integer64_type(module, value.type_id)) return 0;
         }
     }
+    /* SUB x,x and XOR x,x are dependency-breaking zero idioms on the
+     * modeled Intel Core family. They are handled during rename and do not
+     * consume the ordinary ALU port reservation represented by schema 2.2.
+     * Keep the whole block unchanged until a zero-idiom cost class exists. */
+    if (instruction->opcode_id == OIR_OP_SUB ||
+        instruction->opcode_id == OIR_OP_BIT_XOR) {
+        OirModuleOperand left, right;
+        if (instruction->operand_count != 2u ||
+            oir_module_get_operand(module, instruction->first_operand,
+                &left) != OIR_STATUS_OK ||
+            oir_module_get_operand(module, instruction->first_operand + 1u,
+                &right) != OIR_STATUS_OK ||
+            left.reference_id == right.reference_id) return 0;
+    }
     return 1;
 }
 
