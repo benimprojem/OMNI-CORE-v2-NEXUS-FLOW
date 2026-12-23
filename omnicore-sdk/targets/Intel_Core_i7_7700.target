@@ -40,7 +40,7 @@ opcode_24 = 1,1,p0|p1|p5|p6
 opcode_25 = 1,1,p0|p1|p5|p6
 
 [scheduling_evidence]
-issue_width = "independently_measured|Agner Fog Microarchitecture|Skylake client/Kaby Lake|Skylake pipeline; eight execution ports|maximum backend single-uop dispatch ceiling|issues/cycle|backend execution dispatch|8 is a ceiling; Pass13 ALU subset capped at 4; frontend decode excluded"
+issue_width = "independently_measured|Agner Fog Microarchitecture|Skylake client/Kaby Lake|Skylake 11.1/11.9; four integer ALUs|Pass13 single-uop scalar integer issue ceiling|instructions/cycle|64-bit scalar integer ALU schedule|four integer ALUs; eight physical ports include non-ALU units; frontend decode excluded"
 resource_p0_capacity = "independently_measured|uops.info background and Kaby Lake MFENCE|Kaby Lake; i7-7700|p0-p7 port mask; one uop per port per cycle|maximum acceptance rate of one micro-op per physical port|micro-ops/cycle|shared physical backend port|shared resource; capacity is not duplicated per opcode"
 resource_p1_capacity = "independently_measured|uops.info background and Kaby Lake MFENCE|Kaby Lake; i7-7700|p0-p7 port mask; one uop per port per cycle|maximum acceptance rate of one micro-op per physical port|micro-ops/cycle|shared physical backend port|shared resource; capacity is not duplicated per opcode"
 resource_p5_capacity = "independently_measured|uops.info background and Kaby Lake MFENCE|Kaby Lake; i7-7700|p0-p7 port mask; one uop per port per cycle|maximum acceptance rate of one micro-op per physical port|micro-ops/cycle|shared physical backend port|shared resource; capacity is not duplicated per opcode"
