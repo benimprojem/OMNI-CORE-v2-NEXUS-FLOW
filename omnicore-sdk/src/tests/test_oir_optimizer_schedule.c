@@ -106,12 +106,68 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
     }
 }
 
+static int make_comparison_module(uint8_t* output, size_t capacity,
+                                    size_t* out_length) {
+    OirModuleType types[3];
+    OirModuleFunction functions[1];
+    OirModuleBlock blocks[1];
+    OirModuleValue values[3];
+    OirModuleInstruction instructions[4];
+    OirModuleOperand operands[5];
+    OirModuleFunctionSignature signatures[1];
+    OirModuleFunctionEffect effects[1];
+
+    memset(types,0,sizeof(types));
+    types[0].id=1u; types[0].kind=OIR_MODULE_TYPE_INTEGER; types[0].bit_width=64u;
+    types[1].id=2u; types[1].kind=OIR_MODULE_TYPE_BOOLEAN; types[1].bit_width=1u;
+    types[2].id=3u; types[2].kind=OIR_MODULE_TYPE_FUNCTION;
+    memset(functions,0,sizeof(functions));
+    functions[0].id=1u; functions[0].name_offset=0u; functions[0].name_length=1u;
+    functions[0].function_type_id=3u; functions[0].entry_block_id=1u;
+    memset(blocks,0,sizeof(blocks));
+    blocks[0].id=1u; blocks[0].function_id=1u; blocks[0].first_instruction=0u;
+    blocks[0].instruction_count=4u;
+    memset(values,0,sizeof(values));
+    values[0]=(OirModuleValue){1u,1u,1u,0u};
+    values[1]=(OirModuleValue){2u,1u,2u,0u};
+    values[2]=(OirModuleValue){3u,2u,3u,0u};
+    memset(instructions,0,sizeof(instructions));
+    instructions[0]=(OirModuleInstruction){1u,1u,OIR_OP_CONST_INT,0u,1u,0u,1u};
+    instructions[1]=(OirModuleInstruction){2u,1u,OIR_OP_CONST_INT,0u,2u,1u,1u};
+    instructions[2]=(OirModuleInstruction){3u,1u,OIR_OP_CMP_EQ,0u,3u,2u,2u};
+    instructions[3]=(OirModuleInstruction){4u,1u,OIR_OP_RETURN,0u,0u,4u,1u};
+    memset(operands,0,sizeof(operands));
+    operands[0].kind=OIR_OPERAND_INTEGER_IMMEDIATE; operands[0].immediate=7u;
+    operands[1].kind=OIR_OPERAND_INTEGER_IMMEDIATE; operands[1].immediate=9u;
+    operands[2].kind=OIR_OPERAND_VALUE; operands[2].reference_id=1u;
+    operands[3].kind=OIR_OPERAND_VALUE; operands[3].reference_id=2u;
+    operands[4].kind=OIR_OPERAND_VALUE; operands[4].reference_id=3u;
+    memset(signatures,0,sizeof(signatures));
+    signatures[0].function_type_id=3u; signatures[0].return_type_id=2u;
+    signatures[0].calling_convention=OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
+    memset(effects,0,sizeof(effects)); effects[0].function_id=1u;
+    {
+        OirModuleInput input;
+        memset(&input,0,sizeof(input));
+        input.types=types; input.type_count=3u;
+        input.functions=functions; input.function_count=1u;
+        input.blocks=blocks; input.block_count=1u;
+        input.values=values; input.value_count=3u;
+        input.instructions=instructions; input.instruction_count=4u;
+        input.operands=operands; input.operand_count=5u;
+        input.strings=(const uint8_t*)"f"; input.strings_length=1u;
+        input.schema_minor=OIR_MODULE_SCHEMA_MINOR;
+        input.check_registry_major=1u; input.fault_registry_major=1u;
+        input.function_signatures=signatures; input.function_signature_count=1u;
+        input.function_effects=effects; input.function_effect_count=1u;
+        return oir_module_write(output,capacity,&input,out_length)==OIR_STATUS_OK;
+    }
+}
+
 static void make_cpu(OccTargetDevice* cpu) {
     static const uint16_t required_opcodes[] = {
         OIR_OP_ADD, OIR_OP_SUB, OIR_OP_MUL, OIR_OP_NEG,
-        OIR_OP_BIT_AND, OIR_OP_BIT_OR, OIR_OP_BIT_XOR, OIR_OP_BIT_NOT,
-        OIR_OP_CMP_EQ, OIR_OP_CMP_NE, OIR_OP_CMP_LT,
-        OIR_OP_CMP_LE, OIR_OP_CMP_GT, OIR_OP_CMP_GE
+        OIR_OP_BIT_AND, OIR_OP_BIT_OR, OIR_OP_BIT_XOR, OIR_OP_BIT_NOT
     };
     uint32_t i;
     memset(cpu, 0, sizeof(*cpu));
@@ -157,8 +213,8 @@ int main(void) {
     };
     uint32_t i;
     uint8_t group_input[4096];
-    uint8_t float_input[4096], narrow_input[4096];
-    size_t float_input_length = 0u, narrow_input_length = 0u;
+    uint8_t float_input[4096], narrow_input[4096], comparison_input[4096];
+    size_t float_input_length = 0u, narrow_input_length = 0u, comparison_input_length = 0u;
     uint8_t* group_output = NULL;
     size_t group_input_length = 0u, group_output_length = 0u;
     uint32_t* group_map = NULL;
@@ -210,6 +266,15 @@ int main(void) {
         &reordered_blocks, &moved) == OIR_OPTIMIZER_PASS_NO_CHANGE);
     assert(output == NULL && id_map == NULL);
 
+    /* Comparisons produce booleans through a multi-instruction lowering
+     * bundle; schema 2.2 has no bundle model, so the block remains unchanged. */
+    assert(make_comparison_module(comparison_input,sizeof(comparison_input),
+        &comparison_input_length));
+    assert(oir_optimizer_schedule_basic_blocks(comparison_input,comparison_input_length,
+        &cpu,&output,&output_length,&id_map,&map_count,
+        &reordered_blocks,&moved)==OIR_OPTIMIZER_PASS_NO_CHANGE);
+    assert(output==NULL&&id_map==NULL);
+
     /* A higher-priority MUL occupies the MUL resource. ADD's first alternative
      * requires ALU+MUL and is therefore infeasible as a whole; the scheduler
      * must select the complete VEC alternative, leaving ALU available to SUB. */
@@ -243,12 +308,12 @@ int main(void) {
     }
     free(group_output);
     free(group_map);
-    cpu.opcode_cost_count = 13u; /* Incomplete Pass 13 coverage is rejected. */
+    cpu.opcode_cost_count = 7u; /* Incomplete eight-opcode Pass 13 coverage is rejected. */
     assert(oir_optimizer_schedule_basic_blocks(input, input_length, &cpu,
         &output, &output_length, &id_map, &map_count,
         &reordered_blocks, &moved) == OIR_OPTIMIZER_PASS_NO_CHANGE);
     assert(output == NULL && id_map == NULL);
-    cpu.opcode_cost_count = 14u;
+    cpu.opcode_cost_count = 8u;
     cpu.scheduling_complete = 0u;
     assert(oir_optimizer_schedule_basic_blocks(input, input_length, &cpu,
         &output, &output_length, &id_map, &map_count,
