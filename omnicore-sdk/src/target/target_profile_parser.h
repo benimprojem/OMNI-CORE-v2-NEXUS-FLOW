@@ -8,8 +8,9 @@
 extern "C" {
 #endif
 
-/* Loads the bounded initial v2 text format: [target_info] and one [cpu] section.
- * Heterogeneous device/resource tables and exact-machine binding are deferred. */
+/* Loads the bounded v2 text format: [target_info] and one [cpu] section.
+ * Family and CPU-implementation roles are supported; exact-machine binding and
+ * heterogeneous device/resource tables remain deferred. */
 /* Parses the same bounded v2 grammar directly from immutable bytes.
  * The input is copied to a standard C temporary stream so the parser shares
  * one implementation with path-based loading on every supported platform. */
