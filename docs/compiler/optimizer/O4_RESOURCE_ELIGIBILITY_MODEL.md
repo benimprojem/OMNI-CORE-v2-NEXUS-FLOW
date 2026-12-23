@@ -1,8 +1,8 @@
 # O4 Pass 13 — Resource Eligibility Model
 
 **Document ID:** OC2-OIR-O4-RESOURCE-001  
-**Version:** 1.2.00  
-**Status:** Normative model implemented in the host Target Profile parser/validator, Optimizer reparse gate and Pass 13 scheduler. Static source-consistency review of the Pass 13 eight-opcode scope and comparison exclusion is complete. Tests/build/CI are registered or available but remain unrun under the current test hold; concrete CPU scheduling evidence is still missing.
+**Version:** 1.3.00  
+**Status:** Normative model implemented in the host Target Profile parser/validator, Optimizer reparse gate and Pass 13 scheduler. All eight Kaby Lake Pass 13 costs now have traceable direct/proxy provenance and candidate schema 2.2 descriptors. Static source review is complete; tests/build/CI remain unrun under the current test hold.
 **Compatibility policy:** Pre-release project; schema replacement is permitted and no legacy scheduling compatibility is required.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -88,7 +88,7 @@ The host structural validator requires complete evidence for every fact declared
 
 ## 6. Deterministic scheduling and reservation
 
-For the current Kaby Lake Pass 13 domain, the shared evidence ledger derives a global backend dispatch ceiling of eight single-µop issues per cycle from physical ports p0–p7. Only p0, p1, p5 and p6 are resources in the current scalar integer subset, each with capacity 1; therefore those four resource lanes, not the global issue-width field, cap same-cycle Pass 13 integer issues at four. This distinction is normative and prevents the global port count from being mistaken for four ALU-port capacity or front-end decode bandwidth.
+For the current Kaby Lake Pass 13 domain, the shared evidence ledger derives a global backend dispatch ceiling of eight single-µop issues per cycle from physical ports p0–p7. Only p0, p1, p5 and p6 are resources in the current scalar integer subset, each with capacity 1; therefore those four resource lanes, not the global issue-width field, cap same-cycle Pass 13 integer issues at four. The LLVM Skylake Client model's IssueWidth=6 is a front-end decode limit and is not the backend metric defined here.
 
 
 At each issue cycle, Pass 13 considers ready instructions in the existing deterministic priority order (critical-path length descending, then original instruction order). For each candidate:
