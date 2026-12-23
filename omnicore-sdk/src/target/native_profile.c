@@ -71,9 +71,9 @@ static void copy_profile_string(char* out, size_t cap, const char* value, const 
     if(!out||cap==0u) return;
     while(p&&*p&&used+1u<cap) {
         unsigned char ch=*p++;
-        out[used++]=(ch<0x20u||ch>0x7eu||ch=='"'||ch=='\\\\')?'_':(char)ch;
+        out[used++]=(ch<0x20u||ch>0x7eu||ch=='"'||ch=='\\')?'_':(char)ch;
     }
-    out[used]='\\0';
+    out[used]='\0';
 }
 
 static int make_features(const OccCpuInfo* cpu, char* out, size_t cap,
