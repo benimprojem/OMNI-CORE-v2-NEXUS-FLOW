@@ -94,16 +94,19 @@ OccTargetProfileStatus occ_target_profile_validate(
         return OCC_TARGET_PROFILE_UNSUPPORTED_SCHEMA;
     }
     if (!valid_id(profile->profile_id, sizeof(profile->profile_id)) ||
-        !valid_id(profile->os, sizeof(profile->os)) ||
-        !valid_id(profile->abi, sizeof(profile->abi)) ||
-        !valid_id(profile->binary_format, sizeof(profile->binary_format)) ||
-        !valid_id(profile->entry_point, sizeof(profile->entry_point)) ||
+        (profile->profile_kind == OCC_TARGET_PROFILE_FAMILY &&
+         (!valid_id(profile->os, sizeof(profile->os)) ||
+          !valid_id(profile->abi, sizeof(profile->abi)) ||
+          !valid_id(profile->binary_format, sizeof(profile->binary_format)) ||
+          !valid_id(profile->entry_point, sizeof(profile->entry_point)))) ||
         (profile->profile_kind != OCC_TARGET_PROFILE_FAMILY &&
-         profile->profile_kind != OCC_TARGET_PROFILE_EXACT_MACHINE)) {
+         profile->profile_kind != OCC_TARGET_PROFILE_EXACT_MACHINE &&
+         profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION)) {
         set_error(error_message, error_message_size, "Target profile identity or profile kind is invalid.");
         return OCC_TARGET_PROFILE_INVALID_ID;
     }
-    if (profile->stack_alignment_bytes == 0u ||
+    if ((profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
+         profile->stack_alignment_bytes == 0u) ||
         (profile->page_size_bytes != 0u &&
          (profile->page_size_bytes & (profile->page_size_bytes - 1u)) != 0u)) {
         set_error(error_message, error_message_size,
@@ -138,6 +141,13 @@ OccTargetProfileStatus occ_target_profile_validate(
             return OCC_TARGET_PROFILE_DUPLICATE_ID;
         }
         if (device->kind == OCC_TARGET_DEVICE_CPU) {
+            if (profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
+                (!valid_id(device->vendor, sizeof(device->vendor)) ||
+                 !valid_id(device->model, sizeof(device->model)))) {
+                set_error(error_message, error_message_size,
+                    "CPU implementation profile requires vendor and concrete model identity.");
+                return OCC_TARGET_PROFILE_INVALID_DEVICE;
+            }
             if ((device->word_size_bits != 16u && device->word_size_bits != 32u &&
                  device->word_size_bits != 64u && device->word_size_bits != 128u) ||
                 (device->address_size_bits != 16u && device->address_size_bits != 32u &&
