@@ -272,3 +272,122 @@ OccTargetProfileStatus occ_target_profile_validate(
     }
     return OCC_TARGET_PROFILE_OK;
 }
+
+
+static int target_has_isa_extension(const OccTargetDevice* cpu, const char* extension) {
+    uint32_t i;
+    for (i = 0u; i < cpu->isa_extension_count; ++i) {
+        if (strcmp(cpu->isa_extensions[i], extension) == 0) return 1;
+    }
+    return 0;
+}
+
+static int target_family_abi_matches_cpu(const OccTargetProfile* family,
+                                         const OccTargetDevice* cpu) {
+    const char* abi = family->abi;
+    if (strcmp(abi, "sysv_amd64") == 0 || strcmp(abi, "ms_x64") == 0) {
+        return strcmp(cpu->architecture, "x86_64") == 0 &&
+            cpu->word_size_bits == 64u && cpu->address_size_bits == 64u &&
+            cpu->endian == OCC_TARGET_ENDIAN_LITTLE;
+    }
+    if (strcmp(abi, "aapcs64") == 0) {
+        return strcmp(cpu->architecture, "aarch64") == 0 &&
+            cpu->word_size_bits == 64u && cpu->address_size_bits == 64u &&
+            cpu->endian == OCC_TARGET_ENDIAN_LITTLE;
+    }
+    if (strcmp(abi, "ilp32") == 0) {
+        return cpu->word_size_bits == 32u && cpu->address_size_bits == 32u &&
+            cpu->endian == OCC_TARGET_ENDIAN_LITTLE;
+    }
+    /* Bare-metal ABI has no OS calling convention; family width/endian
+       and architecture are still compared directly by the caller. */
+    return strcmp(abi, "baremetal") == 0;
+}
+
+static int target_family_isa_base_matches(const OccTargetDevice* family_cpu,
+                                          const OccTargetDevice* cpu) {
+    char required_base[OCC_TARGET_NAME_SIZE];
+    const char* plus;
+    size_t length;
+    plus = strchr(family_cpu->isa_profile, '+');
+    if (plus) {
+        length = (size_t)(plus - family_cpu->isa_profile);
+    } else if (strcmp(family_cpu->architecture, "riscv32") == 0 &&
+               strcmp(family_cpu->isa_profile, "rv32imc") == 0) {
+        /* RV32IMC is decomposed into the rv32i base plus M and C extensions. */
+        length = strlen("rv32i");
+    } else {
+        length = strlen(family_cpu->isa_profile);
+    }
+    if (length == 0u || length >= sizeof(required_base)) return 0;
+    memcpy(required_base, family_cpu->isa_profile, length);
+    required_base[length] = '\0';
+    return strcmp(required_base, cpu->isa_profile) == 0;
+}
+
+OccTargetProfileStatus occ_target_profile_validate_compatibility(
+    const OccTargetProfile* family_profile,
+    const OccTargetProfile* cpu_profile,
+    char* error_message,
+    size_t error_message_size) {
+    const OccTargetDevice* family_cpu;
+    const OccTargetDevice* implementation_cpu;
+    uint32_t i;
+    char validation_error[256];
+
+    if (error_message && error_message_size) error_message[0] = '\0';
+    if (!family_profile || !cpu_profile) {
+        set_error(error_message, error_message_size,
+            "Family and CPU implementation profiles are both required.");
+        return OCC_TARGET_PROFILE_INVALID_ARGUMENT;
+    }
+    if (occ_target_profile_validate(family_profile, validation_error,
+            sizeof(validation_error)) != OCC_TARGET_PROFILE_OK ||
+        family_profile->profile_kind != OCC_TARGET_PROFILE_FAMILY) {
+        set_error(error_message, error_message_size,
+            "The first profile must be a structurally valid platform family.");
+        return OCC_TARGET_PROFILE_INVALID_ARGUMENT;
+    }
+    if (occ_target_profile_validate(cpu_profile, validation_error,
+            sizeof(validation_error)) != OCC_TARGET_PROFILE_OK ||
+        cpu_profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION) {
+        set_error(error_message, error_message_size,
+            "The second profile must be a structurally valid CPU implementation.");
+        return OCC_TARGET_PROFILE_INVALID_ARGUMENT;
+    }
+    if (family_profile->device_count != 1u || cpu_profile->device_count != 1u) {
+        set_error(error_message, error_message_size,
+            "Initial family/CPU compatibility supports exactly one CPU record in each profile.");
+        return OCC_TARGET_PROFILE_INCOMPATIBLE;
+    }
+    family_cpu = &family_profile->devices[0];
+    implementation_cpu = &cpu_profile->devices[0];
+
+    if (strcmp(family_cpu->architecture, implementation_cpu->architecture) != 0 ||
+        family_cpu->word_size_bits != implementation_cpu->word_size_bits ||
+        family_cpu->address_size_bits != implementation_cpu->address_size_bits ||
+        family_cpu->endian != implementation_cpu->endian) {
+        set_error(error_message, error_message_size,
+            "CPU architecture, word/address width or endianness is incompatible with the selected family.");
+        return OCC_TARGET_PROFILE_INCOMPATIBLE;
+    }
+    if (!target_family_abi_matches_cpu(family_profile, implementation_cpu)) {
+        set_error(error_message, error_message_size,
+            "The CPU implementation does not satisfy the selected family's ABI architecture contract.");
+        return OCC_TARGET_PROFILE_INCOMPATIBLE;
+    }
+    if (!target_family_isa_base_matches(family_cpu, implementation_cpu)) {
+        set_error(error_message, error_message_size,
+            "The CPU implementation ISA base does not satisfy the selected family's ISA baseline.");
+        return OCC_TARGET_PROFILE_INCOMPATIBLE;
+    }
+    for (i = 0u; i < family_cpu->isa_extension_count; ++i) {
+        if (!target_has_isa_extension(implementation_cpu,
+                family_cpu->isa_extensions[i])) {
+            set_error(error_message, error_message_size,
+                "The CPU implementation is missing an ISA extension required by the selected family.");
+            return OCC_TARGET_PROFILE_INCOMPATIBLE;
+        }
+    }
+    return OCC_TARGET_PROFILE_OK;
+}
