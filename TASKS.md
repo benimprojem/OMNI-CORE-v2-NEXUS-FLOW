@@ -797,3 +797,15 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [ ] Run the consolidated C build/tests and independent Verifier checks on the exact commit; intentionally deferred by user request.
 - [x] Integrate cumulative host Pass 1→12 ordering with independent Verifier after every pass; expose it as public `--o3` profile. Consolidated test/CI validation remains pending.
 
+## 2026-12-23 — O4 Pass 13 resource-eligibility correction
+
+- [x] Audit the current Pass 13 implementation and confirm the schema 2.1 single-`functional_unit_id` representation cannot express shared execution-port alternatives or atomic multi-resource reservations.
+- [x] Specify a backward-compatible Target Profile schema 2.2 resource-eligibility model: [O4 Resource Eligibility Model](docs/compiler/optimizer/O4_RESOURCE_ELIGIBILITY_MODEL.md), version 1.0.00.
+- [x] Define resource capacities shared across all opcodes, alternative resource sets, conjunctive multi-resource groups, explicit latency/II semantics, evidence matching, bounded tables and deterministic atomic reservation.
+- [ ] Implement schema 2.2 resource/opcode/evidence records in the host Target Profile types, parser and structural validator. Preserve schema 2.1 interpretation unchanged.
+- [ ] Extend the resolved target artifact and independent Optimizer parser/validator to preserve and validate schema 2.2 resource eligibility and evidence.
+- [ ] Replace Pass 13 single-unit lane reservation with deterministic shared-resource alternative selection and atomic multi-resource reservation.
+- [ ] Add positive/negative parser, evidence, artifact, shared-contention, alternative-selection, atomic-group and deterministic-scheduling fixtures; register only, do not run during the current test hold.
+- [ ] Complete one static cross-layer review. O4 remains disabled and the i5-7300HQ profile remains O4-ineligible until evidence and implementation gates are met.
+- [ ] After O4 code closure, perform the planned static review and synchronize `refactor/c-core-roadmap` with `main`; keep tests/build/CI suspended until the consolidated validation window.
+
