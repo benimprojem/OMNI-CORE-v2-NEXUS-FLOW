@@ -6,7 +6,7 @@
 #include <string.h>
 
 #define OIR_TARGET_RESOLVED_MAGIC "OCC-RESOLVED-TARGET 1"
-#define OIR_TARGET_RESOLVED_HEADER_MAX 160u
+#define OIR_TARGET_RESOLVED_HEADER_MAX 256u
 
 static int target_profile_text_valid(const uint8_t* text, size_t length) {
     size_t i;
@@ -83,7 +83,7 @@ OirTargetProfileArtifactStatus oir_target_profile_artifact_write_resolved(
         !target_profile_text_valid(cpu_text, cpu_text_length))
         return OIR_TARGET_PROFILE_ARTIFACT_INVALID_ARGUMENT;
     written = snprintf(header, sizeof(header),
-        OIR_TARGET_RESOLVED_MAGIC "\nfamily_length=%zu\ncpu_length=%zu\ncomposition_hash=%016llx\n",
+        OIR_TARGET_RESOLVED_MAGIC "\nfamily_length=%zu\ncpu_length=%zu\ncompatibility_version=1\ncompatibility_facts=architecture,word_width,address_width,endianness,abi,isa_base,isa_extensions\ncompatibility_result=compatible\ncomposition_hash=%016llx\n",
         family_text_length, cpu_text_length,
         (unsigned long long)composition_hash);
     if (written <= 0 || (size_t)written >= sizeof(header))
@@ -194,7 +194,7 @@ static uint64_t resolved_composition_hash(const uint8_t* family,
 static int open_resolved_payload(const uint8_t* text, size_t length,
                                  OirTargetProfileArtifactView* view) {
     char line[OIR_TARGET_RESOLVED_HEADER_MAX];
-    size_t cursor = 0u, family_length, cpu_length;
+    size_t cursor = 0u, family_length, cpu_length, compatibility_version;
     uint64_t composition_hash;
     size_t remaining;
     if (!read_header_line(text, length, &cursor, line, sizeof(line)) ||
@@ -203,6 +203,13 @@ static int open_resolved_payload(const uint8_t* text, size_t length,
         !parse_decimal_field(line, "family_length=", &family_length) ||
         !read_header_line(text, length, &cursor, line, sizeof(line)) ||
         !parse_decimal_field(line, "cpu_length=", &cpu_length) ||
+        !read_header_line(text, length, &cursor, line, sizeof(line)) ||
+        !parse_decimal_field(line, "compatibility_version=", &compatibility_version) ||
+        compatibility_version != 1u ||
+        !read_header_line(text, length, &cursor, line, sizeof(line)) ||
+        strcmp(line, "compatibility_facts=architecture,word_width,address_width,endianness,abi,isa_base,isa_extensions") != 0 ||
+        !read_header_line(text, length, &cursor, line, sizeof(line)) ||
+        strcmp(line, "compatibility_result=compatible") != 0 ||
         !read_header_line(text, length, &cursor, line, sizeof(line)) ||
         !parse_hash_field(line, &composition_hash) ||
         family_length == 0u || cpu_length == 0u ||
@@ -219,6 +226,8 @@ static int open_resolved_payload(const uint8_t* text, size_t length,
     view->cpu_text = text + cursor + family_length;
     view->cpu_text_length = cpu_length;
     view->composition_hash = composition_hash;
+    view->compatibility_version = (uint32_t)compatibility_version;
+    view->compatibility_validated = 1u;
     view->is_resolved = 1u;
     return 1;
 }
