@@ -68,8 +68,8 @@ static const char* cpu_implementation_schema22 =
     "opcode_1_initiation_interval = \"vendor_published|Test Optimization Guide|rev-1|Instruction row 1|minimum independent issue interval|cycles|integer pipeline|-\"\n"
     "opcode_1_eligibility = \"vendor_published|Test Optimization Guide|rev-1|Instruction row 1|eligible execution resource alternatives|resource IDs|integer pipeline|-\"\n"
     "opcode_16_latency = \"independently_measured|Test measurement|dataset-1|run 42|result latency|cycles|integer pipeline|sample fixture only\"\n"
-    "opcode_16_initiation_interval = \"independently_measured|Test measurement|dataset-1|run 42|minimum independent issue interval|cycles|integer pipeline|sample fixture only\"\n";
-    "opcode_16_eligibility = \"independently_measured|Test Optimization Guide|rev-1|Instruction row 16|eligible execution resource alternatives|resource IDs|integer pipeline|sample fixture only\"\n"
+    "opcode_16_initiation_interval = \"independently_measured|Test measurement|dataset-1|run 42|minimum independent issue interval|cycles|integer pipeline|sample fixture only\"\n"
+    "opcode_16_eligibility = \"independently_measured|Test Optimization Guide|rev-1|Instruction row 16|eligible execution resource alternatives|resource IDs|integer pipeline|sample fixture only\"\n";
 
 static int write_text(const char* path, const char* text) {
     FILE* file = fopen(path, "w");
