@@ -210,12 +210,22 @@ typedef enum OccTargetProfileStatus {
     OCC_TARGET_PROFILE_INVALID_DEVICE,
     OCC_TARGET_PROFILE_INVALID_MEMORY,
     OCC_TARGET_PROFILE_INVALID_INTERCONNECT,
-    OCC_TARGET_PROFILE_DANGLING_REFERENCE
+    OCC_TARGET_PROFILE_DANGLING_REFERENCE,
+    OCC_TARGET_PROFILE_INCOMPATIBLE
 } OccTargetProfileStatus;
 
 /* Structural validation only; backend support and physical identity are separate gates. */
 OccTargetProfileStatus occ_target_profile_validate(
     const OccTargetProfile* profile,
+    char* error_message,
+    size_t error_message_size
+);
+
+/* Validates an explicit platform-family + CPU-implementation pairing.
+ * No host detection or implicit ISA/ABI fallback is performed. */
+OccTargetProfileStatus occ_target_profile_validate_compatibility(
+    const OccTargetProfile* family_profile,
+    const OccTargetProfile* cpu_profile,
     char* error_message,
     size_t error_message_size
 );
