@@ -19,11 +19,9 @@ static int map_abi(const char* name, TargetABI* abi) {
 static unsigned int map_isa_features(const OccTargetDevice* cpu) {
     unsigned int features = 0u;
     uint32_t i;
-    if (cpu->cpu_feature_flags & OCC_TARGET_CPU_FEATURE_VECTOR)
-        features |= FEAT_NEON;
     for (i = 0u; i < cpu->isa_extension_count; ++i) {
         const char* ext = cpu->isa_extensions[i];
-        if (strcmp(ext, "sse") == 0) features |= FEAT_MMX;
+        if (strcmp(ext, "sse") == 0) features |= FEAT_SSE;
         else if (strcmp(ext, "sse2") == 0) features |= FEAT_SSE | FEAT_SSE2;
         else if (strcmp(ext, "sse3") == 0) features |= FEAT_SSE3;
         else if (strcmp(ext, "sse4.1") == 0 || strcmp(ext, "sse4.2") == 0)
