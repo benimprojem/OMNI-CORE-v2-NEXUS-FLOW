@@ -10,12 +10,11 @@
 
 enum {
     F_NAME=1u<<0, F_SCHEMA=1u<<1, F_OUTPUT_KIND=1u<<2, F_OUTPUT_FORMAT=1u<<3,
-    F_OUTPUT_FILE=1u<<4, F_HEADER_SCHEMA=1u<<5, F_HEADER_TITLE=1u<<6,
-    F_HEADER_VERSION=1u<<7, F_HEADER_ABI=1u<<8, F_HEADER_ENTRY=1u<<9
+    F_OUTPUT_FILE=1u<<4
 };
 typedef enum OcfSection {
     SEC_NONE=0, SEC_PROJECT, SEC_INCLUDE, SEC_DEPENDENCIES, SEC_BUILD,
-    SEC_OUTPUT, SEC_OUTPUT_HEADER
+    SEC_OUTPUT
 } OcfSection;
 
 static char* duplicate_text(const char* s) {
@@ -69,7 +68,6 @@ static int parse_section(char* line, OcfSection* out) {
     else if(!strcmp(name,"dependencies")) *out=SEC_DEPENDENCIES;
     else if(!strcmp(name,"build")) *out=SEC_BUILD;
     else if(!strcmp(name,"output")) *out=SEC_OUTPUT;
-    else if(!strcmp(name,"output.header")) *out=SEC_OUTPUT_HEADER;
     else return -1;
     return 1;
 }
@@ -191,16 +189,8 @@ OccProjectConfigStatus occ_project_config_load(const char* path,OccProjectConfig
                 else {status=OCC_PROJECT_CONFIG_SYNTAX_ERROR;break;}
             } else if(section==SEC_OUTPUT) {
                 if(!strcmp(key,"kind")) {if(strcmp(value,"application")||!copy_single(c.output_kind,sizeof(c.output_kind),value,&seen,F_OUTPUT_KIND)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
-                else if(!strcmp(key,"format")) {if(strcmp(value,"NX64")||!copy_single(c.output_format,sizeof(c.output_format),value,&seen,F_OUTPUT_FORMAT)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
+                else if(!strcmp(key,"format")) {if(strcmp(value,"auto")||!copy_single(c.output_format,sizeof(c.output_format),value,&seen,F_OUTPUT_FORMAT)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
                 else if(!strcmp(key,"file")) {if(!valid_relative_path(value)||!copy_single(c.output_file,sizeof(c.output_file),value,&seen,F_OUTPUT_FILE)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
-                else {status=OCC_PROJECT_CONFIG_SYNTAX_ERROR;break;}
-            } else if(section==SEC_OUTPUT_HEADER) {
-                if(!strcmp(key,"schema")) {if((seen&F_HEADER_SCHEMA)||!parse_u32(value,&c.header_schema)||c.header_schema!=1u){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}seen|=F_HEADER_SCHEMA;}
-                else if(!strcmp(key,"title")) {if(!copy_single(c.header_title,sizeof(c.header_title),value,&seen,F_HEADER_TITLE)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
-                else if(!strcmp(key,"version")) {if(!copy_single(c.header_version,sizeof(c.header_version),value,&seen,F_HEADER_VERSION)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
-                else if(!strcmp(key,"abi")) {if(strcmp(value,"NXABI")||!copy_single(c.header_abi,sizeof(c.header_abi),value,&seen,F_HEADER_ABI)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
-                else if(!strcmp(key,"entry_point")) {if(strcmp(value,"_start")||!copy_single(c.header_entry_point,sizeof(c.header_entry_point),value,&seen,F_HEADER_ENTRY)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
-                else if(!strcmp(key,"target")) {if(!copy_single(c.header_target,sizeof(c.header_target),value,&seen,1u<<22)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
                 else {status=OCC_PROJECT_CONFIG_SYNTAX_ERROR;break;}
             } else {status=OCC_PROJECT_CONFIG_SYNTAX_ERROR;break;}
         }
@@ -208,10 +198,8 @@ OccProjectConfigStatus occ_project_config_load(const char* path,OccProjectConfig
     if(ferror(f)&&status==OCC_PROJECT_CONFIG_OK)status=OCC_PROJECT_CONFIG_IO_ERROR;
     if(fclose(f)!=0&&status==OCC_PROJECT_CONFIG_OK)status=OCC_PROJECT_CONFIG_IO_ERROR;
     if(status==OCC_PROJECT_CONFIG_OK) {
-        uint32_t required=F_NAME|F_SCHEMA|F_OUTPUT_KIND|F_OUTPUT_FORMAT|F_OUTPUT_FILE|
-            F_HEADER_SCHEMA|F_HEADER_TITLE|F_HEADER_VERSION|F_HEADER_ABI|F_HEADER_ENTRY;
+        uint32_t required=F_NAME|F_SCHEMA|F_OUTPUT_KIND|F_OUTPUT_FORMAT|F_OUTPUT_FILE;
         if((seen&required)!=required) status=OCC_PROJECT_CONFIG_INVALID_VALUE;
-        else if(c.header_target[0]&&(!c.target[0]||strcmp(c.header_target,c.target)))status=OCC_PROJECT_CONFIG_INVALID_VALUE;
     }
     if(status!=OCC_PROJECT_CONFIG_OK){occ_project_config_destroy(&c);return status;}
     if(!c.language[0])strcpy(c.language,"nexus-flow");
