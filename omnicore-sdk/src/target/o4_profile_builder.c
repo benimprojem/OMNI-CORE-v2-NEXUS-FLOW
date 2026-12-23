@@ -74,7 +74,8 @@ int occ_o4_profile_build_text(const char* identity_text, size_t identity_length,
         !input->opcodes || input->opcode_count == 0u ||
         input->opcode_count > OCC_O4_PROFILE_MAX_OPCODES ||
         !input->evidence || input->evidence_count == 0u ||
-        input->evidence_count > OCC_O4_PROFILE_MAX_EVIDENCE) {
+        input->evidence_count > OCC_O4_PROFILE_MAX_EVIDENCE ||
+        input->evidence_count != 1u + input->resource_count + (3u * input->opcode_count)) {
         set_error(error_message, error_message_size, "Invalid O4 profile builder input.");
         return 0;
     }
@@ -113,7 +114,8 @@ int occ_o4_profile_build_text(const char* identity_text, size_t identity_length,
                 if (in_target_info) saw_target_info = 1;
                 if (in_cpu) saw_cpu = 1;
             }
-            if (in_target_info && !strncmp(p, "schema_minor", 12u)) {
+            if (in_target_info && !strncmp(p, "schema_minor", 12u) &&
+                (p[12] == '=' || p[12] == ' ' || p[12] == '\\t')) {
                 char* eq = strchr(p, '=');
                 if (eq && !schema_minor_replaced) {
                     char replacement[64];
@@ -229,7 +231,7 @@ int occ_o4_profile_write(const char* identity_path, const char* output_path,
     size_t generated_length = 0u;
     int ok;
     if (error_message && error_message_size) error_message[0] = '\0';
-    if (!identity_path || !output_path || !input) {
+    if (!identity_path || !output_path || !input || strcmp(identity_path, output_path) == 0) {
         set_error(error_message, error_message_size, "Profile paths or input are null.");
         return 0;
     }
