@@ -19,8 +19,10 @@
 
 - [x] Hedef belirtilmediğinde çalışan sistemin OS/mimari ailesini otomatik seç; `--native` ve `-native` ile aynı seçimi açıkça iste; açık `--target` ile native seçiminin çakışmasını reddet. CLI regresyon fixture'ı eklendi (implicit/explicit native, alias çakışması ve O4 CPU profili yokken fail-closed; çalıştırılmadı).
 - [x] Native O4 CPU kimliğini otomatik algılayıp identity database üzerinden çözer; schema 2.2 scheduling profili bulunmadığında fail-closed kalır. Açık `--cpu` manuel profil seçimi olarak desteklenir.
-- [ ] Runtime CPU/ISA algılaması eksik veya güvenilir değilse kullanıcıya etkileşimli native profil sihirbazı sun; doğrulanmış host/CPU capability profilini `targets/native.target` konumuna provenance bilgisiyle atomik kaydet. Eksik/eskimiş profili sessizce kullanma; non-interactive çağrıda açık hata ver. Normatif tasarım: [NATIVE_HOST_PROFILE_CREATION.md](docs/compiler/targets/NATIVE_HOST_PROFILE_CREATION.md).
-- [ ] Native profilin host fingerprint, kullanıcı beyanı/runtime tespiti ayrımını ve heterogeneous-core sınırlarını doğrula; native O4 schema 2.2 scheduling evidence kapısını bundan bağımsız ve fail-closed tut.
+- [x] Runtime CPU bilgileriyle host-family şablonundan `targets/native.target` otomatik oluşturulur; profile ID, CPU kimliği, core count ve güvenli mimari baseline ISA alanları doldurulur. Schema doğrulaması ve atomik kayıt yapılır; mevcut host/template fingerprint eşleşiyorsa profil tekrar kullanılır.
+- [x] `occ --native-profile` komutu eklendi; implicit-native ve `--native` aynı profili otomatik oluşturup kullanır. Eski/bozuk profil etkileşimli onay olmadan değiştirilmez; non-interactive kullanım fail-closed kalır.
+- [x] Native profile generation/reuse/schema/stale-guard CTest kaydı eklendi; henüz çalıştırılmadı.
+- [ ] Per-core CPU feature enumeration/intersection tamamlanana kadar optional ISA uzantılarını native profile içinde etkinleştirme; field-level provenance ve kullanıcı tarafından doğrulanmış feature override akışını tamamla. Native O4 schema 2.2 scheduling evidence kapısı bağımsız ve fail-closed kalır. Normatif tasarım: [NATIVE_HOST_PROFILE_CREATION.md](docs/compiler/targets/NATIVE_HOST_PROFILE_CREATION.md).
 
 ### OCC proje manifesti — occ.nxrun
 
