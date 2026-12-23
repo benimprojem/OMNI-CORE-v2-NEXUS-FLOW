@@ -19,7 +19,6 @@ extern "C" {
 #define OCC_PROJECT_CONFIG_PRESENT_TARGET          (1u << 19)
 #define OCC_PROJECT_CONFIG_PRESENT_OPTIMIZATION    (1u << 20)
 #define OCC_PROJECT_CONFIG_PRESENT_STOP_AFTER_VERIFY (1u << 21)
-#define OCC_PROJECT_CONFIG_PRESENT_HEADER_TARGET   (1u << 22)
 
 typedef enum OccProjectConfigStatus {
     OCC_PROJECT_CONFIG_OK = 0,
