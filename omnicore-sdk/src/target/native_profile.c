@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-#include <errno.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -129,36 +128,71 @@ static int replace_raw_assignment(char* output, size_t output_cap, size_t* used,
                                   const char* line, const char* section,
                                   const char* wanted_section, const char* key,
                                   const char* value, int* replaced) {
-    char current_key[96]; const char* eq=strchr(line,'='); const char* p=line; const char* end; size_t n;
-    if(!eq || strcmp(section,wanted_section)!=0) return 1;
-    while(*p==' '||*p=='\t') ++p; end=eq; while(end>p&&(end[-1]==' '||end[-1]=='\t')) --end;
-    n=(size_t)(end-p); if(n==0u||n>=sizeof(current_key)) return 1;
-    memcpy(current_key,p,n); current_key[n]='\0';
-    if(strcmp(current_key,key)!=0) return 1;
-    if(*replaced) return 0;
-    { char rebuilt[OCC_NATIVE_LINE_LIMIT]; size_t prefix=(size_t)(eq-line+1); int count;
-      if(prefix>=sizeof(rebuilt)) return 0; memcpy(rebuilt,line,prefix); rebuilt[prefix]='\0';
-      count=snprintf(rebuilt+prefix,sizeof(rebuilt)-prefix," %s\n",value);
-      if(count<0||(size_t)count>=sizeof(rebuilt)-prefix) return 0; *replaced=1; return append_text(output,output_cap,used,rebuilt); }
+    char current_key[96];
+    const char* eq = strchr(line, '=');
+    const char* p = line;
+    const char* end;
+    size_t n;
+
+    if (!eq || strcmp(section, wanted_section) != 0) return 1;
+    while (*p == ' ' || *p == '\t') ++p;
+    end = eq;
+    while (end > p && (end[-1] == ' ' || end[-1] == '\t')) --end;
+    n = (size_t)(end - p);
+    if (n == 0u || n >= sizeof(current_key)) return 1;
+    memcpy(current_key, p, n);
+    current_key[n] = '\0';
+    if (strcmp(current_key, key) != 0) return 1;
+    if (*replaced) return 0;
+
+    {
+        char rebuilt[OCC_NATIVE_LINE_LIMIT];
+        size_t prefix = (size_t)(eq - line + 1);
+        int count;
+        if (prefix >= sizeof(rebuilt)) return 0;
+        memcpy(rebuilt, line, prefix);
+        rebuilt[prefix] = '\0';
+        count = snprintf(rebuilt + prefix, sizeof(rebuilt) - prefix, " %s\n", value);
+        if (count < 0 || (size_t)count >= sizeof(rebuilt) - prefix) return 0;
+        *replaced = 1;
+        return append_text(output, output_cap, used, rebuilt);
+    }
 }
-static int replace_number(char* output, size_t cap, size_t* used,
+
+static int replace_number(char* output, size_t output_cap, size_t* used,
                           const char* line, const char* section,
                           const char* wanted_section, const char* key,
                           uint32_t value, int* replaced) {
     char number[32];
-    (void)snprintf(number,sizeof(number),"%u",value);
+    char current_key[96];
+    const char* eq = strchr(line, '=');
+    const char* p = line;
+    const char* end;
+    size_t n;
+
+    (void)snprintf(number, sizeof(number), "%u", value);
+    if (!eq || strcmp(section, wanted_section) != 0) return 1;
+    while (*p == ' ' || *p == '\t') ++p;
+    end = eq;
+    while (end > p && (end[-1] == ' ' || end[-1] == '\t')) --end;
+    n = (size_t)(end - p);
+    if (n == 0u || n >= sizeof(current_key)) return 1;
+    memcpy(current_key, p, n);
+    current_key[n] = '\0';
+    if (strcmp(current_key, key) != 0) return 1;
+    if (*replaced) return 0;
+
     {
-        char current_key[96]; const char* eq=strchr(line,'='); const char* p=line; const char* end; size_t n;
-        if (!eq || strcmp(section,wanted_section)!=0) return 1;
-        while (*p==' '||*p=='\t') ++p; end=eq; while(end>p&&(end[-1]==' '||end[-1]=='\t')) --end;
-        n=(size_t)(end-p); if(n==0u||n>=sizeof(current_key)) return 1;
-        memcpy(current_key,p,n); current_key[n]='\0';
-        if(strcmp(current_key,key)!=0) return 1;
-        if(*replaced) return 0;
-        { char rebuilt[OCC_NATIVE_LINE_LIMIT]; size_t prefix=(size_t)(eq-line+1); int count;
-          if(prefix>=sizeof(rebuilt)) return 0; memcpy(rebuilt,line,prefix); rebuilt[prefix]='\0';
-          count=snprintf(rebuilt+prefix,sizeof(rebuilt)-prefix," %s\n",number);
-          if(count<0||(size_t)count>=sizeof(rebuilt)-prefix) return 0; *replaced=1; return append_text(output,cap,used,rebuilt); }
+        char rebuilt[OCC_NATIVE_LINE_LIMIT];
+        size_t prefix = (size_t)(eq - line + 1);
+        int count;
+        if (prefix >= sizeof(rebuilt)) return 0;
+        memcpy(rebuilt, line, prefix);
+        rebuilt[prefix] = '\0';
+        count = snprintf(rebuilt + prefix, sizeof(rebuilt) - prefix, " %s\n", number);
+        if (count < 0 || (size_t)count >= sizeof(rebuilt) - prefix) return 0;
+        *replaced = 1;
+        return append_text(output, output_cap, used, rebuilt);
     }
 }
 
