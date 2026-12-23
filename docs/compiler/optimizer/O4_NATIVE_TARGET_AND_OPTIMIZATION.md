@@ -22,10 +22,10 @@ If no target selector is supplied, native host target resolution is the default.
 ### Native compilation without optimization
 
 ```sh
-occ --native program.nxf
+occ --native --stop-after-verify program.nxf
 ```
 
-This selects the host target and skips the Optimizer. It is a normal compilation request, not an O4 request. The independent OIR Verifier remains mandatory.
+This selects the host target and skips the Optimizer. To validate this path without invoking Codegen, use `--stop-after-verify`. The current Codegen backend supports only the BareMetal64 raw profile; native Windows/Linux/macOS machine-code generation is not yet implemented. Therefore `occ --native program.nxf` currently reaches the native Codegen compatibility gate and fails there until a host-OS backend is added. This limitation is independent of O1–O4 selection. The independent OIR Verifier remains mandatory.
 
 ### Native compilation with an explicit optimization level
 
@@ -67,5 +67,5 @@ The initial C CPU detection API and identity-only database are implemented under
 
 ## 5. Implementation and validation status
 
-The existing CLI already supports explicit native family selection and defaults to native target resolution when no target is supplied. Native O4 performs automatic runtime CPU identity lookup but currently has no eligible scheduling-profile mapping; cross-target O4 still requires an explicit CPU profile. The initial runtime CPU detection/database module, native-O4 identity lookup and registered CTest fixtures are implemented. Evidence-complete scheduling-profile registration and additional platform/identity coverage remain pending. No build, test or CI result is claimed by this document.
+The existing CLI already supports explicit native family selection and defaults to native target resolution when no target is supplied. Native O4 performs automatic runtime CPU identity lookup but currently has no eligible scheduling-profile mapping; cross-target O4 still requires an explicit CPU profile. The initial runtime CPU detection/database module, native-O4 identity lookup, native no-optimizer Verifier-path fixture and registered CTest fixtures are implemented. Evidence-complete scheduling-profile registration, native OS Codegen support and additional platform/identity coverage remain pending. No build, test or CI result is claimed by this document.
 
