@@ -45,7 +45,7 @@ These sources are accepted only as Kaby Lake client-core proxy evidence for the 
 - applicability: Kaby Lake client-core design proxy, not an i5-7300HQ-specific measurement;
 - caveat: SKU-level equivalence has not been independently measured on the i5-7300HQ.
 
-All eight opcode costs now have traceable facts. ADD and IMUL use direct Kaby Lake measurements on the i7-7700 as explicitly caveated core-level proxies for this i5 SKU. SUB, NEG, AND, OR, XOR and NOT use Skylake-family measurements/model cross-checks as Kaby Lake core-design proxies; none are represented as direct i5-7300HQ measurements. The Kaby Lake backend single-µop dispatch ceiling is 8; the four p0/p1/p5/p6 resources each have capacity 1 and cap this Pass 13 integer subset at four issues/cycle.
+All eight opcode costs now have traceable facts. ADD and IMUL use direct Kaby Lake measurements on the i7-7700 as explicitly caveated core-level proxies for this i5 SKU. SUB, NEG, AND, OR, XOR and NOT use Skylake-family measurements/model cross-checks as Kaby Lake core-design proxies; none are represented as direct i5-7300HQ measurements. The Pass 13 issue_width is 4, based on the four integer execution units in the Skylake/Kaby Lake client design; p0/p1/p5/p6 each have capacity 1. Eight physical execution ports include non-ALU resources and are not this scheduling-domain issue width.
 
 ### Source-reviewed Kaby Lake instruction forms
 
