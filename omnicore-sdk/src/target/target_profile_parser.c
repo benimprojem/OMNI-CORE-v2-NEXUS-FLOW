@@ -7,9 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define TARGET_V2_LINE_SIZE 512u
+#define TARGET_V2_LINE_SIZE 1024u
 #define TARGET_V2_TEXT_MAX_SIZE (1024u * 1024u)
-#define TARGET_V2_SEEN_MAX 512u
+#define TARGET_V2_SEEN_MAX 1024u
 #define TARGET_V2_SEEN_SIZE 96u
 
 static void fail(char* out, size_t size, const char* format, ...) {
