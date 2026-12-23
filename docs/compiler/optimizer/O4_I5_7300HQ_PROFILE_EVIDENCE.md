@@ -63,7 +63,7 @@ The schema 2.2 model is now implemented in the Target Profile C data model, host
 
 The host and Optimizer independently parse and validate the same exact descriptor bytes through the resolved job-bound artifact. The artifact carries bounded text descriptors and a composition hash; it does not serialize C structs.
 
-The schema and scheduling policy are specified in [O4_RESOURCE_ELIGIBILITY_MODEL.md](O4_RESOURCE_ELIGIBILITY_MODEL.md), with the host/Optimizer handoff in [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md).
+The current Pass 13 subset is limited to 64-bit integer arithmetic, bitwise operations and integer comparisons; floating-point arithmetic and narrower integer widths remain unscheduled. The schema and scheduling policy are specified in [O4_RESOURCE_ELIGIBILITY_MODEL.md](O4_RESOURCE_ELIGIBILITY_MODEL.md), with the host/Optimizer handoff in [O4_TARGET_PROFILE_HANDOFF_DESIGN.md](O4_TARGET_PROFILE_HANDOFF_DESIGN.md).
 
 ## 4. Eligibility decision
 
