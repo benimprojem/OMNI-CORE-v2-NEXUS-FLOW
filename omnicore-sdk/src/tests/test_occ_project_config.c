@@ -80,9 +80,9 @@ int main(int argc, char** argv) {
     CHECK(snprintf(invalid_format_path, sizeof(invalid_format_path),
         "%s.invalid-format", argv[1]) > 0);
     CHECK(write_text(invalid_format_path,
-        "[project]\\nschema = 1\\nname = \\"sample\\"\\n"
-        "[output]\\nkind = \\"application\\"\\nformat = \\"NX64\\"\\n"
-        "file = \\"sample.nx64\\"\\n"));
+        "[project]\nschema = 1\nname = \"sample\"\n"
+        "[output]\nkind = \"application\"\nformat = \"NX64\"\n"
+        "file = \"sample.nx64\"\n"));
     CHECK(occ_project_config_load(invalid_format_path, &config) ==
         OCC_PROJECT_CONFIG_INVALID_VALUE);
     CHECK(config.project_root == NULL);
