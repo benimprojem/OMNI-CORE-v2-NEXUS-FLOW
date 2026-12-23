@@ -809,7 +809,7 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [x] Replace Pass 13 single-unit lane reservation with deterministic alternative selection and atomic reservation of all resources in a selected group; shared capacity is tracked globally by resource.
 - [x] Migrate Target Profile parser, Optimizer DLL and scheduler fixtures to schema 2.2; include schema 2.1 rejection and parser coverage for multi-resource groups. Fixtures are registered, not run.
 - [x] Add a direct scheduler fixture exercising a two-resource alternative, deterministic fallback to a fully feasible alternate resource, and shared-resource contention. Registered but not run.
-- [ ] Complete one static cross-layer review of headers, host parser/validator, handoff, artifact, Optimizer DLL, Pass 13, fixtures and docs. Do not claim build/test success.
+- [x] Complete static cross-layer source review of headers, host parser/validator, handoff, exact-byte artifact, Optimizer DLL gate, Pass 13, fixtures and docs. No build/test/CI was run and no runtime success is claimed.
 - [ ] Add a concrete Intel Core i5-7300HQ scheduling profile only when every required issue/resource/opcode fact has traceable exact-SKU or explicitly caveated proxy evidence. No numerical scheduling facts are to be guessed; O4 remains fail-closed.
 - [ ] After O4 code closure and static review, synchronize `refactor/c-core-roadmap` with `main`; keep tests/build/CI suspended until the consolidated validation window.
 
