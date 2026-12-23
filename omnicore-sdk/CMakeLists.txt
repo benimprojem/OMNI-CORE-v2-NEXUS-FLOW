@@ -1488,6 +1488,14 @@ if(BUILD_TESTING)
             "-DPROFILE_DIR=${CMAKE_BINARY_DIR}/targets"
             -P "${C_SOURCE_DIR}/tests/verify_occ_target_profile_cli.cmake")
 
+    # These CLI tests share the build/targets/native.target fixture.
+    set_tests_properties(
+        occ_native_o4_fails_closed_without_scheduling_profile
+        occ_native_without_optimizer_reaches_verifier
+        occ_cli_target_profile_registry
+        PROPERTIES RESOURCE_LOCK occ_native_target_profile
+    )
+
     add_executable(test_compilation "${C_SOURCE_DIR}/tests/test_compilation.c")
     target_link_libraries(test_compilation PRIVATE occ_compilation)
     if(MSVC)
