@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-NATIVE-PROFILE-001  
 **Version:** 1.0.00  
-**Status:** Normative design; implementation pending.  
+**Status:** Automatic baseline profile generation and CLI integration implemented; expanded per-core detection and field-level provenance pending.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose
@@ -70,15 +70,25 @@ Exact option spelling may be finalized during CLI integration, but the persisted
 - Never save a profile as validated if required fields remain unknown.
 - A valid profile is host-specific and must not be treated as a portable cross-target profile.
 
-## 8. Implementation and test checklist
+## 8. Automatic implementation baseline
+
+The first C implementation uses the existing host-family .target file as its ABI/OS template, then writes a validated host-specific copy to targets/native.target. It fills the profile identity, detected vendor/model when available, core count, architecture baseline ISA, vector-register shape and conservative baseline feature list. The source template itself is never modified.
+
+The generated file carries comments recording the host-family template, CPU detection status, identity availability, core-count source, and the conservative feature scope. Its fingerprint includes host-family identity, available CPU identity/features and the complete source-template contents. A changed host identity or changed template makes the profile stale.
+
+Normal implicit-native selection and explicit --native create the file automatically when absent and then use it as the target profile. occ --native-profile performs the same create/validate/update operation without compiling a source file. A current valid profile is reused. A stale or malformed profile is replaced only after interactive confirmation; non-interactive invocations fail clearly instead of waiting for input.
+
+Because the current CPU detector samples only the calling logical processor, the generated profile deliberately enables only the architecture baseline (x86-64 SSE2 or AArch64 NEON). Optional features such as AVX2/AVX-512 are not enabled until process-wide per-core feature intersection is implemented. If CPU identity is unavailable but the host family is known, OCC still creates a safe baseline profile rather than asking for details that are not required for a valid baseline build.
+
+## 9. Remaining implementation and test checklist
 
 - [ ] Define exact native profile fields and provenance representation compatible with the current target schema.
-- [ ] Add native-profile load, validation, stale-fingerprint and atomic-save APIs in C.
-- [ ] Add an interactive wizard that pre-fills detected values and prompts only for unresolved fields.
+- [x] Add native-profile validation, stale fingerprint, source-template fingerprint and atomic save in C.
+- [x] Add --native-profile management command; normal native target selection creates the profile automatically. Stale/invalid profiles require interactive replacement confirmation.\n- [ ] Add field-level provenance and explicit user-asserted optional-feature editing; current generated profile records aggregate provenance and keeps optional ISA extensions disabled.
 - [ ] Add non-interactive behavior and explicit profile-management CLI entry point.
-- [ ] Route implicit-native and `--native` through `targets/native.target` without changing explicit `--target` behavior.
+- [x] Route implicit-native and `--native` through `targets/native.target` without changing explicit `--target` behavior.
 - [ ] Keep native O4 scheduling-profile evidence gate independent and fail-closed.
-- [ ] Register positive/negative tests for missing, partial, stale, malformed, user-asserted and heterogeneous-core capability states.
+- [x] Register CTest coverage for profile creation, reuse, schema validation, baseline-only ISA and stale non-interactive guard. Tests are registered but not run.\n- [ ] Add coverage for partial/unknown identity, malformed profile replacement confirmation and heterogeneous-core feature intersection.
 - [ ] Perform static review; build/test/CI remain subject to the project's consolidated validation window.
 
 No implementation, build or test completion is claimed by this design document.
