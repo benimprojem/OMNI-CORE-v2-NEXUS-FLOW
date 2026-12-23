@@ -23,6 +23,7 @@
 - [x] `occ --native-profile` komutu eklendi; implicit-native ve `--native` aynı profili otomatik oluşturup kullanır. Eski/bozuk profil etkileşimli onay olmadan değiştirilmez; non-interactive kullanım fail-closed kalır.
 - [x] Native profile API ve CLI generation/reuse/schema/x86-AArch64 baseline/unknown-identity fallback/stale-host/manual-edit-integrity/user-assertion CTest kayıtları eklendi; henüz çalıştırılmadı.
 - [x] Schema-valid manuel native profile değişiklikleri için keep/recreate/cancel akışı eklendi; keep seçeneği optional ISA uzantılarının tüm execution core'larda bulunduğuna dair açık kullanıcı beyanı ister.
+- [x] Native profile parser/compatibility, fingerprint/content-hash, atomik yazma, CLI routing ve CMake/API/CLI test kayıtları statik olarak incelendi; test/build/CI çalıştırılmadı.
 - [ ] Per-core CPU feature enumeration/intersection ve field-level provenance tamamlanana kadar runtime tarafından optional ISA uzantılarını otomatik etkinleştirme. Native O4 schema 2.2 scheduling evidence kapısı bağımsız ve fail-closed kalır. Normatif tasarım: [NATIVE_HOST_PROFILE_CREATION.md](docs/compiler/targets/NATIVE_HOST_PROFILE_CREATION.md).
 
 ### OCC proje manifesti — occ.nxrun
