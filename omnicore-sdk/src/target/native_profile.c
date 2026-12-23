@@ -34,7 +34,7 @@ static int append_text(char* out, size_t cap, size_t* used, const char* text) {
 }
 
 static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, OccCpuStatus status) {
-    uint64_t h = UINT64_C(1469598103934665603);
+    uint64_t h = UINT64_C(14695981039346656037);
     const unsigned char* p;
     uint32_t values[7];
     size_t i;
@@ -134,7 +134,7 @@ static int replace_number(char* output, size_t cap, size_t* used,
         while (*p==' '||*p=='\t') ++p; end=eq; while(end>p&&(end[-1]==' '||end[-1]=='\t')) --end;
         n=(size_t)(end-p); if(n==0u||n>=sizeof(current_key)) return 1;
         memcpy(current_key,p,n); current_key[n]='\0';
-        if(strcmp(current_key,key)!=0) return append_text(output,cap,used,line);
+        if(strcmp(current_key,key)!=0) return 1;
         if(*replaced) return 0;
         { char rebuilt[OCC_NATIVE_LINE_LIMIT]; size_t prefix=(size_t)(eq-line+1); int count;
           if(prefix>=sizeof(rebuilt)) return 0; memcpy(rebuilt,line,prefix); rebuilt[prefix]='\0';
@@ -163,7 +163,7 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
     }
     (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_BASE=%s\n",
         (unsigned long long)id, status==OCC_CPU_STATUS_OK?"complete":status==OCC_CPU_STATUS_PARTIAL?"partial":"unavailable",
-        have_identity?"available":"unavailable",family);
+        have_identity?"available":"unavailable",cpu->physical_core_count?"physical":cpu->logical_processor_count?"logical-fallback":"unavailable",family);
     if(!append_text(output,cap,&used,header)) { free(output); return 0; }
     if(!make_features(effective_cpu,extensions,sizeof(extensions),isa,sizeof(isa),&vector_width)) { free(output); return 0; }
     (void)snprintf(generic_features,sizeof(generic_features),"%s",
