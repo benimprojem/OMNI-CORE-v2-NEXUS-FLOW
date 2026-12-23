@@ -29,8 +29,8 @@
 ### OCC proje yapılandırması — occ.ocf
 
 - [x] `occ.ocf` için proje kimliği, include/search paths, OCM bağımlılıkları, build target/optimization, output artifact ve NX64 application-header metadata kapsamını tanımla: [OCC_OCF_PROJECT_CONFIG.md](docs/compiler/OCC_OCF_PROJECT_CONFIG.md).
-- [ ] Mevcut `occ_project_config` C parser/API'sini schema 1 alanlarıyla genişlet; OCM bağımlılık çözümlemesini parser'dan ayrı tut.
-- [ ] Parser pozitif/negatif CTest kayıtlarını ekle; testleri toplu doğrulama penceresinde çalıştır.
+- [x] Mevcut `occ_project_config` C parser/API'sini schema 1 proje, include, dependency bildirimi, build, output ve NX64 header metadata alanlarıyla genişlet; OCM bağımlılık çözümlemesini parser'dan ayrı tut. Dosya sistemi path containment işlemi kullanım öncesi resolver katmanına bırakıldı.
+- [x] Schema 1 parser fixture'ını pozitif/negatif temel kayıtlarla güncelle ve CTest'e bağla; testler çalıştırılmadı. Ek negatif matris ve toplu doğrulama bekliyor.
 - [ ] Parser kabul ettikten sonra `myprojem/occ.ocf` dosyasını ekle ve proje README bağlantılarını güncelle.
 - [ ] NX64 header emission yalnızca Codegen/linker artifact contract hazır olduğunda etkinleştir.
 
