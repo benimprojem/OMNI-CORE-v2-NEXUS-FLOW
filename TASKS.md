@@ -18,7 +18,9 @@
 ### Native host target selection
 
 - [x] Hedef belirtilmediğinde çalışan sistemin OS/mimari ailesini otomatik seç; `--native` ve `-native` ile aynı seçimi açıkça iste; açık `--target` ile native seçiminin çakışmasını reddet. CLI regresyon fixture'ı eklendi (implicit/explicit native, alias çakışması ve O4 CPU profili yokken fail-closed; çalıştırılmadı).
-- [x] O4 native aile seçimini destekler; CPU mikro-mimari profili ve Pass 13 kanıtları için açık `--cpu` zorunluluğu korunur.
+- [x] Native O4 CPU kimliğini otomatik algılayıp identity database üzerinden çözer; schema 2.2 scheduling profili bulunmadığında fail-closed kalır. Açık `--cpu` manuel profil seçimi olarak desteklenir.
+- [ ] Runtime CPU/ISA algılaması eksik veya güvenilir değilse kullanıcıya etkileşimli native profil sihirbazı sun; doğrulanmış host/CPU capability profilini `targets/native.target` konumuna provenance bilgisiyle atomik kaydet. Eksik/eskimiş profili sessizce kullanma; non-interactive çağrıda açık hata ver. Normatif tasarım: [NATIVE_HOST_PROFILE_CREATION.md](docs/compiler/targets/NATIVE_HOST_PROFILE_CREATION.md).
+- [ ] Native profilin host fingerprint, kullanıcı beyanı/runtime tespiti ayrımını ve heterogeneous-core sınırlarını doğrula; native O4 schema 2.2 scheduling evidence kapısını bundan bağımsız ve fail-closed tut.
 
 ### OCC proje manifesti — occ.nxrun
 
