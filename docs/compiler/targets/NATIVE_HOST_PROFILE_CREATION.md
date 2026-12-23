@@ -98,8 +98,8 @@ Because the current CPU detector samples only the calling logical processor, the
 - [x] Add non-interactive stale-profile diagnostics and the explicit `--native-profile` management command.
 - [x] Route implicit-native and `--native` through `targets/native.target` without changing explicit `--target` behavior.
 - [x] Keep native O4 scheduling-profile evidence gate independent and fail-closed.
-- [x] Register CTest coverage for profile creation/reuse, schema validation, x86/AArch64 baseline-only ISA, unknown-identity fallback, stale-host guard, manual-edit integrity guard and explicit user-assertion acceptance. Tests are registered but not run.
+- [x] Register API and CLI CTest coverage for profile creation/reuse, schema validation, x86/AArch64 baseline-only ISA, unknown-identity fallback, stale-host guard, manual-edit integrity guard and explicit user-assertion acceptance. Tests are registered but not run.
 - [ ] Add coverage for partial detection, malformed-profile interactive replacement confirmation and heterogeneous-core feature intersection.
-- [ ] Perform static review; build/test/CI remain subject to the project's consolidated validation window.
+- [x] Perform static source review of profile generation, compatibility checks, content integrity, CLI routing and CMake registration. Build/test/CI remain subject to the project's consolidated validation window.
 
 Automatic baseline profile generation and CLI integration are implemented. Build, test and CI completion are not claimed; those checks remain in the consolidated validation window.
