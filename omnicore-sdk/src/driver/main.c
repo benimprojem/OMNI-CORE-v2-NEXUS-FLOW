@@ -31,6 +31,7 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <unistd.h>
+#include <sys/utsname.h>
 #endif
 
 #ifdef __APPLE__
@@ -1214,28 +1215,29 @@ static void occ_save_failure_checkpoint(
     }
 }
 
-/* Resolve the default target from the compiler host, never from a hard-coded
- * cross-target fallback. Unsupported host combinations require an explicit
- * --target selection. */
+/* Resolve the native target from the running OS and machine architecture.
+ * Do not infer CPU microarchitecture or silently choose a cross-target. */
 static const char* occ_host_default_target(void) {
 #if defined(_WIN32)
-#  if defined(_M_X64) || defined(__x86_64__)
-    return "Win64";
-#  else
+    SYSTEM_INFO native_info;
+    GetNativeSystemInfo(&native_info);
+    if (native_info.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64)
+        return "Win64";
     return NULL;
-#  endif
 #elif defined(__APPLE__)
-#  if defined(__aarch64__) || defined(__arm64__)
-    return "macOS_AArch64";
-#  else
+    struct utsname host_info;
+    if (uname(&host_info) != 0) return NULL;
+    if (strcmp(host_info.machine, "arm64") == 0 ||
+        strcmp(host_info.machine, "aarch64") == 0)
+        return "macOS_AArch64";
     return NULL;
-#  endif
 #elif defined(__linux__)
-#  if defined(__x86_64__)
-    return "Linux64";
-#  else
+    struct utsname host_info;
+    if (uname(&host_info) != 0) return NULL;
+    if (strcmp(host_info.machine, "x86_64") == 0 ||
+        strcmp(host_info.machine, "amd64") == 0)
+        return "Linux64";
     return NULL;
-#  endif
 #else
     return NULL;
 #endif
