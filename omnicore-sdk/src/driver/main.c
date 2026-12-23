@@ -1246,7 +1246,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && (strcmp(argv[1], "-nexus") == 0 ||
         strcmp(argv[1], "--nexus") == 0)) {
         if (argc != 2) {
-            fprintf(stderr, "Hata: -nexus komutu baska argumanlarla kullanilamaz.\\n");
+            fprintf(stderr, "Hata: -nexus komutu baska argumanlarla kullanilamaz.\n");
             return 1;
         }
         return occ_execute_nxrun("occ.nxrun", argv[0]);
