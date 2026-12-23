@@ -31,6 +31,28 @@ static const char* valid_descriptor =
     "features = atomics,hardware_float\n"
     "isa_extensions = sse,sse2\n";
 
+static const char* cpu_implementation_identity_schema20 =
+    "[target_info]\n"
+    "schema_major = 2\n"
+    "schema_minor = 0\n"
+    "profile_id = \"TestCPUIdentity\"\n"
+    "profile_kind = \"cpu_implementation\"\n"
+    "[cpu]\n"
+    "id = \"cpu0\"\n"
+    "kind = \"cpu\"\n"
+    "vendor = \"TestVendor\"\n"
+    "model = \"TestCore\"\n"
+    "architecture = \"x86_64\"\n"
+    "isa_profile = \"test64\"\n"
+    "word_size_bits = 64\n"
+    "address_size_bits = 64\n"
+    "endian = \"little\"\n"
+    "general_register_count = 16\n"
+    "atomic_widths = 8,16,32,64\n"
+    "fp_formats = fp32,fp64\n"
+    "features = atomics,hardware_float\n"
+    "isa_extensions = sse,sse2\n";
+
 static const char* cpu_implementation_schema22 =
     "[target_info]\n"
     "schema_major = 2\n"
@@ -163,6 +185,15 @@ int main(int argc, char** argv) {
         profile.device_count != 1u ||
         profile.devices[0].kind != OCC_TARGET_DEVICE_CPU) {
         fprintf(stderr, "Known-good profile produced unexpected normalized data.\n");
+        return 1;
+    }
+
+    if (!write_text(argv[2], cpu_implementation_identity_schema20) ||
+        !occ_target_profile_load(argv[2], &profile, error, sizeof(error)) ||
+        profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+        profile.schema_minor != 0u || profile.devices[0].scheduling_complete != 0u ||
+        profile.devices[0].execution_resource_count != 0u) {
+        fprintf(stderr, "Identity-only CPU Profile 2.0 compatibility descriptor failed: %s\\n", error);
         return 1;
     }
 
