@@ -1,4 +1,5 @@
 #include "target_parser.h"
+#include "target_profile_parser.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -29,6 +30,72 @@ static const char* valid_minimal_descriptor =
     "fp_formats = fp32,fp64\n"
     "features = atomics,hardware_float\n"
     "isa_extensions = sse,sse2,sse3,sse4.2\n";
+
+
+static const char* valid_cpu_implementation_descriptor =
+    "[target_info]\n"
+    "schema_major = 2\n"
+    "schema_minor = 0\n"
+    "profile_id = \"TestCpuImpl\"\n"
+    "profile_kind = \"cpu_implementation\"\n"
+    "[cpu]\n"
+    "id = \"cpu0\"\n"
+    "kind = \"cpu\"\n"
+    "vendor = \"ExampleVendor\"\n"
+    "model = \"ExampleCore\"\n"
+    "architecture = \"x86_64\"\n"
+    "isa_profile = \"x86-64\"\n"
+    "word_size_bits = 64\n"
+    "address_size_bits = 64\n"
+    "endian = \"little\"\n"
+    "general_register_count = 16\n"
+    "atomic_widths = 8,16,32,64\n"
+    "fp_formats = fp32,fp64\n"
+    "features = atomics,hardware_float\n"
+    "isa_extensions = sse,sse2\n";
+
+static int test_cpu_implementation_profile(void) {
+    OccTargetProfile profile;
+    char error[256];
+    static const char* missing_vendor =
+        "[target_info]\n"
+        "schema_major = 2\n"
+        "schema_minor = 0\n"
+        "profile_id = \"MissingVendor\"\n"
+        "profile_kind = \"cpu_implementation\"\n"
+        "[cpu]\n"
+        "id = \"cpu0\"\n"
+        "kind = \"cpu\"\n"
+        "model = \"ExampleCore\"\n"
+        "architecture = \"x86_64\"\n"
+        "isa_profile = \"x86-64\"\n"
+        "word_size_bits = 64\n"
+        "address_size_bits = 64\n"
+        "endian = \"little\"\n"
+        "general_register_count = 16\n"
+        "atomic_widths = 8,16,32,64\n"
+        "fp_formats = fp32,fp64\n"
+        "features = atomics,hardware_float\n"
+        "isa_extensions = sse,sse2\n";
+    if (!occ_target_profile_parse_text((const uint8_t*)valid_cpu_implementation_descriptor,
+            strlen(valid_cpu_implementation_descriptor), &profile, error, sizeof(error))) {
+        fprintf(stderr, "Valid CPU implementation profile rejected: %s\\n", error);
+        return 0;
+    }
+    if (profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+        strcmp(profile.devices[0].vendor, "ExampleVendor") != 0 ||
+        strcmp(profile.devices[0].model, "ExampleCore") != 0 ||
+        profile.devices[0].scheduling_complete != 0u) {
+        fprintf(stderr, "CPU implementation profile identity or incomplete scheduling state was not preserved.\\n");
+        return 0;
+    }
+    if (occ_target_profile_parse_text((const uint8_t*)missing_vendor,
+            strlen(missing_vendor), &profile, error, sizeof(error))) {
+        fprintf(stderr, "CPU implementation profile without vendor identity was accepted.\\n");
+        return 0;
+    }
+    return 1;
+}
 
 static int write_text(const char* path, const char* text) {
     FILE* file = fopen(path, "wb");
@@ -128,6 +195,7 @@ int main(int argc, char** argv) {
     if (!expect_valid_target(argv[4], "macOS_AArch64", "aarch64", "macos", 64u, ABI_AAPCS64, "macho", 0)) return 5;
     if (!expect_valid_target(argv[5], "RV32IMC", "riscv32", "none", 32u, ABI_ILP32, "bin", 0)) return 6;
     if (!test_invalid_profiles(argv[6])) return 7;
+    if (!test_cpu_implementation_profile()) return 9;
     {
         char missing_path[1024];
         int length = snprintf(missing_path, sizeof(missing_path), "%s.missing", argv[6]);
