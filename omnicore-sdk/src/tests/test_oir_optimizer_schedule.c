@@ -9,7 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
+static int make_module(uint8_t* output, size_t capacity, size_t* out_length,
+                       int independent_mul) {
     OirModuleType types[4];
     OirModuleFunction functions[1];
     OirModuleBlock blocks[1];
@@ -74,7 +75,8 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     operands[4].immediate = 1u;
     operands[5].kind = OIR_OPERAND_VALUE; operands[5].reference_id = 1u;
     operands[6].kind = OIR_OPERAND_VALUE; operands[6].reference_id = 1u;
-    operands[7].kind = OIR_OPERAND_VALUE; operands[7].reference_id = 3u;
+    operands[7].kind = OIR_OPERAND_VALUE;
+    operands[7].reference_id = independent_mul ? 1u : 3u;
     operands[8].kind = OIR_OPERAND_VALUE; operands[8].reference_id = 1u;
     operands[9].kind = OIR_OPERAND_VALUE; operands[9].reference_id = 6u;
 
@@ -115,11 +117,13 @@ static void make_cpu(OccTargetDevice* cpu) {
     memset(cpu, 0, sizeof(*cpu));
     cpu->issue_width = 3u;
     cpu->scheduling_complete = 1u;
-    cpu->execution_resource_count = 2u;
+    cpu->execution_resource_count = 3u;
     strcpy(cpu->execution_resources[0].id, "alu");
     cpu->execution_resources[0].capacity_per_cycle = 1u;
     strcpy(cpu->execution_resources[1].id, "mul");
     cpu->execution_resources[1].capacity_per_cycle = 1u;
+    strcpy(cpu->execution_resources[2].id, "vec");
+    cpu->execution_resources[2].capacity_per_cycle = 1u;
     cpu->opcode_cost_count = (uint32_t)(sizeof(required_opcodes) /
         sizeof(required_opcodes[0]));
     for (i = 0u; i < cpu->opcode_cost_count; ++i) {
@@ -152,8 +156,15 @@ int main(void) {
         OIR_OP_ADD, OIR_OP_MUL, OIR_OP_SUB, OIR_OP_RETURN
     };
     uint32_t i;
+    uint8_t group_input[4096];
+    uint8_t* group_output = NULL;
+    size_t group_input_length = 0u, group_output_length = 0u;
+    uint32_t* group_map = NULL;
+    uint32_t group_map_count = 0u, group_blocks = 0u, group_moved = 0u;
+    OccTargetDevice group_cpu;
+    OirModuleView group_view;
 
-    assert(make_module(input, sizeof(input), &input_length));
+    assert(make_module(input, sizeof(input), &input_length, 0));
     make_cpu(&cpu);
     assert(oir_optimizer_schedule_basic_blocks(input, input_length,
         &cpu, &output, &output_length, &id_map, &map_count,
@@ -181,6 +192,40 @@ int main(void) {
 
     free(output); free(id_map); free(repeated); free(repeated_map);
     output = NULL; id_map = NULL;
+
+    /* A higher-priority MUL occupies the MUL resource. ADD's first alternative
+     * requires ALU+MUL and is therefore infeasible as a whole; the scheduler
+     * must select the complete VEC alternative, leaving ALU available to SUB. */
+    assert(make_module(group_input, sizeof(group_input), &group_input_length, 1));
+    make_cpu(&group_cpu);
+    group_cpu.opcode_costs[0].latency_cycles = 2u; /* ADD */
+    group_cpu.opcode_costs[0].alternative_count = 2u;
+    group_cpu.opcode_costs[0].alternatives[0].resource_count = 2u;
+    group_cpu.opcode_costs[0].alternatives[0].resource_indices[0] = 0u; /* ALU */
+    group_cpu.opcode_costs[0].alternatives[0].resource_indices[1] = 1u; /* MUL */
+    group_cpu.opcode_costs[0].alternatives[1].resource_count = 1u;
+    group_cpu.opcode_costs[0].alternatives[1].resource_indices[0] = 2u; /* VEC */
+    group_cpu.opcode_costs[1].latency_cycles = 1u; /* SUB */
+    group_cpu.opcode_costs[2].latency_cycles = 3u; /* MUL priority */
+    assert(oir_optimizer_schedule_basic_blocks(group_input, group_input_length,
+        &group_cpu, &group_output, &group_output_length, &group_map,
+        &group_map_count, &group_blocks, &group_moved) ==
+        OIR_OPTIMIZER_PASS_CHANGED);
+    assert(oir_module_open(group_output, group_output_length, &group_view) ==
+        OIR_STATUS_OK);
+    {
+        const uint16_t group_expected[] = {
+            OIR_OP_CONST_INT, OIR_OP_CONST_FLOAT, OIR_OP_CONST_BOOL,
+            OIR_OP_MUL, OIR_OP_ADD, OIR_OP_SUB, OIR_OP_RETURN
+        };
+        for (i = 0u; i < 7u; ++i) {
+            assert(oir_module_get_instruction(&group_view, i, &instruction) ==
+                OIR_STATUS_OK);
+            assert(instruction.opcode_id == group_expected[i]);
+        }
+    }
+    free(group_output);
+    free(group_map);
     cpu.opcode_cost_count = 13u; /* Incomplete Pass 13 coverage is rejected. */
     assert(oir_optimizer_schedule_basic_blocks(input, input_length, &cpu,
         &output, &output_length, &id_map, &map_count,
