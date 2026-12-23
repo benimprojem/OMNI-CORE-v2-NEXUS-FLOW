@@ -112,6 +112,19 @@ static int parse_bool(const char* s,uint8_t* out) {
     if(!strcmp(s,"false")) {*out=0u;return 1;}
     return 0;
 }
+static int valid_target_name(const char* s) {
+    size_t n;
+    const unsigned char* p = (const unsigned char*)s;
+    if (!s) return 0;
+    n = strlen(s);
+    if (n == 0u || n > 63u) return 0;
+    while (*p) {
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
+              (*p >= '0' && *p <= '9') || *p == '_' || *p == '-')) return 0;
+        ++p;
+    }
+    return 1;
+}
 static int known_optimization(const char* s) {
     return !strcmp(s,"none")||!strcmp(s,"o1")||!strcmp(s,"o2")||
            !strcmp(s,"o3")||!strcmp(s,"o4");
@@ -183,7 +196,7 @@ OccProjectConfigStatus occ_project_config_load(const char* path,OccProjectConfig
                  if(a==-2)status=OCC_PROJECT_CONFIG_OUT_OF_MEMORY;else if(a<0)status=OCC_PROJECT_CONFIG_LIMIT_EXCEEDED;}
                 if(status!=OCC_PROJECT_CONFIG_OK)break;
             } else if(section==SEC_BUILD) {
-                if(!strcmp(key,"target")) {if(!copy_single(c.target,sizeof(c.target),value,&seen,1u<<19)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
+                if(!strcmp(key,"target")) {if(!valid_target_name(value)||!copy_single(c.target,sizeof(c.target),value,&seen,1u<<19)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
                 else if(!strcmp(key,"optimization")) {if(!known_optimization(value)||!copy_single(c.optimization,sizeof(c.optimization),value,&seen,1u<<20)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}}
                 else if(!strcmp(key,"stop_after_verify")) {if(seen&(1u<<21)||!parse_bool(value,&c.stop_after_verify)){status=OCC_PROJECT_CONFIG_INVALID_VALUE;break;}seen|=1u<<21;}
                 else {status=OCC_PROJECT_CONFIG_SYNTAX_ERROR;break;}
