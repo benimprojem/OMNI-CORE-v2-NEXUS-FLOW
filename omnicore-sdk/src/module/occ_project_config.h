@@ -2,13 +2,16 @@
 #define OCC_PROJECT_CONFIG_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #define OCC_PROJECT_CONFIG_MAX_INCLUDE_PATHS 64u
+#define OCC_PROJECT_CONFIG_MAX_DEPENDENCIES 128u
 #define OCC_PROJECT_CONFIG_MAX_PATH_BYTES 4096u
+#define OCC_PROJECT_CONFIG_MAX_VALUE_BYTES 256u
 #define OCC_PROJECT_CONFIG_MAX_FILE_BYTES (1024u * 1024u)
 
 typedef enum OccProjectConfigStatus {
@@ -17,22 +20,41 @@ typedef enum OccProjectConfigStatus {
     OCC_PROJECT_CONFIG_IO_ERROR = 2,
     OCC_PROJECT_CONFIG_SYNTAX_ERROR = 3,
     OCC_PROJECT_CONFIG_LIMIT_EXCEEDED = 4,
-    OCC_PROJECT_CONFIG_OUT_OF_MEMORY = 5
+    OCC_PROJECT_CONFIG_OUT_OF_MEMORY = 5,
+    OCC_PROJECT_CONFIG_INVALID_VALUE = 6
 } OccProjectConfigStatus;
 
-/*
- * Parsed project configuration. project_root is the directory containing the
- * OCF file. Include entries are preserved as written and are relative to that
- * root unless the entry itself is absolute. Dependency declarations belong to
- * OCM and are intentionally not interpreted by this host include-path reader.
- */
 typedef struct OccProjectConfig {
     char* project_root;
+    char name[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
+    char version[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
+    char edition[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
+    char language[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
+
     char* include_paths[OCC_PROJECT_CONFIG_MAX_INCLUDE_PATHS];
     size_t include_count;
+    char* dependencies[OCC_PROJECT_CONFIG_MAX_DEPENDENCIES];
+    size_t dependency_count;
+
+    char target[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
+    char optimization[16];
+    uint8_t stop_after_verify;
+
+    char output_kind[32];
+    char output_format[32];
+    char output_file[OCC_PROJECT_CONFIG_MAX_PATH_BYTES];
+
+    uint32_t header_schema;
+    char header_title[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
+    char header_version[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
+    char header_abi[64];
+    char header_entry_point[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
+    char header_target[OCC_PROJECT_CONFIG_MAX_VALUE_BYTES];
+
+    uint32_t present_fields;
 } OccProjectConfig;
 
-/* Initialize with {0}; load leaves the output empty on failure. */
+/* Initialize with {0}; output remains empty on every failure. */
 OccProjectConfigStatus occ_project_config_load(
     const char* config_path,
     OccProjectConfig* out_config
