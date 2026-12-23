@@ -88,7 +88,7 @@ The host structural validator requires complete evidence for every fact declared
 
 ## 6. Deterministic scheduling and reservation
 
-For the current Kaby Lake Pass 13 domain, the shared evidence ledger derives a global backend dispatch ceiling of eight single-µop issues per cycle from physical ports p0–p7. Only p0, p1, p5 and p6 are resources in the current scalar integer subset, each with capacity 1; therefore those four resource lanes, not the global issue-width field, cap same-cycle Pass 13 integer issues at four. The LLVM Skylake Client model's IssueWidth=6 is a front-end decode limit and is not the backend metric defined here.
+For the current Kaby Lake Pass 13 domain, the shared evidence ledger derives a Pass 13 issue_width is four single-µop scalar integer issues per cycle, based on the Skylake/Kaby Lake client design's four integer execution units. The physical p0–p7 port set includes load/store units; only p0, p1, p5 and p6 are resources in the current subset, each with capacity 1. The LLVM Skylake Client model's IssueWidth=6 is a front-end decode limit and is not the backend metric defined here.
 
 
 At each issue cycle, Pass 13 considers ready instructions in the existing deterministic priority order (critical-path length descending, then original instruction order). For each candidate:
@@ -145,7 +145,7 @@ Tests are added/registered but remain unexecuted until the user's consolidated v
 
 ## 9. i5-7300HQ evidence gate
 
-The exact processor identity remains Intel Core i5-7300HQ. Its schema 2.2 candidate descriptor is populated with traceable core-local proxy evidence: direct Kaby Lake i7-7700 measurements for ADD/IMUL and Skylake-family measurement/model proxies for SUB/NEG/AND/OR/XOR/NOT. The shared ledger supports issue_width=8 and p0/p1/p5/p6 capacity=1. This document does not claim direct i5-7300HQ measurements or runtime validation; those require the consolidated parser/Optimizer/Verifier test window.
+The exact processor identity remains Intel Core i5-7300HQ. Its schema 2.2 candidate descriptor is populated with traceable core-local proxy evidence: direct Kaby Lake i7-7700 measurements for ADD/IMUL and Skylake-family measurement/model proxies for SUB/NEG/AND/OR/XOR/NOT. The shared ledger supports issue_width=4 and p0/p1/p5/p6 capacity=1. This document does not claim direct i5-7300HQ measurements or runtime validation; those require the consolidated parser/Optimizer/Verifier test window.
 
 ## 10. Completion gate
 
