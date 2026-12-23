@@ -62,7 +62,15 @@ Unknown CPUs resolve to the explicit `generic` identity with an unknown microarc
 6. Future heterogeneous-core support must preserve per-core feature/topology distinctions; a single aggregate feature set must not be used to dispatch instructions on a core that lacks them.
 7. Detection failure or an unknown identity must fall back to conservative generic identity only; it must never fabricate scheduling facts.
 
-## 6. Current implementation and next work
+## 6. Native host profile fallback
+
+If runtime detection cannot establish all host CPU identity/capability fields, OCC should offer an interactive profile wizard and save the reviewed host description to `targets/native.target`. The wizard pre-fills positive runtime observations, asks only for unresolved fields, records per-field provenance (runtime-detected versus user-asserted), validates through the canonical target-profile parser and persists atomically. A missing/stale/malformed profile must not be silently trusted; non-interactive use must fail clearly rather than hang.
+
+The native host profile is distinct from the CPU identity database and from the CPU-implementation scheduling profile. It may describe host OS/architecture/ABI and declared ISA capabilities, but it cannot create O4 scheduling evidence or bypass schema 2.2. The current detector samples the calling logical processor; until safe process-wide feature intersection is implemented, this observation must not be represented as a guarantee for every core. Unknown capabilities stay disabled unless explicitly asserted, and assertions must remain labeled as such.
+
+See [Native Host Profile Creation](NATIVE_HOST_PROFILE_CREATION.md) for the normative wizard, stale-profile and atomic-save design.
+
+## 7. Current implementation and next work
 
 Implemented:
 - Public platform-neutral C API.
@@ -78,6 +86,6 @@ Pending:
 - Add Windows/macOS ARM64 feature and CPU identity providers.
 - Add detailed ARM64 MIDR identity and heterogeneous-core topology, including per-core feature visibility and safe process-wide feature intersection.
 - Expand the database only with traceable vendor/family/model evidence.
-- Add CLI regression tests for known, unknown and partially detected CPUs.
+- Add CLI regression tests for known, unknown and partially detected CPUs.\n- Implement the native host profile wizard and `targets/native.target` persistence described in `NATIVE_HOST_PROFILE_CREATION.md`.
 
 No build, test or CI execution is claimed. Native O4 now calls runtime detection and identity lookup when no explicit CPU profile is supplied. It fails closed unless the database entry is explicitly marked as having a validated scheduling profile. No current identity mapping is marked eligible. The registered test is awaiting the consolidated validation window.
