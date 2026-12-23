@@ -266,7 +266,7 @@ static int add_opcode_cost(OccTargetDevice* cpu, const char* key, const char* va
                 (index = execution_resource_index(cpu, item)) < 0) return 0;
             for (j = 0u; j < alt->resource_count; ++j)
                 if (alt->resource_indices[j] == (uint32_t)index) return 0;
-            alt->resource_indices[alt->resource_count++] = (uint32_t)index;
+            alt->resource_indices[alt->resource_count++] = (uint8_t)index;
         }
         if (alt->resource_count == 0u) return 0;
         /* Canonicalize resources within an atomic alternative by resource ID. */
