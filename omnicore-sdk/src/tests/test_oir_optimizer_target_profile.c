@@ -107,6 +107,7 @@ static int make_o4_module_artifact(uint8_t* output, size_t capacity,
     const OirModuleFunctionSignature signatures[] = {
         { 4u, 1u, 0u, 0u, OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL, 0u }
     };
+    const OirModuleFunctionEffect effects[] = { { 1u, 0u, 0u } };
     uint8_t payload[1024];
     size_t payload_length = 0u;
     OirModuleInput input;
@@ -121,7 +122,10 @@ static int make_o4_module_artifact(uint8_t* output, size_t capacity,
     input.operands = operands; input.operand_count = 8u;
     input.strings = name; input.strings_length = sizeof(name);
     input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    input.check_registry_major = 1u;
+    input.fault_registry_major = 1u;
     input.function_signatures = signatures; input.function_signature_count = 1u;
+    input.function_effects = effects; input.function_effect_count = 1u;
     if (oir_module_write(payload, sizeof(payload), &input,
             &payload_length) != OIR_STATUS_OK) return 0;
     memset(&header, 0, sizeof(header));
