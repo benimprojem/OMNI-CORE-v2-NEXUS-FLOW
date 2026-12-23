@@ -72,7 +72,7 @@ int main(int argc, char** argv) {
     if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,1,
             message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
     if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
-            message,sizeof(message))) { fprintf(stderr,"%s\\n",message); return 1; }
+            message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
 
     (void)remove(path);
     memset(&cpu,0,sizeof(cpu));
@@ -82,7 +82,7 @@ int main(int argc, char** argv) {
     profile=(OccTargetProfile*)malloc(sizeof(*profile));
     if (!profile) return 1;
     if (!occ_target_profile_load(path,profile,message,sizeof(message))) {
-        fprintf(stderr,"%s\\n",message); free(profile); return 1;
+        fprintf(stderr,"%s\n",message); free(profile); return 1;
     }
     if (strcmp(profile->devices[0].vendor,"generic")!=0 ||
         strcmp(profile->devices[0].model,"host-cpu-identity-unavailable")!=0 ||
