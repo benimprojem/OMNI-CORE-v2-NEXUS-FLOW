@@ -823,6 +823,8 @@ else()
     target_compile_options(occ_oir_optimizer_schedule PRIVATE -Wall -Wextra)
 endif()
 
+target_link_libraries(occ_target_profile_handoff PUBLIC occ_oir_optimizer_schedule)
+
 # Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
 add_library(occ_oir_verify_stage SHARED
     "${C_SOURCE_DIR}/module/oir_verify_stage_module.c"
