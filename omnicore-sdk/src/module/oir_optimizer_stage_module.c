@@ -472,7 +472,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
     if (config_artifact.config.optimization_level >= 4u &&
         (!target_profile_input || !target_profile_resolved ||
-         target_profile_cpu_schema_minor != 1u ||
+         target_profile_cpu_schema_minor != 2u ||
          !target_profile_cpu_schedule_valid))
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
     if (config_artifact.config.pass_id ==
@@ -933,7 +933,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
             OirOptimizerPassStatus schedule_status;
             if (!target_profile_view_valid || !target_profile_view.is_resolved ||
-                target_profile_cpu_schema_minor != 1u ||
+                target_profile_cpu_schema_minor != 2u ||
                 !target_profile_cpu_schedule_valid) {
                 return optimizer_fail(invocation, result,
                     OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
