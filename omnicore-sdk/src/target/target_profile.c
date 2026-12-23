@@ -87,7 +87,7 @@ static const char* evidence_text_at(const OccTargetProfile* profile, uint32_t of
         profile->evidence_text_pool_size > OCC_TARGET_EVIDENCE_POOL_SIZE)
         return NULL;
     value = profile->evidence_text_pool + offset;
-    if (!memchr(value, '\\0', profile->evidence_text_pool_size - offset) || !value[0])
+    if (!memchr(value, '\0', profile->evidence_text_pool_size - offset) || !value[0])
         return NULL;
     return value;
 }
