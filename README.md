@@ -100,6 +100,7 @@ Windows'ta çalıştırılabilir dosyanın adı genellikle `occ.exe`, Linux ve m
 | `--o2` | O1 ve O2 kapsamındaki kümülatif optimizasyonları (Pass 1–9) etkinleştirir. |
 | `--o3` | O1, O2 ve O3 kapsamındaki kümülatif optimizasyonları (Pass 1–12) etkinleştirir. Her pass çıktısı sonraki pass'e geçmeden önce bağımsız Verifier'dan geçirilir. |
 | `--o4` | Pass 1–13 kümülatif O4 akışını çalıştırır. Açık `--target <family>` ve `--cpu <cpu_profile>` seçimi ile kanıtı tam CPU schema 2.1 profili gerektirir. |
+| `--cpu <cpu_profile>` | O1–O3 için isteğe bağlı uyumluluk profili; O4 için zorunlu ve kanıtı tam CPU schema 2.1 profili olmalıdır. |
 | `--stop-after-verify` | OIR doğrulaması ve seçilmiş optimizasyon seviyesi tamamlandıktan sonra durur; Codegen çalıştırılmaz. |
 | `<kaynak-dosya.nxf>` | Derlenecek tek NEXUS Flow kaynak dosyasıdır. |
 
