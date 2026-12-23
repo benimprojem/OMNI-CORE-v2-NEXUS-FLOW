@@ -397,7 +397,13 @@ int occ_native_profile_prepare(const char* directory, const char* family,
     size_t template_size=0u, new_size=0u; uint64_t id, old_id=0u;
     int exists, valid, same;
     if(message&&message_size) message[0]='\0';
-    if(!directory||!family||!cpu||!*directory||!*family) { set_message(message,message_size,"Native profil parametreleri gecersiz."); return 0; }
+    if(!directory||!family||!cpu||!*directory||!*family ||
+       !memchr(directory,'\0',4096u) || !memchr(family,'\0',128u) ||
+       !memchr(cpu->vendor,'\0',sizeof(cpu->vendor)) ||
+       !memchr(cpu->brand,'\0',sizeof(cpu->brand))) {
+        set_message(message,message_size,"Native profil parametreleri veya CPU metin alanlari gecersiz.");
+        return 0;
+    }
     { int a=snprintf(template_path,sizeof(template_path),"%s/%s.target",directory,family);
       int b=snprintf(native_path,sizeof(native_path),"%s/native.target",directory);
       if(a<0||b<0||(size_t)a>=sizeof(template_path)||(size_t)b>=sizeof(native_path)) { set_message(message,message_size,"Native profil yolu cok uzun."); return 0; } }
