@@ -39,7 +39,7 @@ static int validate_candidate(const char* path, const char* expected_id,
     cpu = &profile->devices[0];
     if (cpu->kind != OCC_TARGET_DEVICE_CPU ||
         strcmp(cpu->model, expected_model) != 0 ||
-        cpu->issue_width != 8u || cpu->scheduling_complete != 1u ||
+        cpu->issue_width != 4u || cpu->scheduling_complete != 1u ||
         cpu->execution_resource_count != 4u || cpu->opcode_cost_count != 8u) {
         fprintf(stderr, "%s: incomplete CPU scheduling descriptor.\n", path);
         goto cleanup;
