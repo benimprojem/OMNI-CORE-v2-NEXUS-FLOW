@@ -586,8 +586,8 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
             fail(error,error_size,"Target Profile 2.2 requires a CPU implementation profile with [resources], [scheduling], and [scheduling_evidence].");
             ok=0;
         }
-    } else if (ok && (sections_seen & 4u)) {
-        fail(error,error_size,"[scheduling_evidence] is only valid for CPU implementation schema 2.2.");
+    } else if (ok && (sections_seen & (4u | 8u | 16u))) {
+        fail(error,error_size,"[resources], [scheduling] and [scheduling_evidence] are only valid for CPU implementation schema 2.2.");
         ok=0;
     }
     if(ok && profile->profile_kind == OCC_TARGET_PROFILE_EXACT_MACHINE) {
