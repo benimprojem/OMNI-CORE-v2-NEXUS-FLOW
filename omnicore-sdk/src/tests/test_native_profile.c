@@ -26,11 +26,12 @@ int main(int argc, char** argv) {
     cpu.physical_core_count=4u; cpu.logical_processor_count=8u;
     cpu.feature_flags=arm_target ? OCC_CPU_FEATURE_NEON :
         (OCC_CPU_FEATURE_SSE2|OCC_CPU_FEATURE_AVX|OCC_CPU_FEATURE_AVX2);
-    if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
-            message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
-    if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
-            message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
     { int n=snprintf(path,sizeof(path),"%s/native.target",argv[1]); if(n<0||(size_t)n>=sizeof(path)) return 1; }
+    (void)remove(path);
+    if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
+            message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
+    if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
+            message,sizeof(message))) { fprintf(stderr,"%s\n",message); return 1; }
     profile=(OccTargetProfile*)malloc(sizeof(*profile));
     if (!profile) return 1;
     if (!occ_target_profile_load(path,profile,message,sizeof(message))) {
@@ -48,6 +49,14 @@ int main(int argc, char** argv) {
     }
     free(profile);
     (void)snprintf(cpu.brand,sizeof(cpu.brand),"Changed CPU identity");
+    if (occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
+            message,sizeof(message))) return 1;
+    (void)snprintf(cpu.brand,sizeof(cpu.brand),"%s",arm_target?"Synthetic AArch64 Test CPU":"Synthetic x86_64 Test CPU");
+    {
+        FILE* edited=fopen(path,"ab");
+        if(!edited) return 1;
+        if(fputs("# manual edit\\n",edited)<0 || fclose(edited)!=0) return 1;
+    }
     if (occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
             message,sizeof(message))) return 1;
     return 0;
