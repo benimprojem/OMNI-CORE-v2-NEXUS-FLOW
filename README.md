@@ -99,7 +99,7 @@ Windows'ta çalıştırılabilir dosyanın adı genellikle `occ.exe`, Linux ve m
 | `--o1` | O1 optimizasyon seviyesini etkinleştirir. |
 | `--o2` | O1 ve O2 kapsamındaki kümülatif optimizasyonları (Pass 1–9) etkinleştirir. |
 | `--o3` | O1, O2 ve O3 kapsamındaki kümülatif optimizasyonları (Pass 1–12) etkinleştirir. Her pass çıktısı sonraki pass'e geçmeden önce bağımsız Verifier'dan geçirilir. |
-| `--o4` | Ayrılmıştır; mevcut sürümde desteklenmez ve hata döndürür. |
+| `--o4` | Pass 1–13 kümülatif O4 akışını çalıştırır. Açık `--target <family>` ve `--cpu <cpu_profile>` seçimi ile kanıtı tam CPU schema 2.1 profili gerektirir. |
 | `--stop-after-verify` | OIR doğrulaması ve seçilmiş optimizasyon seviyesi tamamlandıktan sonra durur; Codegen çalıştırılmaz. |
 | `<kaynak-dosya.nxf>` | Derlenecek tek NEXUS Flow kaynak dosyasıdır. |
 
@@ -124,6 +124,14 @@ Yeni hedef profili taslağı oluşturma:
 ```sh
 occ --target new
 ```
+
+O4 hedefe bağlı optimizasyon:
+
+```sh
+occ --o4 --target Linux64 --cpu <cpu_profile> program.nxf
+```
+
+Not: Depoda henüz kaynak kanıtları tamamlanmış somut CPU profili bulunmuyor; O4, böyle bir schema 2.1 profili eklenene kadar fail-closed davranır.
 
 Linux x86-64 hedefiyle temel derleme:
 
