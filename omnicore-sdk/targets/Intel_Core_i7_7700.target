@@ -1,6 +1,6 @@
 [target_info]
 schema_major = 2
-schema_minor = 0
+schema_minor = 2
 profile_id = "Intel_Core_i7_7700"
 profile_kind = "cpu_implementation"
 
@@ -20,3 +20,52 @@ atomic_widths = 8,16,32,64
 fp_formats = fp32,fp64
 features = atomics,unaligned_access,hardware_float,hardware_divide,privilege_levels,vector
 isa_extensions = sse,sse2,sse3,ssse3,sse4.1,sse4.2,avx,avx2
+issue_width = 8
+scheduling_complete = true
+
+[resources]
+resource_p0 = 1
+resource_p1 = 1
+resource_p5 = 1
+resource_p6 = 1
+
+[scheduling]
+opcode_16 = 1,1,p0|p1|p5|p6
+opcode_17 = 1,1,p0|p1|p5|p6
+opcode_18 = 3,1,p1
+opcode_21 = 1,1,p0|p1|p5|p6
+opcode_22 = 1,1,p0|p1|p5|p6
+opcode_23 = 1,1,p0|p1|p5|p6
+opcode_24 = 1,1,p0|p1|p5|p6
+opcode_25 = 1,1,p0|p1|p5|p6
+
+[scheduling_evidence]
+issue_width = "independently_measured|Agner Fog Microarchitecture|Skylake client/Kaby Lake|Skylake pipeline; eight execution ports|maximum backend single-uop dispatch ceiling|issues/cycle|backend execution dispatch|8 is a ceiling; Pass13 ALU subset capped at 4; frontend decode excluded"
+resource_p0_capacity = "independently_measured|uops.info background and Kaby Lake MFENCE|Kaby Lake; i7-7700|p0-p7 port mask; one uop per port per cycle|maximum acceptance rate of one micro-op per physical port|micro-ops/cycle|shared physical backend port|shared resource; capacity is not duplicated per opcode"
+resource_p1_capacity = "independently_measured|uops.info background and Kaby Lake MFENCE|Kaby Lake; i7-7700|p0-p7 port mask; one uop per port per cycle|maximum acceptance rate of one micro-op per physical port|micro-ops/cycle|shared physical backend port|shared resource; capacity is not duplicated per opcode"
+resource_p5_capacity = "independently_measured|uops.info background and Kaby Lake MFENCE|Kaby Lake; i7-7700|p0-p7 port mask; one uop per port per cycle|maximum acceptance rate of one micro-op per physical port|micro-ops/cycle|shared physical backend port|shared resource; capacity is not duplicated per opcode"
+resource_p6_capacity = "independently_measured|uops.info background and Kaby Lake MFENCE|Kaby Lake; i7-7700|p0-p7 port mask; one uop per port per cycle|maximum acceptance rate of one micro-op per physical port|micro-ops/cycle|shared physical backend port|shared resource; capacity is not duplicated per opcode"
+opcode_16_latency = "independently_measured|uops.info Kaby Lake instruction data|Kaby Lake; Core i7-7700|ADD_01 R64,R64 KBL measurement|dependency latency for ADD64rr|cycles|64-bit scalar register integer ALU|direct i7-7700 measurement; aggregate throughput 0.25; unrolled observation 0.31"
+opcode_16_initiation_interval = "independently_measured|uops.info Kaby Lake instruction data|Kaby Lake; Core i7-7700|ADD_01 R64,R64 KBL measurement|per-port interval across p0156 alternatives|cycles|shared physical execution-port lane|four ports; aggregate throughput 0.25; per-lane II is 1; unrolled 0.31"
+opcode_16_eligibility = "independently_measured|uops.info Kaby Lake instruction data|Kaby Lake; Core i7-7700|ADD_01 R64,R64 KBL measurement|eligible physical ports for ADD64rr|port IDs|64-bit scalar register integer ALU|direct Kaby Lake measurement; p0156 alternatives"
+opcode_17_latency = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; SUB64rr WriteALU|dependency latency for SUB64rr|cycles|64-bit scalar register integer ALU|Skylake client proxy for Kaby Lake; no direct i7-7700 measure; same-value zero idiom excluded"
+opcode_17_initiation_interval = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; SUB64rr WriteALU|per-port interval across p0156 alternatives|cycles|shared physical execution-port lane|four ALU ports; aggregate throughput 0.25; per-lane II is 1; Kaby Lake proxy"
+opcode_17_eligibility = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; SUB64rr WriteALU|eligible physical ports for SUB64rr|port IDs|64-bit scalar register integer ALU|WriteALU maps to p0156; Skylake client proxy; same-value zero idiom excluded"
+opcode_18_latency = "independently_measured|uops.info Kaby Lake instruction data|Kaby Lake; Core i7-7700|IMUL R64,R64 KBL measurement|dependency latency for IMUL64rr|cycles|64-bit scalar register integer ALU|direct i7-7700 measurement; p1 only; latency 3"
+opcode_18_initiation_interval = "independently_measured|uops.info Kaby Lake instruction data|Kaby Lake; Core i7-7700|IMUL R64,R64 KBL measurement|per-port initiation interval on p1|cycles|shared physical execution-port lane|p1 accepts one micro-op per cycle; direct Kaby Lake measurement"
+opcode_18_eligibility = "independently_measured|uops.info Kaby Lake instruction data|Kaby Lake; Core i7-7700|IMUL R64,R64 KBL measurement|eligible physical ports for IMUL64rr|port IDs|64-bit scalar register integer ALU|direct Kaby Lake measurement; p1 only"
+opcode_21_latency = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; NEG64r WriteALU|dependency latency for NEG64r|cycles|64-bit scalar register integer ALU|Skylake client proxy for Kaby Lake; no direct i7-7700 measure; same-value zero idiom excluded"
+opcode_21_initiation_interval = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; NEG64r WriteALU|per-port interval across p0156 alternatives|cycles|shared physical execution-port lane|four ALU ports; aggregate throughput 0.25; per-lane II is 1; Kaby Lake proxy"
+opcode_21_eligibility = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; NEG64r WriteALU|eligible physical ports for NEG64r|port IDs|64-bit scalar register integer ALU|WriteALU maps to p0156; Skylake client proxy; same-value zero idiom excluded"
+opcode_22_latency = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; AND64rr WriteALU|dependency latency for AND64rr|cycles|64-bit scalar register integer ALU|Skylake client proxy for Kaby Lake; no direct i7-7700 measure; same-value zero idiom excluded"
+opcode_22_initiation_interval = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; AND64rr WriteALU|per-port interval across p0156 alternatives|cycles|shared physical execution-port lane|four ALU ports; aggregate throughput 0.25; per-lane II is 1; Kaby Lake proxy"
+opcode_22_eligibility = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; AND64rr WriteALU|eligible physical ports for AND64rr|port IDs|64-bit scalar register integer ALU|WriteALU maps to p0156; Skylake client proxy; same-value zero idiom excluded"
+opcode_23_latency = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; OR64rr WriteALU|dependency latency for OR64rr|cycles|64-bit scalar register integer ALU|Skylake client proxy for Kaby Lake; no direct i7-7700 measure; same-value zero idiom excluded"
+opcode_23_initiation_interval = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; OR64rr WriteALU|per-port interval across p0156 alternatives|cycles|shared physical execution-port lane|four ALU ports; aggregate throughput 0.25; per-lane II is 1; Kaby Lake proxy"
+opcode_23_eligibility = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; OR64rr WriteALU|eligible physical ports for OR64rr|port IDs|64-bit scalar register integer ALU|WriteALU maps to p0156; Skylake client proxy; same-value zero idiom excluded"
+opcode_24_latency = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; XOR64rr WriteALU|dependency latency for XOR64rr|cycles|64-bit scalar register integer ALU|Skylake client proxy for Kaby Lake; no direct i7-7700 measure; same-value zero idiom excluded"
+opcode_24_initiation_interval = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; XOR64rr WriteALU|per-port interval across p0156 alternatives|cycles|shared physical execution-port lane|four ALU ports; aggregate throughput 0.25; per-lane II is 1; Kaby Lake proxy"
+opcode_24_eligibility = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake client; LLVM main|Skylake p296; XOR64rr WriteALU|eligible physical ports for XOR64rr|port IDs|64-bit scalar register integer ALU|WriteALU maps to p0156; Skylake client proxy; same-value zero idiom excluded"
+opcode_25_latency = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake-X; LLVM Skylake Client|Skylake-X p313; NOT64r WriteALU|dependency latency for NOT64r|cycles|64-bit scalar register integer ALU|Skylake-X measured proxy; LLVM client model cross-check; not direct KBL measure"
+opcode_25_initiation_interval = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake-X; LLVM Skylake Client|Skylake-X p313; NOT64r WriteALU|per-port interval across p0156 alternatives|cycles|shared physical execution-port lane|one issue per ALU port per cycle; Skylake-X proxy with LLVM client cross-check"
+opcode_25_eligibility = "independently_measured|Agner Instruction Tables; LLVM X86 model|Skylake-X; LLVM Skylake Client|Skylake-X p313; NOT64r WriteALU|eligible physical ports for NOT64r|port IDs|64-bit scalar register integer ALU|WriteALU maps to p0156; Skylake-X proxy and LLVM client cross-check"
