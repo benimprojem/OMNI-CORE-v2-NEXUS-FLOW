@@ -1,4 +1,5 @@
 #include "target_profile_handoff.h"
+#include "../oir/oir_optimizer_schedule.h"
 
 #include "target_profile_parser.h"
 #include "../oir/oir_target_profile_artifact.h"
@@ -171,10 +172,11 @@ int occ_target_profile_artifact_load_pair(
         cpu_profile.schema_minor != 1u ||
         strcmp(family_profile.profile_id, cpu_profile.profile_id) == 0 ||
         occ_target_profile_validate_compatibility(&family_profile,
-            &cpu_profile, error, error_size) != OCC_TARGET_PROFILE_OK) {
+            &cpu_profile, error, error_size) != OCC_TARGET_PROFILE_OK ||
+        !oir_optimizer_schedule_validate_cpu_profile(&cpu_profile.devices[0])) {
         if (error && error_size && !error[0])
             (void)snprintf(error, error_size,
-                "O4 requires a compatible family profile and evidence-complete CPU implementation schema 2.1 profile.");
+                "O4 requires a compatible family profile and a complete, evidence-backed Pass 13 CPU opcode table.");
         goto cleanup;
     }
     if (family_length > SIZE_MAX - cpu_length ||
