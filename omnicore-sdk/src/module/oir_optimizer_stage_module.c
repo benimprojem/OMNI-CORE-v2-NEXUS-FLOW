@@ -9,6 +9,7 @@
 #include "oir_optimizer_licm.h"
 #include "oir_optimizer_strength_reduction.h"
 #include "oir_optimizer_loop_unroll.h"
+#include "oir_optimizer_schedule.h"
 #include "oir_module.h"
 #include "oir_source_map.h"
 #include "oir_conversion_map.h"
@@ -304,6 +305,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     const OccModuleArtifactInputV1* config_input = NULL;
     const OccModuleArtifactInputV1* target_profile_input = NULL;
     int target_profile_resolved = 0;
+    int target_profile_view_valid = 0;
+    OirTargetProfileArtifactView target_profile_view;
     OirArtifactView module_artifact;
     OirOptimizerConfigArtifactView config_artifact;
     OirArtifactHeader output_header;
@@ -344,6 +347,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     if ((invocation->input_count != 2u && invocation->input_count != 3u) || invocation->job_id == 0u)
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
     memset(&module_artifact, 0, sizeof(module_artifact));
+    memset(&target_profile_view, 0, sizeof(target_profile_view));
     memset(&sccp_analysis, 0, sizeof(sccp_analysis));
 
     for (i = 0u; i < invocation->input_count; ++i) {
@@ -398,6 +402,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                         sizeof(target_error)) != OCC_TARGET_PROFILE_OK)
                     return OCC_MODULE_STATUS_INVALID_INVOCATION;
             }
+            target_profile_view = target_view;
+            target_profile_view_valid = 1;
             target_profile_input = input;
         } else {
             return OCC_MODULE_STATUS_INVALID_INVOCATION;
@@ -422,6 +428,13 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     if (config_artifact.config.optimization_level >= 4u &&
         (!target_profile_input || !target_profile_resolved))
         return OCC_MODULE_STATUS_INVALID_INVOCATION;
+    if (config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_TARGET_AWARE_BASIC_BLOCK_SCHEDULING &&
+        config_artifact.config.optimization_level < 4u) {
+        return optimizer_fail(invocation, result,
+            OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
+            "Pass 13 requires optimization level O4");
+    }
     if ((config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOOP_INVARIANT_CODE_MOTION ||
          config_artifact.config.pass_id ==
@@ -477,7 +490,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
         config_artifact.config.pass_id ==
             OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION ||
         config_artifact.config.pass_id ==
-            OIR_OPTIMIZER_PASS_LOOP_UNROLLING) {
+            OIR_OPTIMIZER_PASS_LOOP_UNROLLING ||
+        config_artifact.config.pass_id ==
+            OIR_OPTIMIZER_PASS_TARGET_AWARE_BASIC_BLOCK_SCHEDULING) {
         OirSectionView payload_section = {0};
         uint32_t payload_sections = 0u;
         OirOptimizerPassStatus pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
@@ -505,7 +520,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
             config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_LOOP_STRENGTH_REDUCTION ||
             config_artifact.config.pass_id ==
-                OIR_OPTIMIZER_PASS_LOOP_UNROLLING) {
+                OIR_OPTIMIZER_PASS_LOOP_UNROLLING ||
+            config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_TARGET_AWARE_BASIC_BLOCK_SCHEDULING) {
             uint32_t source_map_count = 0u, conversion_map_count = 0u;
             pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             for (i = 0u; i < module_artifact.section_count; ++i) {
@@ -862,6 +879,79 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                     licm_moved_instruction_count = 3u;
                     pass_status = OIR_OPTIMIZER_PASS_CHANGED;
                 }
+            }
+
+        } else if (config_artifact.config.pass_id ==
+                OIR_OPTIMIZER_PASS_TARGET_AWARE_BASIC_BLOCK_SCHEDULING &&
+            pass_status != OIR_OPTIMIZER_PASS_NO_CHANGE) {
+            OccTargetProfile cpu_profile;
+            OirOptimizerPassStatus schedule_status;
+            if (!target_profile_view_valid || !target_profile_view.is_resolved ||
+                !occ_target_profile_parse_text(target_profile_view.cpu_text,
+                    target_profile_view.cpu_text_length, &cpu_profile,
+                    NULL, 0u) ||
+                cpu_profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+                cpu_profile.schema_minor != 1u) {
+                return optimizer_fail(invocation, result,
+                    OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
+                    "Pass 13 requires a validated resolved CPU implementation profile");
+            }
+            schedule_status = oir_optimizer_schedule_basic_blocks(
+                payload_section.data, (size_t)payload_section.length,
+                &cpu_profile.devices[0], &optimized_payload,
+                &optimized_payload_length, &licm_instruction_id_map,
+                &licm_instruction_id_map_count, &licm_moved_instruction_count,
+                &folded_instruction_count);
+            if (schedule_status == OIR_OPTIMIZER_PASS_NO_CHANGE) {
+                pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
+            } else if (schedule_status != OIR_OPTIMIZER_PASS_CHANGED) {
+                free(optimized_payload); optimized_payload = NULL;
+                free(licm_instruction_id_map); licm_instruction_id_map = NULL;
+                return optimizer_fail(invocation, result,
+                    OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                    "Pass 13 rejected the verified OIR module");
+            } else {
+                for (i = 0u; i < module_artifact.section_count; ++i) {
+                    OirSectionView section_view;
+                    OirStatus remap_status = OIR_STATUS_OK;
+                    if (oir_artifact_get_section(&module_artifact, i,
+                            &section_view) != OIR_STATUS_OK) {
+                        free(optimized_payload); optimized_payload = NULL;
+                        free(licm_instruction_id_map); licm_instruction_id_map = NULL;
+                        return optimizer_fail(invocation, result,
+                            OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                            "Pass 13 could not inspect an artifact sidecar");
+                    }
+                    if (section_view.type == OIR_SECTION_SOURCE_MAP) {
+                        remapped_source_map = (uint8_t*)malloc(
+                            section_view.length ? (size_t)section_view.length : 1u);
+                        if (!remapped_source_map) remap_status = OIR_STATUS_OUT_OF_MEMORY;
+                        else remap_status = oir_source_map_remap_instruction_ids(
+                            remapped_source_map, (size_t)section_view.length,
+                            section_view.data, (size_t)section_view.length,
+                            licm_instruction_id_map, licm_instruction_id_map_count,
+                            &remapped_source_map_length);
+                    } else if (section_view.type == OIR_SECTION_CONVERSION_MAP) {
+                        remapped_conversion_map = (uint8_t*)malloc(
+                            section_view.length ? (size_t)section_view.length : 1u);
+                        if (!remapped_conversion_map) remap_status = OIR_STATUS_OUT_OF_MEMORY;
+                        else remap_status = oir_conversion_map_remap_instruction_ids(
+                            remapped_conversion_map, (size_t)section_view.length,
+                            section_view.data, (size_t)section_view.length,
+                            licm_instruction_id_map, licm_instruction_id_map_count,
+                            &remapped_conversion_map_length);
+                    }
+                    if (remap_status != OIR_STATUS_OK) {
+                        free(optimized_payload); optimized_payload = NULL;
+                        free(licm_instruction_id_map); licm_instruction_id_map = NULL;
+                        free(remapped_source_map); remapped_source_map = NULL;
+                        free(remapped_conversion_map); remapped_conversion_map = NULL;
+                        return optimizer_fail(invocation, result,
+                            OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
+                            "Pass 13 could not remap instruction-indexed provenance");
+                    }
+                }
+                pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             }
         } else if (config_artifact.config.pass_id ==
                 OIR_OPTIMIZER_PASS_LOOP_UNROLLING &&
