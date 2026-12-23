@@ -7,7 +7,7 @@
 
 ## 1. Purpose
 
-O4 is target-aware. The Optimizer must consume explicit, validated target capabilities rather than infer the host CPU, assume a generic ISA, or derive scheduling costs from architecture names. This document defines the handoff required before the first O4 scheduling pass.
+O4 is target-aware. The Optimizer must consume explicit, validated target capabilities rather than infer CPU microarchitecture, assume a generic ISA, or derive scheduling costs from architecture names. Native family selection uses runtime OS/machine architecture only. This document defines the handoff required before the first O4 scheduling pass.
 
 ## 2. Current architecture audit
 
@@ -21,7 +21,7 @@ Target Profile schema 2.1 now adds CPU `issue_width`, a bounded functional-unit 
 
 Before O4 scheduling:
 
-1. The driver loads one target-family profile for the compilation job and validates it with `occ_target_profile_validate`. If `--target` is omitted, or `--native`/`-native` is selected, the family is resolved from the compiler host OS/architecture; an explicit `--target` selects a cross-target family and cannot be combined with native selection.
+1. The driver loads one target-family profile for the compilation job and validates it with `occ_target_profile_validate`. If `--target` is omitted, or `--native`/`-native` is selected, the family is resolved from the compiler running host OS/architecture; an explicit `--target` selects a cross-target family and cannot be combined with native selection.
 2. The profile is serialized into a versioned, bounded artifact. The artifact is immutable for the duration of the optimizer pipeline and bound to the compilation job ID.
 3. The host passes the target-profile artifact as a distinct Optimizer input. It must not be packed into reserved Optimizer Config flags or inferred from process hardware.
 4. O1–O3 remain target-independent and must continue to work without a target scheduling model. O4 requires the target artifact and fails closed when it is absent, unsupported, incomplete or mismatched.
@@ -119,7 +119,7 @@ The host validates the two profiles independently, then checks compatibility bef
 2. CPU word size and endianness must be compatible with the platform ABI.
 3. The CPU ISA baseline must satisfy the family's required ISA baseline.
 4. CPU extensions may refine the implementation but cannot weaken the family contract.
-5. Unsupported or ambiguous compatibility is a hard error. Native mode resolves only the host OS/architecture family; it does not detect/guess CPU microarchitecture or provide an implicit CPU scheduling profile.
+5. Unsupported or ambiguous compatibility is a hard error. Native mode resolves only the running host OS/architecture family; it does not detect/guess CPU microarchitecture or provide an implicit CPU scheduling profile.
 
 ### Resolved job profile
 
@@ -220,7 +220,7 @@ The host API `occ_target_profile_validate_compatibility(family, cpu, ...)` valid
 - The family ABI must be in the initial explicit allowlist: `sysv_amd64`, `ms_x64`, `aapcs64`, `ilp32` or `baremetal`. Each hosted ABI maps to its required architecture/width/endian contract; `baremetal` relies on the exact family-vs-CPU hardware match.
 - The CPU implementation ISA base must match the family's canonical base. For the current descriptor grammar, the family base is the portion before `+`; the initial `rv32imc` family form decomposes to `rv32i`.
 - Every extension required by the family profile must exist in the CPU implementation profile. Extra CPU extensions are allowed and do not weaken the family requirement.
-- Unknown ABI forms, role confusion, missing required extensions or any mismatch fail closed. There is no implicit CPU microarchitecture detection or scheduling fallback. Native family resolution identifies only the host OS/architecture family.
+- Unknown ABI forms, role confusion, missing required extensions or any mismatch fail closed. There is no implicit CPU microarchitecture detection or scheduling fallback. Native family resolution identifies only the running host OS/architecture family.
 
 The host now composes the validated family and CPU descriptors into a job-bound resolved artifact; the Optimizer independently reopens both descriptors and reruns this compatibility gate. This proves profile compatibility and evidence structure, not the truth of the cited hardware measurements; concrete source-backed CPU profiles remain a separate release gate.
 
