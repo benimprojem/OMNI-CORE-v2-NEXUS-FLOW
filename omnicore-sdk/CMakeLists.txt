@@ -1504,6 +1504,21 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_SOURCE_DIR}/targets/Intel_Core_i7_7700.target"
             "${CMAKE_CURRENT_SOURCE_DIR}/targets/Intel_Core_i5_7300HQ.target")
 
+    add_executable(test_o4_profile_builder
+        "${C_SOURCE_DIR}/tests/test_o4_profile_builder.c"
+    )
+    target_link_libraries(test_o4_profile_builder PRIVATE
+        occ_o4_profile_builder occ_target_profile
+    )
+    if(MSVC)
+        target_compile_options(test_o4_profile_builder PRIVATE /W4)
+    else()
+        target_compile_options(test_o4_profile_builder PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME o4_profile_builder_schema22_roundtrip
+        COMMAND test_o4_profile_builder
+            "${CMAKE_CURRENT_SOURCE_DIR}/targets/Intel_Core_i7_7700.target")
+
     add_test(NAME occ_cli_target_profile_registry
         COMMAND ${CMAKE_COMMAND}
             "-DOCC_EXE=$<TARGET_FILE:occ>"
