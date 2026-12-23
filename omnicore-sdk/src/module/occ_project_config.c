@@ -216,6 +216,7 @@ OccProjectConfigStatus occ_project_config_load(const char* path,OccProjectConfig
     if(status!=OCC_PROJECT_CONFIG_OK){occ_project_config_destroy(&c);return status;}
     if(!c.language[0])strcpy(c.language,"nexus-flow");
     if(!c.optimization[0])strcpy(c.optimization,"none");
+    c.present_fields=seen;
     *out=c; return OCC_PROJECT_CONFIG_OK;
 }
 const char* occ_project_config_status_string(OccProjectConfigStatus s) {
