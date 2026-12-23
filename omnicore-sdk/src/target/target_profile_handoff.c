@@ -179,11 +179,21 @@ int occ_target_profile_artifact_load_pair_named(
             family_profile, error, error_size) ||
         !occ_target_profile_parse_text(cpu_text, cpu_length,
             cpu_profile, error, error_size)) goto cleanup;
-    if ((expected_family_id &&
-            strcmp(family_profile->profile_id, expected_family_id) != 0) ||
-        (expected_cpu_id &&
-            strcmp(cpu_profile->profile_id, expected_cpu_id) != 0) ||
-        family_profile->profile_kind != OCC_TARGET_PROFILE_FAMILY ||
+    if (expected_family_id &&
+        strcmp(family_profile->profile_id, expected_family_id) != 0) {
+        if (error && error_size)
+            (void)snprintf(error, error_size,
+                "Selected family profile ID does not match its descriptor identity.");
+        goto cleanup;
+    }
+    if (expected_cpu_id &&
+        strcmp(cpu_profile->profile_id, expected_cpu_id) != 0) {
+        if (error && error_size)
+            (void)snprintf(error, error_size,
+                "Selected CPU profile ID does not match its descriptor identity.");
+        goto cleanup;
+    }
+    if (family_profile->profile_kind != OCC_TARGET_PROFILE_FAMILY ||
         cpu_profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
         (require_o4_schedule && cpu_profile->schema_minor != 1u) ||
         strcmp(family_profile->profile_id, cpu_profile->profile_id) == 0 ||
