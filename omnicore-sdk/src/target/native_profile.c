@@ -170,9 +170,9 @@ static int rewrite_profile(const char* input, size_t input_size, const char* fam
         else if(strcmp(family,"Win64")==0 || strcmp(family,"Linux64")==0) normalized_cpu.architecture=OCC_CPU_ARCH_X86_64;
         effective_cpu=&normalized_cpu;
     }
-    (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_CORE_COUNT_SOURCE=%s\n# OCC_NATIVE_BASE=%s\n",
+    (void)snprintf(header,sizeof(header),"# OCC_NATIVE_PROFILE_SCHEMA=1\n# OCC_NATIVE_FINGERPRINT=%016llx\n# OCC_NATIVE_DETECTION=%s\n# OCC_NATIVE_IDENTITY=%s\n# OCC_NATIVE_CPU_FAMILY=%u\n# OCC_NATIVE_CPU_MODEL=%u\n# OCC_NATIVE_CPU_STEPPING=%u\n# OCC_NATIVE_CALLING_CORE_FEATURE_MASK=%016llx\n# OCC_NATIVE_FEATURES=architecture-baseline-only\n# OCC_NATIVE_SCOPE=calling-logical-processor; optional features not enabled until per-core intersection exists\n# OCC_NATIVE_CORE_COUNT_SOURCE=%s\n# OCC_NATIVE_BASE=%s\n",
         (unsigned long long)id, status==OCC_CPU_STATUS_OK?"complete":status==OCC_CPU_STATUS_PARTIAL?"partial":"unavailable",
-        have_identity?"available":"unavailable",cpu->physical_core_count?"physical":cpu->logical_processor_count?"logical-fallback":"unavailable",family);
+        have_identity?"available":"unavailable",cpu->family,cpu->model,cpu->stepping,(unsigned long long)cpu->feature_flags,cpu->physical_core_count?"physical":cpu->logical_processor_count?"logical-fallback":"unavailable",family);
     if(!append_text(output,cap,&used,header)) { free(output); return 0; }
     if(!make_features(effective_cpu,extensions,sizeof(extensions),isa,sizeof(isa),&vector_width)) { free(output); return 0; }
     (void)snprintf(generic_features,sizeof(generic_features),"%s",
