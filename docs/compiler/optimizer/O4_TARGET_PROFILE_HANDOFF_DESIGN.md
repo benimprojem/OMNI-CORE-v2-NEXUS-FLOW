@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
 **Version:** 1.4.00  
-**Status:** Host schema 2.2 model/parser/validator and Pass 13 resource scheduler are implemented. The Optimizer DLL reparse gate and resolved artifact path are wired. Static source-consistency review is complete; registered tests/build/CI remain unrun under the current test hold.  
+**Status:** Host schema 2.2 model/parser/validator and Pass 13 resource scheduler are implemented. The Optimizer DLL reparse gate and resolved artifact path are wired. The handoff implementation remains in place; Pass 13 scope was narrowed to the canonical eight-opcode lowering domain. A final cross-layer static review is pending; registered tests/build/CI remain unrun under the current test hold.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose and boundaries
