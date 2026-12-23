@@ -94,6 +94,7 @@ Windows'ta çalıştırılabilir dosyanın adı genellikle `occ.exe`, Linux ve m
 | `--help`, `-h` | Yardım metnini ve kayıtlı hedef profillerini gösterir. |
 | `-nexus`, `--nexus` | Çalışma dizinindeki `occ.nxrun` proje manifestini okuyup listedeki kaynakları sırayla, ayrı derleme işleri olarak işler. |
 | `--target <profil>` | `targets/<profil>.target` dosyasındaki hedef profili seçer. |
+| `--native`, `-native` | Çalışan sistemin native OS/mimari ailesini açıkça seçer. `--target` verilmezse bu seçim zaten varsayılandır; ikisi birlikte kullanılamaz. |
 | `--target list` | `targets/` dizinindeki kayıtlı `.target` profillerini listeler. |
 | `--target new` | Yeni profil adı sorarak `targets/` altında tek bir `.target` taslağı oluşturur. Taslaktaki TODO alanları tamamlanmadan kullanılamaz. |
 | `--o1` | O1 optimizasyon seviyesini etkinleştirir. |
