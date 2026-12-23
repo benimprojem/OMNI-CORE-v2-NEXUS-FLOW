@@ -311,7 +311,7 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
                 if(!strcmp(key,"schema_major")) { if(!read_u32(value,&profile->schema_major)) ok=0; else required_target|=T_SCHEMA; }
                 else if(!strcmp(key,"schema_minor")) { if(!read_u32(value,&profile->schema_minor)) ok=0; else required_target|=T_SCHEMA_MINOR; }
                 else if(!strcmp(key,"profile_id")) { if(!read_string(value,profile->profile_id,sizeof(profile->profile_id))) ok=0; else required_target|=T_ID; }
-                else if(!strcmp(key,"profile_kind")) { if(!read_string(value,value_string,sizeof(value_string))) ok=0; else if(!strcmp(value_string,"family")) profile->profile_kind=OCC_TARGET_PROFILE_FAMILY; else if(!strcmp(value_string,"exact_machine")) profile->profile_kind=OCC_TARGET_PROFILE_EXACT_MACHINE; else ok=0; required_target|=T_KIND; }
+                else if(!strcmp(key,"profile_kind")) { if(!read_string(value,value_string,sizeof(value_string))) ok=0; else if(!strcmp(value_string,"family")) profile->profile_kind=OCC_TARGET_PROFILE_FAMILY; else if(!strcmp(value_string,"exact_machine")) profile->profile_kind=OCC_TARGET_PROFILE_EXACT_MACHINE; else if(!strcmp(value_string,"cpu_implementation")) profile->profile_kind=OCC_TARGET_PROFILE_CPU_IMPLEMENTATION; else ok=0; required_target|=T_KIND; }
                 else if(!strcmp(key,"os")) { if(!read_string(value,profile->os,sizeof(profile->os))) ok=0; else required_target|=T_OS; }
                 else if(!strcmp(key,"runtime")) { if(!read_string(value,profile->runtime,sizeof(profile->runtime))) ok=0; else required_target|=T_RUNTIME; }
                 else if(!strcmp(key,"package_format")) { if(!read_string(value,profile->package_format,sizeof(profile->package_format))) ok=0; else required_target|=T_PACKAGE; }
@@ -354,12 +354,26 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
         }
     }
     if(ferror(file)) { fail(error,error_size,"Error reading Target v2 file."); ok=0; }
-    if(ok && (required_target & (T_SCHEMA|T_ID|T_KIND|T_OS|T_RUNTIME|T_PACKAGE|T_ABI|T_BINARY|T_ENTRY|T_STACK)) !=
-       (T_SCHEMA|T_ID|T_KIND|T_OS|T_RUNTIME|T_PACKAGE|T_ABI|T_BINARY|T_ENTRY|T_STACK)) {
-        fail(error,error_size,"Target v2 descriptor is missing required target_info fields."); ok=0;
+    if (ok && profile->profile_kind == OCC_TARGET_PROFILE_FAMILY &&
+        (required_target & (T_SCHEMA|T_ID|T_KIND|T_OS|T_RUNTIME|T_PACKAGE|T_ABI|T_BINARY|T_ENTRY|T_STACK)) !=
+        (T_SCHEMA|T_ID|T_KIND|T_OS|T_RUNTIME|T_PACKAGE|T_ABI|T_BINARY|T_ENTRY|T_STACK)) {
+        fail(error,error_size,"Family Target Profile is missing required platform fields."); ok=0;
+    }
+    if (ok && profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
+        ((required_target & (T_SCHEMA|T_ID|T_KIND)) != (T_SCHEMA|T_ID|T_KIND) ||
+         (required_target & (T_OS|T_RUNTIME|T_PACKAGE|T_ABI|T_BINARY|T_ENTRY|T_STACK)) != 0u)) {
+        fail(error,error_size,"CPU implementation profile requires only schema, identity and profile kind; platform fields belong to a family profile."); ok=0;
+    }
+    if (ok && profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
+        (required_target & (T_SCHEMA|T_ID|T_KIND)) != (T_SCHEMA|T_ID|T_KIND)) {
+        fail(error,error_size,"Target Profile is missing schema or identity fields."); ok=0;
     }
     if(ok && required_cpu != (C_ID|C_KIND|C_ARCH|C_ISA|C_WORD|C_ADDR|C_ENDIAN|C_GPR|C_ATOMIC|C_FP|C_FLAGS|C_EXT)) {
-        fail(error,error_size,"Target v2 descriptor is missing required CPU capability fields."); ok=0;
+        fail(error,error_size,"Target Profile is missing required CPU capability fields."); ok=0;
+    }
+    if (ok && profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
+        (!profile->devices[0].vendor[0] || !profile->devices[0].model[0])) {
+        fail(error,error_size,"CPU implementation profile requires explicit CPU vendor and model identity."); ok=0;
     }
     if (ok && profile->schema_minor >= 1u) {
         if (profile->devices[0].issue_width == 0u ||
@@ -371,7 +385,7 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
         }
     }
     if(ok && profile->profile_kind == OCC_TARGET_PROFILE_EXACT_MACHINE) {
-        fail(error,error_size,"The initial Target v2 parser supports family profiles only; exact_machine requires machine_binding fields.");
+        fail(error,error_size,"The initial Target v2 parser does not load physically bound exact_machine profiles.");
         ok=0;
     }
     if(ok) {
