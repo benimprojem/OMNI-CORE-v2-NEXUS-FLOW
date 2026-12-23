@@ -106,8 +106,8 @@ static int read_target_text(const char* path, uint8_t** out_text,
         int close_failed = fclose(file) != 0;
         if (read_failed || close_failed) {
             free(text);
-        if (error && error_size)
-            (void)snprintf(error, error_size, "Target Profile exceeds the 1 MiB limit or could not be read.");
+            if (error && error_size)
+                (void)snprintf(error, error_size, "Target Profile exceeds the 1 MiB limit or could not be read.");
             return 0;
         }
     }
