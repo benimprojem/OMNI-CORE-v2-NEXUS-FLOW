@@ -13,13 +13,11 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     OirModuleType types[4];
     OirModuleFunction functions[1];
     OirModuleBlock blocks[1];
-    OirModuleValue values[5];
-    OirModuleInstruction instructions[6];
-    OirModuleOperand operands[8];
+    OirModuleValue values[6];
+    OirModuleInstruction instructions[7];
+    OirModuleOperand operands[10];
     OirModuleFunctionSignature signatures[1];
     OirModuleFunctionEffect effects[1];
-    OirModuleInput input;
-    uint32_t i;
 
     memset(types, 0, sizeof(types));
     types[0].id = 1u;
@@ -46,22 +44,24 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     blocks[0].id = 1u;
     blocks[0].function_id = 1u;
     blocks[0].first_instruction = 0u;
-    blocks[0].instruction_count = 6u;
+    blocks[0].instruction_count = 7u;
 
     memset(values, 0, sizeof(values));
-    for (i = 0u; i < 5u; ++i) {
-        values[i].id = i + 1u;
-        values[i].type_id = i == 1u ? 2u : (i == 3u ? 3u : 1u);
-        values[i].defining_instruction_id = i + 1u;
-    }
+    values[0] = (OirModuleValue){1u, 1u, 1u, 0u};
+    values[1] = (OirModuleValue){2u, 2u, 2u, 0u};
+    values[2] = (OirModuleValue){3u, 1u, 3u, 0u};
+    values[3] = (OirModuleValue){4u, 3u, 4u, 0u};
+    values[4] = (OirModuleValue){5u, 1u, 5u, 0u};
+    values[5] = (OirModuleValue){6u, 1u, 6u, 0u};
 
     memset(instructions, 0, sizeof(instructions));
     instructions[0] = (OirModuleInstruction){1u,1u,OIR_OP_CONST_INT,0u,1u,0u,1u};
     instructions[1] = (OirModuleInstruction){2u,1u,OIR_OP_CONST_FLOAT,0u,2u,1u,1u};
     instructions[2] = (OirModuleInstruction){3u,1u,OIR_OP_ADD,0u,3u,2u,2u};
     instructions[3] = (OirModuleInstruction){4u,1u,OIR_OP_CONST_BOOL,0u,4u,4u,1u};
-    instructions[4] = (OirModuleInstruction){5u,1u,OIR_OP_ADD,0u,5u,5u,2u};
-    instructions[5] = (OirModuleInstruction){6u,1u,OIR_OP_RETURN,0u,0u,7u,1u};
+    instructions[4] = (OirModuleInstruction){5u,1u,OIR_OP_SUB,0u,5u,5u,2u};
+    instructions[5] = (OirModuleInstruction){6u,1u,OIR_OP_MUL,0u,6u,7u,2u};
+    instructions[6] = (OirModuleInstruction){7u,1u,OIR_OP_RETURN,0u,0u,9u,1u};
 
     memset(operands, 0, sizeof(operands));
     operands[0].kind = OIR_OPERAND_INTEGER_IMMEDIATE;
@@ -74,7 +74,9 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     operands[4].immediate = 1u;
     operands[5].kind = OIR_OPERAND_VALUE; operands[5].reference_id = 1u;
     operands[6].kind = OIR_OPERAND_VALUE; operands[6].reference_id = 1u;
-    operands[7].kind = OIR_OPERAND_VALUE; operands[7].reference_id = 3u;
+    operands[7].kind = OIR_OPERAND_VALUE; operands[7].reference_id = 1u;
+    operands[8].kind = OIR_OPERAND_VALUE; operands[8].reference_id = 1u;
+    operands[9].kind = OIR_OPERAND_VALUE; operands[9].reference_id = 6u;
 
     memset(signatures, 0, sizeof(signatures));
     signatures[0].function_type_id = 4u;
@@ -83,20 +85,23 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     memset(effects, 0, sizeof(effects));
     effects[0].function_id = 1u;
 
-    memset(&input, 0, sizeof(input));
-    input.types = types; input.type_count = 4u;
-    input.functions = functions; input.function_count = 1u;
-    input.blocks = blocks; input.block_count = 1u;
-    input.values = values; input.value_count = 5u;
-    input.instructions = instructions; input.instruction_count = 6u;
-    input.operands = operands; input.operand_count = 8u;
-    input.strings = (const uint8_t*)"f"; input.strings_length = 1u;
-    input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
-    input.check_registry_major = 1u;
-    input.fault_registry_major = 1u;
-    input.function_signatures = signatures; input.function_signature_count = 1u;
-    input.function_effects = effects; input.function_effect_count = 1u;
-    return oir_module_write(output, capacity, &input, out_length) == OIR_STATUS_OK;
+    {
+        OirModuleInput input;
+        memset(&input, 0, sizeof(input));
+        input.types = types; input.type_count = 4u;
+        input.functions = functions; input.function_count = 1u;
+        input.blocks = blocks; input.block_count = 1u;
+        input.values = values; input.value_count = 6u;
+        input.instructions = instructions; input.instruction_count = 7u;
+        input.operands = operands; input.operand_count = 10u;
+        input.strings = (const uint8_t*)"f"; input.strings_length = 1u;
+        input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
+        input.check_registry_major = 1u;
+        input.fault_registry_major = 1u;
+        input.function_signatures = signatures; input.function_signature_count = 1u;
+        input.function_effects = effects; input.function_effect_count = 1u;
+        return oir_module_write(output, capacity, &input, out_length) == OIR_STATUS_OK;
+    }
 }
 
 static void make_cpu(OccTargetDevice* cpu) {
@@ -110,18 +115,22 @@ static void make_cpu(OccTargetDevice* cpu) {
     memset(cpu, 0, sizeof(*cpu));
     cpu->issue_width = 3u;
     cpu->scheduling_complete = 1u;
-    cpu->functional_unit_count = 1u;
+    cpu->functional_unit_count = 2u;
     strcpy(cpu->functional_units[0].id, "alu");
     cpu->functional_units[0].capacity_per_cycle = 1u;
+    strcpy(cpu->functional_units[1].id, "mul");
+    cpu->functional_units[1].capacity_per_cycle = 1u;
     cpu->opcode_cost_count = (uint32_t)(sizeof(required_opcodes) /
         sizeof(required_opcodes[0]));
     for (i = 0u; i < cpu->opcode_cost_count; ++i) {
         OccTargetOpcodeCost* cost = &cpu->opcode_costs[i];
         cost->opcode_id = required_opcodes[i];
-        strcpy(cost->functional_unit_id, "alu");
+        strcpy(cost->functional_unit_id,
+            required_opcodes[i] == OIR_OP_MUL ? "mul" : "alu");
         cost->latency_cycles =
             (required_opcodes[i] == OIR_OP_MUL) ? 3u : 1u;
-        cost->initiation_interval_cycles = 1u;
+        cost->initiation_interval_cycles =
+            required_opcodes[i] == OIR_OP_ADD ? 2u : 1u;
     }
 }
 
@@ -139,7 +148,7 @@ int main(void) {
     OirModuleInstruction instruction;
     uint32_t expected[] = {
         OIR_OP_CONST_INT, OIR_OP_CONST_FLOAT, OIR_OP_CONST_BOOL,
-        OIR_OP_ADD, OIR_OP_ADD, OIR_OP_RETURN
+        OIR_OP_ADD, OIR_OP_MUL, OIR_OP_SUB, OIR_OP_RETURN
     };
     uint32_t i;
 
@@ -149,15 +158,17 @@ int main(void) {
         &cpu, &output, &output_length, &id_map, &map_count,
         &reordered_blocks, &moved) == OIR_OPTIMIZER_PASS_CHANGED);
     assert(output != NULL && output_length == input_length);
-    assert(map_count == 6u && reordered_blocks == 1u && moved > 0u);
+    assert(map_count == 7u && reordered_blocks == 1u && moved > 0u);
     assert(oir_module_open(output, output_length, &view) == OIR_STATUS_OK);
-    for (i = 0u; i < 6u; ++i) {
+    for (i = 0u; i < 7u; ++i) {
         assert(oir_module_get_instruction(&view, i, &instruction) == OIR_STATUS_OK);
         assert(instruction.opcode_id == expected[i]);
     }
-    /* Both ADD operations are ready together. The single ALU lane plus II=1
-     * serializes their starts; the rewritten instruction IDs remain distinct. */
-    assert(id_map[3] != id_map[4]);
+    /* ADD and SUB share one ALU lane. ADD has II=2, so independent MUL work
+     * on its own unit must issue before SUB; a per-opcode lane tracker would
+     * incorrectly allow SUB into the ALU lane in the immediately following cycle. */
+    assert(id_map[4] > id_map[5]);
+    assert(id_map[3] != id_map[5]);
     assert(oir_optimizer_schedule_basic_blocks(input, input_length, &cpu,
         &repeated, &repeated_length, &repeated_map, &repeated_map_count,
         &repeated_blocks, &repeated_moved) == OIR_OPTIMIZER_PASS_CHANGED);
