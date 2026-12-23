@@ -121,10 +121,10 @@ int main(int argc, char** argv) {
         if (!set_evidence(&evidence[cursor++], key, metric, "cycles")) goto cleanup;
         (void)snprintf(key, sizeof(key), "opcode_%u_initiation_interval", opcodes[i].opcode_id);
         (void)snprintf(metric, sizeof(metric), "initiation interval for opcode %u", opcodes[i].opcode_id);
-        if (!set_evidence(&evidence[cursor++], key, metric, "port IDs")) goto cleanup;
+        if (!set_evidence(&evidence[cursor++], key, metric, "cycles")) goto cleanup;
         (void)snprintf(key, sizeof(key), "opcode_%u_eligibility", opcodes[i].opcode_id);
         (void)snprintf(metric, sizeof(metric), "port eligibility for opcode %u", opcodes[i].opcode_id);
-        if (!set_evidence(&evidence[cursor++], key, metric)) goto cleanup;
+        if (!set_evidence(&evidence[cursor++], key, metric, "port IDs")) goto cleanup;
     }
     if (cursor != 29u) goto cleanup;
 
