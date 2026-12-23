@@ -12,6 +12,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int make_module(uint8_t* out, size_t cap, size_t* length) {
@@ -348,13 +349,18 @@ int main(int argc, char** argv) {
             const char* directory = argc > 1 ? argv[1] : ".";
             char family_path[1024], cpu_path[1024], pair_error[256];
             FILE* file;
+            int family_path_length, cpu_path_length;
             uint8_t* host_resolved = NULL;
             size_t host_resolved_length = 0u;
             OirTargetProfileArtifactView host_view;
-            assert(snprintf(family_path, sizeof(family_path), "%s/O4FamilyFixture.target",
-                directory) > 0);
-            assert(snprintf(cpu_path, sizeof(cpu_path), "%s/O4CPUFixture.target",
-                directory) > 0);
+            family_path_length = snprintf(family_path, sizeof(family_path),
+                "%s/O4FamilyFixture.target", directory);
+            cpu_path_length = snprintf(cpu_path, sizeof(cpu_path),
+                "%s/O4CPUFixture.target", directory);
+            assert(family_path_length > 0 &&
+                (size_t)family_path_length < sizeof(family_path));
+            assert(cpu_path_length > 0 &&
+                (size_t)cpu_path_length < sizeof(cpu_path));
             file = fopen(family_path, "wb"); assert(file != NULL);
             assert(fwrite(o4_family_profile, 1u,
                 sizeof(o4_family_profile) - 1u, file) ==
