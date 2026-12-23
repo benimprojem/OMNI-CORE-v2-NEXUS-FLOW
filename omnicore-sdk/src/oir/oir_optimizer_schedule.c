@@ -44,6 +44,20 @@ static int schedule_find_cost(const OccTargetDevice* cpu, uint16_t opcode_id,
     return 0;
 }
 
+static int schedule_compare_alternatives(const OccTargetDevice* cpu,
+                                          const OccTargetResourceAlternative* a,
+                                          const OccTargetResourceAlternative* b) {
+    uint32_t i, common = a->resource_count < b->resource_count ?
+        a->resource_count : b->resource_count;
+    for (i = 0u; i < common; ++i) {
+        int cmp = strcmp(cpu->execution_resources[a->resource_indices[i]].id,
+            cpu->execution_resources[b->resource_indices[i]].id);
+        if (cmp != 0) return cmp;
+    }
+    if (a->resource_count == b->resource_count) return 0;
+    return a->resource_count < b->resource_count ? -1 : 1;
+}
+
 static int schedule_cpu_valid(const OccTargetDevice* cpu) {
     uint32_t i, j;
     if (!cpu || cpu->scheduling_complete != 1u || cpu->issue_width == 0u ||
@@ -76,11 +90,14 @@ static int schedule_cpu_valid(const OccTargetDevice* cpu) {
             if (alt->resource_count == 0u ||
                 alt->resource_count > OCC_TARGET_MAX_RESOURCES_PER_ALTERNATIVE) return 0;
             for (b = 0u; b < alt->resource_count; ++b) {
-                uint32_t k;
                 if (alt->resource_indices[b] >= cpu->execution_resource_count) return 0;
-                for (k = 0u; k < b; ++k)
-                    if (alt->resource_indices[k] == alt->resource_indices[b]) return 0;
+                if (b > 0u && strcmp(
+                        cpu->execution_resources[alt->resource_indices[b - 1u]].id,
+                        cpu->execution_resources[alt->resource_indices[b]].id) >= 0)
+                    return 0;
             }
+            if (a > 0u && schedule_compare_alternatives(cpu,
+                    &cost->alternatives[a - 1u], alt) >= 0) return 0;
         }
         for (j = 0u; j < i; ++j)
             if (cpu->opcode_costs[j].opcode_id == cost->opcode_id) return 0;
