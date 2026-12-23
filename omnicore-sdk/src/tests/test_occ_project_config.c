@@ -92,10 +92,10 @@ int main(int argc, char** argv) {
     CHECK(snprintf(invalid_target_path, sizeof(invalid_target_path),
         "%s.invalid-target", argv[1]) > 0);
     CHECK(write_text(invalid_target_path,
-        "[project]\\nschema = 1\\nname = \\"sample\\"\\n"
-        "[build]\\ntarget = \\"../outside\\"\\n"
-        "[output]\\nkind = \\"application\\"\\nformat = \\"auto\\"\\n"
-        "file = \\"sample\\"\\n"));
+        "[project]\nschema = 1\nname = \"sample\"\n"
+        "[build]\ntarget = \"../outside\"\n"
+        "[output]\nkind = \"application\"\nformat = \"auto\"\n"
+        "file = \"sample\"\n"));
     CHECK(occ_project_config_load(invalid_target_path, &config) ==
         OCC_PROJECT_CONFIG_INVALID_VALUE);
     CHECK(config.project_root == NULL);
