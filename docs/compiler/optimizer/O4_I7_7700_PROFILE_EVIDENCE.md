@@ -48,7 +48,7 @@ The six exact-form records have not been source-reviewed and remain unapproved.
 
 Per-opcode port usage does not alone establish global issue width or all per-cycle resource capacities. Intel's Optimization Reference Manual gives front-end delivery rates separately from the backend execution-port diagram; neither front-end delivery rate is the scheduler issue-width value required by Pass 13. See the shared Kaby Lake evidence ledger for the source and scope distinction.
 
-No issue-width or resource-capacity number is approved yet.
+Per-port capacity is supported at one µop per cycle for each modeled physical execution port by the uops.info Intel Core port model. The current p0/p1/p5/p6 resource capacities can therefore be represented as 1 each; this does not establish the global issue_width, which remains unapproved.
 
 ## 5. O4 eligibility
 
