@@ -6,7 +6,6 @@
 #include <string.h>
 
 #define OIR_TARGET_RESOLVED_MAGIC "OCC-RESOLVED-TARGET 1"
-#define OIR_TARGET_RESOLVED_HEADER_MAX 256u
 
 static int target_profile_text_valid(const uint8_t* text, size_t length) {
     size_t i;
@@ -72,7 +71,7 @@ OirTargetProfileArtifactStatus oir_target_profile_artifact_write_resolved(
     const uint8_t* family_text, size_t family_text_length,
     const uint8_t* cpu_text, size_t cpu_text_length,
     uint64_t composition_hash, size_t* out_written) {
-    char header[OIR_TARGET_RESOLVED_HEADER_MAX];
+    char header[OIR_TARGET_PROFILE_RESOLVED_HEADER_MAX];
     uint8_t* payload = NULL;
     size_t header_length, payload_length, capacity;
     int written;
@@ -193,7 +192,7 @@ static uint64_t resolved_composition_hash(const uint8_t* family,
 
 static int open_resolved_payload(const uint8_t* text, size_t length,
                                  OirTargetProfileArtifactView* view) {
-    char line[OIR_TARGET_RESOLVED_HEADER_MAX];
+    char line[OIR_TARGET_PROFILE_RESOLVED_HEADER_MAX];
     size_t cursor = 0u, family_length, cpu_length, compatibility_version;
     uint64_t composition_hash;
     size_t remaining;
