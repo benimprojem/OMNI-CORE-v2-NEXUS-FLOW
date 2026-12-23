@@ -312,7 +312,6 @@ static int schedule_one_block(
                 uint32_t lane, lane_count, available_lane = UINT32_MAX;
                 int ready = 1;
                 uint32_t fu = facts[i].functional_unit_index;
-                uint32_t ci = facts[i].cost_index;
                 if (scheduled[i] ||
                     schedule_is_compile_time_constant(instructions[i].opcode_id) ||
                     ready_cycle[i] > cycle ||
@@ -372,7 +371,6 @@ static int schedule_one_block(
                 uint32_t predecessor;
                 uint64_t candidate_cycle;
                 int dependencies_ready = 1;
-                uint32_t cost_index_for_next;
                 if (scheduled[i] ||
                     schedule_is_compile_time_constant(instructions[i].opcode_id))
                     continue;
@@ -388,7 +386,6 @@ static int schedule_one_block(
                 uint64_t earliest_issue = UINT64_MAX;
                 uint32_t fu = facts[i].functional_unit_index;
                 candidate_cycle = ready_cycle[i];
-                cost_index_for_next = facts[i].cost_index;
                 lane_count = cpu->functional_units[fu].capacity_per_cycle;
                 if (lane_count > cpu->issue_width) lane_count = cpu->issue_width;
                 for (lane = 0u; lane < lane_count; ++lane) {
