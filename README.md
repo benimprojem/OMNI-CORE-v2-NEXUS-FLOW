@@ -75,6 +75,99 @@ Central library collections are under `omnicore-sdk/occ/libs/` (OCC-internal lib
 
 Build instructions: [omnicore-sdk/BUILDING.md](omnicore-sdk/BUILDING.md). CI results apply only to the exact commit tested; consult GitHub Actions for the latest branch result.
 
+## OCC Console (CLI) komutları ve kullanım
+
+OCC, komut satırından çalışan derleyici sürücüsüdür. Kaynak NEXUS Flow dosyası, seçeneklerden bağımsız olarak komuta konumsal argüman şeklinde verilir. Seçenekler kaynak dosya adından önce veya sonra yazılabilir.
+
+### Genel kullanım
+
+```sh
+occ [seçenekler] <kaynak-dosya.nxf>
+```
+
+Windows'ta çalıştırılabilir dosyanın adı genellikle `occ.exe`, Linux ve macOS'ta ise `occ` olur. Aşağıdaki örneklerde `occ` kullanılmıştır; kendi paketinizdeki dosya adını kullanın.
+
+### Komut ve seçenek listesi
+
+| Komut / seçenek | Açıklama |
+|---|---|
+| `--help`, `-h` | Yardım metnini ve kayıtlı hedef profillerini gösterir. |
+| `--target <profil>` | `targets/<profil>.target` dosyasındaki hedef profili seçer. |
+| `--target list` | `targets/` dizinindeki kayıtlı `.target` profillerini listeler. |
+| `--target new` | Yeni profil adı sorarak `targets/` altında tek bir `.target` taslağı oluşturur. Taslaktaki TODO alanları tamamlanmadan kullanılamaz. |
+| `--o1` | O1 optimizasyon seviyesini etkinleştirir. |
+| `--o2` | O1 ve O2 kapsamındaki kümülatif optimizasyonları (Pass 1–9) etkinleştirir. |
+| `--o3` | O1, O2 ve O3 kapsamındaki kümülatif optimizasyonları (Pass 1–12) etkinleştirir. Her pass çıktısı sonraki pass'e geçmeden önce bağımsız Verifier'dan geçirilir. |
+| `--o4` | Ayrılmıştır; mevcut sürümde desteklenmez ve hata döndürür. |
+| `--stop-after-verify` | OIR doğrulaması ve seçilmiş optimizasyon seviyesi tamamlandıktan sonra durur; Codegen çalıştırılmaz. |
+| `<kaynak-dosya.nxf>` | Derlenecek tek NEXUS Flow kaynak dosyasıdır. |
+
+Bir derleme çağrısında yalnızca **bir** optimizasyon seviyesi seçilebilir. Örneğin `--o1 --o3` birlikte kullanılamaz. Birden fazla kaynak dosyası da tek çağrıda kabul edilmez.
+
+### Örnekler
+
+Yardımı görüntüleme:
+
+```sh
+occ --help
+```
+
+Kayıtlı hedef profillerini listeleme:
+
+```sh
+occ --target list
+```
+
+Yeni hedef profili taslağı oluşturma:
+
+```sh
+occ --target new
+```
+
+Linux x86-64 hedefiyle temel derleme:
+
+```sh
+occ --target Linux64 examples/hello.nxf
+```
+
+Windows x86-64 veya macOS ARM64 profili seçerek derleme:
+
+```sh
+occ --target Win64 examples/hello.nxf
+occ --target macOS_AArch64 examples/hello.nxf
+```
+
+Host işletim sistemi ve mimarisi için tanımlı varsayılan profil varsa hedef seçeneği atlanabilir. Mevcut varsayılan eşlemesi Windows x86-64 için `Win64`, Linux x86-64 için `Linux64`, macOS ARM64 için `macOS_AArch64` profilidir. Bu eşlemelerin dışındaki host kombinasyonlarında `--target` açıkça verilmelidir.
+
+O1, O2 veya O3 optimizasyonuyla derleme:
+
+```sh
+occ --o1 examples/hello.nxf
+occ --o2 --target Linux64 examples/hello.nxf
+occ examples/hello.nxf --target Linux64 --o3
+```
+
+Verifier aşamasından sonra durup Codegen'i çalıştırmama:
+
+```sh
+occ --stop-after-verify --target Linux64 examples/hello.nxf
+```
+
+### Derleme çıktıları
+
+Kaynak dosyanın uzantısı kaldırılarak aynı çalışma dizininde temel ara çıktılar oluşturulur:
+
+- `<kaynak>.oir`: metin biçimindeki ara gösterim çıktısı.
+- `<kaynak>.module.oir`: doğrulanmış OIR_MODULE artifact'i.
+- `<kaynak>.assembly.oir`: Codegen stage tarafından üretilen assembly artifact'i.
+- `<kaynak>.stage.s`: Codegen stage assembly metni.
+
+Optimizasyon etkin değilken mevcut legacy Codegen köprüsü de `<kaynak>.s` çıktısını üretir. `--stop-after-verify` kullanıldığında Codegen çıktıları oluşturulmaz. Bu sürümde `--o4` ve tüm hedefler için genel amaçlı nihai makine kodu/link çıktısı destekleniyor kabul edilmemelidir; kullanılabilir Codegen kapsamı hedef profili ve backend uygulamasıyla sınırlıdır.
+
+### Target Profile dizini
+
+Tüm hedef profilleri tek kayıt dizininde tutulur: `omnicore-sdk/targets/`. Profil adı uzantısız verilir; örneğin `--target Linux64`, `targets/Linux64.target` dosyasını seçer. Profil dosyası host doğrulaması, Optimizer'a iş-bağlı Target Profile aktarımı ve mevcut Codegen hedef adaptörü tarafından ortak kaynak olarak kullanılır. Yeni profil taslağındaki donanım ve ABI alanları gerçek hedef belgelerine göre doldurulmalıdır; tahmini scheduling değerleri O4 için geçerli veri sayılmaz.
+
 ## Protected scope
 
 `NFS Docs/` is maintained separately and is not part of the OCC documentation reorganization.
