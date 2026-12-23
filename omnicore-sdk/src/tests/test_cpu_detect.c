@@ -1,6 +1,7 @@
 #include "cpu_detect.h"
 #include <assert.h>
 #include <string.h>
+#include <stdio.h>
 
 int main(void) {
     OccCpuInfo info;
@@ -30,11 +31,35 @@ int main(void) {
     memcpy(synthetic.vendor, "GenuineIntel", sizeof("GenuineIntel"));
     synthetic.family = 6u;
     synthetic.model = 0x9eu;
+    (void)snprintf(synthetic.brand, sizeof(synthetic.brand),
+        "%s", "Intel(R) Core(TM) i7-7700 CPU @ 3.60GHz");
     assert(occ_cpu_database_resolve(&synthetic, &match) ==
         OCC_CPU_DATABASE_MATCH);
     assert(strcmp(match.microarchitecture, "KabyLake") == 0);
-    assert(strcmp(match.profile_id, "Intel_KabyLake") == 0);
+    assert(strcmp(match.profile_id, "Intel_Core_i7_7700") == 0);
     assert(match.matched != 0u);
+    /* Profile exists, but automatic O4 activation remains disabled until
+     * the consolidated runtime validation gate is passed. */
+    assert(match.scheduling_profile_available == 0u);
+
+    (void)snprintf(synthetic.brand, sizeof(synthetic.brand),
+        "%s", "Intel(R) Core(TM) i5-7300HQ CPU @ 2.50GHz");
+    assert(occ_cpu_database_resolve(&synthetic, &match) ==
+        OCC_CPU_DATABASE_MATCH);
+    assert(strcmp(match.profile_id, "Intel_Core_i5_7300HQ") == 0);
+    assert(match.scheduling_profile_available == 0u);
+
+    (void)snprintf(synthetic.brand, sizeof(synthetic.brand),
+        "%s", "Intel(R) Core(TM) i7-7700K CPU @ 4.20GHz");
+    assert(occ_cpu_database_resolve(&synthetic, &match) ==
+        OCC_CPU_DATABASE_MATCH);
+    assert(strcmp(match.profile_id, "Intel_KabyLake") == 0);
+    assert(match.scheduling_profile_available == 0u);
+
+    synthetic.brand[0] = '\\0';
+    assert(occ_cpu_database_resolve(&synthetic, &match) ==
+        OCC_CPU_DATABASE_MATCH);
+    assert(strcmp(match.profile_id, "Intel_KabyLake") == 0);
     assert(match.scheduling_profile_available == 0u);
 
     memcpy(synthetic.vendor, "UnknownVendor", sizeof("UnknownVendor"));
