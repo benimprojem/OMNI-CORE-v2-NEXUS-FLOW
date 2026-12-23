@@ -17,6 +17,7 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     OirModuleInstruction instructions[6];
     OirModuleOperand operands[8];
     OirModuleFunctionSignature signatures[1];
+    OirModuleFunctionEffect effects[1];
     OirModuleInput input;
     uint32_t i;
 
@@ -79,6 +80,8 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     signatures[0].function_type_id = 4u;
     signatures[0].return_type_id = 1u;
     signatures[0].calling_convention = OIR_MODULE_CALLING_CONVENTION_NEXUS_INTERNAL;
+    memset(effects, 0, sizeof(effects));
+    effects[0].function_id = 1u;
 
     memset(&input, 0, sizeof(input));
     input.types = types; input.type_count = 4u;
@@ -89,7 +92,10 @@ static int make_module(uint8_t* output, size_t capacity, size_t* out_length) {
     input.operands = operands; input.operand_count = 8u;
     input.strings = (const uint8_t*)"f"; input.strings_length = 1u;
     input.schema_minor = OIR_MODULE_SCHEMA_MINOR;
+    input.check_registry_major = 1u;
+    input.fault_registry_major = 1u;
     input.function_signatures = signatures; input.function_signature_count = 1u;
+    input.function_effects = effects; input.function_effect_count = 1u;
     return oir_module_write(output, capacity, &input, out_length) == OIR_STATUS_OK;
 }
 
