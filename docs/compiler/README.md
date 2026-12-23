@@ -11,6 +11,7 @@ Compiler architecture, frontend implementation, build constraints, diagnostics, 
 - [Runtime CPU Detection](targets/CPU_DETECTION_AND_IDENTITY_DATABASE.md) — calling-core CPU features and identity-only CPU database.
 - [Native Host Profile Creation](targets/NATIVE_HOST_PROFILE_CREATION.md) — interactive fallback, provenance and `targets/native.target` persistence.
 - [Optimizer](optimizer/README.md) — OIR pass inventory, optimization levels and safety contract.
+- [O4 OIR-to-Machine Lowering Contract](optimizer/O4_OIR_MACHINE_LOWERING_CONTRACT.md) — canonical single-instruction forms and multi-instruction comparison exclusion.
 - [Reports](reports/CODEBASE_INDEX.md) — source index, progress and migration/specification audits.
 
 
