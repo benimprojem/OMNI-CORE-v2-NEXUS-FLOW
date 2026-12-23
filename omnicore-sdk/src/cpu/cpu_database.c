@@ -58,8 +58,8 @@ OccCpuDatabaseStatus occ_cpu_database_resolve(
     size_t i;
 
     if (!info || !out_match ||
-        !memchr(info->vendor, '\\0', sizeof(info->vendor)) ||
-        !memchr(info->brand, '\\0', sizeof(info->brand)))
+        !memchr(info->vendor, '\0', sizeof(info->vendor)) ||
+        !memchr(info->brand, '\0', sizeof(info->brand)))
         return OCC_CPU_DATABASE_INVALID_ARGUMENT;
     memset(out_match, 0, sizeof(*out_match));
     copy_field(out_match->microarchitecture,
