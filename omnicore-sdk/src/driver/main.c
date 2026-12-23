@@ -1302,7 +1302,7 @@ int main(int argc, char **argv) {
             printf("  --target <profile_name> : hedef sec\n");
             printf("  --target list : kayitli profilleri listele\n");
             printf("  --target new : profil taslagi olustur\n");
-            printf("  --cpu <cpu_profile> : O4 mikro-mimari profili\n");
+            printf("  --cpu <cpu_profile> : O1-O4 icin istege bagli CPU profili; O4 icin zorunlu\n");
             printf("  --o4 : O1-O3 + Pass 13 hedefe bagimli zamanlama\n");
             printf("  -nexus : occ.nxrun proje manifestini toplu derle\n");
             list_targets(target_dir);
