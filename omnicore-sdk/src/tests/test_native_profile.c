@@ -59,5 +59,23 @@ int main(int argc, char** argv) {
     }
     if (occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_OK,0,
             message,sizeof(message))) return 1;
+
+    (void)remove(path);
+    memset(&cpu,0,sizeof(cpu));
+    cpu.logical_processor_count=8u;
+    if (!occ_native_profile_prepare(argv[1],argv[2],&cpu,OCC_CPU_STATUS_DETECTION_FAILED,0,
+            message,sizeof(message))) { fprintf(stderr,"%s\\n",message); return 1; }
+    profile=(OccTargetProfile*)malloc(sizeof(*profile));
+    if (!profile) return 1;
+    if (!occ_target_profile_load(path,profile,message,sizeof(message))) {
+        fprintf(stderr,"%s\\n",message); free(profile); return 1;
+    }
+    if (strcmp(profile->devices[0].vendor,"generic")!=0 ||
+        strcmp(profile->devices[0].model,"host-cpu-identity-unavailable")!=0 ||
+        profile->devices[0].core_count!=8u ||
+        strcmp(profile->devices[0].isa_extensions[0],expected_extension)!=0) {
+        free(profile); return 1;
+    }
+    free(profile);
     return 0;
 }
