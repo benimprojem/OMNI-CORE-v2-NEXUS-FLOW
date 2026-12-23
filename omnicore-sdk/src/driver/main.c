@@ -1386,8 +1386,8 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Hata: O4 icin acik --target <family> ve --cpu <cpu_implementation_profile> secimleri zorunludur.\n");
         return 1;
     }
-    if (cpu_name && optimization_level != 4u) {
-        fprintf(stderr, "Hata: --cpu yalnizca --o4 ile kullanilabilir.\n");
+    if (cpu_name && optimization_level == 0u) {
+        fprintf(stderr, "Hata: --cpu yalnizca O1-O4 optimizasyon profilleriyle kullanilabilir.\n");
         return 1;
     }
 
@@ -1451,15 +1451,15 @@ int main(int argc, char **argv) {
     uint8_t* target_profile_artifact = NULL;
     size_t target_profile_artifact_length = 0u;
     char target_profile_error[512] = {0};
-    if (optimization_level == 4u &&
+    if (cpu_name &&
         !occ_target_profile_artifact_load_pair(target_path, cpu_path,
-            job.job_id, &target_profile_artifact,
-            &target_profile_artifact_length, target_profile_error,
-            sizeof(target_profile_error))) {
+            optimization_level == 4u, job.job_id,
+            &target_profile_artifact, &target_profile_artifact_length,
+            target_profile_error, sizeof(target_profile_error))) {
         fprintf(stderr, "Hata: Cozulmus Target Profile: %s\n",
             target_profile_error[0] ? target_profile_error : "profil cifti yuklenemedi");
         exit_code = 1;
-    } else if (optimization_level != 0u && optimization_level != 4u &&
+    } else if (optimization_level != 0u && !cpu_name &&
         !occ_target_profile_artifact_load_file(
             target_path, job.job_id, &target_profile_artifact,
             &target_profile_artifact_length, target_profile_error,
