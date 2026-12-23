@@ -43,7 +43,9 @@ static uint64_t fingerprint(const char* family, const OccCpuInfo* cpu, OccCpuSta
     while (*p) { h ^= *p++; h *= UINT64_C(1099511628211); }
     p = (const unsigned char*)identity;
     while (*p) { h ^= *p++; h *= UINT64_C(1099511628211); }
-    p = (const unsigned char*)(cpu && cpu->identity_available ? cpu->brand : "");\n    while (*p) { h ^= *p++; h *= UINT64_C(1099511628211); }\n    values[0] = cpu ? (uint32_t)cpu->architecture : 0u;
+    p = (const unsigned char*)(cpu && cpu->identity_available ? cpu->brand : "");
+    while (*p) { h ^= *p++; h *= UINT64_C(1099511628211); }
+    values[0] = cpu ? (uint32_t)cpu->architecture : 0u;
     values[1] = cpu ? cpu->family : 0u;
     values[2] = cpu ? cpu->model : 0u;
     values[3] = cpu ? cpu->stepping : 0u;
@@ -216,7 +218,9 @@ static int read_file(const char* path, char** out, size_t* out_size) {
 static int profile_is_valid(const char* path) {
     OccTargetProfile* profile=(OccTargetProfile*)malloc(sizeof(*profile)); char error[256]; int ok;
     if(!profile) return 0;
-    ok=occ_target_profile_load(path,profile,error,sizeof(error));
+    ok=occ_target_profile_load(path,profile,error,sizeof(error)) &&
+        profile->profile_kind==OCC_TARGET_PROFILE_FAMILY &&
+        strcmp(profile->profile_id,"native")==0;
     free(profile); return ok;
 }
 
