@@ -319,7 +319,7 @@ static int profile_is_compatible_native(const char* path,
        strcmp(profile->entry_point,family->entry_point)==0 &&
        profile->stack_alignment_bytes==family->stack_alignment_bytes &&
        profile->page_size_bytes==family->page_size_bytes &&
-       profile->device_count==family->device_count &&
+       profile->device_count==1u && family->device_count==1u &&
        profile->devices[0].kind==OCC_TARGET_DEVICE_CPU &&
        strcmp(profile->devices[0].architecture,family->devices[0].architecture)==0 &&
        profile->devices[0].word_size_bits==family->devices[0].word_size_bits &&
