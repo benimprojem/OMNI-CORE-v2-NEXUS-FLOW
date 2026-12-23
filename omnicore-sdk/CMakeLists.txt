@@ -49,6 +49,9 @@ add_library(occ_cpu_detect STATIC
 )
 target_include_directories(occ_cpu_detect PUBLIC "${C_SOURCE_DIR}/cpu")
 set_target_properties(occ_cpu_detect PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(NOT MSVC)
+    target_compile_definitions(occ_cpu_detect PRIVATE _GNU_SOURCE _POSIX_C_SOURCE=200809L)
+endif()
 set(C_RUNTIME_DIR "${CMAKE_BINARY_DIR}/bin")
 
 # Keep all generators (including Visual Studio multi-config) on one runtime path.
