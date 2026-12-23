@@ -1,8 +1,8 @@
 # OCC Project Configuration — `occ.ocf`
 
 **Document ID:** OC2-OCC-PROJECT-OCF-001  
-**Version:** 1.0.00  
-**Status:** Normative schema design; parser/API integration and project sample are pending.  
+**Version:** 1.1.00  
+**Status:** Schema 1 C parser/API and parser fixture are implemented/registered; driver integration, path-resolution enforcement and project sample remain pending. Tests are not run.  
 **Branch:** `refactor/c-core-roadmap`
 
 ## 1. Purpose and ownership
@@ -71,7 +71,7 @@ The example dependency is illustrative only; projects must declare packages they
 
 ## 5. Implementation boundary
 
-The existing `occ_project_config` C module currently reads include paths only and intentionally leaves `[dependencies]` to OCM. Expand it to bounded package/build/output/header metadata without coupling OCM resolution to Target Profile or Codegen.
+The `occ_project_config` C module now parses bounded project identity, repeatable include paths, package dependency declarations, build selection, NX64 output metadata and application-header metadata. Package resolution remains OCM-owned. The parser does not access include/output paths; the filesystem resolver must normalize and enforce the project path policy before use. Driver integration remains separate from Target Profile and Codegen.
 
 The compiler's own `src/occ.ocf` is a package configuration and must not be mistaken for a user's application manifest. Add `myprojem/occ.ocf` only after the parser accepts schema 1.
 
