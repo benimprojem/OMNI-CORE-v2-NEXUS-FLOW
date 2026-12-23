@@ -2068,6 +2068,7 @@ if(BUILD_TESTING)
         occ_oir_optimizer_stage
         occ_oir_module
         occ_oir_module_opcode
+        occ_target_profile_handoff
         occ_module_abi
         occ_oir_optimizer_config
         occ_oir_target_profile_artifact
