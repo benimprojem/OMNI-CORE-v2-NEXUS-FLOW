@@ -806,7 +806,7 @@ Normative design: [O2 Pass 9 Branch Simplification](docs/compiler/optimizer/O2_P
 - [x] Convert host structural validation to resource references, alternative/group bounds, evidence cardinality and evidence provenance checks.
 - [x] Keep the resolved artifact as exact bounded descriptor bytes plus family/CPU composition hash; require CPU schema 2.2 at the host O4 gate. No host C struct is serialized.
 - [x] Update the Optimizer DLL's resolved-profile reparse gate to schema 2.2 and remove the schema 2.1 admission condition.
-- [x] Replace Pass 13 single-unit lane reservation with deterministic alternative selection and atomic reservation of all resources in a selected group; shared capacity is tracked globally by resource.
+- [x] Replace Pass 13 single-unit lane reservation with deterministic alternative selection and atomic reservation of all resources in a selected group; shared capacity is tracked globally by resource. Current Pass 13 eligibility is restricted to i64 integer operations/comparisons; float and narrower-width operations fail closed.
 - [x] Migrate Target Profile parser, Optimizer DLL and scheduler fixtures to schema 2.2; include schema 2.1 rejection and parser coverage for multi-resource groups. Fixtures are registered, not run.
 - [x] Add a direct scheduler fixture exercising a two-resource alternative, deterministic fallback to a fully feasible alternate resource, and shared-resource contention. Registered but not run.
 - [x] Complete static cross-layer source review of headers, host parser/validator, handoff, exact-byte artifact, Optimizer DLL gate, Pass 13, fixtures and docs. No build/test/CI was run and no runtime success is claimed.
