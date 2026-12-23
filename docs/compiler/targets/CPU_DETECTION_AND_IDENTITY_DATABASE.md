@@ -64,7 +64,7 @@ Unknown CPUs resolve to the explicit `generic` identity with an unknown microarc
 
 ## 6. Native host profile fallback
 
-The C driver automatically creates `targets/native.target` from the matching host-family target template when implicit-native or `--native` selection is used. It also exposes `occ --native-profile` for profile creation/validation without compilation. The generated profile is structurally validated before atomic persistence, stores a host/template fingerprint and reuses an unchanged valid profile. Stale or malformed profiles require interactive replacement confirmation; non-interactive use fails closed.
+The C driver automatically creates `targets/native.target` from the matching host-family target template when implicit-native or `--native` selection is used. It also exposes `occ --native-profile` for profile creation/validation without compilation. The generated profile is structurally validated before atomic persistence, stores a host/template fingerprint plus a generated-content integrity hash and reuses an unchanged valid profile. Stale or malformed profiles require interactive replacement confirmation; non-interactive use fails closed.
 
 CPU identity/vendor/model and available topology are filled automatically. Since the current detector samples only the calling logical processor, the generated target enables only the architecture baseline (x86-64 SSE2 or AArch64 NEON); optional per-core features are deliberately disabled until process-wide feature intersection exists. When CPU identity is unavailable but the host family is known, OCC still creates the safe baseline profile and records the detection limitation. This avoids asking users for nonessential details.
 
