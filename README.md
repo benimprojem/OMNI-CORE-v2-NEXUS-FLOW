@@ -189,7 +189,7 @@ source = "src/main.nx"
 
 **Mevcut sınır:** Bu sürüm kaynakları bağımsız derler ve her kaynak için OIR/assembly ara çıktılarını üretir. Henüz modüller arası bağımlılık çözümleme, ortak kütüphane/DLL üretimi, nesne dosyası üretimi veya nihai EXE/link aşaması sağlamaz. Eski taslaktaki `-olib`, `-dll`, `-lsource` ve `--release` seçenekleri bu nedenle manifest şemasına taşınmadı. Linker/backend tamamlandığında manifest şeması geriye uyumlu biçimde genişletilecektir.
 
-Örnek proje manifesti: [omnicore-sdk/myprojem/occ.nxrun](omnicore-sdk/myprojem/occ.nxrun).
+Örnek proje manifesti: [omnicore-sdk/myprojem/occ.nxrun](omnicore-sdk/myprojem/occ.nxrun). Normatif söz dizimi ve sınırlar: [OCC_NXRUN_PROJECT_MANIFEST.md](docs/compiler/OCC_NXRUN_PROJECT_MANIFEST.md).
 
 ### Derleme çıktıları
 
