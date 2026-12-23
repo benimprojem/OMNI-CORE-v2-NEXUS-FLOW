@@ -1,7 +1,7 @@
 # O4 prerequisite — Target Profile Handoff to Optimizer
 
 **Document ID:** OC2-OIR-O4-TARGET-001  
-**Version:** 1.1.00  
+**Version:** 1.2.00  
 **Status:** O4 code path is implemented but remains fail-closed for production use until a concrete source-backed CPU profile and consolidated test evidence exist. The host parses bounded schema 2.1 per-fact evidence, validates family/CPU compatibility, composes an immutable resolved profile artifact, and exposes --o4 with native host-family selection or explicit --target, plus an explicit --cpu selection. Artifact schema 2.1 carries exact family/CPU descriptor bytes and a deterministic FNV-1a 64-bit composition fingerprint; the Optimizer recomputes it and independently reparses/revalidates both profiles. Pass 13 deterministic basic-block scheduling is implemented for the bounded pure-scalar subset, with SSA dependency ordering, issue-width/FU/latency/II constraints and SOURCE_MAP/CONVERSION_MAP remapping. Direct parser, artifact and scheduler fixtures are registered but not run. No concrete CPU performance data has been guessed.  
 **Branch:** `refactor/c-core-roadmap`
 
