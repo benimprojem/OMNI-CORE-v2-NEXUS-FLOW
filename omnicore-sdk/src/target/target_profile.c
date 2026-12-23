@@ -282,6 +282,14 @@ OccTargetProfileStatus occ_target_profile_validate(
 
     for (i = 0u; i < profile->device_count; ++i) {
         const OccTargetDevice* device = &profile->devices[i];
+        if (profile->schema_minor != 2u &&
+            (device->issue_width != 0u || device->scheduling_complete != 0u ||
+             device->execution_resource_count != 0u ||
+             device->opcode_cost_count != 0u)) {
+            set_error(error_message, error_message_size,
+                "Schema 2.0 profiles cannot carry scheduling fields.");
+            return OCC_TARGET_PROFILE_INVALID_DEVICE;
+        }
         if (!valid_id(device->id, sizeof(device->id)) ||
             device->kind < OCC_TARGET_DEVICE_CPU ||
             (device->kind > OCC_TARGET_DEVICE_STORAGE_CONTROLLER &&
