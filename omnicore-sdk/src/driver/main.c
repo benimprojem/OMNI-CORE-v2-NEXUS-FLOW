@@ -19,6 +19,7 @@
 #include "oir/oir_optimizer_config.h"
 #include "oir/oir_optimizer_scalar.h"
 #include "target_parser.h"
+#include "cpu/cpu_detect.h"
 #include "../target/target_profile_handoff.h"
 #include "core/compilation.h"
 #include "core/failure_store.h"
@@ -1411,21 +1412,61 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    if (!target_name) {
-        target_name = occ_host_default_target();
+    {
+        int native_target_selected = (target_name == NULL);
         if (!target_name) {
-            fprintf(stderr,
-                "Hata: Bu host OS/mimari icin varsayilan target tanimli degil. "
-                "Lutfen --target ile bir hedef belirtin.\n");
-            list_targets(target_dir);
-            return 1;
+            target_name = occ_host_default_target();
+            if (!target_name) {
+                fprintf(stderr,
+                    "Hata: Bu host OS/mimari icin varsayilan target tanimli degil. "
+                    "Lutfen --target ile bir hedef belirtin.\\n");
+                list_targets(target_dir);
+                return 1;
+            }
+            printf("[OCC] %s host target secildi: %s\\n",
+                native_requested ? "Acik native" : "Otomatik native", target_name);
         }
-        printf("[OCC] %s host target secildi: %s\n",
-            native_requested ? "Acik native" : "Otomatik native", target_name);
+
+        if (optimization_level == 4u && !cpu_name && native_target_selected) {
+            OccCpuInfo detected_cpu;
+            OccCpuDatabaseMatch database_match;
+            OccCpuStatus detect_status = occ_cpu_detect(&detected_cpu);
+            OccCpuDatabaseStatus database_status;
+
+            if ((detect_status != OCC_CPU_STATUS_OK &&
+                 detect_status != OCC_CPU_STATUS_PARTIAL) ||
+                !detected_cpu.identity_available) {
+                fprintf(stderr,
+                    "Hata: O4 native CPU profili otomatik cozumlenemedi: "
+                    "calisma zamaninda CPU kimligi guvenilir bicimde algilanamadi.\\n");
+                return 1;
+            }
+            database_status = occ_cpu_database_resolve(&detected_cpu, &database_match);
+            if (database_status != OCC_CPU_DATABASE_MATCH || !database_match.matched) {
+                fprintf(stderr,
+                    "Hata: O4 native CPU profili otomatik cozumlenemedi: "
+                    "CPU kimligi veritabaninda bulunamadi (%s, family=%u, model=%u). "
+                    "Kaniti tam bir --cpu profili belirtin.\\n",
+                    detected_cpu.vendor, detected_cpu.family, detected_cpu.model);
+                return 1;
+            }
+            if (!database_match.scheduling_profile_available) {
+                fprintf(stderr,
+                    "Hata: O4 native CPU profili otomatik cozumlenemedi: "
+                    "%s mikro-mimarisi tanindi ancak kaniti tam bir schema 2.2 "
+                    "zamanlama profili henuz kayitli degil.\\n",
+                    database_match.microarchitecture);
+                return 1;
+            }
+            cpu_name = database_match.profile_id;
+            printf("[OCC] Native CPU profili otomatik secildi: %s (%s)\\n",
+                cpu_name, database_match.microarchitecture);
+        }
     }
 
     if (optimization_level == 4u && !cpu_name) {
-        fprintf(stderr, "Hata: O4 icin --cpu <cpu_implementation_profile> zorunludur. Native host target otomatik secilebilir; CPU mikro-mimari profili otomatik tahmin edilmez.\n");
+        fprintf(stderr, "Hata: O4 icin --cpu <cpu_implementation_profile> zorunludur. "
+            "Cross-target derlemede CPU profili acikca belirtilmelidir.\\n");
         return 1;
     }
 
