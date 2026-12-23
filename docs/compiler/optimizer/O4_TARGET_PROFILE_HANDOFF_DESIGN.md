@@ -75,7 +75,7 @@ The five checked-in profiles are **platform/ISA family profiles**, not concrete 
 
 These records describe ABI, object format, OS/runtime and ISA compatibility. They do **not** identify a core implementation. ISA names such as AVX2, AVX-512, NEON or RV32IMC do not determine issue width, execution-port topology, functional-unit throughput or operation latency. Those properties vary among implementations that share the same ISA.
 
-Consequently, no scheduling values may be added to these five family profiles by selecting a plausible representative CPU or by copying values from a different microarchitecture. Doing so would silently turn a portable family target into a machine-specific performance claim. Keep all five at schema 2.0 and leave O4 unavailable until the profile composition model can distinguish platform/ABI selection from a concrete CPU implementation.
+Consequently, no scheduling values may be added to these five family profiles by selecting a plausible representative CPU or by copying values from a different microarchitecture. Doing so would silently turn a portable family target into a machine-specific performance claim. Keep all five at schema 2.0. The resolved family/CPU composition now distinguishes platform/ABI selection from a concrete CPU implementation; O4 fails closed until an evidence-complete concrete CPU profile is supplied.
 
 ### Required profile-model refinement before populating scheduling tables
 
@@ -152,14 +152,15 @@ Issue width, each functional-unit capacity, each opcode latency and each opcode 
 
 ### Implementation order
 
-1. [x] Extend the host Target Profile model/parser/validator with the cpu_implementation role while preserving family-profile schema 2.0 parsing. Optimizer-side resolved-profile support remains pending.
-2. [x] Reuse the bounded Target Profile loader for CPU profiles and add explicit family/CPU compatibility validation. The resolved-profile composition step remains separate.
-3. Define and implement deterministic resolved-profile composition and its versioned OIR artifact payload.
-4. Add --cpu selection without changing --target semantics; keep Codegen bound to the family profile.
-5. Add positive/negative tests for profile-role confusion, architecture/ABI mismatch, ISA incompatibility, missing CPU selection, invalid evidence references and job/hash mismatch.
-6. Only then select concrete CPU models and populate scheduling facts from official vendor documents or clearly labeled measurements.
+1. [x] Extend the host Target Profile model/parser/validator with the cpu_implementation role while preserving family-profile schema 2.0 parsing.
+2. [x] Reuse the bounded Target Profile loader for CPU profiles and add explicit family/CPU compatibility validation.
+3. [x] Implement deterministic resolved-profile composition and the versioned OIR artifact payload with a recomputed content fingerprint.
+4. [x] Add --cpu selection; keep Codegen bound to the family profile.
+5. [x] Register positive/negative parser, artifact and Optimizer-stage fixtures for profile roles, compatibility, evidence, missing/duplicate facts and resolved Pass 13 handoff. Tests are not run.
+6. [ ] Select at least one concrete CPU model and populate every Pass 13 scheduling fact from official vendor documents or clearly labeled independent measurements.
+7. [ ] Run the complete parser/artifact/scheduler/Optimizer-DLL/independent-Verifier test matrix in the consolidated validation window.
 
-No CPU model or scheduling number is selected by this design. Existing family profiles remain schema 2.0, and O4 remains disabled until this contract is implemented and populated with source-backed facts.
+No CPU model or scheduling number is selected by this design. Existing family profiles remain schema 2.0. The --o4 CLI path is enabled but fails closed until a source-backed CPU schema 2.1 profile is supplied.
 
 ### 4.3 CPU implementation role — first parser/model increment
 
@@ -221,7 +222,7 @@ The host API `occ_target_profile_validate_compatibility(family, cpu, ...)` valid
 - Every extension required by the family profile must exist in the CPU implementation profile. Extra CPU extensions are allowed and do not weaken the family requirement.
 - Unknown ABI forms, role confusion, missing required extensions or any mismatch fail closed. There is no host CPU detection or implicit fallback.
 
-This validator does not yet create a resolved job profile or prove that a CPU has source-backed scheduling values. It is a compatibility gate only.
+The host now composes the validated family and CPU descriptors into a job-bound resolved artifact; the Optimizer independently reopens both descriptors and reruns this compatibility gate. This proves profile compatibility and evidence structure, not the truth of the cited hardware measurements; concrete source-backed CPU profiles remain a separate release gate.
 
 ## 5. Pass 13 initial scope
 
@@ -238,7 +239,7 @@ Initial supported subset:
 - Use a dependency DAG and deterministic list scheduling with target issue/resource limits.
 - Priority order is deterministic: critical-path contribution, resource availability, then original instruction order and instruction ID as final tie-breakers.
 - If any instruction lacks complete target cost/resource metadata, leave that block unchanged.
-- Rebuild instruction order and all instruction-indexed metadata transactionally; do not change instruction IDs in the initial scheduler unless the existing OIR contract requires it.
+- Rebuild instruction order transactionally through the OIR rewrite API; densely remap instruction IDs and all internal references, then remap SOURCE_MAP and CONVERSION_MAP in the Optimizer DLL.
 - Serialize, reopen and publish only after structural validation; the host independently Verifies every changed output.
 
 The pass must not perform register allocation, spilling, instruction selection, machine-code emission or profile-guided transformation.
