@@ -82,12 +82,12 @@ The current Pass 13 subset is limited to eight 64-bit integer arithmetic/bitwise
 
 The exact identity and vendor-published feature facts remain SKU-specific. The current i5 CPU implementation candidate descriptor is schema 2.2; family profile selection remains separate.
 
-The CPU must remain **O4-ineligible** until:
+The candidate contains complete source-backed scheduling facts, but remains runtime O4-ineligible until:
 
-1. every required Pass 13 issue/resource/opcode fact has traceable, correctly scoped evidence;
-2. any proxy evidence identifies its actual measured SKU and applicability caveat;
-3. the complete schema 2.2 CPU descriptor is independently accepted by the host and Optimizer;
-4. the registered O4 parser, evidence, artifact, scheduler, CLI, Optimizer DLL and independent Verifier tests pass in the consolidated validation window;
-5. one static cross-layer review is complete.
+1. [x] every required Pass 13 issue/resource/opcode fact has traceable, correctly scoped evidence;
+2. [x] every proxy identifies its actual measured source and Kaby Lake applicability caveat;
+3. [ ] the complete schema 2.2 CPU descriptor is independently accepted by the host and Optimizer;
+4. [ ] the registered O4 parser, evidence, artifact, scheduler, CLI, Optimizer DLL and independent Verifier tests pass in the consolidated validation window;
+5. [x] one static cross-layer review is complete.
 
-Do not fabricate exact-SKU measurements, convert undocumented assumptions into evidence, or mark O4 complete while these gates remain open.
+Do not fabricate exact-SKU measurements, convert undocumented assumptions into evidence, or mark O4 runtime-validated while the remaining parser and integration gates are open.
