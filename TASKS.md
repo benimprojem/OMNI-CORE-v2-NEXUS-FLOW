@@ -32,7 +32,7 @@
 - [x] Mevcut `occ_project_config` C parser/API'sini schema 1 proje, include, dependency bildirimi, build, output ve NX64 header metadata alanlarıyla genişlet; OCM bağımlılık çözümlemesini parser'dan ayrı tut. Dosya sistemi path containment işlemi kullanım öncesi resolver katmanına bırakıldı.
 - [x] Schema 1 parser fixture'ını pozitif/negatif temel kayıtlarla güncelle ve CTest'e bağla; testler çalıştırılmadı. Ek negatif matris ve toplu doğrulama bekliyor.
 - [ ] Parser kabul ettikten sonra `myprojem/occ.ocf` dosyasını ekle ve proje README bağlantılarını güncelle.
-- [ ] NX64 header emission yalnızca Codegen/linker artifact contract hazır olduğunda etkinleştir.
+- [x] NX64 uygulama artifact bütünlüğü için SHA-256 header hash sözleşmesini tanımla; hash tüm son dosya üzerinde, kendi 32-byte alanı sıfır kabul edilerek hesaplanır. Bağımsız doğrulayıcı ve dijital imza sınırları belgelendi: [NX64_ARTIFACT_INTEGRITY_HASH.md](docs/compiler/NX64_ARTIFACT_INTEGRITY_HASH.md). Bu yalnızca tasarım kapanışıdır; wire header, Codegen hash üretimi ve doğrulayıcı henüz uygulanmadı.\n- [ ] NX64 header wire layout/schema sürümünü dondur; hash algorithm ID ve 32-byte digest alanı için sabit offset/byte-order sözleşmesini tanımla.\n- [ ] NX64 Codegen/linker finalization sonrasında SHA-256 hash üretimini uygula; bağımsız `nxverify` uygulaması ve tam pozitif/negatif test matrisi ekle.\n- [ ] NX64 header emission yalnızca Codegen/linker artifact contract hazır olduğunda etkinleştir.
 
 ### OCC proje manifesti — occ.nxrun
 
