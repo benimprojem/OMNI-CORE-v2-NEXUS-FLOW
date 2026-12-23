@@ -92,6 +92,7 @@ Windows'ta çalıştırılabilir dosyanın adı genellikle `occ.exe`, Linux ve m
 | Komut / seçenek | Açıklama |
 |---|---|
 | `--help`, `-h` | Yardım metnini ve kayıtlı hedef profillerini gösterir. |
+| `-nexus`, `--nexus` | Çalışma dizinindeki `occ.nxrun` proje manifestini okuyup listedeki kaynakları sırayla, ayrı derleme işleri olarak işler. |
 | `--target <profil>` | `targets/<profil>.target` dosyasındaki hedef profili seçer. |
 | `--target list` | `targets/` dizinindeki kayıtlı `.target` profillerini listeler. |
 | `--target new` | Yeni profil adı sorarak `targets/` altında tek bir `.target` taslağı oluşturur. Taslaktaki TODO alanları tamamlanmadan kullanılamaz. |
@@ -102,7 +103,7 @@ Windows'ta çalıştırılabilir dosyanın adı genellikle `occ.exe`, Linux ve m
 | `--stop-after-verify` | OIR doğrulaması ve seçilmiş optimizasyon seviyesi tamamlandıktan sonra durur; Codegen çalıştırılmaz. |
 | `<kaynak-dosya.nxf>` | Derlenecek tek NEXUS Flow kaynak dosyasıdır. |
 
-Bir derleme çağrısında yalnızca **bir** optimizasyon seviyesi seçilebilir. Örneğin `--o1 --o3` birlikte kullanılamaz. Birden fazla kaynak dosyası da tek çağrıda kabul edilmez.
+Bir tekil derleme çağrısında yalnızca **bir** optimizasyon seviyesi seçilebilir. Örneğin `--o1 --o3` birlikte kullanılamaz. Tekil CLI çağrısı bir kaynak dosyası alır; çoklu kaynak derlemesi için proje manifestindeki `-nexus` komutunu kullanın.
 
 ### Örnekler
 
@@ -152,6 +153,43 @@ Verifier aşamasından sonra durup Codegen'i çalıştırmama:
 ```sh
 occ --stop-after-verify --target Linux64 examples/hello.nxf
 ```
+
+### Proje manifesti ve toplu derleme (`occ.nxrun`)
+
+Bir proje klasörüne `occ.nxrun` dosyası koyarak birden fazla kaynak dosyasını tek komutla derleyebilirsiniz. Komut, manifesti **mevcut çalışma dizininde** arar; bu nedenle önce proje klasörüne geçin:
+
+```sh
+cd myprojem
+occ -nexus
+```
+
+Manifest şema 1 biçimi:
+
+```ini
+[project]
+schema = 1
+name = "myprojem"
+target = "Linux64"
+optimization = "o3"
+stop_after_verify = true
+
+[sources]
+source = "src/module_a.nx"
+source = "src/module_b.nx"
+source = "src/main.nx"
+```
+
+- `project.schema` şu an yalnızca `1` değerini kabul eder; `name` zorunludur.
+- `target` isteğe bağlıdır. Verilirse mevcut `--target <profil>` doğrulaması uygulanır; verilmezse host varsayılan hedefi kullanılır.
+- `optimization`: `none`, `o1`, `o2` veya `o3`. O4 reddedilmeye devam eder.
+- `stop_after_verify`: `true` ise her kaynak için doğrulama/optimizasyon sonrasında Codegen atlanır.
+- Her `source` tekrarlanabilir; listedeki sırayla ve ayrı OCC compilation job olarak derlenir. Kaynak yolları manifestin bulunduğu proje çalışma dizinine göreli olmalıdır. Mutlak yollar ve `..` üst dizin geçişleri reddedilir.
+- Aynı kaynak iki kez listelenemez; en fazla 128 kaynak ve satır başına 2047 karakter desteklenir.
+- Bir kaynak başarısız olsa bile sonraki kaynaklar işlenir; toplu komut en az bir hata varsa sıfır dışı kodla biter.
+
+**Mevcut sınır:** Bu sürüm kaynakları bağımsız derler ve her kaynak için OIR/assembly ara çıktılarını üretir. Henüz modüller arası bağımlılık çözümleme, ortak kütüphane/DLL üretimi, nesne dosyası üretimi veya nihai EXE/link aşaması sağlamaz. Eski taslaktaki `-olib`, `-dll`, `-lsource` ve `--release` seçenekleri bu nedenle manifest şemasına taşınmadı. Linker/backend tamamlandığında manifest şeması geriye uyumlu biçimde genişletilecektir.
+
+Örnek proje manifesti: [omnicore-sdk/myprojem/occ.nxrun](omnicore-sdk/myprojem/occ.nxrun).
 
 ### Derleme çıktıları
 
