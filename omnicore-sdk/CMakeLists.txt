@@ -804,6 +804,25 @@ else()
     target_compile_options(occ_oir_optimizer_loop_unroll PRIVATE -Wall -Wextra)
 endif()
 
+# O4 Pass 13: deterministic target-aware basic-block list scheduling.
+add_library(occ_oir_optimizer_schedule STATIC
+    "${C_SOURCE_DIR}/oir/oir_optimizer_schedule.c"
+)
+target_include_directories(occ_oir_optimizer_schedule PUBLIC
+    "${C_SOURCE_DIR}/oir"
+    "${C_SOURCE_DIR}/target"
+)
+target_link_libraries(occ_oir_optimizer_schedule PUBLIC
+    occ_oir_module
+    occ_oir_module_opcode
+)
+set_target_properties(occ_oir_optimizer_schedule PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(occ_oir_optimizer_schedule PRIVATE /W4)
+else()
+    target_compile_options(occ_oir_optimizer_schedule PRIVATE -Wall -Wextra)
+endif()
+
 # Independent OIR verifier DLL: validates OIR_MODULE structure, types, CFG and SSA.
 add_library(occ_oir_verify_stage SHARED
     "${C_SOURCE_DIR}/module/oir_verify_stage_module.c"
@@ -851,6 +870,7 @@ target_link_libraries(occ_oir_optimizer_stage PRIVATE occ_oir_target_profile_art
     occ_oir_optimizer_licm
     occ_oir_optimizer_strength_reduction
     occ_oir_optimizer_loop_unroll
+    occ_oir_optimizer_schedule
     occ_oir_module_owned
     occ_oir
 )
@@ -2015,6 +2035,28 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME independent_oir_optimizer_stage_module
         COMMAND test_oir_optimizer_stage_module
+    )
+
+
+    add_executable(test_oir_optimizer_schedule
+        "${C_SOURCE_DIR}/tests/test_oir_optimizer_schedule.c"
+    )
+    target_link_libraries(test_oir_optimizer_schedule PRIVATE
+        occ_oir_optimizer_schedule
+        occ_oir_module
+        occ_oir_module_opcode
+    )
+    target_include_directories(test_oir_optimizer_schedule PRIVATE
+        "${C_SOURCE_DIR}/oir"
+        "${C_SOURCE_DIR}/target"
+    )
+    if(MSVC)
+        target_compile_options(test_oir_optimizer_schedule PRIVATE /W4)
+    else()
+        target_compile_options(test_oir_optimizer_schedule PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME o4_target_aware_basic_block_scheduler
+        COMMAND test_oir_optimizer_schedule
     )
 
     add_executable(test_oir_optimizer_target_profile
