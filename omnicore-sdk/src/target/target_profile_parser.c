@@ -376,6 +376,11 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
         (!profile->devices[0].vendor[0] || !profile->devices[0].model[0])) {
         fail(error,error_size,"CPU implementation profile requires explicit CPU vendor and model identity."); ok=0;
     }
+    if (ok && profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION &&
+        profile->schema_minor >= 1u) {
+        fail(error,error_size,"CPU implementation schema 2.1 is unavailable until per-fact scheduling evidence is supported.");
+        ok=0;
+    }
     if (ok && profile->schema_minor >= 1u) {
         if (profile->devices[0].issue_width == 0u ||
             profile->devices[0].scheduling_complete != 1u ||
