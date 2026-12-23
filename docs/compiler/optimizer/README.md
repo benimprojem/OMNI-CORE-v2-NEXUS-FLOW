@@ -19,6 +19,8 @@ The optimizer is a separate, optional OIR stage. Its controlling design baseline
 - [O4 Resource Eligibility Model](O4_RESOURCE_ELIGIBILITY_MODEL.md)
 - [O4 Target Profile Handoff](O4_TARGET_PROFILE_HANDOFF_DESIGN.md)
 - [O4 OIR-to-Machine Lowering Contract](O4_OIR_MACHINE_LOWERING_CONTRACT.md)
+- [Kaby Lake Shared Core Evidence](O4_KABY_LAKE_SHARED_CORE_EVIDENCE.md)
+- [i7-7700 Profile Evidence](O4_I7_7700_PROFILE_EVIDENCE.md)
 - [i5-7300HQ Profile Evidence](O4_I5_7300HQ_PROFILE_EVIDENCE.md)
 
 ## Existing design notes
