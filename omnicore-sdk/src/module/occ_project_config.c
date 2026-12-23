@@ -86,13 +86,12 @@ static int add_repeat(char** list,size_t* count,size_t max,const char* value) {
     list[(*count)++]=p; return 1;
 }
 static int valid_relative_path(const char* p) {
-    const char* s=p; size_t n=strlen(p);
-    if(!n||n>=OCC_PROJECT_CONFIG_MAX_PATH_BYTES||p[0]=='/'||
+    const char* s=p;
+    if(!p[0]||strlen(p)>=OCC_PROJECT_CONFIG_MAX_PATH_BYTES||p[0]=='/'||
        (isalpha((unsigned char)p[0])&&p[1]==':')||p[0]=='\\') return 0;
     while(*s) {
         const char* start=s;
         while(*s&&*s!='/'&&*s!='\\') ++s;
-        if((size_t)(s-start)==2u&&start[0]=='.'&&start[1]=='.') return 0;
         if(s==start) return 0;
         if(*s) ++s;
     }
@@ -136,7 +135,7 @@ OccProjectConfigStatus occ_project_config_load(const char* path,OccProjectConfig
     FILE* f; OccProjectConfig c; OcfSection section=SEC_NONE;
     char line[OCF_LINE_BYTES]; size_t total=0u; uint32_t seen=0u;
     OccProjectConfigStatus status=OCC_PROJECT_CONFIG_OK;
-    if(!path||!path[0]||!out) return OCC_PROJECT_CONFIG_INVALID_ARGUMENT;
+    if(!path||!path[0]||strlen(path)>=OCC_PROJECT_CONFIG_MAX_PATH_BYTES||!out) return OCC_PROJECT_CONFIG_INVALID_ARGUMENT;
     memset(out,0,sizeof(*out)); memset(&c,0,sizeof(c));
     c.project_root=project_root(path);
     if(!c.project_root) return OCC_PROJECT_CONFIG_OUT_OF_MEMORY;
