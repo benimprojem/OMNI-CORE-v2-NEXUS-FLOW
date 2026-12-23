@@ -31,6 +31,44 @@ static const char* valid_descriptor =
     "features = atomics,hardware_float\n"
     "isa_extensions = sse,sse2\n";
 
+static const char* cpu_implementation_schema21 =
+    "[target_info]\n"
+    "schema_major = 2\n"
+    "schema_minor = 1\n"
+    "profile_id = \"TestCPU\"\n"
+    "profile_kind = \"cpu_implementation\"\n"
+    "\n"
+    "[cpu]\n"
+    "id = \"cpu0\"\n"
+    "kind = \"cpu\"\n"
+    "vendor = \"TestVendor\"\n"
+    "model = \"TestCore\"\n"
+    "architecture = \"x86_64\"\n"
+    "isa_profile = \"test64\"\n"
+    "word_size_bits = 64\n"
+    "address_size_bits = 64\n"
+    "endian = \"little\"\n"
+    "general_register_count = 16\n"
+    "atomic_widths = 8,16,32,64\n"
+    "fp_formats = fp32,fp64\n"
+    "features = atomics,hardware_float\n"
+    "isa_extensions = sse,sse2\n"
+    "issue_width = 4\n"
+    "scheduling_complete = true\n"
+    "fu_alu = 2\n"
+    "fu_mul = 1\n"
+    "opcode_1 = alu,1,1\n"
+    "opcode_16 = alu,1,1\n"
+    "\n"
+    "[scheduling_evidence]\n"
+    "issue_width = \"vendor_published|Test Architecture Manual|rev-1|CPU table 1|maximum instructions issued per cycle|instructions/cycle|integer dispatch domain|-\"\n"
+    "fu_alu = \"vendor_published|Test Architecture Manual|rev-1|CPU table 2|integer execution capacity per cycle|operations/cycle|integer execution domain|-\"\n"
+    "fu_mul = \"vendor_published|Test Architecture Manual|rev-1|CPU table 2|multiply execution capacity per cycle|operations/cycle|multiply execution domain|-\"\n"
+    "opcode_1_latency = \"vendor_published|Test Optimization Guide|rev-1|Instruction row 1|result latency|cycles|integer pipeline|-\"\n"
+    "opcode_1_initiation_interval = \"vendor_published|Test Optimization Guide|rev-1|Instruction row 1|minimum independent issue interval|cycles|integer pipeline|-\"\n"
+    "opcode_16_latency = \"independently_measured|Test measurement|dataset-1|run 42|result latency|cycles|integer pipeline|sample fixture only\"\n"
+    "opcode_16_initiation_interval = \"independently_measured|Test measurement|dataset-1|run 42|minimum independent issue interval|cycles|integer pipeline|sample fixture only\"\n";
+
 static int write_text(const char* path, const char* text) {
     FILE* file = fopen(path, "w");
     int ok;
@@ -76,6 +114,8 @@ int main(int argc, char** argv) {
     char too_wide[4096];
     char too_capacity[4096];
     char too_latency[4096];
+    char missing_evidence[4096];
+    char bad_evidence_source[4096];
 
     if (argc != 3) {
         fprintf(stderr, "Usage: test_target_profile <known-good-profile> <temp-file>\n");
@@ -99,25 +139,17 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    (void)snprintf(schema_21, sizeof(schema_21), "%s", valid_descriptor);
-    {
-        char* p = strstr(schema_21, "schema_minor = 0");
-        if (!p) return 1;
-        memcpy(p, "schema_minor = 1", strlen("schema_minor = 1"));
-        (void)strcat(schema_21,
-            "issue_width = 4\n"
-            "scheduling_complete = true\n"
-            "fu_alu = 2\n"
-            "fu_mul = 1\n"
-            "opcode_1 = alu,1,1\n"
-            "opcode_16 = alu,1,1\n");
-    }
+    (void)snprintf(schema_21, sizeof(schema_21), "%s",
+        cpu_implementation_schema21);
     if (!write_text(argv[2], schema_21) ||
         !occ_target_profile_load(argv[2], &profile, error, sizeof(error)) ||
-        profile.schema_minor != 1u || profile.devices[0].issue_width != 4u ||
+        profile.schema_minor != 1u || profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
+        profile.devices[0].issue_width != 4u ||
         profile.devices[0].functional_unit_count != 2u ||
-        profile.devices[0].opcode_cost_count != 2u) {
-        fprintf(stderr, "Target Profile 2.1 scheduling descriptor failed: %s\n", error);
+        profile.devices[0].opcode_cost_count != 2u ||
+        profile.evidence_record_count != 7u ||
+        profile.evidence_text_pool_size == 0u) {
+        fprintf(stderr, "Target CPU Profile 2.1 evidence descriptor failed: %s\\n", error);
         return 1;
     }
 
