@@ -320,6 +320,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
     uint32_t* licm_instruction_id_map = NULL;
     uint32_t licm_instruction_id_map_count = 0u;
     uint32_t licm_moved_instruction_count = 0u;
+    uint32_t schedule_reordered_block_count = 0u;
+    uint32_t schedule_moved_instruction_count = 0u;
     uint32_t strength_generated_instruction_ids[3] = {0u, 0u, 0u};
     uint32_t strength_replaced_instruction_id = 0u;
     uint32_t* unroll_clone_instruction_ids = NULL;
@@ -900,8 +902,8 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                 payload_section.data, (size_t)payload_section.length,
                 &cpu_profile.devices[0], &optimized_payload,
                 &optimized_payload_length, &licm_instruction_id_map,
-                &licm_instruction_id_map_count, &licm_moved_instruction_count,
-                &folded_instruction_count);
+                &licm_instruction_id_map_count, &schedule_reordered_block_count,
+                &schedule_moved_instruction_count);
             if (schedule_status == OIR_OPTIMIZER_PASS_NO_CHANGE) {
                 pass_status = OIR_OPTIMIZER_PASS_NO_CHANGE;
             } else if (schedule_status != OIR_OPTIMIZER_PASS_CHANGED) {
@@ -922,6 +924,11 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                             OCC_OPTIMIZER_DIAG_INTERNAL_FAILURE,
                             "Pass 13 could not inspect an artifact sidecar");
                     }
+#if SIZE_MAX < UINT64_MAX
+                    if (section_view.length > (uint64_t)SIZE_MAX) {
+                        remap_status = OIR_STATUS_OVERFLOW;
+                    } else
+#endif
                     if (section_view.type == OIR_SECTION_SOURCE_MAP) {
                         remapped_source_map = (uint8_t*)malloc(
                             section_view.length ? (size_t)section_view.length : 1u);
@@ -951,6 +958,7 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                             "Pass 13 could not remap instruction-indexed provenance");
                     }
                 }
+                folded_instruction_count = schedule_moved_instruction_count;
                 pass_status = OIR_OPTIMIZER_PASS_CHANGED;
             }
         } else if (config_artifact.config.pass_id ==
