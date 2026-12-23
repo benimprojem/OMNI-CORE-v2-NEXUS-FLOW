@@ -6,6 +6,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+static const uint16_t g_pass13_required_opcode_ids[] = {
+    OIR_OP_CONST_INT, OIR_OP_CONST_FLOAT, OIR_OP_CONST_BOOL,
+    OIR_OP_ADD, OIR_OP_SUB, OIR_OP_MUL, OIR_OP_NEG,
+    OIR_OP_BIT_AND, OIR_OP_BIT_OR, OIR_OP_BIT_XOR, OIR_OP_BIT_NOT,
+    OIR_OP_CMP_EQ, OIR_OP_CMP_NE, OIR_OP_CMP_LT,
+    OIR_OP_CMP_LE, OIR_OP_CMP_GT, OIR_OP_CMP_GE
+};
+
 typedef struct OirScheduleFact {
     uint32_t cost_index;
     uint32_t functional_unit_index;
@@ -86,7 +94,17 @@ static int schedule_cpu_valid(const OccTargetDevice* cpu) {
         for (j = 0u; j < i; ++j)
             if (cpu->opcode_costs[j].opcode_id == cost->opcode_id) return 0;
     }
+    for (i = 0u; i < sizeof(g_pass13_required_opcode_ids) /
+            sizeof(g_pass13_required_opcode_ids[0]); ++i) {
+        uint32_t cost_index;
+        if (!schedule_find_cost(cpu, g_pass13_required_opcode_ids[i],
+                &cost_index)) return 0;
+    }
     return 1;
+}
+
+int oir_optimizer_schedule_validate_cpu_profile(const OccTargetDevice* cpu) {
+    return schedule_cpu_valid(cpu);
 }
 
 static int schedule_instruction_shape(const OirModuleView* module,
