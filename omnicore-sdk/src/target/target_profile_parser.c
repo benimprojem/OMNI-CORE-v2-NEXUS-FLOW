@@ -468,6 +468,8 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
             if (!strcmp(text+1,"target_info")) section_bit=1u;
             else if (!strcmp(text+1,"cpu")) section_bit=2u;
             else if (!strcmp(text+1,"scheduling_evidence")) section_bit=4u;
+            else if (!strcmp(text+1,"resources")) section_bit=8u;
+            else if (!strcmp(text+1,"scheduling")) section_bit=16u;
             else { fail(error,error_size,"Unknown section at line %lu.",line_no); ok=0; break; }
             if (sections_seen & section_bit) {
                 fail(error,error_size,"Duplicate section at line %lu.",line_no); ok=0; break;
@@ -514,6 +516,12 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
                 else ok=0;
             } else if (!strcmp(section,"scheduling_evidence")) {
                 if (!add_evidence_record(profile, key, value)) ok = 0;
+            } else if (!strcmp(section,"resources")) {
+                if (strncmp(key, "resource_", 9u) != 0 ||
+                    !add_execution_resource(&profile->devices[0], key, value)) ok = 0;
+            } else if (!strcmp(section,"scheduling")) {
+                if (strncmp(key, "opcode_", 7u) != 0 ||
+                    !add_opcode_cost(&profile->devices[0], key, value)) ok = 0;
             } else {
                 OccTargetDevice* cpu=&profile->devices[0];
                 char str[OCC_TARGET_NAME_SIZE];
@@ -528,8 +536,6 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
                 else if(!strcmp(key,"execution_unit_count")) { if(!read_u32(value,&cpu->execution_unit_count)) ok=0; }
                 else if(!strcmp(key,"issue_width")) { if(!read_u32(value,&cpu->issue_width) || cpu->issue_width == 0u || cpu->issue_width > OCC_TARGET_MAX_ISSUE_WIDTH) ok=0; }
                 else if(!strcmp(key,"scheduling_complete")) { if(!parse_bool(value,&cpu->scheduling_complete)) ok=0; }
-                else if(!strncmp(key,"resource_",9u)) { if(!add_execution_resource(cpu,key,value)) ok=0; }
-                else if(!strncmp(key,"opcode_",7u)) { if(!add_opcode_cost(cpu,key,value)) ok=0; }
                 else if(!strcmp(key,"word_size_bits")) { if(!read_u32(value,&cpu->word_size_bits)) ok=0; else required_cpu|=C_WORD; }
                 else if(!strcmp(key,"address_size_bits")) { if(!read_u32(value,&cpu->address_size_bits)) ok=0; else required_cpu|=C_ADDR; }
                 else if(!strcmp(key,"endian")) { if(!read_string(value,str,sizeof(str))) ok=0; else if(!strcmp(str,"little")) cpu->endian=OCC_TARGET_ENDIAN_LITTLE; else if(!strcmp(str,"big")) cpu->endian=OCC_TARGET_ENDIAN_BIG; else ok=0; if(ok) required_cpu|=C_ENDIAN; }
@@ -571,12 +577,13 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
     }
     if (ok && profile->schema_minor == 2u) {
         if (profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
-            !(sections_seen & 4u) ||
+            !(sections_seen & 4u) || !(sections_seen & 8u) ||
+            !(sections_seen & 16u) ||
             profile->devices[0].issue_width == 0u ||
             profile->devices[0].scheduling_complete != 1u ||
             profile->devices[0].execution_resource_count == 0u ||
             profile->devices[0].opcode_cost_count == 0u) {
-            fail(error,error_size,"Target Profile 2.2 requires a CPU implementation profile with resource eligibility facts and [scheduling_evidence].");
+            fail(error,error_size,"Target Profile 2.2 requires a CPU implementation profile with [resources], [scheduling], and [scheduling_evidence].");
             ok=0;
         }
     } else if (ok && (sections_seen & 4u)) {
