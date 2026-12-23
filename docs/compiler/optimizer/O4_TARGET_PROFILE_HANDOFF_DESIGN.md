@@ -191,11 +191,11 @@ features = atomics,hardware_float
 isa_extensions = sse,sse2
 ```
 
-This is a grammar example, not a real CPU profile or a claim about any vendor's hardware. For this role, platform-only fields (`os`, `runtime`, `package_format`, `abi`, `binary_format`, `entry_point`, and stack alignment) are not required and must not be mixed into the descriptor. Vendor and concrete model identity are mandatory. The existing CPU architecture/ISA/width/endian/register capability checks still apply.
+This is a grammar example, not a real CPU profile or a claim about any vendor's hardware. For this role, platform-only fields (`os`, `runtime`, `package_format`, `abi`, `binary_format`, `entry_point`, `page_size_bytes`, and stack alignment) are not required and must not be mixed into the descriptor. Vendor and concrete model identity are mandatory. The existing CPU architecture/ISA/width/endian/register capability checks still apply.
 
-Schema 2.0 is intentionally used for this identity-only first increment: it permits a CPU profile to be structurally loaded before scheduling evidence exists. It does **not** make the profile eligible for O4. Schema 2.1's scheduling-complete gate remains unchanged, and no scheduling values or evidence are synthesized. The Optimizer handoff still accepts the existing family-profile form; CPU profile composition is not wired into the O4 job artifact yet.
+Schema 2.0 is intentionally used for this identity-only first increment: it permits a CPU profile to be structurally loaded before scheduling evidence exists. It does **not** make the profile eligible for O4. CPU implementation profiles declaring schema 2.1 are currently rejected until per-fact evidence parsing and validation are implemented; this prevents `scheduling_complete = true` from being accepted without provenance. Family schema 2.1 scheduling validation remains unchanged, and no scheduling values or evidence are synthesized. The Optimizer handoff still accepts the existing family-profile form; CPU profile composition is not wired into the O4 job artifact yet.
 
-The host regression now checks acceptance of a structurally valid CPU implementation profile, preservation of vendor/model identity, preservation of the incomplete scheduling state, and rejection when vendor identity is absent. The test is registered in the existing target-parser test executable and has not been run.
+The host regression now checks acceptance of a structurally valid CPU implementation profile, preservation of vendor/model identity, preservation of the incomplete scheduling state, rejection when vendor identity is absent, and fail-closed rejection of CPU schema 2.1 before evidence support. The test is registered in the existing target-parser test executable and has not been run.
 
 #### Family/CPU compatibility validator
 
