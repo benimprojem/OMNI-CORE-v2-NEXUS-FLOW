@@ -893,7 +893,9 @@ static uint32_t OCC_MODULE_CALL optimizer_process(
                     target_profile_view.cpu_text_length, &cpu_profile,
                     NULL, 0u) ||
                 cpu_profile.profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
-                cpu_profile.schema_minor != 1u) {
+                cpu_profile.schema_minor != 1u ||
+                !oir_optimizer_schedule_validate_cpu_profile(
+                    &cpu_profile.devices[0])) {
                 return optimizer_fail(invocation, result,
                     OCC_OPTIMIZER_DIAG_UNSUPPORTED_PASS,
                     "Pass 13 requires a validated resolved CPU implementation profile");
