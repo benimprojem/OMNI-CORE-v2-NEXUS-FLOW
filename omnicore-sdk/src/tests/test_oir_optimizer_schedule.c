@@ -115,18 +115,20 @@ static void make_cpu(OccTargetDevice* cpu) {
     memset(cpu, 0, sizeof(*cpu));
     cpu->issue_width = 3u;
     cpu->scheduling_complete = 1u;
-    cpu->functional_unit_count = 2u;
-    strcpy(cpu->functional_units[0].id, "alu");
-    cpu->functional_units[0].capacity_per_cycle = 1u;
-    strcpy(cpu->functional_units[1].id, "mul");
-    cpu->functional_units[1].capacity_per_cycle = 1u;
+    cpu->execution_resource_count = 2u;
+    strcpy(cpu->execution_resources[0].id, "alu");
+    cpu->execution_resources[0].capacity_per_cycle = 1u;
+    strcpy(cpu->execution_resources[1].id, "mul");
+    cpu->execution_resources[1].capacity_per_cycle = 1u;
     cpu->opcode_cost_count = (uint32_t)(sizeof(required_opcodes) /
         sizeof(required_opcodes[0]));
     for (i = 0u; i < cpu->opcode_cost_count; ++i) {
         OccTargetOpcodeCost* cost = &cpu->opcode_costs[i];
         cost->opcode_id = required_opcodes[i];
-        strcpy(cost->functional_unit_id,
-            required_opcodes[i] == OIR_OP_MUL ? "mul" : "alu");
+        cost->alternatives[0].resource_count = 1u;
+        cost->alternatives[0].resource_indices[0] =
+            required_opcodes[i] == OIR_OP_MUL ? 1u : 0u;
+        cost->alternative_count = 1u;
         cost->latency_cycles = 1u;
         cost->initiation_interval_cycles =
             required_opcodes[i] == OIR_OP_ADD ? 2u : 1u;
