@@ -2,7 +2,7 @@
 
 **Document ID:** OC2-OIR-O4-RESOURCE-001  
 **Version:** 1.0.00  
-**Status:** Normative design; implementation and validation pending.
+**Status:** Normative model implemented in the host Target Profile parser/validator and Pass 13 scheduler; Optimizer integration and static cross-layer review remain. Tests are registered but not run under the current test hold.
 **Compatibility policy:** Pre-release project; schema replacement is permitted and no legacy scheduling compatibility is required.  
 **Branch:** `refactor/c-core-roadmap`
 
@@ -29,7 +29,7 @@ A simple one-port operation has one alternative containing one resource. An oper
 
 ## 3. Bounded schema 2.2 text representation
 
-The CPU profile uses `[cpu]`, `[resources]`, `[scheduling]` and `[scheduling_evidence]` sections. Schema 2.2 is the only supported CPU scheduling representation.
+The CPU profile uses `[target_info]`, `[cpu]`, `[resources]`, `[scheduling]` and `[scheduling_evidence]` sections. `issue_width` and `scheduling_complete` remain in `[cpu]`. Resource declarations must appear in `[resources]` before the `[scheduling]` section so every alternative resolves against an already-declared resource. Schema 2.2 is the only supported CPU scheduling representation.
 
 Illustrative grammar (values are examples only, not hardware facts):
 
@@ -100,17 +100,17 @@ The implementation must not greedily reserve a resource for a candidate until al
 
 To avoid profile-order dependence, canonical ordering is lexicographic by stable resource ID, then by the serialized alternative tuple. A deterministic tie-breaker is mandatory. The scheduler must use checked 64-bit cycle arithmetic and reject overflow.
 
-The current conservative policy is to select one feasible alternative deterministically; global optimal port assignment is not claimed. Any future lookahead/search algorithm requires a separately versioned scheduling policy and reproducibility contract.
+The current conservative policy is to select the first feasible alternative deterministically; global optimal port assignment is not claimed. The parser canonicalizes resources within groups and alternatives by stable resource ID. Any future lookahead/search algorithm requires a separately versioned scheduling policy and reproducibility contract.
 
 ## 7. Host, artifact, Optimizer and Verifier boundaries
 
 Implementation is complete only when all layers agree on the same schema and semantics:
 
-1. Host Target Profile parser and structural validator parse schema 2.2, validate all references/bounds, and reject obsolete schema 2.1 scheduling syntax.
+1. Host Target Profile parser and structural validator parse schema 2.2, validate all references/bounds, and reject obsolete schema 2.1 scheduling syntax. This layer is implemented.
 2. Compatibility validation continues to validate family/CPU pairing independently of scheduling eligibility.
 3. Resolved job-bound artifact carries the exact family and CPU descriptor bytes and composition hash; no host C struct is serialized.
-4. Optimizer DLL independently parses schema 2.2 and validates evidence, resource tables, opcode alternatives and compatibility facts. It must not trust host validation flags alone.
-5. Pass 13 consumes the validated schema 2.2 resource model; Only schema 2.2 can enter the Pass 13 scheduler path.
+4. Optimizer DLL independently reopens and parses the exact family/CPU descriptor bytes using its own invocation path, then validates evidence, resource tables, opcode alternatives and compatibility facts. It must not trust host validation flags alone.
+5. Pass 13 consumes the validated schema 2.2 resource model and reserves each selected resource group atomically; only schema 2.2 can enter the Pass 13 scheduler path. The scheduler implementation has been converted; integration review remains.
 6. Independent OIR Verifier remains responsible for OIR correctness after the pass. Target-profile validation remains a separate responsibility and must not be moved into Codegen.
 7. All serializers/parsers use bounded fixed-width records or bounded text views; no raw pointer or compiler-struct layout crosses the DLL boundary.
 
