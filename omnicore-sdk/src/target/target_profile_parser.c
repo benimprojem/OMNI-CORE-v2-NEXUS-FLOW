@@ -195,24 +195,33 @@ static int valid_profile_key_id(const char* id) {
     return 1;
 }
 
-static int add_functional_unit(OccTargetDevice* cpu, const char* key, const char* value) {
-    const char* id = key + 3u;
-    uint32_t i, capacity;
-    if (!cpu || strncmp(key, "fu_", 3u) != 0 || !valid_profile_key_id(id) ||
-        !read_u32(value, &capacity) || capacity == 0u || capacity > OCC_TARGET_MAX_FU_CAPACITY ||
-        cpu->functional_unit_count >= OCC_TARGET_MAX_FUNCTIONAL_UNITS) return 0;
-    for (i = 0u; i < cpu->functional_unit_count; ++i)
-        if (!strcmp(cpu->functional_units[i].id, id)) return 0;
-    strcpy(cpu->functional_units[cpu->functional_unit_count].id, id);
-    cpu->functional_units[cpu->functional_unit_count].capacity_per_cycle = capacity;
-    ++cpu->functional_unit_count;
+static int execution_resource_index(const OccTargetDevice* cpu, const char* id) {
+    uint32_t i;
+    for (i = 0u; i < cpu->execution_resource_count; ++i)
+        if (strcmp(cpu->execution_resources[i].id, id) == 0) return (int)i;
+    return -1;
+}
+
+static int add_execution_resource(OccTargetDevice* cpu, const char* key,
+                                  const char* value) {
+    const char* id = key + 9u;
+    uint32_t capacity;
+    if (!cpu || strncmp(key, "resource_", 9u) != 0 ||
+        !valid_profile_key_id(id) || !read_u32(value, &capacity) ||
+        capacity == 0u || capacity > OCC_TARGET_MAX_RESOURCE_CAPACITY ||
+        cpu->execution_resource_count >= OCC_TARGET_MAX_EXECUTION_RESOURCES ||
+        execution_resource_index(cpu, id) >= 0) return 0;
+    strcpy(cpu->execution_resources[cpu->execution_resource_count].id, id);
+    cpu->execution_resources[cpu->execution_resource_count].capacity_per_cycle = capacity;
+    ++cpu->execution_resource_count;
     return 1;
 }
 
 static int add_opcode_cost(OccTargetDevice* cpu, const char* key, const char* value) {
-    char copy[TARGET_V2_LINE_SIZE], *cursor, *unit, *latency_text, *ii_text;
+    char copy[TARGET_V2_LINE_SIZE], *cursor, *latency_text, *ii_text, *alternatives_text;
     uint32_t opcode_id, latency, ii, i;
     size_t n;
+    OccTargetOpcodeCost cost;
     if (!cpu || strncmp(key, "opcode_", 7u) != 0 ||
         !read_u32(key + 7u, &opcode_id) || opcode_id == 0u ||
         cpu->opcode_cost_count >= OCC_TARGET_MAX_OPCODE_COSTS ||
@@ -221,20 +230,84 @@ static int add_opcode_cost(OccTargetDevice* cpu, const char* key, const char* va
         if (cpu->opcode_costs[i].opcode_id == opcode_id) return 0;
     memcpy(copy, value, n + 1u);
     cursor = copy;
-    if (!next_csv_token(&cursor, &unit) || !cursor ||
-        !next_csv_token(&cursor, &latency_text) || !cursor ||
-        !next_csv_token(&cursor, &ii_text) || cursor ||
-        !valid_profile_key_id(unit) ||
-        !read_u32(latency_text, &latency) || latency == 0u || latency > OCC_TARGET_MAX_OPCODE_CYCLES ||
-        !read_u32(ii_text, &ii) || ii == 0u || ii > OCC_TARGET_MAX_OPCODE_CYCLES) return 0;
-    cpu->opcode_costs[cpu->opcode_cost_count].opcode_id = opcode_id;
-    strcpy(cpu->opcode_costs[cpu->opcode_cost_count].functional_unit_id, unit);
-    cpu->opcode_costs[cpu->opcode_cost_count].latency_cycles = latency;
-    cpu->opcode_costs[cpu->opcode_cost_count].initiation_interval_cycles = ii;
-    ++cpu->opcode_cost_count;
+    if (!next_csv_token(&cursor, &latency_text) || !cursor ||
+        !next_csv_token(&cursor, &ii_text) || !cursor ||
+        !next_csv_token(&cursor, &alternatives_text) || cursor ||
+        !read_u32(latency_text, &latency) || latency == 0u ||
+        latency > OCC_TARGET_MAX_OPCODE_CYCLES ||
+        !read_u32(ii_text, &ii) || ii == 0u ||
+        ii > OCC_TARGET_MAX_OPCODE_CYCLES) return 0;
+    memset(&cost, 0, sizeof(cost));
+    cost.opcode_id = opcode_id;
+    cost.latency_cycles = latency;
+    cost.initiation_interval_cycles = ii;
+    cursor = alternatives_text;
+    while (cursor) {
+        char* group = cursor;
+        char* bar = strchr(group, '|');
+        char* plus;
+        OccTargetResourceAlternative* alt;
+        if (bar) { *bar = '\0'; cursor = bar + 1u; }
+        else cursor = NULL;
+        if (!*group || cost.alternative_count >= OCC_TARGET_MAX_OPCODE_ALTERNATIVES)
+            return 0;
+        alt = &cost.alternatives[cost.alternative_count];
+        plus = group;
+        while (plus) {
+            char* item = plus;
+            char* next = strchr(item, '+');
+            int index;
+            uint32_t j;
+            if (next) { *next = '\0'; plus = next + 1u; }
+            else plus = NULL;
+            item = trim_ws(item);
+            if (!valid_profile_key_id(item) ||
+                alt->resource_count >= OCC_TARGET_MAX_RESOURCES_PER_ALTERNATIVE ||
+                (index = execution_resource_index(cpu, item)) < 0) return 0;
+            for (j = 0u; j < alt->resource_count; ++j)
+                if (alt->resource_indices[j] == (uint32_t)index) return 0;
+            alt->resource_indices[alt->resource_count++] = (uint32_t)index;
+        }
+        if (alt->resource_count == 0u) return 0;
+        /* Canonicalize resources within an atomic alternative by resource ID. */
+        for (i = 1u; i < alt->resource_count; ++i) {
+            uint32_t value_index = alt->resource_indices[i], j = i;
+            while (j > 0u && strcmp(cpu->execution_resources[
+                    alt->resource_indices[j - 1u]].id,
+                    cpu->execution_resources[value_index].id) > 0) {
+                alt->resource_indices[j] = alt->resource_indices[j - 1u];
+                --j;
+            }
+            alt->resource_indices[j] = value_index;
+        }
+        ++cost.alternative_count;
+    }
+    if (cost.alternative_count == 0u) return 0;
+    /* Canonicalize alternatives by their serialized resource-ID tuple. */
+    for (i = 1u; i < cost.alternative_count; ++i) {
+        OccTargetResourceAlternative value = cost.alternatives[i];
+        uint32_t j = i;
+        while (j > 0u) {
+            const OccTargetResourceAlternative* prior = &cost.alternatives[j - 1u];
+            uint32_t k, common = prior->resource_count < value.resource_count ?
+                prior->resource_count : value.resource_count;
+            int cmp = 0;
+            for (k = 0u; k < common; ++k) {
+                cmp = strcmp(cpu->execution_resources[prior->resource_indices[k]].id,
+                    cpu->execution_resources[value.resource_indices[k]].id);
+                if (cmp != 0) break;
+            }
+            if (cmp == 0 && prior->resource_count != value.resource_count)
+                cmp = prior->resource_count < value.resource_count ? -1 : 1;
+            if (cmp <= 0) break;
+            cost.alternatives[j] = cost.alternatives[j - 1u];
+            --j;
+        }
+        cost.alternatives[j] = value;
+    }
+    cpu->opcode_costs[cpu->opcode_cost_count++] = cost;
     return 1;
 }
-
 
 static int evidence_append_text(OccTargetProfile* profile, const char* value,
                                 uint32_t max_length, uint32_t* out_offset) {
@@ -269,9 +342,17 @@ static int add_evidence_record(OccTargetProfile* profile,
     memset(&record, 0, sizeof(record));
     if (!strcmp(key, "issue_width")) {
         kind = OCC_TARGET_EVIDENCE_ISSUE_WIDTH;
-    } else if (!strncmp(key, "fu_", 3u) &&
-               valid_profile_key_id(key + 3u)) {
-        kind = OCC_TARGET_EVIDENCE_FUNCTIONAL_UNIT_CAPACITY;
+    } else if (!strncmp(key, "resource_", 9u)) {
+        const char* suffix = strstr(key + 9u, "_capacity");
+        char resource_id[OCC_TARGET_OPERATION_ID_SIZE];
+        size_t id_length;
+        if (!suffix || suffix[9] != '\0') return 0;
+        id_length = (size_t)(suffix - (key + 9u));
+        if (id_length == 0u || id_length >= sizeof(resource_id)) return 0;
+        memcpy(resource_id, key + 9u, id_length);
+        resource_id[id_length] = '\0';
+        if (!valid_profile_key_id(resource_id)) return 0;
+        kind = OCC_TARGET_EVIDENCE_EXECUTION_RESOURCE_CAPACITY;
     } else if (!strncmp(key, "opcode_", 7u)) {
         const char* id_start = key + 7u;
         const char* p = id_start;
@@ -287,13 +368,14 @@ static int add_evidence_record(OccTargetProfile* profile,
             kind = OCC_TARGET_EVIDENCE_OPCODE_LATENCY;
         else if (!strcmp(p, "_initiation_interval"))
             kind = OCC_TARGET_EVIDENCE_OPCODE_INITIATION_INTERVAL;
+        else if (!strcmp(p, "_eligibility"))
+            kind = OCC_TARGET_EVIDENCE_OPCODE_ELIGIBILITY;
         else return 0;
         {
             char canonical[32];
             int written = snprintf(canonical, sizeof(canonical), "%u", opcode_id);
-            if (written <= 0 || (size_t)written != (size_t)(p - id_start) ||
-                memcmp(canonical, id_start, (size_t)(p - id_start)) != 0)
-                return 0;
+            if (written <= 0 || (size_t)written != id_length ||
+                memcmp(canonical, id_start, id_length) != 0) return 0;
         }
     } else {
         return 0;
@@ -446,7 +528,7 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
                 else if(!strcmp(key,"execution_unit_count")) { if(!read_u32(value,&cpu->execution_unit_count)) ok=0; }
                 else if(!strcmp(key,"issue_width")) { if(!read_u32(value,&cpu->issue_width) || cpu->issue_width == 0u || cpu->issue_width > OCC_TARGET_MAX_ISSUE_WIDTH) ok=0; }
                 else if(!strcmp(key,"scheduling_complete")) { if(!parse_bool(value,&cpu->scheduling_complete)) ok=0; }
-                else if(!strncmp(key,"fu_",3u)) { if(!add_functional_unit(cpu,key,value)) ok=0; }
+                else if(!strncmp(key,"resource_",9u)) { if(!add_execution_resource(cpu,key,value)) ok=0; }
                 else if(!strncmp(key,"opcode_",7u)) { if(!add_opcode_cost(cpu,key,value)) ok=0; }
                 else if(!strcmp(key,"word_size_bits")) { if(!read_u32(value,&cpu->word_size_bits)) ok=0; else required_cpu|=C_WORD; }
                 else if(!strcmp(key,"address_size_bits")) { if(!read_u32(value,&cpu->address_size_bits)) ok=0; else required_cpu|=C_ADDR; }
@@ -487,18 +569,18 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
         (!profile->devices[0].vendor[0] || !profile->devices[0].model[0])) {
         fail(error,error_size,"CPU implementation profile requires explicit CPU vendor and model identity."); ok=0;
     }
-    if (ok && profile->schema_minor >= 1u) {
+    if (ok && profile->schema_minor == 2u) {
         if (profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION ||
             !(sections_seen & 4u) ||
             profile->devices[0].issue_width == 0u ||
             profile->devices[0].scheduling_complete != 1u ||
-            profile->devices[0].functional_unit_count == 0u ||
+            profile->devices[0].execution_resource_count == 0u ||
             profile->devices[0].opcode_cost_count == 0u) {
-            fail(error,error_size,"Target Profile 2.1 requires a CPU implementation profile with scheduling facts and [scheduling_evidence].");
+            fail(error,error_size,"Target Profile 2.2 requires a CPU implementation profile with resource eligibility facts and [scheduling_evidence].");
             ok=0;
         }
     } else if (ok && (sections_seen & 4u)) {
-        fail(error,error_size,"[scheduling_evidence] is only valid for CPU implementation schema 2.1.");
+        fail(error,error_size,"[scheduling_evidence] is only valid for CPU implementation schema 2.2.");
         ok=0;
     }
     if(ok && profile->profile_kind == OCC_TARGET_PROFILE_EXACT_MACHINE) {
@@ -507,7 +589,7 @@ static int occ_target_profile_parse_stream(FILE* file, OccTargetProfile* profile
     }
     if(ok) {
         if(profile->schema_major != OCC_TARGET_PROFILE_SCHEMA_MAJOR ||
-           profile->schema_minor > OCC_TARGET_PROFILE_SCHEMA_MINOR) {
+           profile->schema_minor > OCC_TARGET_PROFILE_SCHEMA_MINOR ||\n           (profile->profile_kind == OCC_TARGET_PROFILE_CPU_IMPLEMENTATION && profile->schema_minor != 2u) ||\n           (profile->profile_kind != OCC_TARGET_PROFILE_CPU_IMPLEMENTATION && profile->schema_minor != 0u)) {
             fail(error,error_size,"Unsupported Target schema version."); ok=0;
         }
         else if(occ_target_profile_validate(profile,error,error_size)!=OCC_TARGET_PROFILE_OK) ok=0;
